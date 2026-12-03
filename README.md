@@ -38,6 +38,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is 7 meshes · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [1.7.1](docs/CHANGES_v1.7.md) — laptop: free-mouse aim when a browser refuses mouse capture (you could not look/aim)
 - [1.7](docs/CHANGES_v1.7.md) — Story Level 1 "The Lab": break into a lab by hacking its real code (variables, types, if, ==); hack panel on phone/laptop/controller; cameras, sentry turret, security doors
 - [1.6](docs/CHANGES_v1.6.md) — controls rebuilt the PUBG Mobile / Free Fire way: stick sprint + auto-run lock, left fire, scope, jump, crouch; PUBG PC keys; Xbox/PlayStation layout with matching button names and rumble
 - [1.5.1](docs/CHANGES_v1.5.md) — swipe look on phones (default), drag from FIRE/AIM to look, AIM taps on/off, laptop click-to-recapture fixed, clean input between matches, pause on portrait

@@ -1,3 +1,28 @@
+# 1.7.1: you can always aim on a laptop
+
+**Found by testing on Khaya's laptop:** some browsers refuse to capture the mouse. These include embedded browser
+windows (it happened in the browser pane on his Windows laptop), pages inside iframes, and some privacy settings. The
+game then waited on "CLICK TO AIM" forever, and moving the mouse did nothing, so you couldn't look around or aim.
+
+**Fix: free-mouse aim.** When the browser refuses, the game switches automatically and tells you once:
+- The view follows your mouse movement, with the cursor hidden over the game.
+- Resting the cursor near the left or right edge keeps turning, so you can always spin round.
+- Left click fires, right click scopes, and the wheel swaps, as normal.
+- Every click quietly retries the real capture, in case the browser allows it later.
+
+Browsers that allow capture work exactly as before. Phones and controllers never use mouse capture, so they're
+unaffected.
+
+**Tested:**
+- **Real failure:** reproduced on the laptop (two refusals, mouse movement ignored).
+- **Fix, with capture forced to fail:**
+  - moving the mouse turns and pitches the view
+  - left click fires, right click scopes
+  - resting at an edge turns about 1.2–1.4 rad per second
+  - Esc pauses
+- **Normal capture path:** still recaptures on click.
+- **Regression:** the phone and controller tests and the Level 1 playthrough passed with 0 errors.
+
 # VANTA ZONE 1.7: Story, Level 1 "The Lab" (code is your magic)
 
 The first story level. A private lab is building a weapon that runs on code, and you break in by **rewriting the lab's

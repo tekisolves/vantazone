@@ -45,6 +45,7 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
  background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
 #runl.on{background:var(--mint);color:#06121a}
 body.nolf #bl{display:none!important}
+body.mfree:not(.menu) #touch,body.mfree:not(.menu) #view{cursor:none}   /* free-mouse aim: the crosshair is your cursor */
 /* LEVEL 1 (THE LAB): objective line, hack prompt + button, and the hack panel (code you edit by tapping values) */
 #obj{position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--glass);padding:4px 10px;border-radius:8px;border-left:3px solid var(--mint);white-space:nowrap;display:none}
 #hkp{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--mint);text-shadow:0 1px 4px #000;display:none;white-space:nowrap}
@@ -1421,15 +1422,21 @@ addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='ShiftLeft'||e.code==='S
 addEventListener('blur',()=>{if(DESK&&playing())pause();else clearInput()});   // alt-tab: pause instead of leaving keys stuck down
 // LAPTOP: mouse look via pointer lock (the cursor is captured while you play; Esc releases it and pauses)
 const LOCKED=()=>document.pointerLockElement===$('view');
-const NOLOCK=!Element.prototype.requestPointerLock;               // a browser with no mouse capture at all: hold a mouse button and drag to look
-document.addEventListener('mousemove',e=>{if(!playing()||!(LOCKED()||(NOLOCK&&DESK&&e.buttons)))return;
+// FREE-MOUSE AIM (fallback): some browsers refuse to capture the mouse (embedded browser windows, iframes, some privacy
+// settings). Then the game doesn't wait on "CLICK TO AIM" forever: the view follows your mouse movement (cursor hidden), and
+// resting the cursor near the left/right edge keeps turning, so you can always spin round. Every click quietly retries the capture.
+let MFREE=!Element.prototype.requestPointerLock,mX=-1;
+document.addEventListener('pointerlockerror',()=>{if(DESK&&!MFREE){MFREE=true;document.body.classList.add('mfree');if(playing())feed('This browser blocked mouse capture: free-mouse aim on (rest at an edge to keep turning)')}});
+document.addEventListener('mouseleave',()=>mX=-1);
+document.addEventListener('mousemove',e=>{mX=e.clientX;if(!playing()||HK||!(LOCKED()||(MFREE&&DESK)))return;
  if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;           // some browsers send a huge bogus jump now and then: ignore it
  const k=.0022*SENS[sens]*(P.az>.5?.55*SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1);    // slower while scoped (even slower on the marksman scope)
  P.a+=e.movementX*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-e.movementY*k*(inv?-1:1)))});
-document.addEventListener('mousedown',e=>{if(!DESK||!playing()||HK)return;if(!LOCKED()&&!NOLOCK){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
+document.addEventListener('mousedown',e=>{if(!DESK||!playing()||HK)return;if(MFREE&&!LOCKED()&&!e.target.closest('button'))lockMouse();   // free-mouse: keep trying to get the real capture
+ if(!LOCKED()&&!MFREE){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
  if(e.button===0){held.f=1;fbuf=.12}if(e.button===2){held.a=1;aimT=performance.now()}});
 document.addEventListener('mouseup',e=>{if(e.button===0)held.f=0;if(e.button===2){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}});   // right click: tap = scope on/off, hold = while held
-let wheelT=0;addEventListener('wheel',e=>{if(!playing()||!(LOCKED()||NOLOCK))return;const n=performance.now();if(n-wheelT<180)return;wheelT=n;swap()},{passive:true});
+let wheelT=0;addEventListener('wheel',e=>{if(!playing()||!(LOCKED()||MFREE))return;const n=performance.now();if(n-wheelT<180)return;wheelT=n;swap()},{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{if(DESK&&!LOCKED()&&playing()&&!HK&&performance.now()-hkCT>500)pause()});   // (not right after closing the hack panel: that Esc was for the panel)
 const lockMouse=()=>{if(!DESK)return;const v=$('view'),plain=()=>{try{const r=v.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}};
@@ -1464,7 +1471,8 @@ function update(dt){
  if(gyS&&gyN){const f=gyS-1,k=Math.PI/180,yy=Math.abs(gyY)>.4?gyY:0,pp=Math.abs(gyP)>.4?gyP:0; // gyro: rotation rate (deg/s), deadzone, flip options
   P.a+=yy*(f&1?-1:1)*k*dt*(1-.5*P.az);P.pit=Math.max(-.6,Math.min(.6,P.pit+pp*(f&2?-1:1)*k*dt*(1-.5*P.az)))}
  P.cd-=dt;P.kick=Math.max(0,P.kick-dt*9);P.hm-=dt;if(P.hm<=0)$('hm').classList.remove('on');
- if(keys.ArrowLeft)P.a-=2*dt;if(keys.ArrowRight)P.a+=2*dt;   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
+ if(keys.ArrowLeft)P.a-=2*dt;if(keys.ArrowRight)P.a+=2*dt;
+ if(MFREE&&DESK&&!LOCKED()&&!HK&&mX>=0){const ex=mX/innerWidth,k=ex<.05?-(1-ex/.05):ex>.95?(ex-.95)/.05:0;P.a+=k*2.6*SENS[sens]*dt}   // free-mouse: resting at an edge keeps turning   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
  if(TUT)tutUpdate(dt);if(LABS)labUpdate(dt);
  // Console-style camera: the right stick sets turn SPEED (deadzone + response curve + ease-in)
  const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.08)/.92,1.7);
@@ -1619,7 +1627,7 @@ function update(dt){
  const sl=SL(),w=WP();sT(H.am,P.rel>0?'···':P.sw>0?'—':sl.ammo);sT(H.rs,sl.res);sT(H.wn,w.full);
  sT(H.sl1,'1 '+WPN[P.sl[0].w].n);sT(H.sl2,P.sl[1]?'2 '+WPN[P.sl[1].w].n:P.near?'F: TAKE '+WPN[P.near.t-3].n:'2 —');sC(H.sl1,'on',P.cur==0);sC(H.sl2,'on',P.cur==1||!!P.near);
  sC(document.body,'two',!!(P.sl[1]||P.near));sT(H.bw,P.near?'TAKE':'SWAP');
- sO(H.out,P.outT>0?'1':'0');H.clk.style.display=DESK&&!NOLOCK&&!LOCKED()&&!over&&!paused?'block':'none';
+ sO(H.out,P.outT>0?'1':'0');H.clk.style.display=DESK&&!MFREE&&!LOCKED()&&!over&&!paused?'block':'none';
  const deg=((P.a*57.2958+90)%360+360)%360;sT(H.comp,['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' '+String(Math.round(deg)%360).padStart(3,'0'));
  sO(H.xh,P.az>.5?'0':'1');                    // crosshair hides while looking down the scope
  sO(H.low,P.hp<35?(.3+.3*Math.abs(Math.sin(time*3.6))).toFixed(2):'0');   // red edge pulses when you're low
