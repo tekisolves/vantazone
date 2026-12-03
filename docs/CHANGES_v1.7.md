@@ -1,3 +1,28 @@
+# 1.7.2: see what's happening with your controls
+
+Aiming still failed on the laptop after 1.7.1. There are two likely causes this release tackles:
+
+1. **An old version was still loading.** GitHub Pages lets browsers keep the page for about 10 minutes, and the
+   offline helper (service worker) went through that same cache.
+   - **Fix:** the page is now always re-checked with the server.
+   - **New:** the menu shows the **version** (bottom left, e.g. v1.7.2), so you can see what you're running.
+2. **A laptop touchpad.** By default, Windows switches the touchpad off for a moment after each key press, so while
+   you hold W A S D the view can't move. A web page can't change this.
+   - **Fix:** in Windows, Settings → Bluetooth & devices → Touchpad → Taps → Touchpad sensitivity: "Most sensitive",
+     or use a mouse.
+
+**New: INPUT CHECK** (⚙ settings, or open the game with `?check` on the end of the address). It shows live:
+- the version and device type
+- whether the mouse is captured, in free-mouse aim, or not captured
+- how many mouse movements arrived, and when
+- which keys are held
+- the view angle
+- any controller
+- touch state on phones
+
+If you hold a move key and no mouse movement arrives, it points at the touchpad setting. It works on phone, laptop and
+controller, so any future control problem can be seen instead of guessed.
+
 # 1.7.1: you can always aim on a laptop
 
 **Found by testing on Khaya's laptop:** some browsers refuse to capture the mouse. These include embedded browser

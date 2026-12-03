@@ -45,6 +45,8 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
  background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
 #runl.on{background:var(--mint);color:#06121a}
 body.nolf #bl{display:none!important}
+#ver{position:fixed;left:10px;bottom:8px;font-size:10px;letter-spacing:.12em;opacity:.5}
+#ick{position:absolute;left:12px;top:140px;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(6,10,18,.85);border:1px solid rgba(53,242,207,.5);border-radius:8px;padding:6px 9px;display:none;max-width:60vw;z-index:6;white-space:pre-wrap}
 body.mfree:not(.menu) #touch,body.mfree:not(.menu) #view{cursor:none}   /* free-mouse aim: the crosshair is your cursor */
 /* LEVEL 1 (THE LAB): objective line, hack prompt + button, and the hack panel (code you edit by tapping values) */
 #obj{position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--glass);padding:4px 10px;border-radius:8px;border-left:3px solid var(--mint);white-space:nowrap;display:none}
@@ -125,7 +127,7 @@ body.two #bw{display:flex}
  <div id="comp">N 000</div>
  <div id="storm" class="pill">Storm <b id="stt" style="color:inherit">2:30</b></div>
  <div id="feed"></div>
- <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="zone"></div><div id="obj"></div><div id="hkp"></div>
+ <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="ick"></div><div id="zone"></div><div id="obj"></div><div id="hkp"></div>
  <div id="flk" class="pill">FLANKER</div>
  <div class="co"></div><div class="co"></div><div class="co"></div>
  <div id="stat">
@@ -145,7 +147,7 @@ body.two #bw{display:flex}
  <div class="card" id="rank"><div class="top"><span>RANK <b id="rkn">RECRUIT</b></span><span id="rkx">0 XP</span></div><div class="xpbar"><i id="rkb"></i></div></div>
  <button class="go" id="deploy">DEPLOY</button>
  <div id="row"><button class="go sm" id="lv">MODE: TRAINING</button><button class="go sm" id="lo">GUN: VX-9</button><button class="go sm" id="pk">PERK: PLATED</button><button class="go sm" id="cog" aria-label="Settings">⚙</button></div>
- <div id="daily"></div><div id="recs"></div><div id="hint"></div></div>
+ <div id="daily"></div><div id="recs"></div><div id="hint"></div><div id="ver"></div></div>
 <div class="screen" id="settings"><h1 style="font-size:30px">SETTINGS</h1><div id="opts"></div><p id="ctl"></p><button class="go" id="sback">BACK</button></div>
 <div class="screen" id="end"><h1 id="et">ELIMINATED</h1><p id="es"></p><div id="xpl"></div>
  <div class="card" id="erank" style="display:none"><div class="top"><span>RANK <b id="ern">RECRUIT</b></span><span id="erx"></span></div><div class="xpbar"><i id="erb"></i></div></div>
@@ -1740,11 +1742,11 @@ $('bp').addEventListener('pointerdown',e=>{e.preventDefault();pause()});   // on
 $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';document.body.classList.remove('menu');if(TUT)$('tut').style.display='flex';ac();acc=0;fc=ft=0;last=performance.now()};
 // SETTINGS (saved on the device). Kept off the main menu so the first screen is just: rank, DEPLOY, mode, gun, daily challenge.
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
-const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
 const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
- bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
+ bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';fpsEl.style.display=showF?'block':'none'};
 const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
@@ -1765,12 +1767,25 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;
  if(DESK)el.innerHTML='W A S D move · Shift sprint · Space jump · C crouch (Ctrl hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>R reload · 1 / 2 or wheel swap · F take a gun · Esc pause<br>'+padL;
  else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE or SCOPE to aim while using them'+(pad.on?'<br>'+padL:'')}
 ctlHelp();
+// VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
+// game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
+const VER='1.7.2';$('ver').textContent='v'+VER;
+let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
+document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
+addEventListener('keydown',e=>{if(/^Key[WASD]$/.test(e.code)&&!['KeyW','KeyA','KeyS','KeyD'].some(k=>keys[k]))IC.kt=performance.now()},true);   // when you STARTED holding a move key
+setInterval(()=>{const el=$('ick');el.style.display=ick&&!over?'block':'none';if(!ick||over)return;const n=performance.now(),mv=['KeyW','KeyA','KeyS','KeyD'].some(k=>keys[k]);
+ const tp=DESK&&mv&&IC.mm>0&&IC.mt<IC.kt&&n-IC.kt>1500;   // you've held a move key 1.5 s+ and the mouse/touchpad hasn't sent a single movement since
+ el.textContent='VANTA ZONE v'+VER+' · '+(TOUCH?'PHONE/TABLET':'LAPTOP')+'\n'+
+  (DESK?'mouse: '+(LOCKED()?'CAPTURED (normal)':MFREE?'FREE-MOUSE AIM (browser refused capture)':'NOT captured: click the game')+'\nmouse moves seen: '+IC.mm+'  last '+IC.dx+','+IC.dy+'  ('+(IC.mt<0?'never':((n-IC.mt)/1000).toFixed(1)+'s ago')+')\n':'')+
+  'keys held: '+(Object.keys(keys).filter(k=>keys[k]).join(' ')||'-')+'\nview angle: '+(P?(P.a*57.3%360).toFixed(0)+'°  pitch '+(P.pit*57.3).toFixed(0)+'°':'-')+
+  '\ncontroller: '+(pad.on&&pad.g?pad.g.id.slice(0,40):'none')+(TOUCH?'\ntouch: move '+(joy.id!==null?'down':'-')+' · look '+(look.id!==null?'down':'-'):'')+
+  (tp?'\n⚠ No mouse movement while you hold W A S D. If you are moving it: a laptop touchpad goes quiet while keys are held. Windows does this by default: Settings → Bluetooth & devices → Touchpad → Taps → Touchpad sensitivity: "Most sensitive". Or use a mouse.':'')},250);
 $('lv').onclick=()=>{lvl=(lvl+1)%4;lab();sv();if(lvl==3)$('hint').textContent='STORY · Level 1: break into a lab using its own code. Teaches variables, if and ==.'};
 $('lo').onclick=()=>{let w=PRO.lo|0;for(let k=0;k<3;k++){w=(w+1)%3;if(gunOK(w))break}PRO.lo=w;savePro();lab();
  if(!gunOK(1))$('hint').textContent='More starting guns unlock at '+RANKN[1]+' and '+RANKN[3];else if(!gunOK(2))$('hint').textContent='LR-7 Marksman unlocks at '+RANKN[3]};
 $('pk').onclick=()=>{PRO.pk=((PRO.pk|0)+1)%PERK.length;savePro();lab();$('hint').textContent=PERK[PRO.pk].n+': '+PERK[PRO.pk].d};
 bFa.onclick=()=>{af^=1;lab();sv()};bGy.onclick=()=>{gyS=(gyS+1)%5;lab();sv()};bQl.onclick=()=>{ql=(ql+1)%3;applyQ();lab();sv()};bFp.onclick=()=>{showF^=1;lab();sv()};
-bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bLf.onclick=()=>{lfire^=1;lab();sv()};bSc.onclick=()=>{scs=(scs+1)%3;lab();sv()};bLk.onclick=()=>{lookStyle^=1;lab();sv()};bIv.onclick=()=>{inv^=1;lab();sv()};bSk.onclick=()=>{shake^=1;lab();sv()};
+bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bCk.onclick=()=>{ick^=1;lab()};bLf.onclick=()=>{lfire^=1;lab();sv()};bSc.onclick=()=>{scs=(scs+1)%3;lab();sv()};bLk.onclick=()=>{lookStyle^=1;lab();sv()};bIv.onclick=()=>{inv^=1;lab();sv()};bSk.onclick=()=>{shake^=1;lab();sv()};
 bSn.onclick=()=>{let i=PRO.skin|0;for(let k=0;k<4;k++){i=(i+1)%4;if(skinOK(i))break}PRO.skin=i;savePro();applySkin(i);lab();
  if(!skinOK(1))bSn.textContent='FINISH: MINT · more at '+RANKN[4]};
 bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
