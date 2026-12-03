@@ -45,6 +45,17 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
  background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
 #runl.on{background:var(--mint);color:#06121a}
 body.nolf #bl{display:none!important}
+/* LEVEL 1 (THE LAB): objective line, hack prompt + button, and the hack panel (code you edit by tapping values) */
+#obj{position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--glass);padding:4px 10px;border-radius:8px;border-left:3px solid var(--mint);white-space:nowrap;display:none}
+#hkp{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--mint);text-shadow:0 1px 4px #000;display:none;white-space:nowrap}
+#bh{width:62px;height:62px;right:112px;bottom:158px;border-color:var(--mint);color:var(--mint);font-size:11px;display:none}
+#hack{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,10,18,.55);z-index:20;touch-action:none}
+#hack .card{background:#0b1220;border:1px solid rgba(53,242,207,.5);border-radius:12px;padding:12px 14px;max-width:92vw;width:520px;box-shadow:0 10px 40px #000}
+#hkt{font-size:11px;font-weight:900;letter-spacing:.2em;color:var(--mint)}#hkl{font-size:12px;margin:6px 0 8px;opacity:.9;line-height:1.35}#hkl b{color:var(--amber)}
+#hkc{font:14px/1.9 ui-monospace,Menlo,Consolas,monospace;background:#060a12;border-radius:8px;padding:8px 10px;white-space:pre}#hkc .cm{color:#6b7a8f}
+.tok{font:inherit;color:#ffd27a;background:#1d2a40;border:1px solid #ffd27a;border-radius:6px;padding:1px 7px;margin:0 1px;cursor:pointer}.tok.sel{box-shadow:0 0 0 2px var(--mint)}
+#hkr{font:12px ui-monospace,Menlo,monospace;color:var(--mint);min-height:16px;margin-top:6px}
+#hack .row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 @media (max-width:700px){#stat{left:40%}}   /* narrow phones: keep the ammo counter clear of the CROUCH button */
 body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{display:none!important}   /* a controller is in use: hide the touch buttons */
 #jb,#jk,#rb,#rk{position:fixed;border-radius:50%;display:none;pointer-events:none;z-index:4}
@@ -113,7 +124,7 @@ body.two #bw{display:flex}
  <div id="comp">N 000</div>
  <div id="storm" class="pill">Storm <b id="stt" style="color:inherit">2:30</b></div>
  <div id="feed"></div>
- <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="zone"></div>
+ <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="zone"></div><div id="obj"></div><div id="hkp"></div>
  <div id="flk" class="pill">FLANKER</div>
  <div class="co"></div><div class="co"></div><div class="co"></div>
  <div id="stat">
@@ -125,7 +136,7 @@ body.two #bw{display:flex}
 </div>
 <div id="touch"></div>
 <div id="jb"></div><div id="jk"></div><div id="rb"></div><div id="rk"></div>
-<div id="fade"></div><div class="btn" id="bp">II</div><div class="btn" id="bl">FIRE</div><div class="btn" id="bj">JUMP</div><div class="btn" id="bc">CROUCH</div><div id="runl">RUN</div><div class="btn" id="br">RELOAD</div><div class="btn" id="bf">FIRE</div><div class="btn" id="bw">SWAP</div>
+<div id="hack"><div class="card"><div id="hkt"></div><div id="hkl"></div><div id="hkc"></div><div id="hkr"></div><div class="row"><button class="go sm" id="hkx">CLOSE</button><button class="go" id="hkg">RUN ▶</button></div></div></div><div id="fade"></div><div class="btn" id="bp">II</div><div class="btn" id="bl">FIRE</div><div class="btn" id="bj">JUMP</div><div class="btn" id="bc">CROUCH</div><div id="runl">RUN</div><div class="btn" id="br">RELOAD</div><div class="btn" id="bf">FIRE</div><div class="btn" id="bw">SWAP</div><div class="btn" id="bh">HACK</div>
 <div id="tut"><div class="msg"><small id="tuts">TRAINING 1/5</small><span id="tutm"></span></div><button id="tutx">SKIP TUTORIAL</button></div>
 <div id="clk">CLICK TO AIM</div>
 
@@ -146,7 +157,7 @@ body.two #bw{display:flex}
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
 <script>
 /* ===================================================================================================
-   VANTA ZONE 1.6  (what changed and why: docs/CHANGES_v1.6.md + CHANGES_v1.5.md; earlier: CHANGES_v1.0-1.4)
+   VANTA ZONE 1.7  (what changed and why: docs/CHANGES_v1.7.md, v1.6, v1.5; earlier: CHANGES_v1.0-1.4)
    1.5 adds: a 40x40 city (4x the area) in five districts with buildings and landmarks, a new city every match,
    the "grit" look (one generated grime texture, half-Lambert light, colour grade, dust haze), perks as the second
    half of your loadout, district names on screen, and view-distance culling so it still runs on a weak phone.
@@ -255,15 +266,15 @@ const isWall=(x,y)=>inMap(x,y)&&cell(x,y)>0;
 const isBorder=(x,y)=>x==0||y==0||x==MW-1||y==MW-1;
 // Every visible block fills its whole grid cell. Collision, bullets and line of sight all use this grid,
 // so if a shape were thinner than its cell you'd get invisible walls and bullets stopping in mid-air.
-const CELL_H=[0,1.15,1.0,.94,2];                                 // height of each block type (buildings vary: BH)
+const CELL_H=[0,1.15,1.0,.94,2,1.6];                             // (5 = lab security door)                                 // height of each block type (buildings vary: BH)
 // Group touching cells of the same type, so one container is one colour and one building is one building.
 const GROUP=new Int16Array(NN),BH=new Float32Array(NN);
 function groups(){GROUP.fill(-1);let n=0;for(let i=0;i<NN;i++){const t=cell(i%MW,i/MW|0);if(!t||GROUP[i]>=0)continue;
  const st=[i];GROUP[i]=n;
- if(t==4){const d=district(i%MW,i/MW|0);BH[n]=d==4?1.1:d==2?rr(.85,1.6):rr(1.75,2.7)}       // 2-3 storeys in town, broken stumps in the ruins
+ if(t==4){const d=district(i%MW,i/MW|0);BH[n]=lvl==3?((i/MW|0)<10&&(i/MW|0)>0?1.7:2.3):d==4?1.1:d==2?rr(.85,1.6):rr(1.75,2.7)}       // 2-3 storeys in town, broken stumps in the ruins (the lab: one height)
  while(st.length){const c=st.pop(),cx=c%MW,cy=c/MW|0;
   for(const[ax,ay]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx+ax,ny=cy+ay,j=ny*MW+nx;if(inMap(nx,ny)&&GROUP[j]<0&&cell(nx,ny)===t){GROUP[j]=n;st.push(j)}}}n++}}
-const wallH=(x,y)=>{if(!isWall(x,y))return 0;if(isBorder(x,y))return 1.6;const i=(y|0)*MW+(x|0);return LMK.has(i)?LMK.get(i):cell(x,y)==4?BH[GROUP[i]]:CELL_H[cell(x,y)]};
+const wallH=(x,y)=>{if(!isWall(x,y))return 0;if(isBorder(x,y))return 1.6;const i=(y|0)*MW+(x|0);return LMK.has(i)&&lvl!=3?LMK.get(i):cell(x,y)==4?BH[GROUP[i]]:CELL_H[cell(x,y)]};
 // PALETTE: dusty, sun-faded, mid values for the world (the grit comes from the GRIT texture); enemies are dark (see KIT)
 const CONCRETE=0xa69d90,BORDER_CONC=0x8a8378,WOOD=0xa67b4b,WOOD_DARK=0x6a4a2c,ARMY=0x5f6748,HAZARD=0xd29a34,SLABC=0xaea596,SEAMC=0x57524b,
  ASPHALT=0x67645f,PAVE=0xb4a890,TOWNF=0xa39380,RUBBLEF=0x948468,DEPOTC=0x9d988e,
@@ -271,8 +282,8 @@ const CONCRETE=0xa69d90,BORDER_CONC=0x8a8378,WOOD=0xa67b4b,WOOD_DARK=0x6a4a2c,AR
 const CONTAINER_COLS=[0xa5513c,0x2f6d69,0xb7823a];        // rust red, faded teal, ochre
 const BLD_COLS=[0xbf8963,0xcab28a,0x8c9f95,0xa49d92,0xb5785c,0xd0c2a4];   // plaster: terracotta, ochre, faded teal, grey, brick, cream
 const cellColor=(x,y)=>{const t=cell(x,y),g=GROUP[(y|0)*MW+(x|0)];return t==1?(isBorder(x,y)?BORDER_CONC:CONCRETE):t==2?CONTAINER_COLS[g%3]:t==4?(district(x,y)==2?0x8f8578:BLD_COLS[g%6]):WOOD};
-const LV=[{n:14,hp:60,spd:.8,acc:.25,dmg:3,react:1.5,rate:1.6},{n:22,hp:100,spd:1.1,acc:.5,dmg:6,react:.8,rate:1},{n:0,hp:60,spd:.8,acc:0,dmg:0,react:9,rate:9}]; // 2 = Firing range; 0 = Training, 1 = Standard
-let lvl=0;const RANGE=()=>lvl==2,STD=()=>lvl==1,DUR=()=>RANGE()?1e9:STD()?240:300;                              // storm length (s)
+const LV=[{n:14,hp:60,spd:.8,acc:.25,dmg:3,react:1.5,rate:1.6},{n:22,hp:100,spd:1.1,acc:.5,dmg:6,react:.8,rate:1},{n:0,hp:60,spd:.8,acc:0,dmg:0,react:9,rate:9},{n:9,hp:70,spd:.9,acc:.32,dmg:4,react:1.2,rate:1.3}]; // 0 = Training, 1 = Standard, 2 = Firing range, 3 = Level 1: The Lab
+let lvl=0;const RANGE=()=>lvl==2,STD=()=>lvl==1,DUR=()=>RANGE()||lvl==3?1e9:STD()?240:300;   // (lvl 3 = story level 1: no storm)                              // storm length (s)
 // STORM: starts covering the whole city around the middle, then shrinks AND drifts toward a random final spot (different every match).
 // The centre moves less than the radius shrinks, so each later circle sits inside the earlier one, like a real battle royale.
 const ST={x0:MC,y0:MC,x1:MC,y1:MC,x:MC,y:MC,t:0};
@@ -563,7 +574,7 @@ function borderWalls(){const h=1.6,b=.03,h1=h*.3,L=MW,P2=prism([[-.47+b,b],[.47-
  for(let i=1;i<MW;i++)for(const[x,z,ry]of[[i,f,0],[i,MW-f,Math.PI],[f,i,Math.PI/2],[MW-f,i,-Math.PI/2]])world.add(SEAM,0x5d5850,{p:[x,h1/2,z],r:[0,ry,0],gr:0,key:'border'})}
 let arena=null,CITY_VERTS=0;
 function buildArena(){
- groups();if(arena)arena.dispose();world=new World();
+ groups();if(arena)arena.dispose();world=new World();if(lvl==3)return buildLab();
  // FLOORS: each district has its own ground, so you can tell where you are by looking down
  for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){if(isWall(x,y))continue;const d=district(x,y),c=[x+.5,.004,y+.5];
   if(isRoad(x,y))world.add(FULL,ASPHALT,{p:c,r:FR,k:rr(.95,1.03),ao:AO_FLOOR,gr:1.3});                     // asphalt (no seams)
@@ -626,6 +637,34 @@ function buildArena(){
  for(let y=0;y<MW;y++)for(let x=0;x<MW;x++)if(cell(x,y)==2&&rnd()<.45){
   const h=CELL_H[2];world.add(cbox(.34,.14,.24,.02),0x8b8e93,{p:[x+.5+rr(-.15,.15),h+.07,y+.5+rr(-.15,.15)],r:[0,rnd()*2,0],shadow:true});
   if(rnd()<.5)world.add(cyl(.05,.05,.22,8),0x6f7277,{p:[x+.5+rr(-.3,.3),h+.11,y+.5+rr(-.3,.3)],smooth:true})}
+ arena=world.finish();CITY_VERTS=arena.verts();world=null}
+// LAB LOOK: clean white panels gone grimy, red light strips (red = hostile in this game's colour language), dark server racks.
+// Same rules and budget as the city: one chunked world mesh, baked light, the shared grit texture.
+const LABW=0xc9ced3,LABD=0x3a3f47,LABRED=0xff5a3a;
+function labBlock(x,y){const h=BH[GROUP[y*MW+x]]||2.2,cx=x+.5,cz=y+.5,rack=y<10;
+ world.add(new THREE.BoxGeometry(1,h,1),rack?0x2c3138:LABW,{p:[cx,h/2,cz],shadow:true,ao:AO_BASE,gr:rack?.8:1.15,k:.97+(x*7+y*3)%5*.015});
+ for(const[nx,nz]of N4){if(isWall(x+nx,y+nz))continue;const ry=nx?nx*Math.PI/2:(nz>0?0:Math.PI);
+  if(rack){for(let j=0;j<5;j++)world.add(PANE,j%2?0x6fd3ff:0xe8f6ff,{p:[cx+nx*.508,.35+j*.3,cz+nz*.508],r:[0,ry,0],s:[.35,.04,1],k:1.4,gr:0});continue}  // blinking-rack LEDs (baked)
+  world.add(BAND,LABRED,{p:[cx+nx*.512,h*.62,cz+nz*.512],r:[0,ry,0],k:1.25,gr:.2});                     // red light strip
+  world.add(BAND,LABD,{p:[cx+nx*.512,.12,cz+nz*.512],r:[0,ry,0],s:[1,4,1],gr:1.3});                      // dark kick plate
+  world.add(PANE,0xb4bac0,{p:[cx+nx*.506,h*.35,cz+nz*.506],r:[0,ry,0],s:[.06,2.2,1],gr:1.2})}            // panel seam
+ if(!rack)world.add(new THREE.BoxGeometry(1.03,.08,1.03),0xaeb4ba,{p:[cx,h+.02,cz]})}
+function buildLab(){
+ for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){if(isWall(x,y))continue;const z=labZone(x,y),c=[x+.5,.004,y+.5];
+  if(z==0)world.add(FULL,RUBBLEF,{p:c,r:FR,k:rr(.9,1.05),ao:AO_FLOOR,gr:1.3});                            // outside: dirt
+  else if(z==1)world.add(SLAB,DEPOTC,{p:c,r:FR,k:rr(.92,1.04),ao:AO_FLOOR});                              // yard: concrete
+  else for(let i=0;i<4;i++)world.add(TILE,z==3?0x5a6068:0xbfc3c4,{p:[x+.25+(i&1)*.5,.004,y+.25+(i>>1)*.5],r:FR,k:rr(.92,1.04),ao:AO_FLOOR,gr:z==3?.7:1})} // lab tiles (dark in the core)
+ for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){const t=cell(x,y),i=y*MW+x;if(isBorder(x,y)||LABSKIP.has(i)||t==5)continue;
+  if(t==1)concrete(x,y);else if(t==2)container(x,y);else if(t==3)crates(x,y);else if(t==4)labBlock(x,y)}
+ borderWalls();
+ // floor markings: hazard stripes in front of every door, a painted line guiding you up the middle
+ for(const y of[32,34,20,22,9,11])for(const x of[19,20])for(let j=0;j<4;j++)world.add(CHEV,j&1?0x2b2a28:HAZARD,{p:[x+.125+j*.25,.012,y+.5],r:[-Math.PI/2,0,0],s:[2.1,8,1],gr:1.3});
+ for(let y=12;y<33;y++)if(!isWall(MC,y))world.add(DASH,0xd9cfa8,{p:[MC,.011,y+.5],r:[0,Math.PI/2,0],gr:1.4});
+ // the turret's plinth, the comms dish on the core roof (a landmark you can see from the gate), warning beacons on the wall tops
+ world.add(cbox(.96,1.15,.96,.04),CONCRETE,{p:[20.5,.575,13.5],shadow:true,ao:AO_BASE,gr:1.2});
+ world.add(cyl(.06,.08,1.6,6),0x4a4f57,{p:[20.5,3,6.5],shadow:true});world.add(new THREE.SphereGeometry(1.1,10,6,0,6.3,0,1.2),0xd7dade,{p:[20.5,3.9,6.5],r:[-.9,0,0],shadow:true,smooth:true,gr:1.1});
+ for(const x of[3,12,27,36])world.add(ico(.09,1),LABRED,{p:[x+.5,2.32,21.5],k:1.5,gr:0,smooth:true});
+ for(let i=0;i<120;i++){const x=rr(1.5,MW-1.5),z=rr(1.5,MW-1.5);if(isWall(Math.floor(x),Math.floor(z)))continue;world.add(SPOT,0x7d766a,{p:[x,.008,z],s:[rr(.15,.45),1,rr(.12,.3)],r:[0,rnd()*6,0],k:rr(.85,1),ao:AO_FLOOR})}
  arena=world.finish();CITY_VERTS=arena.verts();world=null}
 genCity(seeded(4242));buildArena();
 const CLOUDS=new THREE.Group();CLOUDS.position.set(MC,0,MC);scene.add(CLOUDS);   // turned slowly in draw(): the sky drifts
@@ -858,7 +897,7 @@ function updateCasings(dt){if(csOn<=0)return;csOn-=dt;
 // so you can see where your shots went. Each sits just in front of the actual surface of what it hit.
 const HOLES=40,holeM=new THREE.InstancedMesh(new THREE.CircleGeometry(.032,6),bmat(0x1d1a17,{transparent:true,opacity:.75,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),HOLES);
 holeM.frustumCulled=false;holeM.count=0;scene.add(holeM);let holeI=0;
-const INSET=[0,.025,.018,.028,0];                                 // how far inside its grid cell each block type's real surface is
+const INSET=[0,.025,.018,.028,0,0];                                 // how far inside its grid cell each block type's real surface is
 const _hq=new THREE.Quaternion(),_hn=new V3(),_hs=new V3();
 function hole(p,nx,ny,nz,face){_hn.set(nx,ny,nz);_hq.setFromUnitVectors(_hz.set(0,0,1),_hn);const s=.7+Math.random()*.6;
  _mx.compose(_p.set(p.x+nx*(.004-face),p.y+ny*.004,p.z+nz*(.004-face)),_hq,_hs.set(s,s,s));holeM.setMatrixAt(holeI++%HOLES,_mx);holeM.count=Math.min(holeI,HOLES);holeM.instanceMatrix.needsUpdate=true}
@@ -1075,15 +1114,137 @@ function tutUpdate(dt){const s=TUT,st=TUTS[s.i];s.tt+=dt;s.mv+=P.spd*dt;s.lk+=Ma
  if(st.ok(s)){snd('pick');s.i++;s.tt=0;if(s.i>=TUTS.length)tutEnd();else tutStep()}}
 $('tutx').onclick=()=>tutEnd(true);
 
+// ============================== 13d. STORY: LEVEL 1, THE LAB ==============================
+// CODE IS YOUR MAGIC. A private lab is building a weapon that runs on code. You get in by REWRITING the lab's own code:
+// walk up to a lock, camera, turret or terminal and HACK it. You see its real code (JavaScript), tap a value to change it,
+// press RUN, and the world obeys. Time slows while you hack: tense, but fair on a phone.
+// Level 1 teaches: VARIABLES (named values you can change), TYPES (true/false vs "text"), reading an IF, and == (comparing).
+//
+// Layout (40x40, built by genLab): you start outside the south fence ->
+//   SECURITY GATE (row 33) -> THE YARD (cameras sweep it) -> LAB DOOR (row 21) -> COURTYARD (sentry turret)
+//   -> CORE DOOR (row 10) -> SERVER CORE (the weapon's terminal: disarm it to win).
+// Cell 5 = a security door: a wall until you hack it open.
+const LAB=()=>lvl==3;
+const LABZ=['OUTER FENCE','THE YARD','COURTYARD','SERVER CORE'],labZone=(x,y)=>y>33?0:y>21?1:y>10?2:3;
+let LABS=null;                                   // live level state (built in labSetup)
+let HK=null,hkCT=-1e9;   // hkCT = when the panel last closed                                     // the hack panel that's open right now (null = none)
+function genLab(){const put=(x,y,t)=>{if(x>0&&y>0&&x<MW-1&&y<MW-1)GRID[y*MW+x]=t},rect=(x0,y0,w,h,t)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)put(x,y,t)};
+ GRID.fill(0);for(let i=0;i<MW;i++){GRID[i]=GRID[(MW-1)*MW+i]=GRID[i*MW]=GRID[i*MW+MW-1]=1}
+ rect(1,33,38,1,1);put(19,33,5);put(20,33,5);                                    // security wall + gate
+ put(12,36,3);put(27,35,3);rect(5,35,2,1,1);rect(33,36,2,1,1);                    // outside: a little cover by the fence
+ for(const[x,y,w,h]of[[4,24,3,1],[4,28,1,3],[10,30,3,1],[14,25,1,2],[25,24,3,1],[31,27,1,3],[26,30,3,1],[34,23,2,1]])rect(x,y,w,h,2);   // the yard: containers
+ for(const[x,y]of[[9,26],[17,28],[22,26],[36,30],[21,31],[8,32]])put(x,y,3);rect(2,31,2,1,4);                                         // crates, a guard hut
+ rect(1,21,38,1,4);put(19,21,5);put(20,21,5);                                     // lab block front + lab door
+ rect(1,11,10,10,4);rect(29,11,10,10,4);                                          // lab wings either side of the courtyard
+ rect(16,18,3,1,1);rect(22,16,3,1,1);put(14,13,3);put(25,12,3);put(12,17,3);      // courtyard cover (the low wall at 16-18 shields the turret terminal)
+ put(20,13,1);                                                                    // the turret's plinth
+ rect(1,10,38,1,4);put(19,10,5);put(20,10,5);                                     // core wall + core door
+ for(const x of[4,8,31,35])rect(x,3,1,5,4);rect(13,2,1,3,4);rect(26,2,1,3,4);     // server racks
+ put(20,4,1)}                                                                     // the core terminal (a pillar)
+const LABSKIP=new Set([13*MW+20,4*MW+20]);       // cells drawn by the level itself (turret plinth, core pillar), not as plain blocks
+
+// HACKABLE THINGS: each has a spot you stand near, its code (lines; editable values are [options, current index]),
+// a short lesson, and what happens when you RUN it.
+function labTargets(){return[
+ {id:'gate',x:20,y:34.2,name:'SECURITY GATE G-1',lesson:['VARIABLES','A variable is a NAME that holds a VALUE. Here gate.locked holds true. Change it to false and RUN.'],
+  code:[['// security gate G-1'],['gate.locked = ',{o:['true','false'],i:0},';']],
+  run(v){if(v[0]==='false'){openDoor(19,33);openDoor(20,33);return 'gate.locked = false  → the gate slides open'}return 'gate.locked is still true. Nothing happens.'}},
+ {id:'labdoor',x:20,y:22.2,name:'LAB DOOR L-2',lesson:['TYPES','Values have TYPES: true/false (a boolean) or "text" in quotes (a string). Unlock the door, and think about the alarm.'],
+  code:[['// lab entrance L-2'],['labDoor.locked = ',{o:['true','false'],i:0},';'],['labDoor.alarm  = ',{o:['"on"','"off"'],i:0},';']],
+  run(v){if(v[0]!=='false')return 'labDoor.locked is still true.';openDoor(19,21);openDoor(20,21);
+   if(v[1]==='"on"'){alarm('The door alarm went off');return 'Door open, but labDoor.alarm was "on": the guards know'}return 'Door open, silently. Nice: you turned the alarm off first'}},
+ {id:'turret',x:17.5,y:20.3,name:'SENTRY SN-7 (TERMINAL)',lesson:['IF','An IF runs its code only when the condition is true. This turret fires at anything NOT on its team. Change whose team it is on.'],
+  code:[['// sentry SN-7 targeting'],['turret.team = ',{o:['"lab"','"you"'],i:0},';'],['if (target.team != turret.team) {'],['  fire(target);'],['}']],
+  run(v){if(v[0]==='"you"'){LABS.tur.team='you';LABS.tur.light.material=bmat(0x35f2cf);return 'turret.team = "you"  → it now fires at the guards'}return 'turret.team is still "lab". Careful.'}},
+ {id:'core',x:20,y:11.2,name:'CORE DOOR C-3',lesson:['== COMPARES','== asks "are these equal?" and gives true or false. The door opens if core.pin == code. Make them equal.'],
+  code:[['let code = 1984;'],['core.pin  = ',{o:['0000','1234','1984','9999'],i:0},';'],['if (core.pin == code) {'],['  core.unlock();'],['}']],
+  run(v){if(v[0]==='1984'){openDoor(19,10);openDoor(20,10);return 'core.pin == code is true  → core.unlock() ran'}return 'core.pin == code is false ('+v[0]+' is not 1984). Locked.'}},
+ {id:'virus',x:20,y:5.2,name:'NEXUS WEAPON CORE',lesson:['PUT IT TOGETHER','This is the weapon. Its whole plan is two variables. Disarm it.'],
+  code:[['// NEXUS: payload'],['virus.armed  = ',{o:['true','false'],i:0},';'],['virus.target = ',{o:['"city"','"nowhere"'],i:0},';'],['if (virus.armed) launch(virus.target);']],
+  run(v){if(v[0]==='false'){LABS.won=true;setTimeout(()=>{if(!over)finish(true)},900);banner('WEAPON DISARMED');return 'virus.armed = false  → the IF is false, launch() never runs'}
+   return v[1]==='"nowhere"'?'Target changed, but it\'s still armed. Disarm it.':'Still armed.'}}]}
+const OBJ=['Hack the SECURITY GATE (walk up to it)','Get through the yard. Cameras raise the alarm','Hack the LAB DOOR','Deal with the sentry: hack its terminal (left, behind the low wall)','Hack the CORE DOOR','Disarm the NEXUS WEAPON CORE'];
+function objective(i){if(!LABS||i<LABS.obj)return;LABS.obj=i;$('obj').textContent='OBJECTIVE · '+OBJ[i];$('obj').style.display='block'}
+
+// Build the level's moving parts (doors, cameras, turret, core) and its guards. Called from reset() in LAB mode.
+const DOORG=new THREE.BoxGeometry(1,1.6,.32),CAMG=new THREE.BoxGeometry(.22,.14,.3),LENSG=new THREE.CylinderGeometry(.05,.05,.04,8).rotateX(Math.PI/2),
+ CONEG=new THREE.CircleGeometry(1,10,-.55,1.1).rotateX(-Math.PI/2),
+ DOORM=new THREE.MeshLambertMaterial({color:0x5d636b}),CAMM=new THREE.MeshLambertMaterial({color:0x2c3038}),
+ CONEM=new THREE.MeshBasicMaterial({color:0xff3a2e,transparent:true,opacity:.16,depthWrite:false});
+function labSetup(){if(LABS)LABS.objs.forEach(o=>scene.remove(o));
+ LABS={objs:[],doors:new Map(),cams:[],obj:-1,alarmT:-99,won:false,tg:labTargets(),done:new Set(),near:null};
+ const add=o=>{scene.add(o);LABS.objs.push(o);return o};
+ for(let i=0;i<NN;i++)if(GRID[i]===5){const x=i%MW,y=i/MW|0,G=add(new THREE.Group());G.position.set(x+.5,0,y+.5);
+  const d=new THREE.Mesh(DOORG,DOORM);d.position.y=.8;G.add(d);
+  const band=new THREE.Mesh(new THREE.BoxGeometry(1.01,.12,.34),bmat(HAZARD));band.position.y=.35;G.add(band);
+  const lt=new THREE.Mesh(new THREE.BoxGeometry(.18,.06,.36),bmat(0xff3a2e));lt.position.y=1.45;G.add(lt);
+  LABS.doors.set(i,{G,lt,t:-1})}
+ for(const[x,base]of[[8.5,Math.PI/2],[31.5,Math.PI/2],[20.5,Math.PI/2]]){const z=x===20.5?32.9:22.08,G=add(new THREE.Group());   // two cameras on the lab wall's yard side, one over the gate (facing in)
+  G.position.set(x,1.55,z);const body=new THREE.Mesh(CAMG,CAMM);G.add(body);const lens=new THREE.Mesh(LENSG,bmat(0xff3a2e));lens.position.z=.16;G.add(lens);
+  const cone=add(new THREE.Mesh(CONEG,CONEM));cone.position.set(x,.02,z);cone.scale.setScalar(8);
+  LABS.cams.push({x,y:z,dir:x===20.5?-Math.PI/2:Math.PI/2,G,lens,cone,on:true,ph:x,last:-9})}
+ {const G=add(new THREE.Group());G.position.set(20.5,1.15,13.5);                 // SENTRY TURRET on its plinth
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(.28,.34,.3,10),CAMM);base.position.y=.15;G.add(base);
+  const head=new THREE.Group();head.position.y=.42;G.add(head);head.add(new THREE.Mesh(new THREE.BoxGeometry(.36,.22,.42),DOORM));
+  for(const s of[-.07,.07]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.45,6).rotateX(Math.PI/2),CAMM);b.position.set(s,0,.38);head.add(b)}
+  const light=new THREE.Mesh(new THREE.BoxGeometry(.12,.05,.02),bmat(0xff3a2e));light.position.set(0,.06,.215);head.add(light);
+  const mf=new THREE.Mesh(new THREE.OctahedronGeometry(.07,0),bmat(0xffc15a));mf.position.z=.62;mf.visible=false;head.add(mf);
+  LABS.tur={x:20.5,y:13.5,G,head,light,mf,team:'lab',cd:1,yaw:Math.PI/2}}
+ {const G=add(new THREE.Group());G.position.set(20.5,0,4.5);                      // the NEXUS core: a pillar of screens with a pulsing light
+  const p=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),CAMM);p.position.y=.95;G.add(p);
+  const glow=new THREE.Mesh(new THREE.BoxGeometry(.92,.5,.92),bmat(0xff3a2e,{transparent:true,opacity:.85}));glow.position.y=1.2;G.add(glow);LABS.glow=glow}
+ objective(0)}
+function openDoor(x,y){const i=y*MW+x,d=LABS.doors.get(i);if(!d||d.t>=0)return;d.t=0;d.lt.material=bmat(0x35f2cf);GRID[i]=0;drawWC();dgT=0;snd('pick')}   // the cell becomes floor; the slab slides away in labUpdate
+function alarm(why){INTEL.x=P.x;INTEL.y=P.y;INTEL.t=time;reveal(P.x,P.y);if(time-LABS.alarmT>6){banner('ALARM');feed(why+': guards are coming');snd('beat')}LABS.alarmT=time}
+// Per-step level logic: doors sliding, cameras sweeping and spotting, the turret, what you can hack from where you stand.
+function labUpdate(dt){if(!LABS)return;
+ for(const d of LABS.doors.values())if(d.t>=0&&d.t<1){d.t=Math.min(1,d.t+dt*1.6);d.G.position.y=-1.7*d.t;if(d.t>=1)d.G.visible=false}
+ for(const c of LABS.cams){if(!c.on)continue;const a=c.dir+Math.sin(time*.45+c.ph)*.6;c.G.rotation.y=-a+Math.PI/2;c.cone.rotation.y=-a;   // sweep left-right
+  const dx=P.x-c.x,dy=P.y-c.y,d=Math.hypot(dx,dy);
+  if(d<8&&Math.abs(wrapA(Math.atan2(dy,dx)-a))<.55&&time-c.last>1.5){cast(c.x,c.y,dx/d,dy/d);if(RD>=d-.3){c.last=time;c.lens.material=bmat(0xffffff);alarm('A camera spotted you')}}}
+ const t=LABS.tur;t.cd-=dt;t.mf.visible=t.cd>.17;let tx=null,ty=0,tb=null;      // SENTRY: picks the nearest enemy of ITS team that it can see
+ const sees=(x,y)=>{const dx=x-t.x,dy=y-t.y,d=Math.hypot(dx,dy);if(d>10)return false;cast(t.x,t.y,dx/d,dy/d);return RD>=d-.3};
+ if(t.team==='lab'){if(sees(P.x,P.y)){tx=P.x;ty=P.y}}
+ else{let bd=99;for(const b of bots){if(b.hp<=0)continue;const d=Math.hypot(b.x-t.x,b.y-t.y);if(d<bd&&sees(b.x,b.y)){bd=d;tb=b;tx=b.x;ty=b.y}}}
+ if(tx!==null){const want=Math.atan2(tx-t.x,ty-t.y);t.yaw+=wrapA(want-t.yaw)*Math.min(1,dt*6);t.head.rotation.y=t.yaw;
+  if(t.cd<=0&&Math.abs(wrapA(want-t.yaw))<.15){t.cd=.24;t.mf.getWorldPosition(_m);tracer(_m,_e.set(tx,.5,ty));snd('eshot',Math.max(.2,1-Math.hypot(P.x-t.x,P.y-t.y)/14));
+   if(tb){tb.hp-=22;tb.hit=.12;if(tb.hp<=0){kill(tb,false,true);feed('Your code got a kill')}}
+   else if(Math.random()<.42*hitK())hurt(5,wrapA(Math.atan2(t.y-P.y,t.x-P.x)-P.a))}}
+ LABS.glow.material.opacity=.55+.35*Math.sin(time*(LABS.won?1:5));
+ // progress the objective as you move through the compound
+ const z=labZone(P.x,P.y);if(LABS.obj===0&&LABS.done.has('gate'))objective(1);if(LABS.obj===1&&z<=1&&P.y<25)objective(2);
+ if(LABS.done.has('labdoor'))objective(3);if(LABS.obj===3&&(LABS.done.has('turret')||P.y<12.5))objective(4);if(LABS.done.has('core'))objective(5);
+ // what can you hack from here? (close, roughly in front of you, not done yet)
+ let near=null,bd=1.9;for(const g of LABS.tg){if(LABS.done.has(g.id))continue;const d=Math.hypot(g.x-P.x,g.y-P.y);if(d<bd){bd=d;near=g}}
+ if(near!==LABS.near){LABS.near=near;$('bh').style.display=near?'flex':'none';$('hkp').style.display=near?'block':'none';
+  if(near)$('hkp').textContent=(pad.on?PADN().LB:DESK?'F':'TAP HACK')+' · '+near.name}}
+
+// THE HACK PANEL: the target's code with tappable values. RUN applies it. The world runs at 20% speed while it's open.
+function hackOpen(){if(!LABS||!LABS.near||HK||over||paused)return;const g=LABS.near;HK={g,v:g.code.filter(l=>l.some(p=>typeof p==='object')).map(()=>0),sel:0};
+ clearInput();unlock();const el=$('hack');el.style.display='flex';$('hkt').textContent=g.name;$('hkl').innerHTML='<b>'+g.lesson[0]+'</b> · '+g.lesson[1];$('hkr').textContent='';
+ hackDraw();snd('swap')}
+function hackDraw(){const g=HK.g;let n=0;$('hkc').innerHTML='';
+ for(const line of g.code){const row=document.createElement('div');
+  for(const part of line){if(typeof part==='string'){const s=document.createElement('span');s.textContent=part;if(part.startsWith('//'))s.className='cm';row.appendChild(s);continue}
+   const k=n++,b=document.createElement('button');b.className='tok'+(k===HK.sel?' sel':'');b.textContent=part.o[part.i];
+   b.onclick=()=>{part.i=(part.i+1)%part.o.length;HK.sel=k;hackDraw();snd('step',.3)};row.appendChild(b)}
+  $('hkc').appendChild(row)}}
+function hackRun(){if(!HK)return;const vals=[];for(const l of HK.g.code)for(const p of l)if(typeof p==='object')vals.push(p.o[p.i]);
+ const msg=HK.g.run(vals);$('hkr').textContent='> '+msg;const ok=/→|open|silently/.test(msg);
+ if(ok){LABS.done.add(HK.g.id);snd('xp');feed('> '+msg);hackClose(true)}else snd('hurt')}   // success: close at once (still inside your tap/click/key, so the mouse can be re-captured)
+function hackClose(relock){if(!HK)return;HK=null;hkCT=performance.now();$('hack').style.display='none';if(relock)lockMouse()}   // Esc closes WITHOUT re-capturing the mouse: the browser's own Esc would release it again and pause
+function hackCycle(dir){if(!HK)return;const toks=[];for(const l of HK.g.code)for(const p of l)if(typeof p==='object')toks.push(p);
+ if(dir===0){const p=toks[HK.sel];p.i=(p.i+1)%p.o.length}else HK.sel=(HK.sel+dir+toks.length)%toks.length;hackDraw()}
+
 // ============================== 13. GAME STATE ==============================
 let P,bots=[],time=0,over=true,fps=60,fc=0,ft=0;
 const SL=()=>P.sl[P.cur],WP=()=>WPN[SL().w];
 function reset(gen){
  clearInput();                                                   // a new match starts clean: no held fire, no sticky scope, no stuck thumbs
  bots.forEach(b=>{scene.remove(b.G);if(b.laser)scene.remove(b.laser)});dying.forEach(d=>scene.remove(d.G));dying.length=0;dgT=0;items.forEach(i=>scene.remove(i.G));bots=[];items=[];
- if(gen){seed=RANGE()?4242:(Math.random()*2147483646|0)+1;genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();   // a NEW city every match (the range always gets the same one)
+ if(gen){seed=RANGE()?4242:LAB()?77:(Math.random()*2147483646|0)+1;if(LAB())genLab();else genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();   // a NEW city every match (the range always gets the same one)
   holeI=0;holeM.count=0}
- const pad=gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
+ const pad=LAB()?{x:20.5,y:37.2,a:-Math.PI/2}:gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
  P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,cr:0,crk:0,jy:0,jv:0,land:0,auto:0,jumps:0,crouches:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
   tr:0,shots:0,hits:0,heads:0,streak:0,smax:0,lastKill:-9,hb:0,stormMsg:0,edgeT:0,tgPrev:null,tgBear:0,kw:[0,0,0],long:0,meds:0,outT:0,knew:false};   // tr = screen-shake 'trauma'; the rest are end-of-match stats
  GUNS.forEach((m,w)=>m.visible=w===lo);
@@ -1092,15 +1253,18 @@ function reset(gen){
  ST.t=0;ST.x0=ST.y0=MC;if(gen&&!RANGE())pickStormEnd();else ST.x1=ST.y1=MC;stormStep();
  RG=RANGE()?{n:0,total:12,cur:null,wait:1.2,log:[]}:null;     // firing range: targets come one at a time (see section 13b)
  const hidden=p=>{const dx=p[0]-P.x,dy=p[1]-P.y,d=Math.hypot(dx,dy);cast(P.x,P.y,dx/d,dy/d);return RD<d};   // FAIR START: nobody spawns where you can see them
- for(let i=0;i<LV[lvl].n;i++){let p,k=0;do{p=open()}while((Math.hypot(p[0]-P.x,p[1]-P.y)<9||!hidden(p))&&++k<200);
+ const GUARDS=[[7.5,27.5],[18.5,30.5],[28.5,26.5],[35.5,29.5],[13.5,15.5],[26.5,19.5],[24.5,12.5],[12.5,6.5],[28.5,6.5]];   // lab guards: 4 in the yard, 3 in the courtyard, 2 in the core
+ for(let i=0;i<LV[lvl].n;i++){let p,k=0;if(LAB())p=GUARDS[i];else do{p=open()}while((Math.hypot(p[0]-P.x,p[1]-P.y)<9||!hidden(p))&&++k<200);
   const ty=[0,0,1,0,2,3][i%6],r=makeSoldier(ty),yaw=Math.random()*6.283;scene.add(r.G);
   bots.push(Object.assign(r,{x:p[0],y:p[1],hp:LV[lvl].hp*[1,.55,2.2,.8][ty],ty,sc:KIT[ty].scale,sp:[1,1.7,.6,.8][ty],stg:0,tk:false,tkT:0,cd:1+Math.random()*2,ph:Math.random()*6,
    hit:0,t:0,mode:0,sd:1,vx:0,vy:0,mv:0,seen:0,los:false,fl:false,tg:false,yaw,face:yaw,mvA:yaw,phase:Math.random()*6,turnRate:0,lean:0,kick:{x:0,v:0},mfT:0,dt:0,
    state:'patrol',stT:0,goal:-1,f:new Int16Array(NN),supp:0,peek:false,wait:0,peekDur:0,pd:0,ph2:false}))}   // brain: everyone starts on patrol
- if(!RANGE()){for(let i=0;i<15;i++){const p=open();spawnItem(p[0],p[1],i%3)}
+ if(LAB()){for(const[x,y,t]of[[3.5,35.5,1],[36.5,35.5,0],[12.5,23.5,2],[27.5,32.5,1],[22.5,19.5,0],[15.5,12.5,1],[26.5,8.5,2],[14.5,7.5,0]])spawnItem(x,y,t)}
+ else if(!RANGE()){for(let i=0;i<15;i++){const p=open();spawnItem(p[0],p[1],i%3)}
   for(let w=0;w<3;w++)if(w!==lo)for(let c=0;c<2;c++){let p,k=0;do{p=open()}while(Math.hypot(p[0]-P.x,p[1]-P.y)<4&&++k<50);spawnItem(p[0],p[1],3+w)}}   // one crate of each gun you didn't bring
  for(const c of COS){c.t=0;c.el.style.display='none'}
  time=0;over=false;$('feed').innerHTML='';
+ hackClose();if(LAB())labSetup();else{if(LABS)LABS.objs.forEach(o=>scene.remove(o));LABS=null;['obj','hkp','bh'].forEach(i=>$(i).style.display='none')}
 }
 function hurt(n,ang){ // armour absorbs 70% first; ang = shooter direction relative to view
  $('vig').style.opacity=1;setTimeout(()=>$('vig').style.opacity=0,120);snd('hurt');vib(25);P.tr=Math.min(1,P.tr+.45);
@@ -1109,7 +1273,7 @@ function hurt(n,ang){ // armour absorbs 70% first; ang = shooter direction relat
  P.hp-=n;if(P.hp<=0&&!over)finish(false)}
 const unlock=()=>{try{document.pointerLockElement&&document.exitPointerLock()}catch(e){}};
 function finish(win){over=true;unlock();tutEnd(true);const n=LV[lvl].n,place=win?1:bots.filter(b=>b.hp>0).length+1,acc=P.shots?Math.round(P.hits/P.shots*100):0,secs=Math.floor(time);
- $('et').textContent=win?'VICTORY':'ELIMINATED';
+ $('et').textContent=win?(LAB()?'LAB INFILTRATED':'VICTORY'):'ELIMINATED';if(win&&LAB()&&!PRO.l1){PRO.l1=1;savePro()}hackClose();if(LABS)['obj','hkp','bh'].forEach(i=>$(i).style.display='none');
  $('es').innerHTML=`<b>#${place}</b> of ${n+1}<br>Eliminations ${P.kills} · Headshots ${P.heads} · Accuracy ${acc}% · ${secs}s`;
  const A=award({win,place,n,kills:P.kills,heads:P.heads,acc,shots:P.shots,secs,std:STD(),kw:P.kw,long:P.long,meds:P.meds,smax:P.smax});
  $('xpl').innerHTML=A.L.map(([t,v])=>`${t} <b>+${v}</b>`).join(' · ')+`<br>Total <b>+${A.sum} XP</b>`+(A.rec.length?'<br>New personal best: '+A.rec.join(', '):'');
@@ -1190,7 +1354,7 @@ function fire(){
     const nx=rs?0:-rsx,nz=rs?-rsy:0;
     if(t==1&&lineSeg(rx,ry)&&end.y>h*.3){const k=(end.y-h*.3)/(h*.7),run=.27;   // sloped upper part of a barrier: the surface leans back, so the hole sits deeper and tilts up
      _hv.set(end.x-nx*(.03+run*k),end.y,end.z-nz*(.03+run*k));const L=Math.hypot(h*.7,run);hole(_hv,nx*h*.7/L,run/L,nz*h*.7/L,0)}
-    else hole(end,nx,0,nz,INSET[t])}}}   // wall: the hole sits on the block's real surface
+    else if(t!==5)hole(end,nx,0,nz,INSET[t])}}}   // (no holes on lab doors: they slide away later)   // wall: the hole sits on the block's real surface
  }
  if(anyHit){P.hits++;if(anyHead)P.heads++}
  const h=$('hm');let shown=false;
@@ -1240,16 +1404,18 @@ function hold(id,k,f,drag){const el=$(id);let lx=0,ly=0,pid=null;
  if(drag)el.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;swp.x+=e.clientX-lx;swp.y+=e.clientY-ly;lx=e.clientX;ly=e.clientY}); // drag from the button = look
  const off=e=>{if(e.pointerId!==pid)return;pid=null;el.classList.remove('on');if(k)held[k]=0;if(drag&&drag.up)drag.up()};el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)}
 hold('bf','f',()=>{fbuf=.12},{}); // tapping FIRE is remembered for 0.12s; drag from it to aim while shooting
-hold('bl','f2',()=>{fbuf=.12});hold('bj',null,()=>jump());hold('bc',null,()=>crouch());hold('br',null,reload);hold('bw',null,()=>swap());
+hold('bl','f2',()=>{fbuf=.12});hold('bj',null,()=>jump());hold('bc',null,()=>crouch());hold('br',null,reload);hold('bw',null,()=>swap());hold('bh',null,()=>hackOpen());$('hkg').onclick=hackRun;$('hkx').onclick=()=>hackClose(true);
 const ba=document.createElement('div');ba.className='btn';ba.id='ba';ba.textContent='AIM';ba.style.cssText='width:60px;height:60px;right:36px;bottom:132px';ba.textContent='SCOPE';ba.style.fontSize='10px';document.body.appendChild(ba);
 // AIM: a quick TAP toggles the scope on/off (so your thumb is free to look); HOLDING scopes only while held. Dragging from it looks.
 let aimOn=false,aimT=0;hold('ba','a',()=>{aimT=performance.now()},{up(){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0;ba.classList.toggle('on',aimOn)}});
 let gyY=0,gyP=0,gyN=0;addEventListener('devicemotion',e=>{const r=e.rotationRate;if(!r||r.beta==null)return;gyN++;const an=(screen.orientation&&screen.orientation.angle)||window.orientation||0,sg=(an===270||an===-90)?-1:1;gyY=(r.beta||0)*sg;gyP=(r.gamma||0)*sg}); // landscape: yaw=beta, pitch=gamma
 // KEYBOARD: keys are read by PHYSICAL position (e.code), so W A S D works on any layout (AZERTY too) and Shift doesn't change them.
 const playing=()=>!over&&!paused,shown=id=>getComputedStyle($(id)).display!=='none';
-addEventListener('keydown',e=>{const c=e.code;keys[c]=1;
+addEventListener('keydown',e=>{const c=e.code;
+ if(HK){if(c==='Enter'||c==='NumpadEnter')hackRun();else if(c==='Escape')hackClose();else if(c==='ArrowDown'||c==='Tab'||c==='ArrowRight'){hackCycle(1);e.preventDefault()}else if(c==='ArrowUp'||c==='ArrowLeft')hackCycle(-1);else if(c==='Space'){hackCycle(0);e.preventDefault()}return}   // hack panel keys
+ keys[c]=1;
  if(playing()){if(c==='Space'){jump();e.preventDefault()}if(c==='KeyC')crouch();if(c==='ControlLeft'&&!e.repeat)P.cr=1;if(c==='KeyR')reload();if(c==='ShiftLeft'||c==='ShiftRight')held.s=1;
-  if(c==='Digit1')swapTo(0);if(c==='Digit2'&&P.sl[1])swapTo(1);if(c==='KeyF'||c==='KeyX')swap();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
+  if(c==='Digit1')swapTo(0);if(c==='Digit2'&&P.sl[1])swapTo(1);if(c==='KeyF'||c==='KeyX'){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
  else if(c==='Enter'||c==='NumpadEnter'){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('settings'))$('sback').click();else if(shown('start'))start()}});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.s=0;if(e.code==='ControlLeft')P.cr=0});
 addEventListener('blur',()=>{if(DESK&&playing())pause();else clearInput()});   // alt-tab: pause instead of leaving keys stuck down
@@ -1260,12 +1426,12 @@ document.addEventListener('mousemove',e=>{if(!playing()||!(LOCKED()||(NOLOCK&&DE
  if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;           // some browsers send a huge bogus jump now and then: ignore it
  const k=.0022*SENS[sens]*(P.az>.5?.55*SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1);    // slower while scoped (even slower on the marksman scope)
  P.a+=e.movementX*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-e.movementY*k*(inv?-1:1)))});
-document.addEventListener('mousedown',e=>{if(!DESK||!playing())return;if(!LOCKED()&&!NOLOCK){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
+document.addEventListener('mousedown',e=>{if(!DESK||!playing()||HK)return;if(!LOCKED()&&!NOLOCK){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
  if(e.button===0){held.f=1;fbuf=.12}if(e.button===2){held.a=1;aimT=performance.now()}});
 document.addEventListener('mouseup',e=>{if(e.button===0)held.f=0;if(e.button===2){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}});   // right click: tap = scope on/off, hold = while held
 let wheelT=0;addEventListener('wheel',e=>{if(!playing()||!(LOCKED()||NOLOCK))return;const n=performance.now();if(n-wheelT<180)return;wheelT=n;swap()},{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('pointerlockchange',()=>{if(DESK&&!LOCKED()&&playing())pause()});
+document.addEventListener('pointerlockchange',()=>{if(DESK&&!LOCKED()&&playing()&&!HK&&performance.now()-hkCT>500)pause()});   // (not right after closing the hack panel: that Esc was for the panel)
 const lockMouse=()=>{if(!DESK)return;const v=$('view'),plain=()=>{try{const r=v.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}};
  try{const r=v.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(plain)}catch(e){plain()}};   // raw mouse input where supported (no OS acceleration)
 // GAMEPAD (Xbox / PlayStation, standard layout, PUBG console style):
@@ -1273,14 +1439,15 @@ const lockMouse=()=>{if(!DESK)return;const v=$('view'),plain=()=>{try{const r=v.
 //   X/□ reload, Y/△ or RB/R1 swap / take gun, Menu/Options pause. A/✕ starts from the menus. Rumble on shots and hits.
 const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[],g:null,ps:false};
 // button names for whichever controller is plugged in (shown in help + tutorial)
-const PADN=()=>pad.ps?{A:'✕',B:'○',X:'□',Y:'△',LT:'L2',RT:'R2',L3:'L3',RB:'R1',ST:'OPTIONS'}:{A:'A',B:'B',X:'X',Y:'Y',LT:'LT',RT:'RT',L3:'LS (click)',RB:'RB',ST:'MENU'};
+const PADN=()=>pad.ps?{A:'✕',B:'○',X:'□',Y:'△',LT:'L2',RT:'R2',L3:'L3',RB:'R1',LB:'L1',ST:'OPTIONS'}:{A:'A',B:'B',X:'X',Y:'Y',LT:'LT',RT:'RT',L3:'LS (click)',RB:'RB',LB:'LB',ST:'MENU'};
 addEventListener('gamepadconnected',e=>{pad.ps=/playstation|dualsense|dualshock|054c|wireless controller/i.test(e.gamepad.id);
  if(typeof feed==='function')feed((pad.ps?'PlayStation':'Xbox')+' controller connected');ctlHelp()});
 function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].find(p=>p&&p.connected):null;if(!g){pad.on=0;pad.g=null;return}pad.on=1;pad.g=g;
  if(g.buttons.some(x=>x.pressed)||g.axes.some(v=>Math.abs(v)>.3))document.body.classList.add('pad');   // using the pad: hide the touch buttons
  const dz=v=>Math.abs(v)<.12?0:v,b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i];
  pad.x=dz(g.axes[0]);pad.y=dz(g.axes[1]);pad.lx=dz(g.axes[2]);pad.ly=dz(g.axes[3])*(inv?-1:1);pad.f=b(7);pad.a=b(6);if(b(10))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
- if(playing()){if(edge(0))jump();if(edge(1)||edge(11))crouch();if(edge(2))reload();if(edge(3)||edge(5))swap();if(edge(9))pause()}
+ if(HK){if(edge(0))hackCycle(0);if(edge(2))hackRun();if(edge(1))hackClose();if(edge(12))hackCycle(-1);if(edge(13))hackCycle(1)}   // pad in the hack panel: ✕/A change value, □/X RUN, ○/B close, d-pad pick
+ else if(playing()){if(edge(4))hackOpen();if(edge(0))jump();if(edge(1)||edge(11))crouch();if(edge(2))reload();if(edge(3)||edge(5))swap();if(edge(9))pause()}
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -1298,7 +1465,7 @@ function update(dt){
   P.a+=yy*(f&1?-1:1)*k*dt*(1-.5*P.az);P.pit=Math.max(-.6,Math.min(.6,P.pit+pp*(f&2?-1:1)*k*dt*(1-.5*P.az)))}
  P.cd-=dt;P.kick=Math.max(0,P.kick-dt*9);P.hm-=dt;if(P.hm<=0)$('hm').classList.remove('on');
  if(keys.ArrowLeft)P.a-=2*dt;if(keys.ArrowRight)P.a+=2*dt;   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
- if(TUT)tutUpdate(dt);
+ if(TUT)tutUpdate(dt);if(LABS)labUpdate(dt);
  // Console-style camera: the right stick sets turn SPEED (deadzone + response curve + ease-in)
  const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.08)/.92,1.7);
  let slow=((held.f||held.f2)?.7:1)*(1-.5*P.az),aim=false;
@@ -1333,7 +1500,7 @@ function update(dt){
  if(P.auto&&(P.az>.5||P.cr))P.auto=0;                                  // scoping or crouching cancels auto-run
  runHint();
  let fw=-joy.dy-pad.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(P.auto&&joy.id===null?1:0),st=joy.dx+pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),l=Math.hypot(fw,st);
- if(l<.1){fw=st=l=0}else{const sc=Math.min(1,(l-.1)/.9)/l;fw*=sc;st*=sc;l=Math.min(1,l*sc)}
+ if(l<.1||HK){fw=st=l=0}else{const sc=Math.min(1,(l-.1)/.9)/l;fw*=sc;st*=sc;l=Math.min(1,l*sc)}
  const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
  if(sprint&&P.cr){P.cr=0;$('bc').classList.remove('on')}           // sprinting stands you up (like PUBG)
  const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a),tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
@@ -1347,7 +1514,7 @@ function update(dt){
  if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
   if(P.spd>2.6&&!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<(PK(1)?2.5:4.5))){const was=know();reveal(P.x,P.y);   // sprinting is loud: close enemies hear you (walking is quiet)
    if(!was&&time-(P.heardT||-9)>6){P.heardT=time;feed('An enemy heard you sprinting')}}}
- fbuf-=dt; if(held.f||held.f2||pad.f||fbuf>0||aim)fire();
+ fbuf-=dt; if(!HK&&(held.f||held.f2||pad.f||fbuf>0||aim))fire();
  if(P.rel>0){P.rel-=dt;if(P.rel<=0){const s=SL(),n=Math.min(WP().mag-s.ammo,s.res);s.ammo+=n;s.res-=n}}
  // storm
  const sr=stormR();if(Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0)feed('Outside the storm ring: get back in!');P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
@@ -1446,7 +1613,7 @@ function update(dt){
  if(fn%4==0){
  if(fn%16==0&&!RANGE())zoneCheck();
  sT(H.alive,bots.filter(b=>b.hp>0).length+1);sT(H.kills,P.kills);
- const left=Math.max(0,DUR()-ST.t);sT(H.stt,RANGE()?(RG.n+'/'+RG.total):Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'));  // range: target count instead of storm timer
+ const left=Math.max(0,DUR()-ST.t);sT(H.stt,RANGE()?(RG.n+'/'+RG.total):LAB()?(9-bots.filter(b=>b.hp>0).length)+'/9':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'));  // range: target count instead of storm timer
  sT(H.hpv,Math.max(0,Math.ceil(P.hp)));sW(H.hpf,Math.round(Math.max(0,P.hp))+'%');
  PL.forEach((el,i)=>sW(el,Math.round(Math.max(0,Math.min(1,(P.ar-i*50)/50))*100)+'%'));
  const sl=SL(),w=WP();sT(H.am,P.rel>0?'···':P.sw>0?'—':sl.ammo);sT(H.rs,sl.res);sT(H.wn,w.full);
@@ -1462,7 +1629,7 @@ const H={};['alive','kills','stt','hpv','hpf','am','rs','comp','xh','low','ammo'
 const sT=(el,v)=>{v=''+v;if(el._v!==v){el._v=v;el.textContent=v}},sW=(el,v)=>{if(el._w!==v){el._w=v;el.style.width=v}},sO=(el,v)=>{if(el._o!==v){el._o=v;el.style.opacity=v}},sC=(el,c,on)=>{if(el['_'+c]!==on){el['_'+c]=on;el.classList.toggle(c,on)}};
 // DISTRICT NAME: fades in under the compass when you walk into a new part of the city
 let zoneCur=-1,zoneT=0;
-function zoneCheck(){const d=district(P.x,P.y);if(d===zoneCur)return;zoneCur=d;const z=$('zone');z.textContent=DNAME[d];z.style.opacity=1;clearTimeout(zoneT);zoneT=setTimeout(()=>z.style.opacity=0,2200)}
+function zoneCheck(){const d=LAB()?10+labZone(P.x,P.y):district(P.x,P.y);if(d===zoneCur)return;zoneCur=d;const z=$('zone');z.textContent=d>=10?LABZ[d-10]:DNAME[d];z.style.opacity=1;clearTimeout(zoneT);zoneT=setTimeout(()=>z.style.opacity=0,2200)}
 function banner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(banner.t);banner.t=setTimeout(()=>b.style.opacity=0,1300)}
 
 // ============================== 17. DRAW ==============================
@@ -1488,7 +1655,7 @@ function draw(dt,al){
  VM.position.set(.14*(1-P.az)-look.vx*.02,-.13+.06*P.az-bob*.006-.06*P.relK-.03*P.spK-.14*swp*swp,-.32+P.kick*.03);
  VM.rotation.set(P.kick*.05-.35*P.spK-.25*P.relK-.5*swp,.45*P.spK,.5*P.relK);flash.visible=P.kick>.6;
  const fl=Math.max(0,P.kick-.5)*1.6;VMM.emissive.setRGB(fl*.55,fl*.38,fl*.16);   // the flash lights up your gun for a moment
- const sr=stormR();ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
+ const sr=stormR();ring.visible=lvl!==3;ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
  for(const t of tracers)if(t.l>0){t.l-=dt;if(t.l<=0)t.m.visible=false}
  updateSparks(dt);updateDust(dt);updateCasings(dt);updateTags(dt);CLOUDS.rotation.y+=dt*.004;
  if(dn%3==0)viewCull();R.render(scene,cam);if(dn%3==0)minimap(); // radar ~10x/sec
@@ -1515,7 +1682,7 @@ function loop(n){requestAnimationFrame(loop);
  const dt=Math.min(.1,(n-last)/1000);last=n;           // real elapsed time, capped so a long hitch can't teleport you
  if(paused)return;                                     // pause screen covers everything: draw nothing
  if(over){menuView(dt);return}                         // behind the menus: slow fly-around of the arena
- acc+=dt;while(acc>=STEP){snap();update(STEP);acc-=STEP;if(over)break}
+ acc+=dt*(HK?.2:1);while(acc>=STEP){snap();update(STEP);acc-=STEP;if(over)break}   // (hacking slows the world to 20%)
  draw(dt,Math.min(1,acc/STEP));
  fc++;ft+=dt;if(ft>2){fps=fc/ft;fc=ft=0;autoRes(q);if(showF||RANGE())sT(fpsEl,Math.round(fps)+' FPS · '+Math.round(1000/fps)+' ms · '+pr.toFixed(2)+'x')}}  // the range always shows FPS
 // Menu background: the camera circles the arena while enemies idle. Drawn at ~15 FPS: plenty behind a menu, saves battery.
@@ -1567,7 +1734,7 @@ const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.classNa
 const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
-const lab=()=>{$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE'][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
+const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';fpsEl.style.display=showF?'block':'none'};
 const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs})}catch(e){}};
@@ -1589,7 +1756,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;
  if(DESK)el.innerHTML='W A S D move · Shift sprint · Space jump · C crouch (Ctrl hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>R reload · 1 / 2 or wheel swap · F take a gun · Esc pause<br>'+padL;
  else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE or SCOPE to aim while using them'+(pad.on?'<br>'+padL:'')}
 ctlHelp();
-$('lv').onclick=()=>{lvl=(lvl+1)%3;lab();sv()};
+$('lv').onclick=()=>{lvl=(lvl+1)%4;lab();sv();if(lvl==3)$('hint').textContent='STORY · Level 1: break into a lab using its own code. Teaches variables, if and ==.'};
 $('lo').onclick=()=>{let w=PRO.lo|0;for(let k=0;k<3;k++){w=(w+1)%3;if(gunOK(w))break}PRO.lo=w;savePro();lab();
  if(!gunOK(1))$('hint').textContent='More starting guns unlock at '+RANKN[1]+' and '+RANKN[3];else if(!gunOK(2))$('hint').textContent='LR-7 Marksman unlocks at '+RANKN[3]};
 $('pk').onclick=()=>{PRO.pk=((PRO.pk|0)+1)%PERK.length;savePro();lab();$('hint').textContent=PERK[PRO.pk].n+': '+PERK[PRO.pk].d};
