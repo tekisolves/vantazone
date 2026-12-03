@@ -34,8 +34,19 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 .btn{position:fixed;border-radius:50%;background:var(--glass);border:2px solid rgba(53,242,207,.55);color:var(--txt);font-weight:800;font-size:12px;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:5}
 .btn.on{background:rgba(53,242,207,.35)}
 #bf{width:92px;height:92px;right:calc(22px + env(safe-area-inset-right,0px));bottom:22px;border-color:var(--coral);font-size:14px}
-#br{width:62px;height:62px;right:130px;bottom:30px}
-#bs{width:58px;height:58px;right:34px;bottom:128px}
+#br{width:54px;height:54px;right:128px;bottom:88px;font-size:10px}
+/* PHONE LAYOUT (PUBG Mobile / Free Fire style): big FIRE bottom-right, a 2nd FIRE on the left so the right thumb can keep
+   aiming, SCOPE above FIRE, JUMP + CROUCH beside it, RELOAD above them. No SPRINT button: push the move stick past its ring. */
+#bl{width:64px;height:64px;left:calc(26px + env(safe-area-inset-left,0px));bottom:178px;border-color:var(--coral);font-size:11px}
+#bj{width:54px;height:54px;right:128px;bottom:22px;font-size:10px}
+#bc{width:54px;height:54px;right:192px;bottom:22px;font-size:10px}
+#bc.on{background:rgba(53,242,207,.35)}
+#runl{position:fixed;width:76px;margin-left:-38px;white-space:nowrap;text-align:center;font-size:9px;font-weight:900;letter-spacing:.12em;padding:3px 0;border-radius:9px;
+ background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
+#runl.on{background:var(--mint);color:#06121a}
+body.nolf #bl{display:none!important}
+@media (max-width:700px){#stat{left:40%}}   /* narrow phones: keep the ammo counter clear of the CROUCH button */
+body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{display:none!important}   /* a controller is in use: hide the touch buttons */
 #jb,#jk,#rb,#rk{position:fixed;border-radius:50%;display:none;pointer-events:none;z-index:4}
 #jb,#rb{width:100px;height:100px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.05)}
 #jk,#rk{width:44px;height:44px;background:rgba(53,242,207,.55)}#rk{background:rgba(255,184,77,.55)}
@@ -80,7 +91,7 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #slots span.on{opacity:1;color:var(--mint);border:1px solid rgba(53,242,207,.5)}
 #keys{position:fixed;right:14px;bottom:10px;font-size:9px;letter-spacing:.1em;opacity:.55;display:none;white-space:nowrap}
 body.desk #keys{display:block}
-#bw{width:56px;height:56px;right:206px;bottom:38px;font-size:10px;display:none}
+#bw{width:54px;height:54px;right:192px;bottom:88px;font-size:10px;display:none}
 body.two #bw{display:flex}
 #out{position:absolute;inset:0;box-shadow:inset 0 0 140px 50px rgba(168,121,255,.6);opacity:0;transition:opacity .4s}
 #tut{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
@@ -110,11 +121,11 @@ body.two #bw{display:flex}
    <div class="plates"><span><i></i></span><span><i></i></span><span><i></i></span></div></div>
   <div id="ammo"><div id="slots"><span id="sl1">1 VX-9</span><span id="sl2">2 —</span></div><small id="wn">VX-9 ASSAULT</small><b id="am">30</b> <small style="display:inline">/ <span id="rs">120</span></small></div>
  </div>
- <div id="keys">1·2 / WHEEL SWAP · F TAKE · R RELOAD · ESC PAUSE</div>
+ <div id="keys">SHIFT SPRINT · SPACE JUMP · C CROUCH · R RELOAD · 1·2 / WHEEL SWAP · F TAKE · ESC PAUSE</div>
 </div>
 <div id="touch"></div>
 <div id="jb"></div><div id="jk"></div><div id="rb"></div><div id="rk"></div>
-<div id="fade"></div><div class="btn" id="bp">II</div><div class="btn" id="bs">SPRINT</div><div class="btn" id="br">RELOAD</div><div class="btn" id="bf">FIRE</div><div class="btn" id="bw">SWAP</div>
+<div id="fade"></div><div class="btn" id="bp">II</div><div class="btn" id="bl">FIRE</div><div class="btn" id="bj">JUMP</div><div class="btn" id="bc">CROUCH</div><div id="runl">RUN</div><div class="btn" id="br">RELOAD</div><div class="btn" id="bf">FIRE</div><div class="btn" id="bw">SWAP</div>
 <div id="tut"><div class="msg"><small id="tuts">TRAINING 1/5</small><span id="tutm"></span></div><button id="tutx">SKIP TUTORIAL</button></div>
 <div id="clk">CLICK TO AIM</div>
 
@@ -135,7 +146,7 @@ body.two #bw{display:flex}
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
 <script>
 /* ===================================================================================================
-   VANTA ZONE 1.5.1 "GRIT"  (what changed and why: docs/CHANGES_v1.5.md; earlier: CHANGES_v1.0-1.4)
+   VANTA ZONE 1.6  (what changed and why: docs/CHANGES_v1.6.md + CHANGES_v1.5.md; earlier: CHANGES_v1.0-1.4)
    1.5 adds: a 40x40 city (4x the area) in five districts with buildings and landmarks, a new city every match,
    the "grit" look (one generated grime texture, half-Lambert light, colour grade, dust haze), perks as the second
    half of your loadout, district names on screen, and view-distance culling so it still runs on a weak phone.
@@ -164,7 +175,8 @@ const mm=$('mini'),m=mm.getContext('2d');
 // Phone/tablet = touch controls, LOW quality, 30 FPS. Laptop/desktop = mouse + keyboard (or a PlayStation/Xbox pad), HIGH quality, 60 FPS.
 // A coarse pointer (a finger) is the reliable signal; screen size alone isn't (big phones, small laptops).
 const TOUCH=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer: fine)').matches);
-const DESK=!TOUCH;let lookStyle=0;   // phones: 0 = SWIPE look, 1 = STICK look (Settings)
+const DESK=!TOUCH;let lookStyle=0;let lfire=1,scs=1;const SCOPEK=[.7,1,1.35],SCOPEL=['SLOW','MED','FAST'];   // LEFT FIRE button on/off; SCOPE SPEED (look speed while scoped)
+   // phones: 0 = SWIPE look, 1 = STICK look (Settings)
 document.body.classList.add(TOUCH?'touch':'desk');
 addEventListener('error',e=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;background:#c00;color:#fff;font:11px monospace;padding:4px';d.textContent='ERR: '+e.message+' @'+e.lineno;document.body.appendChild(d)}); // shows any script error on screen
 
@@ -898,7 +910,8 @@ function snd(n,v,pan){if(!AC&&!ac())return;if(AC.state!=='running')return;const 
  case'lock':tn(t,1500,1500,.07,'square',.06*v,pan);tn(t+.1,1500,1500,.07,'square',.06*v,pan);break
  case'beat':tn(t,70,45,.12,'sine',.5);tn(t+.17,64,40,.12,'sine',.35);break        // low-health heartbeat
  case'streak':tn(t,520,780,.12,'triangle',.12);tn(t+.1,780,1170,.16,'triangle',.12);break}}
-const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
+const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}   // phone buzz...
+ try{const a=pad.g&&pad.g.vibrationActuator;if(a)a.playEffect('dual-rumble',{duration:n*3,strongMagnitude:Math.min(1,n/40),weakMagnitude:Math.min(1,n/16)})}catch(e){}};   // ...and controller rumble
 
 // ============================== 12. HELPERS: hit boxes, damage arc, path finding ==============================
 // Hit spheres [isHead, height, radius] matched to the new human bodies: head, chest, legs.
@@ -1045,16 +1058,20 @@ function flankWarn(f,goal){const gx=goal%MW+.5,gy=(goal/MW|0)+.5,rel=wrapA(Math.
 // ============================== 13c2. TUTORIAL (first match only; replay it from Settings) ==============================
 // Enemies hold still and the storm waits until you've done each step once.
 let TUT=null;
+// Each line picks its wording for whatever you're playing with: controller, phone or laptop.
+const by=(pd,ph,lt)=>()=>pad.on?pd():TOUCH?ph:lt;
 const TUTS=[
- {t:'Move',d:TOUCH?'Drag your LEFT thumb':'W A S D',ok:s=>s.mv>1.4},
- {t:'Look around',get d(){return TOUCH?(lookStyle?'Drag your RIGHT thumb — push further to turn faster':'Swipe with your RIGHT thumb'):'Move the mouse'},ok:s=>s.lk>2.4},
- {t:'Shoot',d:TOUCH?'Hold FIRE — or put a 2nd finger on the right side':'Left click',ok:s=>s.sh>=4},
- {t:'Aim down the scope',d:TOUCH?'Tap AIM (tap again to stop) — you can drag from it to look':'Hold right click',ok:s=>s.ad>.4},
- {t:'Find weapon crates',d:'Sky-blue beams hold a second gun. '+(TOUCH?'SWAP button':'1 / 2 or mouse wheel')+' switches.',ok:s=>s.tt>4},
+ {t:'Move',get d(){return by(()=>'Left stick','Drag your LEFT thumb','W A S D')()},ok:s=>s.mv>1.4},
+ {t:'Sprint',get d(){return by(()=>'Click '+PADN().L3,'Push the move stick PAST its ring (hold it there to lock auto-run)','Hold SHIFT')()},ok:s=>s.sp>1},
+ {t:'Look around',get d(){return by(()=>'Right stick',lookStyle?'Drag your RIGHT thumb — push further to turn faster':'Swipe with your RIGHT thumb','Move the mouse')()},ok:s=>s.lk>2.4},
+ {t:'Shoot',get d(){return by(()=>'Hold '+PADN().RT,'Hold FIRE (right or left) — or drag from FIRE to aim while shooting','Left click')()},ok:s=>s.sh>=4},
+ {t:'Aim down the scope',get d(){return by(()=>'Hold '+PADN().LT,'Tap SCOPE (tap again to stop)','Right click: tap = on/off, hold = while held')()},ok:s=>s.ad>.4},
+ {t:'Jump and crouch',get d(){return by(()=>PADN().A+' jump · '+PADN().B+' crouch','JUMP to dodge · CROUCH behind cover (steadier aim)','SPACE jump · C crouch')()},ok:s=>s.jc>=2},
+ {t:'Find weapon crates',get d(){return 'Sky-blue beams hold a second gun. '+by(()=>PADN().Y+' switches.','SWAP button switches.','1 / 2 or mouse wheel switches.')()},ok:s=>s.tt>4},
  {t:'Last one standing wins',d:'Stay inside the violet storm ring — it shrinks and moves.',ok:s=>s.tt>4}];
 function tutStep(){if(!TUT)return;const s=TUTS[TUT.i];$('tuts').textContent='TRAINING '+(TUT.i+1)+'/'+TUTS.length+' · '+s.t.toUpperCase();$('tutm').textContent=s.d}
 function tutEnd(skip){if(!TUT)return;TUT=null;$('tut').style.display='none';PRO.tut=1;savePro();if(!skip){banner('GO!');snd('xp')}}
-function tutUpdate(dt){const s=TUT,st=TUTS[s.i];s.tt+=dt;s.mv+=P.spd*dt;s.lk+=Math.abs(wrapA(P.a-s.la))+Math.abs(P.pit-s.lp)*.5;s.la=P.a;s.lp=P.pit;s.sh=P.shots-s.s0;if(P.az>.8)s.ad+=dt;
+function tutUpdate(dt){const s=TUT,st=TUTS[s.i];s.tt+=dt;s.mv+=P.spd*dt;s.lk+=Math.abs(wrapA(P.a-s.la))+Math.abs(P.pit-s.lp)*.5;s.la=P.a;s.lp=P.pit;s.sh=P.shots-s.s0;if(P.az>.8)s.ad+=dt;if(P.spd>2.6)s.sp=(s.sp||0)+dt;s.jc=(P.jumps||0)+(P.crouches||0)>=2?2:0;
  if(st.ok(s)){snd('pick');s.i++;s.tt=0;if(s.i>=TUTS.length)tutEnd();else tutStep()}}
 $('tutx').onclick=()=>tutEnd(true);
 
@@ -1067,7 +1084,7 @@ function reset(gen){
  if(gen){seed=RANGE()?4242:(Math.random()*2147483646|0)+1;genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();   // a NEW city every match (the range always gets the same one)
   holeI=0;holeM.count=0}
  const pad=gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
- P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
+ P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,cr:0,crk:0,jy:0,jv:0,land:0,auto:0,jumps:0,crouches:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
   tr:0,shots:0,hits:0,heads:0,streak:0,smax:0,lastKill:-9,hb:0,stormMsg:0,edgeT:0,tgPrev:null,tgBear:0,kw:[0,0,0],long:0,meds:0,outT:0,knew:false};   // tr = screen-shake 'trauma'; the rest are end-of-match stats
  GUNS.forEach((m,w)=>m.visible=w===lo);
  const open=()=>{let x,y;do{x=1.5+Math.random()*(MW-3);y=1.5+Math.random()*(MW-3)}while(cell(x,y));return[x,y]};
@@ -1125,6 +1142,16 @@ function cast(x,y,dx,dy){ // 2D wall raycast (DDA) on the tile grid: distance to
   if(cell(mx,my)){RD=side?sdy-ddy:sdx-ddx;RS=side;RX=mx;RY=my;RSX=sx;RSY=sy;return}}
  RD=90}
 function reload(){const s=SL(),w=WPN[s.w];if(P.rel>0||P.sw>0||s.ammo>=w.mag||s.res<=0)return;P.rel=w.rel;snd('reload')}
+// JUMP + CROUCH. A jump is a hop (about knee height) for dodging, like in Free Fire: it can't clear walls, but you're harder
+// to hit in the air (and so are your own shots). Crouching lowers you behind cover, steadies your aim and quiets your steps.
+function jump(){if(!playing()||P.jy>0||P.jv>0)return;P.jv=2.5;P.cr=0;P.jumps++;$('bc').classList.remove('on');snd('step',.3)}
+function crouch(){if(!playing())return;P.cr=P.cr?0:1;P.auto=0;P.crouches++;$('bc').classList.toggle('on',!!P.cr)}
+const hitK=()=>(P.crk>.5&&P.spd<1?.75:1)*(P.jy>0?.6:1);                // enemy hit chance: lower if you're crouched & still or mid-air
+// RUN HINT above the move stick: "RUN" while you're in the sprint zone, "AUTO" (filled) once auto-run is locked
+let rhK='';function runHint(){if(DESK)return;const r=$('runl'),on=joy.id!==null&&joy.run,lock=(on&&joy.runT>.6)||(P.auto&&joy.id===null);
+ const k=on||lock?(lock?'A':'R')+(joy.id!==null?Math.round(joy.x)+','+Math.round(joy.y):'f'):'';if(k===rhK)return;rhK=k;
+ if(!k){r.style.display='none';return}r.style.display='block';r.textContent=lock?'AUTO-RUN':'RUN';r.classList.toggle('on',lock);
+ r.style.left=(joy.id!==null?joy.x:90)+'px';r.style.top=(joy.id!==null?joy.y-120:innerHeight-170)+'px'}
 function swapTo(i){if(!P.sl[i]||over)return;if(aimOn){aimOn=false;held.a=0;ba.classList.remove('on')}P.cur=i;P.sw=.35;P.rel=0;P.cd=0;GUNS.forEach((m,w)=>m.visible=w===P.sl[i].w);snd('swap')}
 function swap(){if(over||paused)return;if(P.near)return take(P.near);if(P.sl[1])swapTo(1-P.cur)}
 function take(it){const w=it.t-3,am=it.am||[WPN[w].mag,WPN[w].res],idx=items.indexOf(it);if(idx<0)return;
@@ -1138,7 +1165,7 @@ function fire(){
  const s=SL(),w=WPN[s.w];
  if(s.ammo<=0){reload();return}
  s.ammo--;P.shots++;if(!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<10))reveal(P.x,P.y);  // gunfire gives your position away to anyone within earshot
- const sh=PK(3)?.6:1;                                              // STEADY HANDS perk: 40% less recoil and spread
+ const sh=(PK(3)?.6:1)*(1-.3*P.crk)*(P.jy>0?2:1);                 // STEADY HANDS perk: 40% less recoil/spread; crouching steadies; shooting mid-jump spreads
  P.tr=Math.min(1,P.tr+w.tr);P.cd=w.cd;P.kick=w.kick*(PK(3)?.8:1);fbuf=0;P.bl=Math.min(1,P.bl+w.bl*sh);P.pit+=w.rec*sh;P.rc+=w.rec*sh;snd(w.snd);vib(w.vib);cam.updateMatrixWorld(true);
  flash.rotation.z=Math.random()*3;flash.scale.setScalar((.8+Math.random()*.6)*(s.w==1?1.6:1));flash.position.z=w.mz;casing(s.w);
  const o=cam.position;let anyHit=false,anyHead=false;
@@ -1176,32 +1203,36 @@ function fire(){
 }
 
 // ============================== 15. INPUT ==============================
-// Left thumb = move stick. Right thumb = LOOK, in one of two styles (⚙ LOOK STYLE):
-//   SWIPE (default): the view follows your finger, like most phone shooters. Precise, instant, no dead zone.
-//   STICK: the 1.4 console-style camera stick (hold it off-centre to keep turning).
-// Dragging a finger that started on FIRE or AIM ALSO turns the view, so you can shoot or scope and aim with one thumb.
-// Buttons: FIRE / RELOAD / SPRINT / AIM (tap = scope on/off, hold = scope while held) / SWAP.
+// Controls follow PUBG Mobile / Free Fire, the controls most phone players already know:
+// PHONE: left thumb = move stick. Push it PAST its ring to sprint; hold it there to LOCK auto-run (touch the stick to stop).
+//   Right thumb = swipe to look (or a stick: ⚙ LOOK STYLE). Drag from FIRE or SCOPE to aim while using them.
+//   FIRE (right) + a 2nd FIRE on the left (⚙ LEFT FIRE) so you can shoot without lifting your aiming thumb.
+//   SCOPE: tap = on/off, hold = while held. JUMP, CROUCH (tap = on/off), RELOAD, SWAP.
+// LAPTOP (PUBG PC keys): WASD, Shift sprint, Space jump, C crouch (Ctrl = hold), R reload, F take gun, 1/2/wheel swap,
+//   left click fire, right click scope (tap = on/off, hold = while held), Esc pause.
+// CONTROLLER (Xbox / PlayStation, PUBG console layout): see GAMEPAD below.
 let fbuf=0,fn=0;                                  // fbuf = fire input buffer, fn = logic step counter
 const ez=(k,dt)=>1-Math.exp(-k*dt);               // frame-rate independent smoothing factor
 const _d=new V3(),_m=new V3(),_e=new V3();        // reused vectors: zero garbage per shot
-const joy={id:null,x:0,y:0,dx:0,dy:0},look={id:null,x0:0,y0:0,lx:0,ly:0,dx:0,dy:0,vx:0,vy:0},held={f:0,s:0},keys={};
+const joy={id:null,x:0,y:0,dx:0,dy:0,run:0,runT:0},look={id:null,x0:0,y0:0,lx:0,ly:0,dx:0,dy:0,vx:0,vy:0},held={f:0,s:0},keys={};
 const swp={x:0,y:0,v:0};          // swipe pixels waiting to be turned into rotation (used up every logic step); v = recent swipe speed
 const T=$('touch'),jb=$('jb'),jk=$('jk'),rb=$('rb'),rk=$('rk');
-T.addEventListener('pointerdown',e=>{if(DESK)return;T.setPointerCapture(e.pointerId);
- if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.x=e.clientX;joy.y=e.clientY;
+T.addEventListener('pointerdown',e=>{if(DESK)return;document.body.classList.remove('pad');T.setPointerCapture(e.pointerId);
+ if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.x=e.clientX;joy.y=e.clientY;joy.run=0;joy.runT=0;P.auto=0;
   jb.style.cssText=`display:block;left:${joy.x-50}px;top:${joy.y-50}px`;jk.style.cssText=`display:block;left:${joy.x-22}px;top:${joy.y-22}px`}
  else if(look.id===null){look.id=e.pointerId;look.x0=look.lx=e.clientX;look.y0=look.ly=e.clientY;
   if(lookStyle){rb.style.cssText=`display:block;left:${look.x0-50}px;top:${look.y0-50}px`;rk.style.cssText=`display:block;left:${look.x0-22}px;top:${look.y0-22}px`}}
  else if(fid===null){fid=e.pointerId;held.f2=1;fbuf=.12}}); // 2nd finger on the right side = fire (look thumb keeps aiming)
 T.addEventListener('pointermove',e=>{
- if(e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const dd=Math.hypot(dx,dy);
-  if(dd>50){joy.x+=dx-dx*50/dd;joy.y+=dy-dy*50/dd;dx*=50/dd;dy*=50/dd;jb.style.left=joy.x-50+'px';jb.style.top=joy.y-50+'px'} // ring follows the thumb
-  joy.dx=dx/50;joy.dy=dy/50;jk.style.left=joy.x-22+joy.dx*40+'px';jk.style.top=joy.y-22+joy.dy*40+'px'}
+ if(e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y,dd=Math.hypot(dx,dy);
+  if(dd>140){joy.x+=dx-dx*140/dd;joy.y+=dy-dy*140/dd;dx*=140/dd;dy*=140/dd;dd=140;jb.style.left=joy.x-50+'px';jb.style.top=joy.y-50+'px'} // thumb wandered far: ring catches up
+  joy.run=dd>72&&dy<-.6*dd?1:0;                                     // pushed PAST the ring, roughly forward = sprint
+  const c=Math.min(1,50/Math.max(dd,1));joy.dx=dx*c/50;joy.dy=dy*c/50;jk.style.left=joy.x-22+joy.dx*40+'px';jk.style.top=joy.y-22+joy.dy*40+'px'}
  else if(e.pointerId===look.id){if(!lookStyle){swp.x+=e.clientX-look.lx;swp.y+=e.clientY-look.ly;look.lx=e.clientX;look.ly=e.clientY;return}
   look.dx=Math.max(-1,Math.min(1,(e.clientX-look.x0)/55));look.dy=Math.max(-1,Math.min(1,(e.clientY-look.y0)/55));
   rk.style.left=look.x0-22+look.dx*40+'px';rk.style.top=look.y0-22+look.dy*40+'px'}});
 const up=e=>{if(e.pointerId===fid){fid=null;held.f2=0}
- if(e.pointerId===joy.id){joy.id=null;joy.dx=joy.dy=0;jb.style.display=jk.style.display='none'}
+ if(e.pointerId===joy.id){if(joy.runT>.6)P.auto=1;joy.id=null;joy.dx=joy.dy=joy.run=joy.runT=0;jb.style.display=jk.style.display='none'}  // let go while locked = keep running
  if(e.pointerId===look.id){look.id=null;look.dx=look.dy=0;rb.style.display=rk.style.display='none'}};
 T.addEventListener('pointerup',up);T.addEventListener('pointercancel',up);
 function hold(id,k,f,drag){const el=$(id);let lx=0,ly=0,pid=null;
@@ -1209,41 +1240,47 @@ function hold(id,k,f,drag){const el=$(id);let lx=0,ly=0,pid=null;
  if(drag)el.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;swp.x+=e.clientX-lx;swp.y+=e.clientY-ly;lx=e.clientX;ly=e.clientY}); // drag from the button = look
  const off=e=>{if(e.pointerId!==pid)return;pid=null;el.classList.remove('on');if(k)held[k]=0;if(drag&&drag.up)drag.up()};el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)}
 hold('bf','f',()=>{fbuf=.12},{}); // tapping FIRE is remembered for 0.12s; drag from it to aim while shooting
-hold('bs','s');hold('br',null,reload);hold('bw',null,()=>swap());
-const ba=document.createElement('div');ba.className='btn';ba.id='ba';ba.textContent='AIM';ba.style.cssText='width:58px;height:58px;right:130px;bottom:100px';document.body.appendChild(ba);
+hold('bl','f2',()=>{fbuf=.12});hold('bj',null,()=>jump());hold('bc',null,()=>crouch());hold('br',null,reload);hold('bw',null,()=>swap());
+const ba=document.createElement('div');ba.className='btn';ba.id='ba';ba.textContent='AIM';ba.style.cssText='width:60px;height:60px;right:36px;bottom:132px';ba.textContent='SCOPE';ba.style.fontSize='10px';document.body.appendChild(ba);
 // AIM: a quick TAP toggles the scope on/off (so your thumb is free to look); HOLDING scopes only while held. Dragging from it looks.
 let aimOn=false,aimT=0;hold('ba','a',()=>{aimT=performance.now()},{up(){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0;ba.classList.toggle('on',aimOn)}});
 let gyY=0,gyP=0,gyN=0;addEventListener('devicemotion',e=>{const r=e.rotationRate;if(!r||r.beta==null)return;gyN++;const an=(screen.orientation&&screen.orientation.angle)||window.orientation||0,sg=(an===270||an===-90)?-1:1;gyY=(r.beta||0)*sg;gyP=(r.gamma||0)*sg}); // landscape: yaw=beta, pitch=gamma
 // KEYBOARD: keys are read by PHYSICAL position (e.code), so W A S D works on any layout (AZERTY too) and Shift doesn't change them.
 const playing=()=>!over&&!paused,shown=id=>getComputedStyle($(id)).display!=='none';
 addEventListener('keydown',e=>{const c=e.code;keys[c]=1;
- if(playing()){if(c==='Space'){fbuf=.12;e.preventDefault()}if(c==='KeyR')reload();if(c==='ShiftLeft'||c==='ShiftRight')held.s=1;
+ if(playing()){if(c==='Space'){jump();e.preventDefault()}if(c==='KeyC')crouch();if(c==='ControlLeft'&&!e.repeat)P.cr=1;if(c==='KeyR')reload();if(c==='ShiftLeft'||c==='ShiftRight')held.s=1;
   if(c==='Digit1')swapTo(0);if(c==='Digit2'&&P.sl[1])swapTo(1);if(c==='KeyF'||c==='KeyX')swap();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
  else if(c==='Enter'||c==='NumpadEnter'){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('settings'))$('sback').click();else if(shown('start'))start()}});
-addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.s=0});
+addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.s=0;if(e.code==='ControlLeft')P.cr=0});
 addEventListener('blur',()=>{if(DESK&&playing())pause();else clearInput()});   // alt-tab: pause instead of leaving keys stuck down
 // LAPTOP: mouse look via pointer lock (the cursor is captured while you play; Esc releases it and pauses)
 const LOCKED=()=>document.pointerLockElement===$('view');
 const NOLOCK=!Element.prototype.requestPointerLock;               // a browser with no mouse capture at all: hold a mouse button and drag to look
 document.addEventListener('mousemove',e=>{if(!playing()||!(LOCKED()||(NOLOCK&&DESK&&e.buttons)))return;
  if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;           // some browsers send a huge bogus jump now and then: ignore it
- const k=.0022*SENS[sens]*(P.az>.5?.55:1)*(WP().fov<35&&P.az>.5?.7:1);    // slower while scoped (even slower on the marksman scope)
+ const k=.0022*SENS[sens]*(P.az>.5?.55*SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1);    // slower while scoped (even slower on the marksman scope)
  P.a+=e.movementX*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-e.movementY*k*(inv?-1:1)))});
 document.addEventListener('mousedown',e=>{if(!DESK||!playing())return;if(!LOCKED()&&!NOLOCK){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
- if(e.button===0){held.f=1;fbuf=.12}if(e.button===2)held.a=1});
-document.addEventListener('mouseup',e=>{if(e.button===0)held.f=0;if(e.button===2)held.a=0});
+ if(e.button===0){held.f=1;fbuf=.12}if(e.button===2){held.a=1;aimT=performance.now()}});
+document.addEventListener('mouseup',e=>{if(e.button===0)held.f=0;if(e.button===2){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}});   // right click: tap = scope on/off, hold = while held
 let wheelT=0;addEventListener('wheel',e=>{if(!playing()||!(LOCKED()||NOLOCK))return;const n=performance.now();if(n-wheelT<180)return;wheelT=n;swap()},{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{if(DESK&&!LOCKED()&&playing())pause()});
 const lockMouse=()=>{if(!DESK)return;const v=$('view'),plain=()=>{try{const r=v.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}};
  try{const r=v.requestPointerLock({unadjustedMovement:true});if(r&&r.catch)r.catch(plain)}catch(e){plain()}};   // raw mouse input where supported (no OS acceleration)
-// GAMEPAD (PlayStation / Xbox, standard layout): left stick move, right stick look, R2 fire, L2 aim, L3 sprint, Square/X reload,
-// Triangle/Y or R1 swap (or take a gun you're standing on), Options pause, Cross/A starts from the menus
-const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[]};
-function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].find(p=>p&&p.connected):null;if(!g){pad.on=0;return}pad.on=1;
+// GAMEPAD (Xbox / PlayStation, standard layout, PUBG console style):
+//   left stick move (click L3/LS = sprint), right stick look, RT/R2 fire, LT/L2 scope (hold), A/✕ jump, B/○ crouch (R3 too),
+//   X/□ reload, Y/△ or RB/R1 swap / take gun, Menu/Options pause. A/✕ starts from the menus. Rumble on shots and hits.
+const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[],g:null,ps:false};
+// button names for whichever controller is plugged in (shown in help + tutorial)
+const PADN=()=>pad.ps?{A:'✕',B:'○',X:'□',Y:'△',LT:'L2',RT:'R2',L3:'L3',RB:'R1',ST:'OPTIONS'}:{A:'A',B:'B',X:'X',Y:'Y',LT:'LT',RT:'RT',L3:'LS (click)',RB:'RB',ST:'MENU'};
+addEventListener('gamepadconnected',e=>{pad.ps=/playstation|dualsense|dualshock|054c|wireless controller/i.test(e.gamepad.id);
+ if(typeof feed==='function')feed((pad.ps?'PlayStation':'Xbox')+' controller connected');ctlHelp()});
+function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].find(p=>p&&p.connected):null;if(!g){pad.on=0;pad.g=null;return}pad.on=1;pad.g=g;
+ if(g.buttons.some(x=>x.pressed)||g.axes.some(v=>Math.abs(v)>.3))document.body.classList.add('pad');   // using the pad: hide the touch buttons
  const dz=v=>Math.abs(v)<.12?0:v,b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i];
  pad.x=dz(g.axes[0]);pad.y=dz(g.axes[1]);pad.lx=dz(g.axes[2]);pad.ly=dz(g.axes[3])*(inv?-1:1);pad.f=b(7);pad.a=b(6);if(b(10))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
- if(playing()){if(edge(2))reload();if(edge(3)||edge(5))swap();if(edge(9))pause()}
+ if(playing()){if(edge(0))jump();if(edge(1)||edge(11))crouch();if(edge(2))reload();if(edge(3)||edge(5))swap();if(edge(9))pause()}
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -1260,7 +1297,7 @@ function update(dt){
  if(gyS&&gyN){const f=gyS-1,k=Math.PI/180,yy=Math.abs(gyY)>.4?gyY:0,pp=Math.abs(gyP)>.4?gyP:0; // gyro: rotation rate (deg/s), deadzone, flip options
   P.a+=yy*(f&1?-1:1)*k*dt*(1-.5*P.az);P.pit=Math.max(-.6,Math.min(.6,P.pit+pp*(f&2?-1:1)*k*dt*(1-.5*P.az)))}
  P.cd-=dt;P.kick=Math.max(0,P.kick-dt*9);P.hm-=dt;if(P.hm<=0)$('hm').classList.remove('on');
- if(keys.ArrowLeft||keys.KeyQ)P.a-=2*dt;if(keys.ArrowRight||keys.KeyE)P.a+=2*dt;
+ if(keys.ArrowLeft)P.a-=2*dt;if(keys.ArrowRight)P.a+=2*dt;   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
  if(TUT)tutUpdate(dt);
  // Console-style camera: the right stick sets turn SPEED (deadzone + response curve + ease-in)
  const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.08)/.92,1.7);
@@ -1277,11 +1314,11 @@ function update(dt){
   P.tg=tgt;
   if(tgt){slow*=STD()?.55:.4;if(af&&Math.abs(tda)<(STD()?.035:.05)&&td<(STD()?8:12))aim=true; // auto-fire: target dead-centre (range-capped in Standard)
    if((look.id!==null||held.f||held.f2||pad.f)&&!(DESK&&!pad.on)){P.a+=tda*dt*(STD()?2.2:4)*(1-Math.min(1,Math.abs(look.dx)))*(1-Math.min(1,swp.v/12));P.pit+=(Math.atan2(.45-.6,td)-P.pit)*dt*2}}}   // (the gentle pull backs off while you're swiping)
- if(aimOn&&(held.s||pad.s)&&P.spd>1){aimOn=false;held.a=0;ba.classList.remove('on')}   // sprinting drops a tapped-on scope
+ if(aimOn&&(held.s||pad.s||joy.run||P.auto)&&P.spd>1&&P.az<.5){aimOn=false;held.a=0;ba.classList.remove('on')}   // trying to sprint drops a tapped-on scope
  slow*=SENS[sens];                                // LOOK option: sensitivity
  // SWIPE LOOK: finger pixels -> rotation, ~0.33° per pixel at LOOK: MED. Slower while scoped (slower again on the LR-7), and the
  // same aim friction as the stick near a target. Applied here, once per logic step, so it can't fight the aim assist.
- if(swp.x||swp.y){const k=.0058*slow*(WP().fov<35&&P.az>.5?.7:1)*(held.f||held.f2?1/.7:1);   // (firing doesn't slow a swipe: your thumb already sets the speed)
+ if(swp.x||swp.y){const k=.0058*slow*(P.az>.5?SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1)*(held.f||held.f2?1/.7:1);   // (firing doesn't slow a swipe: your thumb already sets the speed)
   P.a+=swp.x*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-swp.y*k*.85*(inv?-1:1)));swp.v=Math.max(swp.v,Math.hypot(swp.x,swp.y));swp.x=swp.y=0}
  swp.v*=.8;
  // TURN BOOST: hold the look stick at the very edge and turning speeds up after a moment, so 180° turns are quick
@@ -1291,17 +1328,26 @@ function update(dt){
  look.vy+=(crv(Math.max(-1,Math.min(1,look.dy+pad.ly)))*.9*slow-look.vy)*ez(18,dt);
  P.a+=look.vx*dt;P.pit=Math.max(-.6,Math.min(.6,P.pit-look.vy*dt));
  // Movement: velocity glides toward the stick's target velocity (fast start, hard braking on reverse, gentle glide on release)
- let fw=-joy.dy-pad.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),st=joy.dx+pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),l=Math.hypot(fw,st);
+ // AUTO-RUN (phone): hold the stick in the sprint zone ~0.6 s and let go = keep running forward; touching the stick stops it
+ if(joy.id!==null&&joy.run)joy.runT+=dt;else if(joy.id!==null)joy.runT=0;
+ if(P.auto&&(P.az>.5||P.cr))P.auto=0;                                  // scoping or crouching cancels auto-run
+ runHint();
+ let fw=-joy.dy-pad.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(P.auto&&joy.id===null?1:0),st=joy.dx+pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),l=Math.hypot(fw,st);
  if(l<.1){fw=st=l=0}else{const sc=Math.min(1,(l-.1)/.9)/l;fw*=sc;st*=sc;l=Math.min(1,l*sc)}
- const sprint=held.s||pad.s,top=(sprint?3.4:2.2)*(PK(1)?1.1:1),c=Math.cos(P.a),sn=Math.sin(P.a),tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
- const k=l>0?((P.vx*tx+P.vy*ty)<0?34:18):9,e=ez(k,dt);
+ const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
+ if(sprint&&P.cr){P.cr=0;$('bc').classList.remove('on')}           // sprinting stands you up (like PUBG)
+ const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a),tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
+ const k=P.jy>0?2.5:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9,e=ez(k,dt);   // (in the air you keep your momentum: little steering)
  P.vx+=(tx-P.vx)*e;P.vy+=(ty-P.vy)*e;
  if(l===0&&Math.abs(P.vx)+Math.abs(P.vy)<.02)P.vx=P.vy=0;
- const pb=P.bob;walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1)P.bob+=dt*P.spd*4.1;
- if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',held.s?.35:.22);   // your own footsteps
+ const pb=P.bob;walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
+ P.crk+=((P.cr&&P.jy===0?1:0)-P.crk)*ez(14,dt);                       // crouch blends in/out over ~0.15 s
+ if(P.jv||P.jy>0){P.jv-=9.8*dt;P.jy+=P.jv*dt;if(P.jy<=0){P.jy=0;P.jv=0;P.land=1;snd('step',.4)}}   // jump arc, landing thud
+ P.land=Math.max(0,P.land-dt*6);
+ if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
   if(P.spd>2.6&&!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<(PK(1)?2.5:4.5))){const was=know();reveal(P.x,P.y);   // sprinting is loud: close enemies hear you (walking is quiet)
    if(!was&&time-(P.heardT||-9)>6){P.heardT=time;feed('An enemy heard you sprinting')}}}
- fbuf-=dt; if(held.f||held.f2||pad.f||keys.Space||fbuf>0||aim)fire();
+ fbuf-=dt; if(held.f||held.f2||pad.f||fbuf>0||aim)fire();
  if(P.rel>0){P.rel-=dt;if(P.rel<=0){const s=SL(),n=Math.min(WP().mag-s.ammo,s.res);s.ammo+=n;s.res-=n}}
  // storm
  const sr=stormR();if(Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0)feed('Outside the storm ring: get back in!');P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
@@ -1380,9 +1426,9 @@ function update(dt){
   if(los&&d<(b.ty==3?17:12)&&!over&&b.stg<=0){
    if(b.ty==1){if(d<1.3){b.cd-=dt;if(b.cd<=0){b.cd=.7;shootFx(b,d,ha);hurt(L.dmg*1.4,ha)}}} // rusher: close-range shotgun
    else if(b.ty==3){b.cd-=dt;if(b.cd<=0&&b.tk){b.cd=(1.8+Math.random())*L.rate;shootFx(b,d,ha);  // marksman: slow, hard-hitting, accurate
-    if(Math.random()<L.acc+.15-d*.01)hurt((L.dmg+Math.random()*3)*2.2,ha)}}
+    if(Math.random()<(L.acc+.15-d*.01)*hitK())hurt((L.dmg+Math.random()*3)*2.2,ha)}}
    else{b.cd-=dt;if(b.cd<=0&&b.tk){b.cd=(.5+Math.random()*.9)*L.rate*(b.ty==2?1.4:1);shootFx(b,d,ha);
-    if(Math.random()<L.acc-d*.02)hurt((L.dmg+Math.random()*3)*(b.ty==2?1.5:1),ha)}}}
+    if(Math.random()<(L.acc-d*.02)*hitK())hurt((L.dmg+Math.random()*3)*(b.ty==2?1.5:1),ha)}}}
   // facing: at you during a fight, otherwise where he is walking
   if(los&&d<13)b.face=Math.atan2(dx,dy);else if(b.mv>.15)b.face=Math.atan2(b.vx,b.vy);
   if(b.mv>.05)b.mvA=Math.atan2(b.vx,b.vy);
@@ -1432,7 +1478,7 @@ function draw(dt,al){
  const bob=Math.abs(Math.sin(P.bob));dn++;
  // screen shake: 'trauma' squared feels natural (small bumps barely shake, big hits really do); smooth wobble, not random noise
  const tr=shake?P.tr*P.tr:0,w1=Math.sin(time*53),w2=Math.sin(time*41+1.7),w3=Math.sin(time*37+4.1);
- cam.position.set(lp(P.px,P.x,al)+w1*.012*tr,.6+bob*.012+w2*.01*tr,lp(P.py,P.y,al)+w3*.012*tr);
+ cam.position.set(lp(P.px,P.x,al)+w1*.012*tr,.6-.2*P.crk+P.jy-P.land*.04+bob*.012*(1-.5*P.crk)+w2*.01*tr,lp(P.py,P.y,al)+w3*.012*tr);   // eye height: lower when crouched, up when jumping, a small dip on landing
  cam.rotation.set(P.pit+w2*.012*tr,-P.a-Math.PI/2+w1*.015*tr,w3*.02*tr);VM.visible=true;   // view angle is NOT blended between steps: mouse/swipe show up on the very next frame
  for(const b of bots)if(b.hp>0){b.G.position.x=lp(b.px,b.x,al);b.G.position.z=lp(b.py,b.y,al)}
  const fv=72-(72-WP().fov)*P.az;if(Math.abs(cam.fov-fv)>.05){cam.fov=fv;cam.updateProjectionMatrix()}
@@ -1507,7 +1553,7 @@ $('quit').onclick=()=>{over=true;paused=0;unlock();$('out').style.opacity=0;$('l
 $('cog').onclick=()=>{$('start').style.display='none';$('settings').style.display='flex'};
 $('sback').onclick=()=>{$('settings').style.display='none';$('start').style.display='flex'};
 // Pause when you leave the app: stops the match, mutes sound, releases any stuck thumbs.
-function clearInput(){joy.id=look.id=fid=null;joy.dx=joy.dy=look.dx=look.dy=look.vx=look.vy=0;held.f=held.s=held.a=held.f2=0;fbuf=0;swp.x=swp.y=swp.v=0;aimOn=false;
+function clearInput(){joy.id=look.id=fid=null;joy.run=joy.runT=0;if(typeof P!=='undefined'&&P)P.auto=0;$('bc').classList.remove('on');joy.dx=joy.dy=look.dx=look.dy=look.vx=look.vy=0;held.f=held.s=held.a=held.f2=0;fbuf=0;swp.x=swp.y=swp.v=0;aimOn=false;
  [jb,jk,rb,rk].forEach(e=>e.style.display='none');document.querySelectorAll('.btn.on').forEach(e=>e.classList.remove('on'));for(const k in keys)keys[k]=0}
 function pause(){if(over||paused)return;paused=1;clearInput();unlock();   // always release the mouse, or the pause buttons can't be clicked
  $('pause').style.display='flex';document.body.classList.add('menu');$('tut').style.display='none';try{AC&&AC.suspend()}catch(e){}}
@@ -1518,31 +1564,37 @@ $('bp').addEventListener('pointerdown',e=>{e.preventDefault();pause()});   // on
 $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';document.body.classList.remove('menu');if(TUT)$('tut').style.display='flex';ac();acc=0;fc=ft=0;last=performance.now()};
 // SETTINGS (saved on the device). Kept off the main menu so the first screen is just: rank, DEPLOY, mode, gun, daily challenge.
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
-const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
 const lab=()=>{$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE'][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
- bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');
+ bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';fpsEl.style.display=showF?'block':'none'};
-const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle})}catch(e){}};
+const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true}
  WORLDM.uniforms.fn.value=scene.fog.near=q.fn;WORLDM.uniforms.ff.value=scene.fog.far=q.ff;VD=q.vd}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
- lookStyle=o.lk|0;
+ lookStyle=o.lk|0;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
-if(DESK){bGy.style.display='none';bLk.style.display='none';   // no gyro or touch look on laptops
+if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';   // no gyro or touch controls on laptops
  $('hint').textContent='Click DEPLOY or press Enter · Esc pauses';
- $('ctl').innerHTML='W A S D move · Mouse look · Left click fire · Right click scope · Shift sprint · R reload<br>1 / 2 or mouse wheel swap guns · F take a gun from a crate · Esc or P pause<br>PlayStation / Xbox pad: sticks · R2 fire · L2 scope · L3 sprint · Square/X reload · Triangle/Y swap'}
+ ctlHelp()}
 else{$('hint').textContent='Hold your phone sideways · tip: “Add to Home screen” for true full screen';
- $('ctl').innerHTML='Left thumb moves · right thumb looks (swipe, or a stick: LOOK STYLE) · hold FIRE (or a 2nd finger on the right) · tap AIM to scope<br>Drag from FIRE or AIM to aim while you use them · SWAP switches guns, or TAKES one you are standing on · AUTO-FIRE shoots when your crosshair is on someone'}
+ ctlHelp()}
+// HELP LINES on the menu: written for the device you're on (and for the controller, with its own button names, once one connects)
+function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;
+ const padL=(pad.ps?'PlayStation':'Xbox')+' controller: left stick move ('+n.L3+' sprint) · right stick look · '+n.RT+' fire · '+n.LT+' scope · '+n.A+' jump · '+n.B+' crouch · '+n.X+' reload · '+n.Y+' swap · '+n.ST+' pause';
+ if(DESK)el.innerHTML='W A S D move · Shift sprint · Space jump · C crouch (Ctrl hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>R reload · 1 / 2 or wheel swap · F take a gun · Esc pause<br>'+padL;
+ else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE or SCOPE to aim while using them'+(pad.on?'<br>'+padL:'')}
+ctlHelp();
 $('lv').onclick=()=>{lvl=(lvl+1)%3;lab();sv()};
 $('lo').onclick=()=>{let w=PRO.lo|0;for(let k=0;k<3;k++){w=(w+1)%3;if(gunOK(w))break}PRO.lo=w;savePro();lab();
  if(!gunOK(1))$('hint').textContent='More starting guns unlock at '+RANKN[1]+' and '+RANKN[3];else if(!gunOK(2))$('hint').textContent='LR-7 Marksman unlocks at '+RANKN[3]};
 $('pk').onclick=()=>{PRO.pk=((PRO.pk|0)+1)%PERK.length;savePro();lab();$('hint').textContent=PERK[PRO.pk].n+': '+PERK[PRO.pk].d};
 bFa.onclick=()=>{af^=1;lab();sv()};bGy.onclick=()=>{gyS=(gyS+1)%5;lab();sv()};bQl.onclick=()=>{ql=(ql+1)%3;applyQ();lab();sv()};bFp.onclick=()=>{showF^=1;lab();sv()};
-bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bLk.onclick=()=>{lookStyle^=1;lab();sv()};bIv.onclick=()=>{inv^=1;lab();sv()};bSk.onclick=()=>{shake^=1;lab();sv()};
+bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bLf.onclick=()=>{lfire^=1;lab();sv()};bSc.onclick=()=>{scs=(scs+1)%3;lab();sv()};bLk.onclick=()=>{lookStyle^=1;lab();sv()};bIv.onclick=()=>{inv^=1;lab();sv()};bSk.onclick=()=>{shake^=1;lab();sv()};
 bSn.onclick=()=>{let i=PRO.skin|0;for(let k=0;k<4;k++){i=(i+1)%4;if(skinOK(i))break}PRO.skin=i;savePro();applySkin(i);lab();
  if(!skinOK(1))bSn.textContent='FINISH: MINT · more at '+RANKN[4]};
 bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
