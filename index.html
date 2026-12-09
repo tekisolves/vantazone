@@ -31,16 +31,15 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 #hpn{font-size:11px;font-weight:800;letter-spacing:.1em;margin-bottom:3px}
 #ammo{text-align:right}#ammo b{font-size:30px;font-style:italic;line-height:1}#ammo small{display:block;font-size:10px;letter-spacing:.15em;color:var(--mint);font-weight:800}
 #touch{touch-action:none}
-.btn{position:fixed;border-radius:50%;background:var(--glass);border:2px solid rgba(53,242,207,.55);color:var(--txt);font-weight:800;font-size:12px;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:5}
-.btn.on{background:rgba(53,242,207,.35)}
-#bf{width:92px;height:92px;right:calc(22px + env(safe-area-inset-right,0px));bottom:22px;border-color:var(--coral);font-size:14px}
-#br{width:54px;height:54px;right:128px;bottom:88px;font-size:10px}
-/* PHONE LAYOUT (PUBG Mobile / Free Fire style): big FIRE bottom-right, a 2nd FIRE on the left so the right thumb can keep
-   aiming, SCOPE above FIRE, JUMP + CROUCH beside it, RELOAD above them. No SPRINT button: push the move stick past its ring. */
-#bl{width:64px;height:64px;left:calc(26px + env(safe-area-inset-left,0px));bottom:178px;border-color:var(--coral);font-size:11px}
-#bj{width:54px;height:54px;right:128px;bottom:22px;font-size:10px}
-#bc{width:54px;height:54px;right:192px;bottom:22px;font-size:10px}
-#bc.on{background:rgba(53,242,207,.35)}
+.btn{position:fixed;border-radius:50%;background:rgba(10,15,24,calc(.46*var(--bo,1)));border:1.5px solid rgba(232,240,255,calc(.32*var(--bo,1)));color:rgba(232,240,255,var(--bo,1));font-weight:800;font-size:8px;letter-spacing:.12em;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;touch-action:none;z-index:5;transition:transform .06s}
+.btn svg{width:42%;height:42%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn i{font-style:normal;opacity:.75}
+/* PHONE LAYOUT (1.8): a thumb arc round FIRE, every target 48px+ with 8px+ gaps (Apple 44pt / Material 48dp; Xbox
+   Accessibility Guideline 107). Positions come from LAYOUTS in the script, so the HUD editor can move and resize them. */
+#bf,#bl{border-color:rgba(255,84,112,calc(.85*var(--bo,1)));color:var(--coral)}#bf svg{width:38%;height:38%}
+#bh{border-color:var(--mint);color:var(--mint);display:none}
+#bw{display:none}
+.btn.on{background:rgba(53,242,207,.3);transform:scale(.93)}
 #runl{position:fixed;width:76px;margin-left:-38px;white-space:nowrap;text-align:center;font-size:9px;font-weight:900;letter-spacing:.12em;padding:3px 0;border-radius:9px;
  background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
 #runl.on{background:var(--mint);color:#06121a}
@@ -51,7 +50,6 @@ body.mfree:not(.menu) #touch,body.mfree:not(.menu) #view{cursor:none}   /* free-
 /* LEVEL 1 (THE LAB): objective line, hack prompt + button, and the hack panel (code you edit by tapping values) */
 #obj{position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--glass);padding:4px 10px;border-radius:8px;border-left:3px solid var(--mint);white-space:nowrap;display:none}
 #hkp{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--mint);text-shadow:0 1px 4px #000;display:none;white-space:nowrap}
-#bh{width:62px;height:62px;right:112px;bottom:158px;border-color:var(--mint);color:var(--mint);font-size:11px;display:none}
 #hack{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,10,18,.55);z-index:20;touch-action:none}
 #hack .card{background:#0b1220;border:1px solid rgba(53,242,207,.5);border-radius:12px;padding:12px 14px;max-width:92vw;width:520px;box-shadow:0 10px 40px #000}
 #hkt{font-size:11px;font-weight:900;letter-spacing:.2em;color:var(--mint)}#hkl{font-size:12px;margin:6px 0 8px;opacity:.9;line-height:1.35}#hkl b{color:var(--amber)}
@@ -76,7 +74,11 @@ body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{displ
 #banner{position:absolute;left:0;right:0;top:30%;text-align:center;font-weight:900;font-style:italic;font-size:40px;letter-spacing:.22em;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55);opacity:0;transition:opacity .45s}
 #fade{position:fixed;inset:0;background:#0a0f18;z-index:15;opacity:0;pointer-events:none;transition:opacity .8s}
 #ammo.low b{color:var(--coral)}
-#bp{width:38px;height:38px;left:116px;top:12px;font-size:13px}
+#bp{width:44px;height:44px;left:116px;top:12px;font-size:13px}
+#hed{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:none;background:rgba(8,12,20,.9);border:1px solid rgba(53,242,207,.4);border-radius:12px;padding:8px 10px;text-align:center}
+#hed .hd{font-size:10px;font-weight:800;letter-spacing:.14em;opacity:.8;margin-bottom:6px}#hed .row{display:flex;gap:8px}#hed .go{padding:8px 12px;font-size:11px}
+body.hed #hed{display:block}body.hed .btn{visibility:visible!important;display:flex!important}body.hed #bp{display:none!important}
+body.hed .btn.sel{box-shadow:0 0 0 3px var(--mint)}body.hed .btn.bad{box-shadow:0 0 0 3px var(--coral)}
 #es b{color:var(--mint);font-size:22px}
 body.menu #hud,body.menu .btn{visibility:hidden}   /* menus show the live arena, not the HUD */
 @media (orientation:portrait){body.touch #rot{display:flex}}   /* only phones need to rotate */
@@ -97,7 +99,7 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #xpl{font-size:12px;line-height:1.5;opacity:.9}#xpl b{color:var(--amber)}
 #unl{font-size:13px;font-weight:800;color:var(--amber);letter-spacing:.06em}
 #endb{display:flex;gap:8px}
-#settings,#help{display:none}
+#settings,#help,#keysS{display:none}#kbl{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;max-width:560px}#kbl .go{padding:7px 10px;font-size:11px;letter-spacing:.05em;text-align:left}#kbl .go b{float:right;color:#04231d}
 #ctl{max-width:640px!important;font-size:12px}
 #opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:600px}
 #slots{display:flex;gap:4px;justify-content:flex-end;margin-bottom:3px}
@@ -105,7 +107,6 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #slots span.on{opacity:1;color:var(--mint);border:1px solid rgba(53,242,207,.5)}
 #keys{position:fixed;right:14px;bottom:10px;font-size:9px;letter-spacing:.1em;opacity:.55;display:none;white-space:nowrap}
 body.desk #keys{display:block}
-#bw{width:54px;height:54px;right:192px;bottom:88px;font-size:10px;display:none}
 body.two #bw{display:flex}
 #out{position:absolute;inset:0;box-shadow:inset 0 0 140px 50px rgba(168,121,255,.6);opacity:0;transition:opacity .4s}
 #tut{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
@@ -148,6 +149,7 @@ body.two #bw{display:flex}
  <button class="go" id="deploy">DEPLOY</button>
  <div id="row"><button class="go sm" id="lv">MODE: TRAINING</button><button class="go sm" id="lo">GUN: VX-9</button><button class="go sm" id="pk">PERK: PLATED</button><button class="go sm" id="cog" aria-label="Settings">⚙</button></div>
  <div id="daily"></div><div id="recs"></div><div id="hint"></div><div id="ver"></div></div>
+<div class="screen" id="keysS"><h1 style="font-size:30px">KEYS</h1><p>Click an action, then press its new key (Esc cancels). Arrow keys always move and turn too.</p><div id="kbl"></div><button class="go sm" id="kbr">RESET KEYS</button><button class="go" id="kbb">BACK</button></div>
 <div class="screen" id="settings"><h1 style="font-size:30px">SETTINGS</h1><div id="opts"></div><p id="ctl"></p><button class="go" id="sback">BACK</button></div>
 <div class="screen" id="end"><h1 id="et">ELIMINATED</h1><p id="es"></p><div id="xpl"></div>
  <div class="card" id="erank" style="display:none"><div class="top"><span>RANK <b id="ern">RECRUIT</b></span><span id="erx"></span></div><div class="xpbar"><i id="erb"></i></div></div>
@@ -1103,13 +1105,13 @@ let TUT=null;
 // Each line picks its wording for whatever you're playing with: controller, phone or laptop.
 const by=(pd,ph,lt)=>()=>pad.on?pd():TOUCH?ph:lt;
 const TUTS=[
- {t:'Move',get d(){return by(()=>'Left stick','Drag your LEFT thumb','W A S D')()},ok:s=>s.mv>1.4},
- {t:'Sprint',get d(){return by(()=>'Click '+PADN().L3,'Push the move stick PAST its ring (hold it there to lock auto-run)','Hold SHIFT')()},ok:s=>s.sp>1},
+ {t:'Move',get d(){return by(()=>'Left stick','Drag your LEFT thumb',[KB.up,KB.left,KB.down,KB.right].map(kName).join(' '))()},ok:s=>s.mv>1.4},
+ {t:'Sprint',get d(){return by(()=>'Click '+PADN().L3,'Push the move stick PAST its ring (hold it there to lock auto-run)','Hold '+kName(KB.sprint))()},ok:s=>s.sp>1},
  {t:'Look around',get d(){return by(()=>'Right stick',lookStyle?'Drag your RIGHT thumb — push further to turn faster':'Swipe with your RIGHT thumb','Move the mouse')()},ok:s=>s.lk>2.4},
  {t:'Shoot',get d(){return by(()=>'Hold '+PADN().RT,'Hold FIRE (right or left) — or drag from FIRE to aim while shooting','Left click')()},ok:s=>s.sh>=4},
  {t:'Aim down the scope',get d(){return by(()=>'Hold '+PADN().LT,'Tap SCOPE (tap again to stop)','Right click: tap = on/off, hold = while held')()},ok:s=>s.ad>.4},
- {t:'Jump and crouch',get d(){return by(()=>PADN().A+' jump · '+PADN().B+' crouch','JUMP to dodge · CROUCH behind cover (steadier aim)','SPACE jump · C crouch')()},ok:s=>s.jc>=2},
- {t:'Find weapon crates',get d(){return 'Sky-blue beams hold a second gun. '+by(()=>PADN().Y+' switches.','SWAP button switches.','1 / 2 or mouse wheel switches.')()},ok:s=>s.tt>4},
+ {t:'Jump and crouch',get d(){return by(()=>PBN('jump')+' jump · '+PBN('crouch')+' crouch','JUMP to dodge · CROUCH behind cover (steadier aim)',kName(KB.jump)+' jump · '+kName(KB.crouch)+' crouch')()},ok:s=>s.jc>=2},
+ {t:'Find weapon crates',get d(){return 'Sky-blue beams hold a second gun. '+by(()=>PBN('swap')+' switches.','SWAP button switches.',kName(KB.gun1)+' / '+kName(KB.gun2)+' or mouse wheel switches.')()},ok:s=>s.tt>4},
  {t:'Last one standing wins',d:'Stay inside the violet storm ring — it shrinks and moves.',ok:s=>s.tt>4}];
 function tutStep(){if(!TUT)return;const s=TUTS[TUT.i];$('tuts').textContent='TRAINING '+(TUT.i+1)+'/'+TUTS.length+' · '+s.t.toUpperCase();$('tutm').textContent=s.d}
 function tutEnd(skip){if(!TUT)return;TUT=null;$('tut').style.display='none';PRO.tut=1;savePro();if(!skip){banner('GO!');snd('xp')}}
@@ -1220,7 +1222,7 @@ function labUpdate(dt){if(!LABS)return;
  // what can you hack from here? (close, roughly in front of you, not done yet)
  let near=null,bd=1.9;for(const g of LABS.tg){if(LABS.done.has(g.id))continue;const d=Math.hypot(g.x-P.x,g.y-P.y);if(d<bd){bd=d;near=g}}
  if(near!==LABS.near){LABS.near=near;$('bh').style.display=near?'flex':'none';$('hkp').style.display=near?'block':'none';
-  if(near)$('hkp').textContent=(pad.on?PADN().LB:DESK?'F':'TAP HACK')+' · '+near.name}}
+  if(near)$('hkp').textContent=(pad.on?PBN('hack'):DESK?kName(KB.use):'TAP HACK')+' · '+near.name}}
 
 // THE HACK PANEL: the target's code with tappable values. RUN applies it. The world runs at 20% speed while it's open.
 function hackOpen(){if(!LABS||!LABS.near||HK||over||paused)return;const g=LABS.near;HK={g,v:g.code.filter(l=>l.some(p=>typeof p==='object')).map(()=>0),sel:0};
@@ -1385,7 +1387,7 @@ const _d=new V3(),_m=new V3(),_e=new V3();        // reused vectors: zero garbag
 const joy={id:null,x:0,y:0,dx:0,dy:0,run:0,runT:0},look={id:null,x0:0,y0:0,lx:0,ly:0,dx:0,dy:0,vx:0,vy:0},held={f:0,s:0},keys={};
 const swp={x:0,y:0,v:0};          // swipe pixels waiting to be turned into rotation (used up every logic step); v = recent swipe speed
 const T=$('touch'),jb=$('jb'),jk=$('jk'),rb=$('rb'),rk=$('rk');
-T.addEventListener('pointerdown',e=>{if(DESK)return;document.body.classList.remove('pad');T.setPointerCapture(e.pointerId);
+T.addEventListener('pointerdown',e=>{if(DESK||HED)return;document.body.classList.remove('pad');T.setPointerCapture(e.pointerId);
  if(e.clientX<innerWidth*.45&&joy.id===null){joy.id=e.pointerId;joy.x=e.clientX;joy.y=e.clientY;joy.run=0;joy.runT=0;P.auto=0;
   jb.style.cssText=`display:block;left:${joy.x-50}px;top:${joy.y-50}px`;jk.style.cssText=`display:block;left:${joy.x-22}px;top:${joy.y-22}px`}
  else if(look.id===null){look.id=e.pointerId;look.x0=look.lx=e.clientX;look.y0=look.ly=e.clientY;
@@ -1408,20 +1410,71 @@ function hold(id,k,f,drag){const el=$(id);let lx=0,ly=0,pid=null;
  if(drag)el.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;swp.x+=e.clientX-lx;swp.y+=e.clientY-ly;lx=e.clientX;ly=e.clientY}); // drag from the button = look
  const off=e=>{if(e.pointerId!==pid)return;pid=null;el.classList.remove('on');if(k)held[k]=0;if(drag&&drag.up)drag.up()};el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)}
 hold('bf','f',()=>{fbuf=.12},{}); // tapping FIRE is remembered for 0.12s; drag from it to aim while shooting
-hold('bl','f2',()=>{fbuf=.12});hold('bj',null,()=>jump());hold('bc',null,()=>crouch());hold('br',null,reload);hold('bw',null,()=>swap());hold('bh',null,()=>hackOpen());$('hkg').onclick=hackRun;$('hkx').onclick=()=>hackClose(true);
-const ba=document.createElement('div');ba.className='btn';ba.id='ba';ba.textContent='AIM';ba.style.cssText='width:60px;height:60px;right:36px;bottom:132px';ba.textContent='SCOPE';ba.style.fontSize='10px';document.body.appendChild(ba);
+hold('bl','f2',()=>{fbuf=.12});hold('bj',null,()=>jump(),{});hold('bc',null,()=>crouch());hold('br',null,reload);hold('bw',null,()=>swap());hold('bh',null,()=>hackOpen());$('hkg').onclick=hackRun;$('hkx').onclick=()=>hackClose(true);
+const ba=document.createElement('div');ba.className='btn';ba.id='ba';document.body.appendChild(ba);
+// BUTTON ICONS: a simple line icon + a tiny label (icons read faster than words mid-fight; the label helps new players)
+const ICON={bf:['<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',''],bl:['<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>','FIRE'],
+ bj:['<path d="M6 13l6-6 6 6M6 19l6-6 6 6"/>','JUMP'],bc:['<path d="M6 5l6 6 6-6M5 18h14"/>','CROUCH'],br:['<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>','RELOAD'],
+ bw:['<path d="M4 8h14l-4-4M20 16H6l4 4"/>','SWAP'],ba:['<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/>','SCOPE'],bh:['<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>','HACK']};
+for(const id in ICON)$(id).innerHTML='<svg viewBox="0 0 24 24">'+ICON[id][0]+'</svg>'+(ICON[id][1]?'<i>'+ICON[id][1]+'</i>':'');
+// PHONE LAYOUTS. Each button: [side ('r' = measured from the right edge, 'l' = from the left), x, y, size] in px at a
+// 390px-tall screen; x / y are the button's CENTRE from that edge and the bottom. THUMBS: everything on a thumb arc round FIRE,
+// JUMP right next to FIRE so one thumb can roll FIRE -> JUMP (jump-shooting). CLAW: JUMP moves to the left thumb, so you can
+// jump, aim and fire at the same time (the grip many Fortnite / CoD Mobile players use). CUSTOM: whatever you set in the editor.
+const LAYOUTS={THUMBS:{bf:['r',72,72,96],bj:['r',140,140,66],bc:['r',194,38,62],ba:['r',40,194,62],br:['r',240,132,54],bw:['r',134,244,54],bh:['r',250,250,64],bl:['l',72,205,64]},
+ CLAW:{bf:['r',72,72,96],bj:['l',72,205,68],bc:['r',164,40,62],ba:['r',40,194,62],br:['r',178,140,54],bw:['r',96,250,54],bh:['r',250,232,64],bl:['l',172,218,60]}};
+let hudL='THUMBS',hudC=null,hudO=1;                            // layout name, custom layout, button opacity
+const HUDL=()=>hudL==='CUSTOM'&&hudC?hudC:LAYOUTS[hudL]||LAYOUTS.THUMBS;
+const hudS=()=>Math.max(.82,Math.min(1.15,innerHeight/390));  // scale the layout to the screen (small phones get it smaller, tablets bigger)
+function applyLayout(){const L=HUDL(),k=hudS();document.documentElement.style.setProperty('--bo',hudO);
+ for(const id in L){const [sd,x,y,d]=L[id],el=$(id),D=Math.max(48,d*k);if(!el)continue;   // never below 48px (Material touch-target minimum)
+  el.style.width=el.style.height=D+'px';el.style.bottom=`calc(${(y*k-D/2).toFixed(1)}px + env(safe-area-inset-bottom,0px))`;
+  const h=`calc(${(x*k-D/2).toFixed(1)}px + env(safe-area-inset-${sd==='r'?'right':'left'},0px))`;
+  if(sd==='r'){el.style.right=h;el.style.left='auto'}else{el.style.left=h;el.style.right='auto'}
+  el.style.fontSize=(D<56?7:8)+'px'}}
+addEventListener('resize',applyLayout);
+// HUD EDITOR (Settings -> EDIT BUTTONS): drag any button to move it, SIZE - / + to resize the one you picked, OPACITY to
+// fade them. A red ring means it's closer than 8px to another button (easy to mis-tap). Saved on the device.
+let HED=null;const hed=document.createElement('div');hed.id='hed';
+hed.innerHTML='<div class="hd">DRAG A BUTTON TO MOVE IT · PICK ONE, THEN SIZE</div><div class="row"><button class="go sm" data-k="-">SIZE −</button><button class="go sm" data-k="+">SIZE +</button><button class="go sm" data-k="o">OPACITY</button><button class="go sm" data-k="r">RESET</button><button class="go" data-k="d">DONE</button></div>';
+document.body.appendChild(hed);
+function hedCheck(){const els=Object.keys(HUDL()).map(id=>$(id));for(const a of els){let bad=false;const A=a.getBoundingClientRect();
+ for(const b of els){if(a===b)continue;const B=b.getBoundingClientRect(),dd=Math.hypot(A.x+A.width/2-B.x-B.width/2,A.y+A.height/2-B.y-B.height/2);if(dd<A.width/2+B.width/2+8)bad=true}
+ a.classList.toggle('bad',bad)}}
+function hedOpen(){if(!hudC||hudL!=='CUSTOM')hudC=JSON.parse(JSON.stringify(HUDL()));hudL='CUSTOM';applyLayout();HED={sel:'bf',pid:null};
+ $('settings').style.display='none';document.body.classList.add('hed');hedSel('bf');hedCheck()}
+function hedSel(id){HED.sel=id;document.querySelectorAll('.btn.sel').forEach(e=>e.classList.remove('sel'));$(id).classList.add('sel')}
+function hedClose(){HED=null;document.body.classList.remove('hed');document.querySelectorAll('.btn.sel,.btn.bad').forEach(e=>e.classList.remove('sel','bad'));$('settings').style.display='flex';sv();lab()}
+hed.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k||!HED)return;const c=hudC[HED.sel];
+ if(k==='-')c[3]=Math.max(48,c[3]-6);if(k==='+')c[3]=Math.min(130,c[3]+6);if(k==='o')hudO=hudO>.9?.7:hudO>.6?.45:1;
+ if(k==='r'){hudC=JSON.parse(JSON.stringify(LAYOUTS.THUMBS))}if(k==='d'){hedClose();return}applyLayout();hedCheck();sv()});
+// editor drags run in the CAPTURE phase so the buttons' own fire / jump handlers never see them
+document.addEventListener('pointerdown',e=>{if(!HED)return;const b=e.target.closest&&e.target.closest('.btn');if(!b||!hudC[b.id]){return}
+ e.stopPropagation();e.preventDefault();hedSel(b.id);HED.pid=e.pointerId},true);
+document.addEventListener('pointermove',e=>{if(!HED||HED.pid!==e.pointerId)return;e.stopPropagation();const k=hudS(),c=hudC[HED.sel],
+ L=e.clientX<innerWidth/2;c[0]=L?'l':'r';c[1]=Math.round((L?e.clientX:innerWidth-e.clientX)/k);c[2]=Math.round((innerHeight-e.clientY)/k);applyLayout();hedCheck()},true);
+document.addEventListener('pointerup',e=>{if(HED&&HED.pid===e.pointerId){HED.pid=null;sv()}},true);
 // AIM: a quick TAP toggles the scope on/off (so your thumb is free to look); HOLDING scopes only while held. Dragging from it looks.
 let aimOn=false,aimT=0;hold('ba','a',()=>{aimT=performance.now()},{up(){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0;ba.classList.toggle('on',aimOn)}});
 let gyY=0,gyP=0,gyN=0;addEventListener('devicemotion',e=>{const r=e.rotationRate;if(!r||r.beta==null)return;gyN++;const an=(screen.orientation&&screen.orientation.angle)||window.orientation||0,sg=(an===270||an===-90)?-1:1;gyY=(r.beta||0)*sg;gyP=(r.gamma||0)*sg}); // landscape: yaw=beta, pitch=gamma
 // KEYBOARD: keys are read by PHYSICAL position (e.code), so W A S D works on any layout (AZERTY too) and Shift doesn't change them.
 const playing=()=>!over&&!paused,shown=id=>getComputedStyle($(id)).display!=='none';
+// KEY BINDINGS: every action can be moved to any key (Settings -> KEYS). Game Accessibility Guidelines + Xbox Accessibility
+// Guideline 107: let players remap ACTIONS, and show the new keys in every hint. Arrow keys always move / turn as a backup.
+const KBD={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',crouch:'KeyC',hold:'ControlLeft',reload:'KeyR',use:'KeyF',gun1:'Digit1',gun2:'Digit2'};
+const KBN={up:'FORWARD',down:'BACK',left:'LEFT',right:'RIGHT',sprint:'SPRINT',jump:'JUMP',crouch:'CROUCH (tap)',hold:'CROUCH (hold)',reload:'RELOAD',use:'TAKE GUN / HACK / SWAP',gun1:'GUN 1',gun2:'GUN 2'};
+let KB={...KBD};try{Object.assign(KB,JSON.parse(localStorage.vzk||'{}'))}catch(e){}
+const K=a=>!!keys[KB[a]],isK=(c,a)=>c===KB[a];
+const kName=c=>({Space:'SPACE',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'L-CTRL',ControlRight:'R-CTRL',AltLeft:'L-ALT',Tab:'TAB',CapsLock:'CAPS',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^Key|^Digit|^Numpad/,'').toUpperCase();
+let kbWait=null;   // the action waiting for its new key (Settings -> KEYS)
 addEventListener('keydown',e=>{const c=e.code;
+ if(kbWait){e.preventDefault();if(c!=='Escape'){const was=KB[kbWait];for(const a in KB)if(KB[a]===c)KB[a]=was;KB[kbWait]=c;try{localStorage.vzk=JSON.stringify(KB)}catch(_){}}kbWait=null;kbList();ctlHelp();return}   // a key in use elsewhere swaps places
  if(HK){if(c==='Enter'||c==='NumpadEnter')hackRun();else if(c==='Escape')hackClose();else if(c==='ArrowDown'||c==='Tab'||c==='ArrowRight'){hackCycle(1);e.preventDefault()}else if(c==='ArrowUp'||c==='ArrowLeft')hackCycle(-1);else if(c==='Space'){hackCycle(0);e.preventDefault()}return}   // hack panel keys
  keys[c]=1;
- if(playing()){if(c==='Space'){jump();e.preventDefault()}if(c==='KeyC')crouch();if(c==='ControlLeft'&&!e.repeat)P.cr=1;if(c==='KeyR')reload();if(c==='ShiftLeft'||c==='ShiftRight')held.s=1;
-  if(c==='Digit1')swapTo(0);if(c==='Digit2'&&P.sl[1])swapTo(1);if(c==='KeyF'||c==='KeyX'){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
+ if(playing()){if(isK(c,'jump')){if(!e.repeat)jump();e.preventDefault()}if(isK(c,'crouch')&&!e.repeat)crouch();if(isK(c,'hold')&&!e.repeat)P.cr=1;if(isK(c,'reload'))reload();if(isK(c,'sprint'))held.s=1;
+  if(isK(c,'gun1'))swapTo(0);if(isK(c,'gun2')&&P.sl[1])swapTo(1);if(isK(c,'use')&&!e.repeat){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}if(c==='Tab')e.preventDefault();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
  else if(c==='Enter'||c==='NumpadEnter'){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('settings'))$('sback').click();else if(shown('start'))start()}});
-addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='ShiftLeft'||e.code==='ShiftRight')held.s=0;if(e.code==='ControlLeft')P.cr=0});
+addEventListener('keyup',e=>{keys[e.code]=0;if(isK(e.code,'sprint'))held.s=0;if(isK(e.code,'hold'))P.cr=0});
 addEventListener('blur',()=>{if(DESK&&playing())pause();else clearInput()});   // alt-tab: pause instead of leaving keys stuck down
 // LAPTOP: mouse look via pointer lock (the cursor is captured while you play; Esc releases it and pauses)
 const LOCKED=()=>document.pointerLockElement===$('view');
@@ -1449,15 +1502,23 @@ const lockMouse=()=>{if(!DESK)return;const v=$('view'),plain=()=>{try{const r=v.
 //   X/□ reload, Y/△ or RB/R1 swap / take gun, Menu/Options pause. A/✕ starts from the menus. Rumble on shots and hits.
 const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[],g:null,ps:false};
 // button names for whichever controller is plugged in (shown in help + tutorial)
+// CONTROLLER LAYOUTS (Settings -> PAD): button index per action, standard Gamepad API order. STANDARD = PUBG console;
+// BUMPER JUMPER (from Halo / CoD) puts JUMP on LB / L1, so your right thumb never leaves the look stick to jump.
+const PADLAY=[{n:'STANDARD',jump:[0],crouch:[1,11],reload:[2],swap:[3,5],hack:[4]},{n:'BUMPER JUMPER',jump:[4],crouch:[1,11],reload:[2],swap:[3,5],hack:[0]}];
+let padL=0,psens=2;const PSENS=[.6,.8,1,1.25,1.5],PSENSL=['LOW','LOW+','MED','HIGH','MAX'];   // stick look speed, separate from touch / mouse
+const PBN=a=>{const n=PADN(),i=PADLAY[padL][a][0];return[n.A,n.B,n.X,n.Y,n.LB,n.RB,n.LT,n.RT,'',n.ST,n.L3,'R3'][i]};
 const PADN=()=>pad.ps?{A:'✕',B:'○',X:'□',Y:'△',LT:'L2',RT:'R2',L3:'L3',RB:'R1',LB:'L1',ST:'OPTIONS'}:{A:'A',B:'B',X:'X',Y:'Y',LT:'LT',RT:'RT',L3:'LS (click)',RB:'RB',LB:'LB',ST:'MENU'};
 addEventListener('gamepadconnected',e=>{pad.ps=/playstation|dualsense|dualshock|054c|wireless controller/i.test(e.gamepad.id);
  if(typeof feed==='function')feed((pad.ps?'PlayStation':'Xbox')+' controller connected');ctlHelp()});
 function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].find(p=>p&&p.connected):null;if(!g){pad.on=0;pad.g=null;return}pad.on=1;pad.g=g;
  if(g.buttons.some(x=>x.pressed)||g.axes.some(v=>Math.abs(v)>.3))document.body.classList.add('pad');   // using the pad: hide the touch buttons
- const dz=v=>Math.abs(v)<.12?0:v,b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i];
- pad.x=dz(g.axes[0]);pad.y=dz(g.axes[1]);pad.lx=dz(g.axes[2]);pad.ly=dz(g.axes[3])*(inv?-1:1);pad.f=b(7);pad.a=b(6);if(b(10))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
+ // SCALED RADIAL DEAD ZONE (Josh Sutphin, "Doing Thumbstick Dead Zones Right", Game Developer): ignore the worn, noisy
+ // centre as a circle (not a square, so diagonals don't snap to an axis), then rescale so output still runs smoothly 0 -> 1.
+ const rdz=(x,y,d)=>{x=x||0;y=y||0;const m=Math.hypot(x,y);if(m<d)return[0,0];const k=Math.min(1,(m-d)/(.96-d))/m;return[x*k,y*k]};
+ const b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i],act=a=>PADLAY[padL][a].some(edge);
+ [pad.x,pad.y]=rdz(g.axes[0],g.axes[1],.16);[pad.lx,pad.ly]=rdz(g.axes[2],g.axes[3],.12);pad.ly*=inv?-1:1;pad.f=b(7);pad.a=b(6);if(b(10))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
  if(HK){if(edge(0))hackCycle(0);if(edge(2))hackRun();if(edge(1))hackClose();if(edge(12))hackCycle(-1);if(edge(13))hackCycle(1)}   // pad in the hack panel: ✕/A change value, □/X RUN, ○/B close, d-pad pick
- else if(playing()){if(edge(4))hackOpen();if(edge(0))jump();if(edge(1)||edge(11))crouch();if(edge(2))reload();if(edge(3)||edge(5))swap();if(edge(9))pause()}
+ else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(edge(9))pause()}
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -1478,7 +1539,7 @@ function update(dt){
  if(MFREE&&DESK&&!LOCKED()&&!HK&&mX>=0){const ex=mX/innerWidth,k=ex<.05?-(1-ex/.05):ex>.95?(ex-.95)/.05:0;P.a+=k*2.6*SENS[sens]*dt}   // free-mouse: resting at an edge keeps turning   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
  if(TUT)tutUpdate(dt);if(LABS)labUpdate(dt);
  // Console-style camera: the right stick sets turn SPEED (deadzone + response curve + ease-in)
- const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.08)/.92,1.7);
+ const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.04)/.96,1.7);   // response curve: fine aim near the centre, fast turns at the edge (the pad's dead zone is already removed above)
  let slow=((held.f||held.f2)?.7:1)*(1-.5*P.az),aim=false;
  {let tgt=null,bs=9,tda=0,td=1;const cone=(STD()?.14:.22)*(DESK&&!pad.on?.5:1);   // a mouse is precise: lighter assist on laptops // aim assist: nearest-to-crosshair target (current one is "sticky"), friction + gentle pull
   for(const b of bots){if(b.hp<=0)continue;const sx=b.x-P.x,sy=b.y-P.y,d=Math.hypot(sx,sy);if(d>13)continue;
@@ -1502,15 +1563,16 @@ function update(dt){
  // TURN BOOST: hold the look stick at the very edge and turning speeds up after a moment, so 180° turns are quick
  // while small movements near the centre stay precise.
  P.edgeT=Math.abs(look.dx+pad.lx)>.92?P.edgeT+dt:0;const boost=1+Math.min(1,Math.max(0,P.edgeT-.15)/.35)*.9;
- look.vx+=(crv(Math.max(-1,Math.min(1,look.dx+pad.lx)))*2.6*slow*boost-look.vx)*ez(18,dt);
- look.vy+=(crv(Math.max(-1,Math.min(1,look.dy+pad.ly)))*.9*slow-look.vy)*ez(18,dt);
+ const ps=pad.on&&Math.abs(pad.lx)+Math.abs(pad.ly)>.01?PSENS[psens]:1;   // PAD LOOK setting (only while the stick is in use)
+ look.vx+=(crv(Math.max(-1,Math.min(1,look.dx+pad.lx)))*2.6*slow*boost*ps-look.vx)*ez(18,dt);
+ look.vy+=(crv(Math.max(-1,Math.min(1,look.dy+pad.ly)))*.9*slow*ps-look.vy)*ez(18,dt);
  P.a+=look.vx*dt;P.pit=Math.max(-.6,Math.min(.6,P.pit-look.vy*dt));
  // Movement: velocity glides toward the stick's target velocity (fast start, hard braking on reverse, gentle glide on release)
  // AUTO-RUN (phone): hold the stick in the sprint zone ~0.6 s and let go = keep running forward; touching the stick stops it
  if(joy.id!==null&&joy.run)joy.runT+=dt;else if(joy.id!==null)joy.runT=0;
  if(P.auto&&(P.az>.5||P.cr))P.auto=0;                                  // scoping or crouching cancels auto-run
  runHint();
- let fw=-joy.dy-pad.y+(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(P.auto&&joy.id===null?1:0),st=joy.dx+pad.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),l=Math.hypot(fw,st);
+ let fw=-joy.dy-pad.y+(K('up')||keys.ArrowUp?1:0)-(K('down')||keys.ArrowDown?1:0)+(P.auto&&joy.id===null?1:0),st=joy.dx+pad.x+(K('right')?1:0)-(K('left')?1:0),l=Math.hypot(fw,st);
  if(l<.1||HK){fw=st=l=0}else{const sc=Math.min(1,(l-.1)/.9)/l;fw*=sc;st*=sc;l=Math.min(1,l*sc)}
  const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
  if(sprint&&P.cr){P.cr=0;$('bc').classList.remove('on')}           // sprinting stands you up (like PUBG)
@@ -1628,15 +1690,15 @@ function update(dt){
  sT(H.hpv,Math.max(0,Math.ceil(P.hp)));sW(H.hpf,Math.round(Math.max(0,P.hp))+'%');
  PL.forEach((el,i)=>sW(el,Math.round(Math.max(0,Math.min(1,(P.ar-i*50)/50))*100)+'%'));
  const sl=SL(),w=WP();sT(H.am,P.rel>0?'···':P.sw>0?'—':sl.ammo);sT(H.rs,sl.res);sT(H.wn,w.full);
- sT(H.sl1,'1 '+WPN[P.sl[0].w].n);sT(H.sl2,P.sl[1]?'2 '+WPN[P.sl[1].w].n:P.near?'F: TAKE '+WPN[P.near.t-3].n:'2 —');sC(H.sl1,'on',P.cur==0);sC(H.sl2,'on',P.cur==1||!!P.near);
- sC(document.body,'two',!!(P.sl[1]||P.near));sT(H.bw,P.near?'TAKE':'SWAP');
+ sT(H.sl1,'1 '+WPN[P.sl[0].w].n);sT(H.sl2,P.sl[1]?'2 '+WPN[P.sl[1].w].n:P.near?(DESK?kName(KB.use)+': ':pad.on?PBN('swap')+': ':'')+'TAKE '+WPN[P.near.t-3].n:'2 —');sC(H.sl1,'on',P.cur==0);sC(H.sl2,'on',P.cur==1||!!P.near);
+ sC(document.body,'two',!!(P.sl[1]||P.near));sT(H.bwl,P.near?'TAKE':'SWAP');
  sO(H.out,P.outT>0?'1':'0');H.clk.style.display=DESK&&!MFREE&&!LOCKED()&&!over&&!paused?'block':'none';
  const deg=((P.a*57.2958+90)%360+360)%360;sT(H.comp,['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+' '+String(Math.round(deg)%360).padStart(3,'0'));
  sO(H.xh,P.az>.5?'0':'1');                    // crosshair hides while looking down the scope
  sO(H.low,P.hp<35?(.3+.3*Math.abs(Math.sin(time*3.6))).toFixed(2):'0');   // red edge pulses when you're low
  sC(H.ammo,'low',sl.ammo<=Math.ceil(w.mag/6));}                 // ammo counter turns red when nearly empty
 }
-const H={};['alive','kills','stt','hpv','hpf','am','rs','comp','xh','low','ammo','wn','sl1','sl2','out','bw','clk'].forEach(k=>H[k]=$(k));
+const H={};['alive','kills','stt','hpv','hpf','am','rs','comp','xh','low','ammo','wn','sl1','sl2','out','bw','clk'].forEach(k=>H[k]=$(k));H.bwl=H.bw.querySelector('i');
 const sT=(el,v)=>{v=''+v;if(el._v!==v){el._v=v;el.textContent=v}},sW=(el,v)=>{if(el._w!==v){el._w=v;el.style.width=v}},sO=(el,v)=>{if(el._o!==v){el._o=v;el.style.opacity=v}},sC=(el,c,on)=>{if(el['_'+c]!==on){el['_'+c]=on;el.classList.toggle(c,on)}};
 // DISTRICT NAME: fades in under the compass when you walk into a new part of the city
 let zoneCur=-1,zoneT=0;
@@ -1742,38 +1804,41 @@ $('bp').addEventListener('pointerdown',e=>{e.preventDefault();pause()});   // on
 $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';document.body.classList.remove('menu');if(TUT)$('tut').style.display='flex';ac();acc=0;fc=ft=0;last=performance.now()};
 // SETTINGS (saved on the device). Kept off the main menu so the first screen is just: rank, DEPLOY, mode, gun, daily challenge.
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
-const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
 const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
- bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';fpsEl.style.display=showF?'block':'none'};
-const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs})}catch(e){}};
+ bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];fpsEl.style.display=showF?'block':'none'};
+const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true}
  WORLDM.uniforms.fn.value=scene.fog.near=q.fn;WORLDM.uniforms.ff.value=scene.fog.far=q.ff;VD=q.vd}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
- lookStyle=o.lk|0;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
+ lookStyle=o.lk|0;if(o.hudL)hudL=o.hudL;if(o.hudC)hudC=o.hudC;if(o.hudO)hudO=o.hudO;if(o.padL!==undefined)padL=o.padL%PADLAY.length;if(o.psens!==undefined)psens=o.psens;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
-if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';   // no gyro or touch controls on laptops
+if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';bHl.style.display=bHe.style.display='none';   // no gyro or touch controls on laptops
  $('hint').textContent='Click DEPLOY or press Enter · Esc pauses';
  ctlHelp()}
 else{$('hint').textContent='Hold your phone sideways · tip: “Add to Home screen” for true full screen';
  ctlHelp()}
 // HELP LINES on the menu: written for the device you're on (and for the controller, with its own button names, once one connects)
-function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;
- const padL=(pad.ps?'PlayStation':'Xbox')+' controller: left stick move ('+n.L3+' sprint) · right stick look · '+n.RT+' fire · '+n.LT+' scope · '+n.A+' jump · '+n.B+' crouch · '+n.X+' reload · '+n.Y+' swap · '+n.ST+' pause';
- if(DESK)el.innerHTML='W A S D move · Shift sprint · Space jump · C crouch (Ctrl hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>R reload · 1 / 2 or wheel swap · F take a gun · Esc pause<br>'+padL;
- else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE or SCOPE to aim while using them'+(pad.on?'<br>'+padL:'')}
+function kbList(){const el=$('kbl');el.innerHTML='';for(const a in KBD){const b=document.createElement('button');b.className='go sm';
+ b.innerHTML=KBN[a]+'<b>'+(kbWait===a?'PRESS A KEY…':kName(KB[a]))+'</b>';b.onclick=()=>{kbWait=a;kbList()};el.appendChild(b)}}
+function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[a]);
+ const pl=(pad.ps?'PlayStation':'Xbox')+' controller ('+PADLAY[padL].n+'): left stick move ('+n.L3+' sprint) · right stick look · '+n.RT+' fire · '+n.LT+' scope · '+PBN('jump')+' jump · '+PBN('crouch')+' crouch · '+PBN('reload')+' reload · '+PBN('swap')+' swap · '+n.ST+' pause';
+ if(DESK)el.innerHTML=[KB.up,KB.left,KB.down,KB.right].map(kName).join(' ')+' move · '+k('sprint')+' sprint · '+k('jump')+' jump · '+k('crouch')+' crouch ('+k('hold')+' hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>'+k('reload')+' reload · '+k('gun1')+' / '+k('gun2')+' or wheel swap · '+k('use')+' take a gun / hack · Esc pause · change keys in Settings → KEYS<br>'+pl;
+ else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE, JUMP or SCOPE to aim while using them · Settings → BUTTONS / EDIT BUTTONS to move them'+(pad.on?'<br>'+pl:'');
+ const kl=$('keys');if(kl)kl.textContent=[k('sprint')+' SPRINT',k('jump')+' JUMP',k('crouch')+' CROUCH',k('reload')+' RELOAD',k('gun1')+'·'+k('gun2')+' / WHEEL SWAP',k('use')+' TAKE',' ESC PAUSE'].join(' · ')}
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.7.2';$('ver').textContent='v'+VER;
+const VER='1.8.0-a';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
-addEventListener('keydown',e=>{if(/^Key[WASD]$/.test(e.code)&&!['KeyW','KeyA','KeyS','KeyD'].some(k=>keys[k]))IC.kt=performance.now()},true);   // when you STARTED holding a move key
-setInterval(()=>{const el=$('ick');el.style.display=ick&&!over?'block':'none';if(!ick||over)return;const n=performance.now(),mv=['KeyW','KeyA','KeyS','KeyD'].some(k=>keys[k]);
+const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
+setInterval(()=>{const el=$('ick');el.style.display=ick&&!over?'block':'none';if(!ick||over)return;const n=performance.now(),mv=MV.some(K);
  const tp=DESK&&mv&&IC.mm>0&&IC.mt<IC.kt&&n-IC.kt>1500;   // you've held a move key 1.5 s+ and the mouse/touchpad hasn't sent a single movement since
  el.textContent='VANTA ZONE v'+VER+' · '+(TOUCH?'PHONE/TABLET':'LAPTOP')+'\n'+
   (DESK?'mouse: '+(LOCKED()?'CAPTURED (normal)':MFREE?'FREE-MOUSE AIM (browser refused capture)':'NOT captured: click the game')+'\nmouse moves seen: '+IC.mm+'  last '+IC.dx+','+IC.dy+'  ('+(IC.mt<0?'never':((n-IC.mt)/1000).toFixed(1)+'s ago')+')\n':'')+
@@ -1789,7 +1854,13 @@ bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bCk.onclick=()=>{ick^=1;l
 bSn.onclick=()=>{let i=PRO.skin|0;for(let k=0;k<4;k++){i=(i+1)%4;if(skinOK(i))break}PRO.skin=i;savePro();applySkin(i);lab();
  if(!skinOK(1))bSn.textContent='FINISH: MINT · more at '+RANKN[4]};
 bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
-applyQ();lab();rankUI();
+bHl.onclick=()=>{const o=['THUMBS','CLAW'].concat(hudC?['CUSTOM']:[]);hudL=o[(o.indexOf(hudL)+1)%o.length];applyLayout();lab();sv();
+ $('hint').textContent=hudL==='CLAW'?'CLAW: jump with your LEFT thumb, so you can jump, aim and shoot at once':hudL==='THUMBS'?'THUMBS: jump sits next to FIRE, roll your thumb across':'Your own layout'};
+bHe.onclick=hedOpen;bPl.onclick=()=>{padL=(padL+1)%PADLAY.length;lab();sv();ctlHelp()};bPs.onclick=()=>{psens=(psens+1)%PSENS.length;lab();sv()};
+if(!DESK)bKb.style.display='none';   // phones: no keyboard
+bKb.onclick=()=>{$('settings').style.display='none';$('keysS').style.display='flex';kbList()};
+$('kbb').onclick=()=>{kbWait=null;$('keysS').style.display='none';$('settings').style.display='flex'};$('kbr').onclick=()=>{KB={...KBD};try{localStorage.vzk='{}'}catch(_){}kbList();ctlHelp()};
+applyQ();applyLayout();lab();rankUI();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});   // offline play + faster loads on a weak connection
 reset();snap();over=true;requestAnimationFrame(loop);
 </script></body></html>
