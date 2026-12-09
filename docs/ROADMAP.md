@@ -1,0 +1,30 @@
+# VANTA ZONE roadmap
+
+Logged from Khaya's requests. We focus on the current milestone until it feels finished, then move on.
+
+## Platforms (keep it cross-platform)
+- **Web (this repo):** the free, light, play-anywhere version: phone, laptop, controller. Stays the main build.
+- **Roblox:** a second platform, rebuilt in Roblox Studio (Luau). Roblox reaches Xbox and PlayStation. It's free to
+  publish to players 16+. All ages needs 2FA plus 2 months of Roblox Plus/Premium or a refundable 1,000 Robux fee, and
+  a mild content rating. Do it after the current milestone.
+
+## CURRENT MILESTONE: 1.8 "Finished feel" (requested 9 Dec 2026)
+Feedback from Khaya and a friend who plays shooters:
+1. **Controls spaced out and ergonomic**, especially FIRE and JUMP on phones.
+2. **Parkour:** jump, vault and climb smoothly on every control scheme.
+3. **AI enemies use parkour too.** Keep it challenging.
+4. **Elevated, sleek, finished look** that builds on the current style and stays lightweight. Minimal, less is more.
+5. **Sleeker controls and HUD** that fit the game, especially on mobile.
+6. **A female AI narrator:** realistic, normal pitch (not high), free, with helpful, engaging, pleasant dialogue.
+7. **Standards ("m0ve"):** smooth on the low-end Motorola and on laptop, simple commented code, fill gaps, test,
+   document.
+
+## Open issue
+- Laptop: couldn't look around / aim. 1.7.1 added free-mouse aim and 1.7.2 added INPUT CHECK (?check). Waiting on a
+  screenshot from Khaya's Chrome. Likely an old cached copy or the Windows touchpad-while-typing setting.
+
+## Later
+- Story Level 2: loops (hack every camera at once), functions (save your own "spells"), events.
+- Roblox version.
+- Sound 1.7-plan: positional gunfire, echoes, footsteps by surface.
+- Enterable buildings, squads.
