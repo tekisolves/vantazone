@@ -1,0 +1,257 @@
+{
+"Texture_Sign.png": [
+0.37,
+0.215,
+0.27
+],
+"T_RedBrick_BaseColor.png": [
+0.429,
+0.319,
+0.258
+],
+"T_Noise_Drips.png": [
+0.704,
+0.704,
+0.704
+],
+"T_MarbleFloor_BaseColor.png": [
+0.71,
+0.636,
+0.518
+],
+"T_Dirt_BaseColor.png": [
+0.353,
+0.309,
+0.276
+],
+"T_dark_interior.png": [
+0.202,
+0.172,
+0.189
+],
+"T_lit_interior_2.png": [
+0.444,
+0.425,
+0.4
+],
+"T_MetalConcrete_BaseColor.png": [
+0.392,
+0.374,
+0.357
+],
+"T_Concrete_Asphalt_BaseColor.png": [
+0.231,
+0.226,
+0.221
+],
+"T_RoofSlate_BaseColor.png": [
+0.287,
+0.287,
+0.287
+],
+"T_Curtains.png": [
+0.27,
+0.265,
+0.254
+],
+"T_lit_interior_1.png": [
+0.519,
+0.463,
+0.406
+],
+"T_Ornaments_BaseColor.png": [
+0.575,
+0.552,
+0.468
+],
+"T_Street_Decals.png": [
+0.744,
+0.744,
+0.744
+],
+"T_Blinds.png": [
+0.331,
+0.319,
+0.297
+],
+"T_Concrete_BaseColor.png": [
+0.499,
+0.488,
+0.478
+],
+"T_Trim_BaseColor.png": [
+0.573,
+0.529,
+0.399
+],
+"Leaves_GiantPine_C.png": [
+0.239,
+0.427,
+0.0
+],
+"Leaves.png": [
+0.442,
+0.512,
+0.194
+],
+"Leaves_NormalTree.png": [
+0.991,
+0.991,
+0.991
+],
+"Bark_TwistedTree.png": [
+0.33,
+0.3,
+0.282
+],
+"Leaves_TwistedTree.png": [
+1.0,
+1.0,
+1.0
+],
+"Flowers.png": [
+0.845,
+0.55,
+0.422
+],
+"Leaves_NormalTree_C.png": [
+0.344,
+0.481,
+0.0
+],
+"Grass.png": [
+0.893,
+0.9,
+0.786
+],
+"Bark_DeadTree.png": [
+0.254,
+0.238,
+0.25
+],
+"PathRocks_Diffuse.png": [
+0.301,
+0.348,
+0.228
+],
+"Leaf_Pine_C.png": [
+0.2,
+0.345,
+0.0
+],
+"Leaves_TwistedTree_C.png": [
+0.654,
+0.089,
+0.089
+],
+"Rocks_Desert_Diffuse.png": [
+0.684,
+0.471,
+0.227
+],
+"Rocks_Diffuse.png": [
+0.306,
+0.345,
+0.251
+],
+"Mushrooms.png": [
+0.664,
+0.552,
+0.423
+],
+"Bark_NormalTree.png": [
+0.548,
+0.347,
+0.263
+],
+"Leaf_Pine.png": [
+1.0,
+1.0,
+1.0
+],
+"Preview_1.png": [
+0.176,
+0.214,
+0.158
+],
+"Preview_3.png": [
+0.196,
+0.216,
+0.176
+],
+"Preview_2.png": [
+0.196,
+0.185,
+0.162
+],
+"T_Trim_02_BaseColor_Red.png": [
+0.42,
+0.391,
+0.389
+],
+"T_Trim_02_BaseColor_Blue.png": [
+0.243,
+0.328,
+0.581
+],
+"T_Decals.png": [
+0.144,
+0.144,
+0.144
+],
+"T_PaddedWall_BaseColor.png": [
+0.59,
+0.346,
+0.137
+],
+"T_Trim_03_BaseColor.png": [
+0.664,
+0.664,
+0.664
+],
+"T_Trim_01_BaseColor.png": [
+0.357,
+0.356,
+0.356
+],
+"T_Trim_02_BaseColor.png": [
+0.413,
+0.411,
+0.41
+],
+"T_Trim_01_BaseColor_Red.png": [
+0.356,
+0.348,
+0.347
+],
+"T_Trim_03_Cables.png": [
+0.154,
+0.154,
+0.154
+],
+"Preview_1.jpg": [
+0.293,
+0.341,
+0.4
+],
+"Preview_2.jpg": [
+0.309,
+0.283,
+0.292
+],
+"Preview_3.jpg": [
+0.775,
+0.77,
+0.797
+],
+"Preview.jpg": [
+0.861,
+0.859,
+0.852
+],
+"Preview_4.jpg": [
+0.363,
+0.286,
+0.277
+]
+}

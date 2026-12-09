@@ -18,3 +18,15 @@ What they do:
   the keyframes (7.6 MB to about 200 KB).
 
 To add a clip, add its name to `KEEP` in build_anims.mjs and use it in section 6b of index.html.
+
+## 2.0: the Explore world kit
+```
+# unzip the Quaternius packs (Downtown City, Stylized Nature, Modular SciFi, Cyberpunk Game Kit) into the RAW folder set at the top
+node build_world.mjs out/world.glb      # -> assets/world.glb (~2.6 MB, ~60k triangles across ~40 pieces)
+```
+- **Pieces:** one mesh per piece, no textures. Each material's colour is its texture's average (texavg.json).
+- **COLOR_0.a tags each surface:** plain / glass / lit window / tech light / leaf.
+- **Leaves:** cards thinned and grown, with UVs packed into leaves.png (a 512px atlas of the white leaf masks, tinted in game). Far tree versions (`*_lo`) keep about a quarter of the cards.
+- **Simplifying:** pieces are simplified to a budget (organic ones with meshopt's sloppy pass).
+- **Buildings:** the landmark buildings stay full detail, because their trim can't be simplified cleanly.
+- **Explore code:** `explore_src.js` is a readable copy of section 5b of index.html (the Explore world).

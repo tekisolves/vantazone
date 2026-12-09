@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:#9fb3c8"><canvas id=c width=1600 height=900></canvas>
+<script src="../vendor/three.min.js"></script><script src="../vendor/GLTFLoader.js"></script><script>
+// Lineup of every piece in assets/world.glb (test page): vertex colours, alpha-tested leaves, windows/tech tinted.
+const R=new THREE.WebGLRenderer({canvas:c,antialias:true}),S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,16/9,.1,500);
+S.add(new THREE.HemisphereLight(0xdde8ff,0x8a7a60,.9));const sun=new THREE.DirectionalLight(0xfff0d0,.8);sun.position.set(3,5,4);S.add(sun);
+const tex=new THREE.TextureLoader().load('../assets/leaves.png');tex.flipY=false;
+new THREE.GLTFLoader().load('../assets/world.glb',g=>{let x=0,row=0,z=0;const ms=[];g.scene.traverse(o=>{if(o.isMesh)ms.push(o)});
+ const only=new URLSearchParams(location.search).get('only');for(const o of ms){if(only&&!only.split(',').some(k=>o.name.startsWith(k)))continue;const geo=o.geometry;geo.computeBoundingBox();const b=geo.boundingBox,w=b.max.x-b.min.x;
+  const leaf=!!geo.attributes.uv;{const c=geo.attributes.color,a=new Float32Array(c.count*3);for(let i=0;i<c.count;i++){const L=c.getW(i)<.1;a[i*3]=L?1:c.getX(i);a[i*3+1]=L?1:c.getY(i);a[i*3+2]=L?1:c.getZ(i)}geo.setAttribute('color',new THREE.BufferAttribute(a,3))}const m=new THREE.MeshLambertMaterial({vertexColors:true,map:leaf?tex:null,alphaTest:.5,side:leaf?THREE.DoubleSide:THREE.FrontSide,color:0xffffff});
+  const me=new THREE.Mesh(geo,m);const big=o.name.startsWith('bld');if(x>(big?0:60)&&!big){}me.position.set(x-b.min.x,0,z);S.add(me);x+=w+1;if(x>70){x=0;z-=14}}
+ const cx=only?x/2:30;cam.position.set(cx,only?7:14,only?20:26);cam.lookAt(cx,only?3.5:4,-8);S.background=new THREE.Color(0x9fb3c8);R.render(S,cam);window.done=1});
+</script></body></html>

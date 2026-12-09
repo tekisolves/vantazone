@@ -13,7 +13,10 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
    armour / direction, coral = danger, violet = storm). Pure CSS: costs nothing on a weak phone. */
 .pill{background:rgba(8,12,20,.5);border:0;border-radius:6px;padding:4px 10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
 .pill b{font-size:16px;margin-right:6px;color:var(--mint);font-weight:800}
-#mini{position:absolute;left:12px;top:12px;width:96px;height:96px;border-radius:50%;border:1.5px solid rgba(232,240,255,.28);background:rgba(8,12,20,.5)}
+#mini{position:absolute;left:12px;top:12px;width:104px;height:104px;border-radius:50%;border:1px solid rgba(232,240,255,.22);background:rgba(8,12,20,.55);box-shadow:0 2px 14px rgba(0,0,0,.35);pointer-events:auto}
+#bigmap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,14,.78);backdrop-filter:blur(3px);z-index:20}#bigmap.on{display:flex}
+#bmc{max-width:92vw;max-height:84vh;border:1px solid rgba(232,240,255,.18);border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#bml{position:absolute;bottom:3vh;left:0;right:0;text-align:center;font:500 11px var(--mono);letter-spacing:.2em;color:rgba(232,240,255,.62);text-transform:uppercase}
 #top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
 #comp{position:absolute;top:42px;left:50%;transform:translateX(-50%);font-weight:700;font-size:11px;letter-spacing:.24em;color:var(--amber);opacity:.85;text-shadow:0 1px 4px #000}
 #storm{position:absolute;top:10px;right:12px;color:var(--storm)}
@@ -122,15 +125,24 @@ body.two #bw{display:flex}
 #clk{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:6;display:none;font-weight:800;letter-spacing:.15em;font-size:13px;background:var(--glass);padding:6px 14px;border-radius:8px;border:1px solid rgba(53,242,207,.5)}
 @media (max-height:480px){.card{padding:4px 12px}#daily,#recs{font-size:10px}#xpl{font-size:11px;line-height:1.35}.screen .go{padding:9px 26px}#tut{top:16%}#tut .msg{font-size:13px;padding:6px 12px}}
 /* ===== 1.9 UI: "sleek". Same layout ideas as before, finished like a real game menu (CoD / Valorant / Fortnite).
-   Teki Solves design language where it fits: Space Grotesk headings, DM Mono numbers/labels, gold for rank & rewards,
+   Teki Solves design language where it fits (2.0: Barlow Condensed / Barlow type, see below), gold for rank & rewards,
    the diamond motif, restrained square corners. VANTA ZONE keeps its own colours of meaning (mint you, coral danger,
    violet storm). Fonts are bundled (fonts/, Open Font License), so it all works offline. */
-@font-face{font-family:'Space Grotesk';font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
-@font-face{font-family:'Space Grotesk';font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'DM Mono';font-weight:500;font-display:swap;src:url(fonts/dm-mono-latin-500-normal.woff2) format('woff2')}
-:root{--gold:#DAA520;--sun:#F2B63D;--line:rgba(232,240,255,.14);--panel:rgba(12,16,22,.72);--disp:'Space Grotesk',ui-sans-serif,Roboto,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;--r:4px}
-html,body{font-family:var(--disp)}
-.pill,#comp,#feed,#hpn,#ammo small,#slots span,#keys,#ver,.btn{font-family:var(--mono)}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}   /* Teki Solves brand face: the in-world billboard only */
+/* 2.0 TYPE: Barlow Condensed for everything you glance at (headings, HUD, numbers, buttons, tabs) - a DIN-style
+   condensed grotesk, the family of look CoD and Valorant use; Barlow for anything you read; DM Mono only for tiny
+   technical labels. One size scale (--t1 smallest ... --t7 largest), fewer weights, wider tracking only on small caps. */
+:root{--gold:#DAA520;--sun:#F2B63D;--line:rgba(232,240,255,.12);--panel:rgba(10,14,20,.7);--disp:'Barlow Condensed','Arial Narrow',ui-sans-serif,sans-serif;--body:'Barlow',ui-sans-serif,Roboto,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;--r:3px;
+ --t1:10px;--t2:11px;--t3:13px;--t4:15px;--t5:19px;--t6:28px;--t7:52px}
+html,body{font-family:var(--body)}
+.pill,#comp,#feed,#hpn,#ammo small,#slots span,.btn,#zone,#flk{font-family:var(--disp);font-weight:600;letter-spacing:.14em}
+#keys,#ver,.by,.teki,#splash div,.tile .l,.stats span,#recs{font-family:var(--mono)}
 #ammo b,.pill b,#stt{font-family:var(--disp);font-variant-numeric:tabular-nums}
 .pill{border-radius:var(--r)}#feed div{border-radius:2px}
 #banner,#zone,.co{font-style:normal}#banner{font-family:var(--disp);font-weight:700;letter-spacing:.3em}
@@ -189,6 +201,7 @@ html,body{font-family:var(--disp)}
 .row output{font-family:var(--mono);font-size:12px;min-width:34px;text-align:right}
 #ctl{font-family:var(--disp);font-size:11px;opacity:.6;max-width:none!important;line-height:1.5;margin:0}
 .sfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+body.ex #top{display:none}
 /* remap screens (keys / controller): same row look as settings */
 .rmap{justify-content:flex-start;align-items:stretch;text-align:left;padding:16px 26px}.rmap h2{margin:0;font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.12em}
 .rh{font-family:var(--disp);font-size:12px;opacity:.65;margin:0;max-width:none!important}
@@ -198,6 +211,19 @@ html,body{font-family:var(--disp)}
 .rrow.changed b{border-color:var(--gold);color:var(--gold)}.rrow.wait b{background:var(--mint);color:#04231d;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.55}}
 .row button:disabled{cursor:default;opacity:.85}.row button:disabled::after{content:''}
+/* 2.0 refinements: quieter labels, bigger and calmer headlines, readable body text */
+.wm{font-size:var(--t7);font-weight:700;letter-spacing:.02em}.wm em{font-weight:500;color:var(--mint)}
+.screen h1{font-weight:700;letter-spacing:.08em}.shead h2,.rmap h2{font-weight:600;font-size:var(--t6);letter-spacing:.1em}
+.tabs button{font-weight:600;font-size:var(--t3);letter-spacing:.2em}
+.tile .v{font-weight:600;font-size:var(--t5);letter-spacing:.04em}#lv .v{font-size:24px;letter-spacing:.06em}
+#lv .d,#daily,#hint,.rh,#ctl,.row .l,.rrow,#es,#unl,#tut .msg,#xpl{font-family:var(--body);letter-spacing:0}
+.row .l{font-size:var(--t3);font-weight:500}.row button,.row output{font-family:var(--disp)!important;font-size:var(--t4)!important;font-weight:600;letter-spacing:.1em!important}
+.rrow b{font-family:var(--disp);font-weight:600;font-size:var(--t4);letter-spacing:.08em}
+.go{font-weight:700;letter-spacing:.2em}#deploy{font-size:21px;letter-spacing:.28em;padding:14px 48px}
+.pill b,#ammo b,#stt,.stats b{font-family:var(--disp);font-weight:700;letter-spacing:.02em}
+#banner{font-weight:600;letter-spacing:.42em}#zone{font-weight:500;letter-spacing:.5em;font-size:var(--t4)}
+#comp{font-size:var(--t4);letter-spacing:.24em}
+@media (max-height:480px){.wm{font-size:34px}#lv .v{font-size:18px}.tile .v{font-size:var(--t4)}#deploy{font-size:17px}}
 /* end of match: staged reveal (placement, then stats, then XP, then rank) */
 #end h1{font-size:44px;letter-spacing:.2em}#end.win h1{color:var(--gold)}
 #es{font-family:var(--disp);display:block!important}#es b{color:var(--gold);font-size:30px;font-family:var(--disp)}
@@ -224,7 +250,7 @@ html,body{font-family:var(--disp)}
 <div id="splash"><img src="assets/teki-diamond.png" alt="Teki Solves"><div>A Teki Solves game</div></div>
 <canvas id="view"></canvas>
 <div id="hud">
- <canvas id="mini" width="96" height="96"></canvas>
+ <canvas id="mini" width="208" height="208"></canvas>
  <div id="top"><div class="pill"><b id="alive">13</b>Alive</div><div class="pill"><b id="kills">0</b>Kills</div></div>
  <div id="comp">N 000</div>
  <div id="storm" class="pill">Storm <b id="stt" style="color:inherit">2:30</b></div>
@@ -244,6 +270,7 @@ html,body{font-family:var(--disp)}
 <div id="hack"><div class="card"><div id="hkt"></div><div id="hkl"></div><div id="hkc"></div><div id="hkr"></div><div class="row"><button class="go sm" id="hkx">CLOSE</button><button class="go" id="hkg">RUN ▶</button></div></div></div><div id="fade"></div><div class="btn" id="bp">II</div><div class="btn" id="bl">FIRE</div><div class="btn" id="bj">JUMP</div><div class="btn" id="bc">CROUCH</div><div id="runl">RUN</div><div class="btn" id="br">RELOAD</div><div class="btn" id="bf">FIRE</div><div class="btn" id="bw">SWAP</div><div class="btn" id="bh">HACK</div>
 <div id="tut"><div class="msg"><small id="tuts">TRAINING 1/5</small><span id="tutm"></span></div><button id="tutx">SKIP TUTORIAL</button></div>
 <div id="clk">CLICK TO AIM</div>
+<div id="bigmap"><canvas id="bmc"></canvas><div id="bml"></div></div>
 
 <div class="screen" id="start">
  <a class="teki" href="https://tekisolves.github.io/" target="_blank" rel="noopener"><img src="assets/teki-diamond.png" alt="">Teki Solves</a>
@@ -318,8 +345,9 @@ addEventListener('error',e=>{const d=document.createElement('div');d.style.cssTe
 //   NW container yard · NE old town · SW the ruins · SE rail depot · centre plaza, joined by two cross roads.
 // Every match generates a NEW city (genCity). The firing range and the menu always use the same one (fixed seed),
 // so range scores stay comparable.
-const MW=40,NN=MW*MW,MC=MW/2;                                    // map size (tiles) and centre
-const GRID=new Uint8Array(NN);                                   // the live layout (row-major, MW x MW)
+let MW=40,NN=MW*MW,MC=MW/2;                                     // (Explore resizes the grid: see setMapSize)
+                                    // map size (tiles) and centre
+let GRID=new Uint8Array(NN);                                   // the live layout (row-major, MW x MW)
 const cell=(x,y)=>{x=Math.floor(x);y=Math.floor(y);return x<0||y<0||x>=MW||y>=MW?1:GRID[y*MW+x]};
 const inMap=(x,y)=>x>=0&&y>=0&&x<MW&&y<MW;
 const DNAME=['CONTAINER YARD','OLD TOWN','THE RUINS','RAIL DEPOT','CENTRAL PLAZA'];
@@ -389,7 +417,7 @@ const isBorder=(x,y)=>x==0||y==0||x==MW-1||y==MW-1;
 // so if a shape were thinner than its cell you'd get invisible walls and bullets stopping in mid-air.
 const CELL_H=[0,1.15,1.0,.94,2,1.6];                             // (5 = lab security door)                                 // height of each block type (buildings vary: BH)
 // Group touching cells of the same type, so one container is one colour and one building is one building.
-const GROUP=new Int16Array(NN),BH=new Float32Array(NN);
+let GROUP=new Int16Array(NN),BH=new Float32Array(NN);
 function groups(){GROUP.fill(-1);let n=0;for(let i=0;i<NN;i++){const t=cell(i%MW,i/MW|0);if(!t||GROUP[i]>=0)continue;
  const st=[i];GROUP[i]=n;
  if(t==4){const d=district(i%MW,i/MW|0);BH[n]=lvl==3?((i/MW|0)<10&&(i/MW|0)>0?1.7:2.3):d==4?1.1:d==2?rr(.85,1.6):rr(1.75,2.7)}       // 2-3 storeys in town, broken stumps in the ruins (the lab: one height)
@@ -403,8 +431,8 @@ const CONCRETE=0xa69d90,BORDER_CONC=0x8a8378,WOOD=0xa67b4b,WOOD_DARK=0x6a4a2c,AR
 const CONTAINER_COLS=[0xa5513c,0x2f6d69,0xb7823a];        // rust red, faded teal, ochre
 const BLD_COLS=[0xbf8963,0xcab28a,0x8c9f95,0xa49d92,0xb5785c,0xd0c2a4];   // plaster: terracotta, ochre, faded teal, grey, brick, cream
 const cellColor=(x,y)=>{const t=cell(x,y),g=GROUP[(y|0)*MW+(x|0)];return t==1?(isBorder(x,y)?BORDER_CONC:CONCRETE):t==2?CONTAINER_COLS[g%3]:t==4?(district(x,y)==2?0x8f8578:BLD_COLS[g%6]):WOOD};
-const LV=[{n:14,hp:60,spd:.8,acc:.25,dmg:3,react:1.5,rate:1.6},{n:22,hp:100,spd:1.1,acc:.5,dmg:6,react:.8,rate:1},{n:0,hp:60,spd:.8,acc:0,dmg:0,react:9,rate:9},{n:9,hp:70,spd:.9,acc:.32,dmg:4,react:1.2,rate:1.3}]; // 0 = Training, 1 = Standard, 2 = Firing range, 3 = Level 1: The Lab
-let lvl=0;const RANGE=()=>lvl==2,STD=()=>lvl==1,DUR=()=>RANGE()||lvl==3?1e9:STD()?240:300;   // (lvl 3 = story level 1: no storm)                              // storm length (s)
+const LV=[{n:14,hp:60,spd:.8,acc:.25,dmg:3,react:1.5,rate:1.6},{n:22,hp:100,spd:1.1,acc:.5,dmg:6,react:.8,rate:1},{n:0,hp:60,spd:.8,acc:0,dmg:0,react:9,rate:9},{n:9,hp:70,spd:.9,acc:.32,dmg:4,react:1.2,rate:1.3},{n:0,hp:60,spd:.8,acc:0,dmg:0,react:9,rate:9}];   // 4 = Explore (no enemies) // 0 = Training, 1 = Standard, 2 = Firing range, 3 = Level 1: The Lab
+let lvl=0;const RANGE=()=>lvl==2,STD=()=>lvl==1,EXPL=()=>lvl==4,DUR=()=>RANGE()||lvl>=3?1e9:STD()?240:300;   // (lvl 3 = story level 1: no storm)                              // storm length (s)
 // STORM: starts covering the whole city around the middle, then shrinks AND drifts toward a random final spot (different every match).
 // The centre moves less than the radius shrinks, so each later circle sits inside the earlier one, like a real battle royale.
 const ST={x0:MC,y0:MC,x1:MC,y1:MC,x:MC,y:MC,t:0};
@@ -425,17 +453,11 @@ const HAZE=0xd8c2a2,FOGN=16,FOGF=125,scene=new THREE.Scene();scene.background=ne
 const cam=new THREE.PerspectiveCamera(72,1,.03,200);cam.rotation.order='YXZ';scene.add(cam);
 function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
-{const SR=165,g=new THREE.SphereGeometry(SR,16,12),q=g.attributes.position,c=new Float32Array(q.count*3),hz=new THREE.Color(HAZE),mid=new THREE.Color(0xa9b5ca),zn=new THREE.Color(0x46619c),glow=new THREE.Color(0xffc98e),t=new THREE.Color();
- const sx=10/Math.hypot(10,6),sz=-6/Math.hypot(10,6);                        // sun direction on the horizon
- for(let i=0;i<q.count;i++){const y=q.getY(i)/SR,k=Math.max(0,y),h=Math.hypot(q.getX(i),q.getZ(i))||1;
-  if(k<.35)t.copy(hz).lerp(mid,Math.pow(k/.35,.8));else t.copy(mid).lerp(zn,(k-.35)/.65);
-  const g2=Math.pow(Math.max(0,(q.getX(i)*sx+q.getZ(i)*sz)/h),4)*(1-k);t.lerp(glow,g2*.8);  // warm glow toward the sun
-  c[i*3]=t.r;c[i*3+1]=t.g;c[i*3+2]=t.b}
- g.setAttribute('color',new THREE.BufferAttribute(c,3));const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));sky.position.set(MC,0,MC);sky.renderOrder=-1;scene.add(sky)}
+// (the sky dome is drawn by ENV, section 3c: it follows the time of day and the weather)
 
 // ============================== 3. LIGHT ==============================
 // The sun and sky fill only light MOVING things (enemies, your gun, pickups). Static scenery has the same light baked in.
-scene.add(new THREE.HemisphereLight(0xc9d6f2,0xa8977d,.62)); // cool sky fill (shadows lean blue), warm bounce from the dust
+const HEMI=new THREE.HemisphereLight(0xc9d6f2,0xa8977d,.62);scene.add(HEMI); // cool sky fill (shadows lean blue), warm bounce from the dust
 const sun=new THREE.DirectionalLight(0xffd7a6,.95);sun.position.set(MC+10,8.2,MC-6);sun.target.position.set(MC,0,MC);scene.add(sun,sun.target);
 const SKYC=new THREE.Color(0xc9d6f2),GNDC=new THREE.Color(0xa8977d),SUNC=new THREE.Color(0xffd7a6).multiplyScalar(1.05),LD=new THREE.Vector3(10,8.2,-6).normalize(); // LD = direction toward the sun: low (35°), golden-hour light with long shadows
 // HALF-LAMBERT (Valve's trick from Team Fortress 2, also used by Valorant): light wraps further round each shape, so the
@@ -443,11 +465,8 @@ const SKYC=new THREE.Color(0xc9d6f2),GNDC=new THREE.Color(0xa8977d),SUNC=new THR
 function shade(n,out){const w=n.dot(LD)*.5+.5,d=w*w;out.copy(GNDC).lerp(SKYC,.5*n.y+.5).multiplyScalar(.46);out.r+=SUNC.r*d;out.g+=SUNC.g*d;out.b+=SUNC.b*d;return out}
 const bmat=(c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:c},o));   // unlit (light already baked in)
 // RIM LIGHT: a faint cool light from behind, on moving things only. It outlines enemies' edges so they separate from the background.
-{const rim=new THREE.DirectionalLight(0x9fb8ff,.45);rim.position.set(MC-10,6,MC+6);rim.target.position.set(MC,0,MC);scene.add(rim,rim.target)}
-// SUN DISC + glow, sitting in the sky where the light comes from
-{const sp=new THREE.Vector3(MC,0,MC).addScaledVector(LD,150);
- const disc=new THREE.Mesh(new THREE.IcosahedronGeometry(5.5,2),bmat(0xfff0d4,{fog:false}));disc.position.copy(sp);scene.add(disc);
- const halo=new THREE.Mesh(new THREE.IcosahedronGeometry(15,2),bmat(0xffcf94,{fog:false,transparent:true,opacity:.28,depthWrite:false}));halo.position.copy(sp);scene.add(halo)}
+const RIM=new THREE.DirectionalLight(0x9fb8ff,.45);RIM.position.set(MC-10,6,MC+6);RIM.target.position.set(MC,0,MC);scene.add(RIM,RIM.target);
+// (the sun and moon are drawn in the ENV sky, section 3c)
 
 // ============================== 3b. GRIT (one small texture for the whole world) ==============================
 // Shapes and colours stay clean and readable; the GRIT lives in the surfaces: rain streaks and rust on walls,
@@ -477,14 +496,14 @@ function grimeTex(){const S=256,cv=document.createElement('canvas');cv.width=cv.
 // The world's one material: baked colour x grit, then a gentle colour grade (cool shadows, warm lights) and the haze.
 const HI='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
 const WORLDM=new THREE.RawShaderMaterial({defines:{},
- uniforms:{g:{value:grimeTex()},fc:{value:new THREE.Color(HAZE)},fn:{value:FOGN},ff:{value:FOGF}},
+ uniforms:{g:{value:grimeTex()},fc:{value:new THREE.Color(HAZE)},fn:{value:FOGN},ff:{value:FOGF},tint:{value:new THREE.Color(1,1,1)},em:{value:0},sk:{value:new THREE.Color(0x9fb6d6)},wet:{value:0}},
  vertexShader:`precision highp float;uniform mat4 modelViewMatrix,projectionMatrix;
 attribute vec3 position,normal,color;attribute float gr;
 varying vec3 vC;varying vec2 vU;varying float vF,vD,vG;
 void main(){vC=color;vG=gr;vec3 n=abs(normal);
  if(n.y>.6){vU=position.xz*.25;vF=1.;}else if(n.x>n.z){vU=position.zy*.25;vF=0.;}else{vU=position.xy*.25;vF=0.;}   // pick the flattest projection
  vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
- fragmentShader:HI+`uniform sampler2D g;uniform vec3 fc;uniform float fn,ff;
+ fragmentShader:HI+`uniform sampler2D g;uniform vec3 fc,tint,sk;uniform float fn,ff,em,wet;
 varying vec3 vC;varying vec2 vU;varying float vF,vD,vG;
 void main(){vec3 t=texture2D(g,vU).rgb;
 #ifdef LOWQ
@@ -494,11 +513,116 @@ void main(){vec3 t=texture2D(g,vU).rgb;
 #endif
 
  float k=mix(t.r,t.g,vF)+(fine-.5)*.55;                       // how dirty this spot is (.55 = clean)
- vec3 c=vC*(1.+(k-.55)*vG);
+ vec3 c=vC*(1.+(k-.55)*max(vG,0.));
  float l=dot(c,vec3(.3,.59,.11));
  c*=mix(vec3(.9,.96,1.07),vec3(1.05,1.,.92),smoothstep(.1,.62,l));   // split-tone grade
+ c*=tint*(1.-wet*.18*vF);                                     // time of day + weather; wet floors go darker
+ // SPECIAL SURFACES (gr < 0): -1 tech light (always glows), -2 lit window (glows at night), -3 glass (shows the sky)
+ if(vG<-2.5)c=mix(vC*tint,sk*.55+vC*.4,.55)+wet*.04;
+ else if(vG<-1.5)c=mix(mix(vec3(.12,.15,.19)*tint,sk*.5,.5),vC*1.05,em*smoothstep(.25,.4,dot(vC,vec3(.33))));   // windows: dark glass showing the sky by day; at night the ones built bright (lit) glow
+ else if(vG<-.5)c=vC*(tint+em*.9+.25);
  gl_FragColor=vec4(mix(c,fc,smoothstep(fn,ff,vD)),1.);}`});
 
+// ============================== 3c. ENV: SKY, TIME OF DAY, WEATHER (2.0) ==============================
+// One sky dome (a shader, follows the camera) draws the gradient, the sun, the moon and the stars. The stars are a real
+// night-sky photo (Clarens Night 01, Poly Haven, CC0) cut down to 64 KB. Time of day moves the sun; weather (clear, cloudy,
+// fog, rain, storm) blends in over ~40 s. Everything else reads ENV: the world shader's tint, fog, the lights on moving
+// things, lit windows, rain streaks, lightning. Cost: one sky draw + one rain draw, a few uniforms per frame.
+//   Explore: a full day cycle and changing weather.   Matches: a time and weather picked per match (Settings → GAME),
+//   always readable (night is moonlit and the lit windows help, never pitch black).
+const ENV={h:17.3,day:16*60,run:false,w:0,wn:0,wk:1,wt:0,wdur:200,flash:0,fT:9,amb:new THREE.Color(1,1,1),sunD:new THREE.Vector3(),moonD:new THREE.Vector3(),night:0,cover:0,rain:0,fogK:1,dark:1,wind:.3,set:1};
+// weather presets: cover (cloud), rain, fog (view distance x), dark (light x), wind
+const WX=[{n:'CLEAR',c:0,r:0,f:1,d:1,wi:.25},{n:'CLOUDY',c:.65,r:0,f:.85,d:.86,wi:.45},{n:'RAIN',c:.9,r:.75,f:.62,d:.7,wi:.6},{n:'STORM',c:1,r:1,f:.5,d:.55,wi:1},{n:'FOG',c:.5,r:0,f:.32,d:.88,wi:.1}];
+const WNEXT=[[1,1,4],[0,2,2,4],[1,3,1],[2,2],[0,0,1]];         // what each weather tends to turn into
+// sky colours by sun height (degrees): night, twilight, sunrise/sunset, morning, day
+const SKYK=[{e:-14,z:0x03060f,h:0x0b1222,t:[.2,.24,.37]},{e:-4,z:0x182238,h:0x6b5468,t:[.36,.34,.45]},{e:3,z:0x3a4c80,h:0xe0a070,t:[.86,.7,.6]},
+ {e:14,z:0x46619c,h:0xd8c2a2,t:[1,.95,.86]},{e:40,z:0x3d6cb2,h:0xc4d6e8,t:[1.04,1.04,1.02]}];
+const _z=new THREE.Color(),_h=new THREE.Color(),_z2=new THREE.Color(),_h2=new THREE.Color(),_t=new THREE.Color();
+const SKYM=new THREE.ShaderMaterial({depthWrite:false,fog:false,side:THREE.BackSide,
+ uniforms:{ct:{value:0},cloudC:{value:new THREE.Color(1,1,1)},zen:{value:new THREE.Color()},hor:{value:new THREE.Color()},sunD:{value:new THREE.Vector3(0,1,0)},moonD:{value:new THREE.Vector3(0,-1,0)},sunC:{value:new THREE.Color(1,.85,.6)},
+  night:{value:0},cover:{value:0},flash:{value:0},stars:{value:null},rot:{value:0}},
+ vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
+ fragmentShader:HI+`uniform vec3 zen,hor,sunD,moonD,sunC,cloudC;uniform float night,cover,flash,rot,ct;uniform sampler2D stars;varying vec3 vD;
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+void main(){vec3 d=normalize(vD);float y=d.y;
+ vec3 c=mix(hor,zen,pow(clamp(y,0.,1.),.5));
+ c=mix(c,hor*.55,smoothstep(0.,-.25,y));                               // below the horizon: the haze darkens
+ float sd=max(dot(d,sunD),0.),clr=1.-cover*.8;
+ c+=sunC*(pow(sd,6.)*.28+pow(sd,60.)*.35)*clr+sunC*smoothstep(.9985,.9993,sd)*3.*(1.-cover);   // glow, halo, disc
+ if(night>.01){float a=atan(d.z,d.x)/6.2832+.5+rot;vec3 st=texture2D(stars,vec2(a,acos(clamp(y,-1.,1.))/3.1416)).rgb;
+  c=mix(c,st*1.4+c*.35,night*(1.-cover*.85));}
+ c=mix(c,vec3(dot(c,vec3(.33)))*.9+hor*.12,cover*.6);                   // overcast flattens and greys the sky
+ // CLOUDS: soft noise on a high flat layer (seen in perspective, so they bunch toward the horizon). More cover = more cloud.
+ if(y>.02){vec2 p=d.xz/(y+.08)*1.6+vec2(ct,ct*.4);
+#ifdef LOWQ
+  float n=vn(p)*.65+vn(p*2.3)*.35;
+#else
+  float n=vn(p)*.5+vn(p*2.1)*.27+vn(p*4.6)*.15+vn(p*9.7)*.08;
+#endif
+  float th=.8-cover*.5,a=smoothstep(th,th+.2,n)*smoothstep(.02,.18,y)*(.45+cover*.55);
+  vec3 cc=cloudC*(.78+.3*smoothstep(th,th+.4,n))+sunC*pow(max(dot(d,sunD),0.),5.)*.25*(1.-cover);
+  c=mix(c,cc,a);}
+ gl_FragColor=vec4(c+flash*vec3(.75,.8,1.),1.);}`});
+const SKY=new THREE.Mesh(new THREE.SphereGeometry(300,24,14),SKYM);SKY.renderOrder=-2;SKY.frustumCulled=false;scene.add(SKY);
+new THREE.TextureLoader().load('assets/stars.jpg',t=>{t.wrapS=THREE.RepeatWrapping;SKYM.uniforms.stars.value=t});
+// RAIN: streaks in a box that follows you. Each drop is fixed in the world and wraps round the box, so moving doesn't drag
+// the rain with you. All the motion is in the vertex shader: no per-frame CPU work. Count depends on quality.
+const RAINM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,
+ uniforms:{t:{value:0},cam:{value:new THREE.Vector3()},amt:{value:0},wind:{value:new THREE.Vector2(.6,.3)},col:{value:new THREE.Color(.75,.8,.9)}},
+ vertexShader:`attribute float e;uniform float t,amt;uniform vec3 cam;uniform vec2 wind;varying float vA;
+void main(){vec3 b=position;const vec3 S=vec3(26.,11.,26.);float sp=9.+b.x*3.;
+ vec3 p=vec3(mod(b.x*S.x-cam.x+wind.x*t,S.x)-S.x*.5,mod(b.y*S.y-t*sp,S.y)-S.y*.35,mod(b.z*S.z-cam.z+wind.y*t,S.z)-S.z*.5);
+ p.xz+=wind*e*.06;p.y+=e*.42;                                         // the top end of each streak (slanted by the wind)
+ vA=step(fract(b.z*61.7+b.x*13.1),amt)*(1.-length(p.xz)/16.);          // fewer drops when the rain is light; fade at the box edge
+ gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(cam.x,cam.y,cam.z),1.);}`,
+ fragmentShader:'uniform vec3 col;varying float vA;void main(){if(vA<.01)discard;gl_FragColor=vec4(col,.32*vA);}'});
+const RAIN=(()=>{const n=[260,520,1000][DESK?2:0],p=new Float32Array(n*6),e=new Float32Array(n*2);
+ for(let i=0;i<n;i++){const x=Math.random(),y=Math.random(),z=Math.random();p.set([x,y,z,x,y,z],i*6);e[i*2+1]=1}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('e',new THREE.BufferAttribute(e,1));
+ const m=new THREE.LineSegments(g,RAINM);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
+const lerpC=(a,b,k,o)=>o.copy(a).lerp(b,k);
+// set the hour and work out every colour. Called every frame in Explore (cheap) and once per match.
+function envApply(){const h=ENV.h,W0=WX[ENV.w],W1=WX[ENV.wn],k=ENV.wk,mix=(a,b)=>a+(b-a)*k;
+ ENV.cover=mix(W0.c,W1.c);ENV.rain=mix(W0.r,W1.r);ENV.fogK=mix(W0.f,W1.f);ENV.dark=mix(W0.d,W1.d);ENV.wind=mix(W0.wi,W1.wi);
+ // the sun goes round once a day, highest (62°) at 13:00, lowest at 01:00; the moon is opposite
+ const a=(h-7)/24*6.2832,el=Math.sin((h-7)/12*Math.PI)*62*Math.PI/180;
+ ENV.sunD.set(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el)*.6+.3).normalize();ENV.moonD.copy(ENV.sunD).multiplyScalar(-1);ENV.moonD.y=Math.abs(ENV.moonD.y)*.8+.15;ENV.moonD.normalize();
+ const e=el*180/Math.PI;let i=0;while(i<SKYK.length-2&&e>SKYK[i+1].e)i++;const A=SKYK[i],B=SKYK[i+1],f=Math.max(0,Math.min(1,(e-A.e)/(B.e-A.e)));
+ lerpC(_z.setHex(A.z),_z2.setHex(B.z),f,SKYM.uniforms.zen.value);lerpC(_h.setHex(A.h),_h2.setHex(B.h),f,SKYM.uniforms.hor.value);
+ _t.setRGB(A.t[0]+(B.t[0]-A.t[0])*f,A.t[1]+(B.t[1]-A.t[1])*f,A.t[2]+(B.t[2]-A.t[2])*f).multiplyScalar(ENV.dark);
+ ENV.night=Math.max(0,Math.min(1,(-e-2)/10));
+ const grey=_t.r*.3+_t.g*.59+_t.b*.11;_t.lerp(_z.setRGB(grey,grey,grey*1.04),ENV.cover*.45);   // clouds take the colour out of the light
+ ENV.amb.copy(_t);const U=WORLDM.uniforms;U.tint.value.copy(_t).addScalar(ENV.flash*.5);U.em.value=Math.max(ENV.night,ENV.cover*.35*(1-Math.min(1,e/25)));
+ U.sk.value.copy(SKYM.uniforms.hor.value).lerp(SKYM.uniforms.zen.value,.4);U.wet.value=Math.min(1,ENV.rain*1.2);
+ SKYM.uniforms.sunD.value.copy(ENV.sunD);SKYM.uniforms.moonD.value.copy(ENV.moonD);SKYM.uniforms.night.value=ENV.night;SKYM.uniforms.cover.value=ENV.cover;SKYM.uniforms.flash.value=ENV.flash;
+ SKYM.uniforms.sunC.value.setRGB(1,.62+.3*Math.min(1,Math.max(0,e/30)),.35+.5*Math.min(1,Math.max(0,e/40)));
+ // fog colour = the sky at the horizon, so far things melt into it (aerial perspective)
+ const lum=Math.min(1,(_t.r+_t.g+_t.b)/3),fc=U.fc.value.copy(SKYM.uniforms.hor.value).lerp(_h.setRGB(.62,.64,.66).multiplyScalar(lum),ENV.cover*.5);if(ENV.fogK<.5)fc.lerp(_h.setRGB(.72,.74,.76).multiplyScalar(lum),(.5-ENV.fogK)*1.6);   // grey haze only as bright as the light
+ scene.fog.color.copy(fc);scene.background=fc;
+ // lights on moving things (enemies, your gun, characters): follow the sun or moon
+ const day=1-ENV.night;HEMI.intensity=(.25+.42*day)*ENV.dark;HEMI.color.copy(_t).lerp(_h.setHex(0x8fa6d8),ENV.night*.6);
+ sun.intensity=(e>0?.95*Math.min(1,e/12):.18*ENV.night)*(1-ENV.cover*.6)*ENV.dark;sun.color.copy(e>0?SKYM.uniforms.sunC.value:_h.setHex(0x9fb4e8));
+ sun.position.copy(e>0?ENV.sunD:ENV.moonD).multiplyScalar(20).add(sun.target.position);RIM.intensity=.25+.3*ENV.night;
+ RAINM.uniforms.amt.value=ENV.rain;RAINM.uniforms.col.value.copy(_t).multiplyScalar(.9).addScalar(.15);RAIN.visible=ENV.rain>.02;
+ envFog();SKYM.uniforms.cloudC.value.copy(_t).multiplyScalar(1.05).lerp(_h.setRGB(.5,.52,.56).multiplyScalar(ENV.dark),ENV.cover*.55);CLOUDS.visible=false}   // (the old blob clouds are replaced by the sky shader's)
+// fog distance = quality setting x weather (Explore sees much further than a match: see EXQ)
+function envFog(){const q=QS[ql],x=EX?EXQ[ql]:null,fn=(x?x.fn:q.fn)*Math.max(.25,ENV.fogK),ff=(x?x.ff:q.ff)*ENV.fogK;
+ WORLDM.uniforms.fn.value=scene.fog.near=fn;WORLDM.uniforms.ff.value=scene.fog.far=ff;VD=EX?ff+25:q.vd;if(typeof EXM!=='undefined')EXM.forEach(m=>{m.uniforms.fn.value=fn;m.uniforms.ff.value=ff})}
+// per frame: move the clock, change the weather, lightning, rain follows the camera
+function envStep(dt){if(EX){CLOUDS.position.x=cam.position.x;CLOUDS.position.z=cam.position.z}else CLOUDS.position.set(MC,0,MC);if(ENV.run)ENV.h=(ENV.h+dt*24/ENV.day)%24;
+ if(ENV.run){ENV.wt+=dt;if(ENV.wk<1)ENV.wk=Math.min(1,ENV.wk+dt/40);
+  else if(ENV.wt>ENV.wdur){ENV.wt=0;ENV.wdur=150+Math.random()*180;ENV.w=ENV.wn;const n=WNEXT[ENV.w];ENV.wn=n[Math.random()*n.length|0];ENV.wk=0}}
+ // LIGHTNING in a storm: a bright flash, sometimes a double, then thunder after a delay (sound travels slower than light)
+ if(ENV.rain>.85&&ENV.cover>.95){ENV.fT-=dt;if(ENV.fT<0){ENV.fT=6+Math.random()*14;ENV.flash=1;const d=.4+Math.random()*2.6;setTimeout(()=>snd('thunder',Math.max(.3,1-d/3)),d*1000);if(Math.random()<.4)setTimeout(()=>ENV.flash=.8,180)}}
+ ENV.flash=Math.max(0,ENV.flash-dt*4);
+ RAINM.uniforms.t.value+=dt;RAINM.uniforms.cam.value.copy(cam.position);RAINM.uniforms.wind.value.set(ENV.wind*1.4,ENV.wind*.6);
+ SKY.position.copy(cam.position);SKYM.uniforms.rot.value+=dt*.0006;SKYM.uniforms.ct.value+=dt*.004*(.4+ENV.wind);rainSnd(ENV.rain);envApply()}
+// pick a time + weather for a match (Settings → GAME → TIME & WEATHER: 0 golden hour always, 1 varied)
+function envMatch(){ENV.run=false;ENV.flash=0;ENV.wk=1;
+ if(!ENV.set||LAB()||RANGE()){ENV.h=17.3;ENV.w=ENV.wn=0}
+ else{const P2=[[17.3,0],[17.3,0],[10.5,0],[13,1],[8,4],[19.2,1],[15,2],[21.8,0],[18.6,3]],c=P2[Math.random()*P2.length|0];ENV.h=c[0];ENV.w=ENV.wn=c[1]}
+ envApply()}
 // ============================== 4. SHAPE KIT ==============================
 const V3=THREE.Vector3,UPV=new V3(0,1,0);
 const _p=new V3(),_s=new V3(),_q=new THREE.Quaternion(),_eu=new THREE.Euler(),_mx=new THREE.Matrix4(),_col=new THREE.Color(),_c2=new THREE.Color();
@@ -551,9 +675,11 @@ class Merger{
 // or off to the side (three.js frustum culling, which only works per mesh). o.key puts something in a named chunk of its own.
 class World{
  constructor(){this.c=new Map();this.meshes=[]}
- at(o){const p=o.p||[0,0,0],x=p[0],z=p[2],k=o.key||(x>=0&&z>=0&&x<MW&&z<MW?'i'+((x/(MW/3)|0)+(z/(MW/3)|0)*9):'o'+(Math.floor(x/15)+','+Math.floor(z/15)));
+ at(o){const p=o.p||[0,0,0],x=p[0],z=p[2],k=o.key||(x>=0&&z>=0&&x<MW&&z<MW?(MW>60?'i'+((x/24|0)+(z/24|0)*99):'i'+((x/(MW/3)|0)+(z/(MW/3)|0)*9)):'o'+(Math.floor(x/15)+','+Math.floor(z/15)));
   let e=this.c.get(k);if(!e)this.c.set(k,e={m:new Merger(),sh:[]});return e}
  add(g,h,o={}){const e=this.at(o),keep=SHADOW_TRIS;SHADOW_TRIS=e.sh;e.m.add(g,h,o);SHADOW_TRIS=keep;return this}
+ seg(a,b,r,h,o={}){const A=new V3(...a),dir=new V3(...b).sub(A),len=dir.length();   // a strut from a to b (same as Merger.seg)
+  return this.add(cyl(o.r2||r,r,len,o.n||6),h,Object.assign({},o,{p:[A.x+dir.x/2,A.y+dir.y/2,A.z+dir.z/2],q:new THREE.Quaternion().setFromUnitVectors(UPV,dir.normalize())}))}
  finish(){const sh=[];for(const[k,e]of this.c){                // all chunks' shadows go into ONE mesh: flat and cheap, and one draw call instead of many
    if(e.m.pos.length){const me=new THREE.Mesh(e.m.geometry(true),WORLDM);me.userData.k=k;scene.add(me);this.meshes.push(me)}
    for(const v of e.sh)sh.push(v)}
@@ -788,11 +914,11 @@ function buildLab(){
  for(let i=0;i<120;i++){const x=rr(1.5,MW-1.5),z=rr(1.5,MW-1.5);if(isWall(Math.floor(x),Math.floor(z)))continue;world.add(SPOT,0x7d766a,{p:[x,.008,z],s:[rr(.15,.45),1,rr(.12,.3)],r:[0,rnd()*6,0],k:rr(.85,1),ao:AO_FLOOR})}
  arena=world.finish();CITY_VERTS=arena.verts();world=null}
 genCity(seeded(4242));buildArena();
-const CLOUDS=new THREE.Group();CLOUDS.position.set(MC,0,MC);scene.add(CLOUDS);   // turned slowly in draw(): the sky drifts
+const CLOUDM=bmat(0xffffff,{vertexColors:true,fog:false}),CLOUDS=new THREE.Group();CLOUDS.position.set(MC,0,MC);scene.add(CLOUDS);   // turned slowly in draw(): the sky drifts
 {const sky=new Merger(); // clouds: a few flattened low-poly blobs, drawn without fog so they stay crisp
  for(let i=0;i<10;i++){const a=i/10*6.283+rr(-.3,.3),r=rr(70,110),x=Math.cos(a)*r,z=Math.sin(a)*r,y=rr(30,42),s=rr(4,6.5);
   for(let j=0;j<4;j++)sky.add(ico(1,1),0xffffff,{p:[x+(j-1.5)*s*.8,y+rr(-.4,.6)*s*.3,z+rr(-1,1)*s*.3],s:[s*rr(.7,1.1),s*.45,s*.8],r:[0,rnd()*6,0],k:rr(1.5,1.6),smooth:true})}
- CLOUDS.add(new THREE.Mesh(sky.geometry(true),bmat(0xffffff,{vertexColors:true,fog:false})))}
+ CLOUDS.add(new THREE.Mesh(sky.geometry(true),CLOUDM))}
 // STORM WALL: a tiny generated texture (64x32) of vertical energy streaks, brightest at the ground and fading upward. It scrolls
 // sideways in draw(), so the wall reads as moving energy instead of a flat tint. Same single draw call as before.
 const STORMTX=(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,32);
@@ -812,6 +938,337 @@ const BB=(()=>{const c=document.createElement('canvas');c.width=512;c.height=128
  const G=new THREE.Group(),panel=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:tx}));panel.position.y=2.85;G.add(panel);
  const f=new Merger();f.add(new THREE.BoxGeometry(6.2,1.7,.12),0x22261f,{p:[0,2.85,-.08]});for(const x of[-2.2,2.2])f.add(new THREE.BoxGeometry(.14,2.2,.14),0x3a3d38,{p:[x,1.1,-.12]});
  G.add(new THREE.Mesh(f.geometry(false),new THREE.MeshLambertMaterial({vertexColors:true})));G.position.set(MC,0,-1.4);scene.add(G);return G})();
+
+// ============================== 5b. EXPLORE (2.0): an open world ==============================
+// A new mode: no enemies, no storm. About 500 m x 500 m to walk (192 x 192 tiles; a tile is ~2.7 m), with mountains beyond.
+// Hills and a river valley, forest in the north-west, farmland in the south-west, a ridge with wind turbines and a solar farm in
+// the south-east, and a small city in the north-east. Eight signal BEACONS are hidden around it (saved on the device).
+// The look: a real place with quiet hints of future tech (thin light strips, solar glass, turbines, sleek street lights,
+// faintly glowing plants in the twisted grove at night). Same world every visit, so you learn it.
+// HOW IT STAYS LIGHT (the Motorola rule):
+//  - terrain = chunked height-field meshes in the world shader (baked light, no textures), coarser on phones
+//  - buildings = baked into chunk meshes like the match city; two full-detail landmark buildings from the Downtown City kit
+//  - trees, rocks, lamps, props = INSTANCED (one draw per kind) from assets/world.glb; near trees full, far trees simple,
+//    re-picked ~5x a second around you; only what's in front of you is drawn
+//  - grass = tiny instanced tufts only near you; view distance, density and counts follow the quality setting (EXQ)
+// Collision uses the same grid as matches (walls, buildings) + the terrain height + round tree trunks.
+const EXW=192;                                                     // explore map size in tiles
+const EXQ=[{fn:18,ff:78,tr:.32,near:12,nc:10,far:240,sm:11,smc:30,gr:900,step:2},{fn:26,ff:120,tr:.7,near:20,nc:22,far:800,sm:18,smc:80,gr:2000,step:2},{fn:40,ff:230,tr:1,near:28,nc:34,far:1300,sm:26,smc:140,gr:4200,step:1}];   // near/sm = radius (tiles), nc/far/smc = caps
+const WATER=-.2;                                                   // river surface height
+let EX=null,EXM=[];                                                // EX = the live explore world (null in matches); EXM = its materials (for fog)
+let TH=null;                                                       // terrain height per grid corner ((EXW+1)^2)
+let WKIT=null,WKITP=null;                                            // world.glb pieces (geometry by name), loading promise
+const EXSAVE=()=>{try{return JSON.parse(localStorage.vzex||'{}')}catch(e){return{}}};
+// ---- the grid can now change size: 40 for matches, 192 for Explore. Everything sized by it is reallocated here.
+function setMapSize(n){if(MW===n)return;MW=n;NN=n*n;MC=n/2;GRID=new Uint8Array(NN);GROUP=new Int16Array(NN);BH=new Float32Array(NN);
+ DG=new Int16Array(NN);BQ=new Int16Array(NN);CTOP=new Float32Array(NN);ND=new Int16Array(NN);CQ=new Int16Array(NN);CD=new Int8Array(NN);
+ WC.width=WC.height=n*(n>60?3:5)}
+// ---- seeded smooth noise (value noise with smoothstep blending), for the land shape
+const hsh=(x,y)=>{let h=(x*374761393+y*668265263)^1274126177;h=(h^(h>>>13))*1103515245;return((h^(h>>>16))>>>0)/4294967296};
+function vnoise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+ const a=hsh(ix,iy),b=hsh(ix+1,iy),c=hsh(ix,iy+1),d=hsh(ix+1,iy+1);return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy}
+const fbm=(x,y)=>vnoise(x/38,y/38)*2.4+vnoise(x/15+7,y/15)*1.1+vnoise(x/6,y/6+3)*.35;
+// ---- the layout (tile coordinates; y grows to the south)
+const EXCITY={x0:120,y0:22,x1:176,y1:78,h:1.2};                    // city plateau
+const RIVER=[[70,-6],[66,30],[78,60],[102,86],[99,118],[80,146],[86,176],[94,198]];
+const ROADS=[[[120,50],[96,52],[74,50],[52,58],[30,62]],            // main road: city west gate, over the river bridge, to the forest edge
+ [[148,78],[146,100],[140,126],[150,160]],                         // south road: city to the turbine ridge
+ [[74,50],[64,90],[52,120],[40,150]],                               // farm road
+ [[30,62],[34,44],[40,34]]];                                        // track up to the relay hill
+const BRIDGE={x:74,y:50};                                           // where the main road crosses the river
+const RELAY={x:40,y:30},GROVE={x:30,y:86},SOLAR={x0:118,y0:98,x1:146,y1:116},FARM={x0:18,y0:112,x1:66,y1:172};
+const BEACONS=[{x:40.5,y:27.5,n:'RELAY HILL'},{x:29.5,y:86.5,n:'TWISTED GROVE'},{x:148.5,y:50.5,n:'CITY PLAZA'},{x:74.5,y:47.5,n:'RIVER BRIDGE'},
+ {x:132.5,y:107.5,n:'SOLAR FIELD'},{x:158.5,y:150.5,n:'TURBINE RIDGE'},{x:44.5,y:150.5,n:'FARMSTEAD'},{x:96.5,y:128.5,n:'RIVER BEND'}];
+// distance from p to a polyline (and where along it)
+function polyD(x,y,pl){let best=1e9;for(let i=0;i<pl.length-1;i++){const[ax,ay]=pl[i],[bx,by]=pl[i+1],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+ best=Math.min(best,Math.hypot(x-ax-dx*t,y-ay-dy*t))}return best}
+const inRect=(x,y,r,m=0)=>x>=r.x0-m&&x<=r.x1+m&&y>=r.y0-m&&y<=r.y1+m;
+const rectD=(x,y,r)=>Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.y0-y,0,y-r.y1));   // 0 inside
+const roadD=(x,y)=>Math.min(...ROADS.map(r=>polyD(x,y,r)));
+// HEIGHT at a grid corner: rolling hills, steep mountains at the edges (the natural border), flat city, carved river, roads eased in
+function heightAt(x,y){let h=fbm(x,y)*1.25-1.1;
+ const e=Math.min(x,y,EXW-x,EXW-y);h+=Math.pow(sstep(20,1,e),1.6)*16+sstep(20,1,e)*vnoise(x/5,y/5)*3;   // mountain wall round the edge
+ h+=6.5*Math.exp(-((x-RELAY.x)**2+(y-RELAY.y)**2)/300);                                              // relay hill
+ h+=4*Math.exp(-((x-158)**2+(y-152)**2)/500);                                                        // turbine ridge
+ if(inRect(x,y,FARM,8))h=h*.45+.1;                                                                   // farmland is gentle
+ const dc=rectD(x,y,EXCITY);h+=(EXCITY.h-h)*(1-sstep(0,9,dc));                                       // the city sits on a flat plateau
+ const dr=polyD(x,y,RIVER);h+=(-.55-h)*(1-sstep(2.2,7,dr));                                          // the river valley
+ const rd=roadD(x,y);if(rd<4){const k=1-sstep(1.5,4,rd);h+=(Math.max(h,dr<9?.25:h)-h)*k*.6}         // roads smooth the ground near them (and ramp up to the bridge)
+ return h}
+const thAt=(x,y)=>{if(!TH)return 0;x=Math.max(0,Math.min(EXW-.001,x));y=Math.max(0,Math.min(EXW-.001,y));const ix=x|0,iy=y|0,fx=x-ix,fy=y-iy,W=EXW+1,
+ a=TH[iy*W+ix],b=TH[iy*W+ix+1],c=TH[(iy+1)*W+ix],d=TH[(iy+1)*W+ix+1];return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy};
+// GROUND COLOUR (before light): grass that varies, rock on steep slopes, earth and sand at the river, roads, city paving, fields
+const EXC={grass:0x6f8a4a,dry:0x9b9a5e,lush:0x587a3e,rock:0x8b867d,earth:0x7a6650,sand:0xb9a98a,road:0x54524e,pave:0x9d978c,wheat:0xc4a95c,crop:0x6c8a3c,plough:0x76593f,snow:0xeef1f6};
+const _gc=new THREE.Color(),_gc2=new THREE.Color();
+function groundCol(x,y,h,slope){const n=vnoise(x/9,y/9),n2=vnoise(x/3.2,y/3.2);
+ _gc.setHex(EXC.grass).lerp(_gc2.setHex(n>.55?EXC.dry:EXC.lush),Math.abs(n-.5)*1.4);_gc.multiplyScalar(.92+n2*.16);
+ if(inRect(x,y,FARM)){const fi=hsh(Math.floor((x-FARM.x0)/8),Math.floor((y-FARM.y0)/7))*3|0;_gc.setHex([EXC.wheat,EXC.crop,EXC.plough][fi]);  // field patchwork
+  if((fi==2&&Math.floor(x*2)%2)||(fi!=2&&Math.floor(y*1.5)%2))_gc.multiplyScalar(.92)}                                                       // furrows
+ const dr=polyD(x,y,RIVER);if(dr<6)_gc.lerp(_gc2.setHex(dr<3.6?EXC.sand:EXC.earth),1-sstep(2.6,6,dr));
+ if(slope>.55)_gc.lerp(_gc2.setHex(EXC.rock),sstep(.55,1,slope));
+ if(h>9)_gc.lerp(_gc2.setHex(EXC.snow),sstep(9,13,h)*.85);
+ if(rectD(x,y,EXCITY)<.5)_gc.setHex(EXC.pave).multiplyScalar(.95+n2*.08);
+ const rd=roadD(x,y);if(rd<1.25)_gc.setHex(EXC.road).multiplyScalar(.95+n2*.1);else if(rd<1.6)_gc.lerp(_gc2.setHex(EXC.earth),.6);
+ return _gc}
+// grass density 0..1 (none on roads, water, the city, rock, fields)
+function grassAt(x,y){const h=thAt(x,y);if(h<WATER+.08||rectD(x,y,EXCITY)<1||roadD(x,y)<1.8||inRect(x,y,FARM)||inRect(x,y,SOLAR))return 0;
+ const s=Math.abs(thAt(x+.5,y)-thAt(x-.5,y))+Math.abs(thAt(x,y+.5)-thAt(x,y-.5));return s>.9||h>8?0:.35+.65*vnoise(x/7,y/7)}
+
+// ---- the explore shader for instanced kit pieces (trees, rocks, lamps, buildings...) and its water
+// Lighting is the same half-lambert as the baked world (sun + sky + ground bounce), done per vertex here because instances
+// rotate. Leaves (colour alpha 0) take each tree's own green from instanceColor and are cut out with the leaf atlas.
+// Colour alpha tags (see tools/build_world.mjs): .25 tech light, .5 lit window, .75 glass, 1 plain.
+function exMat(o={}){const U=WORLDM.uniforms;const m=new THREE.RawShaderMaterial({side:o.side||THREE.FrontSide,
+ uniforms:{map:{value:o.map||null},fc:U.fc,tint:U.tint,em:U.em,sk:U.sk,fn:{value:20},ff:{value:120},t:{value:0},wind:{value:.3},glow:{value:o.glow||0},
+  L:{value:LD},skyC:{value:SKYC},gndC:{value:GNDC},sunC:{value:SUNC}},
+ vertexShader:`precision highp float;uniform mat4 viewMatrix,projectionMatrix;uniform vec3 L,skyC,gndC,sunC;uniform float t,wind;
+attribute vec3 position,normal;attribute vec4 color;attribute vec2 uv;attribute mat4 instanceMatrix;attribute vec3 instanceColor;
+varying vec3 vC,vR;varying vec2 vU;varying float vA,vD,vH;
+void main(){vec4 wp=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);float leaf=1.-step(.1,color.a);
+ n=normalize(mix(n,vec3(0.,1.,0.),leaf*.5));
+ float h=max(position.y,0.);wp.xz+=vec2(sin(t*1.6+wp.x*.4+wp.z*.23),cos(t*1.25+wp.z*.37))*wind*.03*h*(.25+leaf);   // wind sway, more higher up
+ float w=dot(n,L)*.5+.5;vec3 li=mix(gndC,skyC,.5*n.y+.5)*.46+sunC*w*w;
+ vR=mix(color.rgb,instanceColor,leaf);vC=vR*li;vA=color.a;vU=uv;vH=fract(sin(dot(floor(wp.xyz*1.5),vec3(12.9,78.2,37.7)))*43758.);
+ vec4 mv=viewMatrix*wp;vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:HI+`uniform sampler2D map;uniform vec3 fc,tint,sk;uniform float fn,ff,em,glow;varying vec3 vC,vR;varying vec2 vU;varying float vA,vD,vH;
+void main(){vec3 c=vC*tint;
+ if(vA<.1){vec4 tx=texture2D(map,vU);if(tx.a<.5)discard;c*=tx.rgb;c+=vR*glow*em*1.1;}
+ else if(vA<.35)c=vR*(tint*.4+em*.9+.3);
+ else if(vA<.6)c=mix(mix(vec3(.12,.15,.19)*tint,sk*.5,.5),vR*1.15,em*step(.45,vH));
+ else if(vA<.85)c=mix(vR*tint,sk*.55+vR*.3,.55);
+ gl_FragColor=vec4(mix(c,fc,smoothstep(fn,ff,vD)),1.);}`});EXM.push(m);return m}
+// WATER: the river. Dark teal, reflects more sky at shallow angles (fresnel), slow moving ripples, a little sparkle.
+function waterMat(){const U=WORLDM.uniforms;const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,
+ uniforms:{fc:U.fc,tint:U.tint,sk:U.sk,fn:{value:20},ff:{value:120},t:{value:0}},
+ vertexShader:'varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}',
+ fragmentShader:HI+`uniform vec3 fc,tint,sk;uniform float fn,ff,t;varying vec3 vW;varying float vD;
+void main(){vec3 v=normalize(cameraPosition-vW);float r=sin(vW.x*3.1+t*1.3)*sin(vW.z*2.7-t*.9)+sin(vW.x*7.3-vW.z*5.1+t*2.2)*.5;
+ float fr=.18+.7*pow(1.-max(v.y,0.),3.)+r*.04;vec3 c=mix(vec3(.08,.2,.22)*tint,sk*1.05,fr)+pow(max(r,0.),6.)*.08*tint;
+ gl_FragColor=vec4(mix(c,fc,smoothstep(fn,ff,vD)),.86);}`});EXM.push(m);return m}
+
+// ---- load world.glb + the leaf atlas once (only when you first open Explore)
+function loadKit(){if(WKITP)return WKITP;WKITP=new Promise(res=>{if(!THREE.GLTFLoader)return res(null);
+ const tex=new THREE.TextureLoader().load('assets/leaves.png');tex.flipY=false;
+ new THREE.GLTFLoader().load('assets/world.glb',g=>{WKIT={tex};g.scene.traverse(o=>{if(o.isMesh){WKIT[o.name]=o.geometry}});res(WKIT)},undefined,()=>res(null))});return WKITP}
+// an instanced kind of thing: up to max copies, drawn in one call; its list is rewritten by exPick()
+function kind(geo,max,mat){const m=new THREE.InstancedMesh(geo,mat,max);m.count=0;m.frustumCulled=false;
+ if(!geo.attributes.normal)geo.computeVertexNormals();m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3);scene.add(m);EX.objs.push(m);return m}
+
+// ---- BUILD THE WORLD (once per visit; the layout is fixed, so it's the same place every time)
+async function buildExplore(){const q=EXQ[ql];setMapSize(EXW);cam.far=520;cam.updateProjectionMatrix();
+ for(const me of STATIC.meshes)me.visible=false;if(arena){arena.dispose();arena=null}
+ EX={objs:[],trees:[],tk:[],near:{},far:{},grass:null,gk:'',t:0,pickT:0,found:EXSAVE().b||[],rot:[],water:null};
+ // TERRAIN HEIGHTS
+ const W=EXW+1;TH=new Float32Array(W*W);for(let y=0;y<W;y++)for(let x=0;x<W;x++)TH[y*W+x]=heightAt(x,y);
+ // GRID: a 2-tile border you can't cross (the mountains make it look natural); buildings fill their footprints below
+ GRID.fill(0);for(let y=0;y<EXW;y++)for(let x=0;x<EXW;x++)if(x<2||y<2||x>=EXW-2||y>=EXW-2)GRID[y*EXW+x]=1;
+ world=new World();const TRK=new Map();EX.trk=TRK;                // TRK = tree trunks by cell (round collision)
+ const solid=(x0,y0,w,d,h)=>{for(let y=Math.floor(y0);y<Math.ceil(y0+d);y++)for(let x=Math.floor(x0);x<Math.ceil(x0+w);x++)if(inMap(x,y)){GRID[y*EXW+x]=4;BH[y*EXW+x]=h}};
+ // ---- TERRAIN MESH: chunks of 32 tiles, one vertex per tile (two on LOW), light baked in like the rest of the world
+ const CS=32,st=q.step,n=new V3(),sc=new THREE.Color();
+ for(let cy=0;cy<EXW;cy+=CS)for(let cx=0;cx<EXW;cx+=CS){const nx=CS/st+1,pos=[],nor=[],col=[],gr=[],idx=[];
+  for(let j=0;j<nx;j++)for(let i=0;i<nx;i++){const x=cx+i*st,y=cy+j*st,h=TH[y*W+x];
+   const hl=TH[y*W+Math.max(0,x-1)],hr=TH[y*W+Math.min(EXW,x+1)],hu=TH[Math.max(0,y-1)*W+x],hd=TH[Math.min(EXW,y+1)*W+x];
+   n.set(hl-hr,2,hu-hd).normalize();const slope=1-n.y,c=groundCol(x,y,h,slope*3.2);shade(n,sc);
+   pos.push(x,h,y);nor.push(n.x,n.y,n.z);col.push(c.r*sc.r,c.g*sc.g,c.b*sc.b);gr.push(roadD(x,y)<1.3?1.3:1.1)}
+  for(let j=0;j<nx-1;j++)for(let i=0;i<nx-1;i++){const a=j*nx+i;idx.push(a,a+nx,a+1,a+1,a+nx,a+nx+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('gr',new THREE.Float32BufferAttribute(gr,1));g.setIndex(idx);g.computeBoundingSphere();
+  const me=new THREE.Mesh(g,WORLDM);me.userData.k='t';scene.add(me);EX.objs.push(me)}
+ // ---- FAR MOUNTAINS: a ring beyond the border, snow on top, drawn with a longer haze so they read as distant
+ {const FAR=new THREE.RawShaderMaterial({vertexShader:WORLDM.vertexShader,fragmentShader:WORLDM.fragmentShader,defines:ql==0?{LOWQ:1}:{},
+   uniforms:Object.assign({},WORLDM.uniforms,{fn:{value:60},ff:{value:640}})});EX.farM=FAR;
+  const R0=EXW*.62,R1=EXW*1.75,NA=72,NR=7,pos=[],nor=[],col=[],gr=[],idx=[];
+  for(let r=0;r<NR;r++)for(let a=0;a<NA;a++){const t=a/NA*6.2832,rr2=R0+(R1-R0)*r/(NR-1),x=EXW/2+Math.cos(t)*rr2,y=EXW/2+Math.sin(t)*rr2;
+   const ridge=vnoise(Math.cos(t)*4+9,Math.sin(t)*4+r*.7),h=r==0?6:(10+ridge*34+vnoise(t*9,r)*8)*Math.min(1,r/2)*(r==NR-1?.6:1);
+   pos.push(x,h,y);nor.push(0,1,0);const c=_gc.setHex(h>26?EXC.snow:h>17?0x8c8f99:0x6d7a5c);if(h>17&&h<=26)c.lerp(_gc2.setHex(EXC.snow),(h-17)/9*.3);
+   const k=.8+ridge*.25;col.push(c.r*k,c.g*k,c.b*k*1.04);gr.push(.6)}
+  for(let r=0;r<NR-1;r++)for(let a=0;a<NA;a++){const i=r*NA+a,j=r*NA+(a+1)%NA;idx.push(i,j,i+NA,j,j+NA,i+NA)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const N2=g.attributes.normal,C2=new Float32Array(col);for(let i=0;i<N2.count;i++){shade(n.set(N2.getX(i),N2.getY(i),N2.getZ(i)),sc);C2[i*3]*=sc.r;C2[i*3+1]*=sc.g;C2[i*3+2]*=sc.b}
+  g.setAttribute('color',new THREE.BufferAttribute(C2,3));g.setAttribute('gr',new THREE.Float32BufferAttribute(gr,1));g.computeBoundingSphere();
+  const me=new THREE.Mesh(g,FAR);me.frustumCulled=false;scene.add(me);EX.objs.push(me)}
+ // ---- RIVER: one strip that follows the river line, a little wider than the carved bed
+ {const pts=[],L2=[];for(let i=0;i<RIVER.length-1;i++){const[ax,ay]=RIVER[i],[bx,by]=RIVER[i+1],nseg=Math.ceil(Math.hypot(bx-ax,by-ay)/3);for(let k=0;k<nseg;k++)pts.push([ax+(bx-ax)*k/nseg,ay+(by-ay)*k/nseg])}pts.push(RIVER[RIVER.length-1]);
+  const pos=[],idx=[];for(let i=0;i<pts.length;i++){const p0=pts[Math.max(0,i-1)],p1=pts[Math.min(pts.length-1,i+1)],dx=p1[0]-p0[0],dy=p1[1]-p0[1],l=Math.hypot(dx,dy)||1,w=5.6;
+   pos.push(pts[i][0]-dy/l*w,WATER,pts[i][1]+dx/l*w,pts[i][0]+dy/l*w,WATER,pts[i][1]-dx/l*w);if(i)idx.push(i*2-2,i*2,i*2-1,i*2-1,i*2,i*2+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeBoundingSphere();
+  EX.water=new THREE.Mesh(g,waterMat());EX.water.renderOrder=1;scene.add(EX.water);EX.objs.push(EX.water)}
+ // ---- THE CITY: a street grid on the plateau; blocks hold procedural buildings (brick walk-ups, glass towers, concrete
+ // mid-rises) and two landmark buildings from the kit at the plaza. Street lights, bollards, planters along the streets.
+ const CH=EXCITY.h,lamps=[],roofs=[],props=[],hero=[];
+ const SX=[120,134,148,162,176],SY=[22,36,50,64,78];                // street lines
+ for(let bi=0;bi<4;bi++)for(let bj=0;bj<4;bj++){const x0=SX[bi]+2.2,y0=SY[bj]+2.2,x1=SX[bi+1]-2.2,y1=SY[bj+1]-2.2;
+  if(bi==2&&bj==1){                                                // THE PLAZA: open square with the landmark buildings and a fountain
+   hero.push(['bld_m',x0+3.2,y0+5.4,0],['bld_s',x1-3.2,y1-5.2,Math.PI]);solid(x0+.4,y0+.7,5.6,4.9,9.4);solid(x1-5.15,y1-6.06,4.65,5.46,6.4);   // footprints match the kit models (origin at the front, scale .375)
+   world.add(cyl(1.6,1.8,.35,16),0x9a958c,{p:[(x0+x1)/2,CH+.17,(y0+y1)/2],shadow:true,gr:1.1});world.add(cyl(1.35,1.35,.05,16),0x2c5a66,{p:[(x0+x1)/2,CH+.33,(y0+y1)/2],gr:-3});
+   world.add(cyl(.12,.16,1.4,8),0xd9dde2,{p:[(x0+x1)/2,CH+1,(y0+y1)/2],gr:.4});world.add(cyl(.02,.02,1.42,6),0x7ff0e0,{p:[(x0+x1)/2+.13,CH+1,(y0+y1)/2],gr:-1});   // a slim light column
+   for(let k=0;k<6;k++)props.push(['planter',(x0+x1)/2+Math.cos(k)*3.6,(y0+y1)/2+Math.sin(k)*3.6,k]);continue}
+  // split the block into 1-3 lots along x, each a building
+  let x=x0;while(x<x1-2.5){const w=Math.min(x1-x,3.5+hsh(x|0,y0|0)*4.5),r=hsh(bi*7+bj,x|0),style=r<.4?0:r<.7?2:1;
+   const floors=style==1?7+(hsh(x|0,bj)*9|0):style==0?3+(hsh(bj,x|0)*3|0):4+(hsh(x|0,bi)*4|0);exBuilding(x,y0,w,y1-y0,floors,style,CH,roofs);solid(x,y0,w,y1-y0,floors*1.25);x+=w+.6}}
+ // streets: lamps every 7 tiles, alternating sides, a dashed centre line
+ for(const sx of SX)for(let y=SY[0];y<=SY[4];y+=7)lamps.push([sx+(y%14?1.6:-1.6),y,y%14?Math.PI:0]);
+ for(const sy of SY)for(let x=SX[0]+3.5;x<=SX[4];x+=7)lamps.push([x,sy+(x%14<7?1.6:-1.6),x%14<7?Math.PI/2:-Math.PI/2]);
+ for(const sx of SX)for(let y=SY[0];y<SY[4];y+=1.6)world.add(FULL,0xd8d2b8,{p:[sx,CH+.012,y+.4],s:[.07,.5,1],r:FR,gr:1.3});
+ for(const sy of SY)for(let x=SX[0];x<SX[4];x+=1.6)world.add(FULL,0xd8d2b8,{p:[x+.4,CH+.012,sy],s:[.5,.07,1],r:FR,gr:1.3});
+ // kerbs along the blocks
+ for(let bi=0;bi<4;bi++)for(let bj=0;bj<4;bj++){const x0=SX[bi]+1.9,y0=SY[bj]+1.9,x1=SX[bi+1]-1.9,y1=SY[bj+1]-1.9,c=0xa59f94;
+  world.add(new THREE.BoxGeometry(x1-x0,.08,y1-y0),0xa8a296,{p:[(x0+x1)/2,CH+.04,(y0+y1)/2],gr:1.2});
+  for(const[px,py,w2,d2]of[[(x0+x1)/2,y0,x1-x0,.1],[(x0+x1)/2,y1,x1-x0,.1],[x0,(y0+y1)/2,.1,y1-y0],[x1,(y0+y1)/2,.1,y1-y0]])world.add(new THREE.BoxGeometry(w2,.1,d2),c,{p:[px,CH+.05,py],gr:1.1})}
+ // main road + south road: lamps along them; a bridge over the river
+ for(const r of ROADS.slice(0,2))for(let i=0;i<r.length-1;i++){const[ax,ay]=r[i],[bx,by]=r[i+1],L3=Math.hypot(bx-ax,by-ay),dx=(bx-ax)/L3,dy=(by-ay)/L3;
+  for(let s2=4;s2<L3;s2+=9){const x=ax+dx*s2-dy*1.7,y=ay+dy*s2+dx*1.7;if(rectD(x,y,EXCITY)<2||polyD(x,y,RIVER)<6)continue;lamps.push([x,y,Math.atan2(dx,dy)+Math.PI/2])}}
+ {const{x,y}=BRIDGE,h=.3,L4=14,ry=Math.atan2(-2,-22);                // deck, rails, and slim tech light strips on the rails
+  world.add(cbox(L4,.22,2.6,.04),0x8d8a84,{p:[x,h,y],r:[0,ry,0],shadow:true,gr:1.2});
+  for(const s3 of[-1,1]){world.add(cbox(L4,.08,.06,.01),0x5d6168,{p:[x+Math.sin(ry)*1.25*s3,h+.55,y+Math.cos(ry)*1.25*s3],r:[0,ry,0],gr:.6});
+   world.add(cbox(L4,.025,.03,.005),0x7ff0e0,{p:[x+Math.sin(ry)*1.25*s3,h+.5,y+Math.cos(ry)*1.25*s3],r:[0,ry,0],gr:-1});
+   for(let k=-3;k<=3;k++)world.add(cyl(.03,.03,.5,6),0x5d6168,{p:[x+Math.cos(ry)*k*2+Math.sin(ry)*1.25*s3,h+.3,y-Math.sin(ry)*k*2+Math.cos(ry)*1.25*s3],gr:.6})}
+  for(const k of[-2,2])world.add(cbox(.5,1.2,2.2,.04),0x8a857c,{p:[x+Math.cos(ry)*k*2.2,h-.6,y-Math.sin(ry)*k*2.2],r:[0,ry,0],gr:1.3});EX.deck={x,y,ry,L:L4,h:h+.11}}
+ // ---- RELAY HILL: a lattice mast with a blinking light, a small white dome station, sci-fi pylons
+ {const{x,y}=RELAY,h=thAt(x,y);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])world.seg([x+a*.6,h,y+b*.6],[x+a*.12,h+9,y+b*.12],.05,0x9aa0a8,{r2:.03,n:5,gr:.4});
+  for(let k=1;k<9;k++){const w=.6-k*.055;world.add(new THREE.BoxGeometry(w*2,.03,.03),0x9aa0a8,{p:[x,h+k,y-w],gr:.4});world.add(new THREE.BoxGeometry(.03,.03,w*2),0x9aa0a8,{p:[x-w,h+k,y],gr:.4})}
+  world.add(ico(.09,1),0xff4d4d,{p:[x,h+9.1,y],gr:-1,smooth:true});EX.mast={x,y:h+9.1,z:y};
+  world.add(new THREE.SphereGeometry(1.5,16,8,0,6.283,0,1.6),0xe8eaee,{p:[x+3.2,h,y+2.4],smooth:true,shadow:true,gr:.4});world.add(cyl(1.55,1.55,.6,16),0xd2d5da,{p:[x+3.2,h+.3,y+2.4],gr:.6});
+  world.add(cbox(.7,.04,.02,.005),0x7ff0e0,{p:[x+3.2,h+.45,y+.84],gr:-1});solid(x+1.8,y+1,2.8,2.8,3);solid(x-.7,y-.7,1.4,1.4,9)}
+ // ---- SOLAR FIELD: rows of tilted panels (dark glass, a thin teal edge)
+ for(let y=SOLAR.y0;y<SOLAR.y1;y+=3.4)for(let x=SOLAR.x0;x<SOLAR.x1;x+=2.6){const h=thAt(x+1,y+.6);
+  world.add(new THREE.BoxGeometry(2.3,.04,1.3),0x1d2a3a,{p:[x+1.15,h+.55,y+.6],r:[-.5,0,0],gr:-3});
+  world.add(new THREE.BoxGeometry(2.3,.015,.02),0x7ff0e0,{p:[x+1.15,h+.86,y+.04],r:[-.5,0,0],gr:-1});
+  world.add(cyl(.03,.03,.5,5),0x8a8f96,{p:[x+.3,h+.25,y+.6],gr:.6});world.add(cyl(.03,.03,.5,5),0x8a8f96,{p:[x+2,h+.25,y+.6],gr:.6})}
+ // ---- WIND TURBINES on the ridge: tall white towers, rotors turn (instanced, moved each frame)
+ EX.turb=[];for(const[x,y]of[[150,136],[160,144],[170,152],[156,162],[166,170],[142,150]]){const h=thAt(x,y);
+  world.add(cyl(.12,.24,9,10),0xeef0f2,{p:[x,h+4.5,y],smooth:true,shadow:true,gr:.25});world.add(cbox(.9,.36,.36,.06),0xe4e7ea,{p:[x,h+9.1,y],r:[0,-.6,0],gr:.25});
+  world.add(cbox(.06,.03,.3,.005),0xff4d4d,{p:[x,h+9.3,y],gr:-1});EX.turb.push([x+Math.sin(-.6)*.55,h+9.1,y+Math.cos(-.6)*.55,-.6+Math.PI/2,hsh(x,y)*6])}
+ // ---- FARMSTEAD: a house, a barn, fences round the fields
+ {const x=44,y=148,h=thAt(x,y);world.add(cbox(3.4,1.6,2.4,.04),0xd9cdb5,{p:[x,h+.8,y],shadow:true,ao:AO_BASE,gr:1});world.add(prism([[-1.9,0],[1.9,0],[0,1.1]],2.7,.03),0x6b4c3a,{p:[x,h+1.6,y],shadow:true,gr:1});
+  for(const k of[-1,0,1])world.add(FULL,0x2a3440,{p:[x+k*1.05,h+1.05,y-1.21],s:[.5,.55,1],r:[0,Math.PI,0],gr:-2});
+  world.add(cbox(3.6,2.2,3,.04),0x8a3f32,{p:[x+6,h+1.1,y+1],shadow:true,gr:1.2});world.add(prism([[-2,0],[2,0],[0,1.2]],3.2,.03),0x4c4c4f,{p:[x+6,h+2.2,y+1],r:[0,Math.PI/2,0],gr:1});
+  solid(x-1.7,y-1.2,3.4,2.4,3);solid(x+4.2,y-.5,3.6,3,3.4);
+  world.add(cbox(.5,.06,.04,.01),0x7ff0e0,{p:[x,h+1.62,y-1.23],gr:-1})}   // a small light over the door
+ for(let x=FARM.x0;x<FARM.x1;x+=1.6)for(const y of[FARM.y0,FARM.y1])if(roadD(x,y)>2)props.push(['fence',x,y,0]);
+ for(let y=FARM.y0;y<FARM.y1;y+=1.6)for(const x of[FARM.x0,FARM.x1])if(roadD(x,y)>2)props.push(['fence',x,y,Math.PI/2]);
+ // ---- BEACON terminals (kit) with a faint light beam you can see from far away
+ EX.beams=[];for(const b of BEACONS){const h=thAt(b.x,b.y);props.push(['terminal',b.x,b.y,hsh(b.x|0,b.y|0)*6],['column',b.x,b.y,hsh(b.x|0,b.y|0)*6]);
+  const bm=new THREE.Mesh(new THREE.CylinderGeometry(.06,.18,40,8,1,true),new THREE.MeshBasicMaterial({color:0x7ff0e0,transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  bm.position.set(b.x,h+20,b.y);scene.add(bm);EX.objs.push(bm);EX.beams.push(bm)}
+ // ---- NATURE: trees by zone (forest NW dense, scattered elsewhere, none on roads, water or buildings), rocks, bushes, ferns, flowers
+ const R=seeded(9001),T=[];
+ const ok=(x,y,m)=>x>3&&y>3&&x<EXW-3&&y<EXW-3&&!GRID[(y|0)*EXW+(x|0)]&&roadD(x,y)>m&&polyD(x,y,RIVER)>5&&rectD(x,y,EXCITY)>3&&!inRect(x,y,SOLAR,2)&&!inRect(x,y,FARM,-1)&&Math.hypot(x-RELAY.x,y-RELAY.y)>5;
+ const forest=(x,y)=>Math.max(0,1-Math.hypot((x-36)/34,(y-56)/46))*1.4+vnoise(x/20,y/20)*.45-.25;
+ for(let i=0;i<9000&&T.length<2600*q.tr;i++){const x=3+R()*(EXW-6),y=3+R()*(EXW-6);if(!ok(x,y,2.2))continue;const h=thAt(x,y);if(h>9)continue;
+  const f=forest(x,y),edge=sstep(20,4,Math.min(x,y,EXW-x,EXW-y));if(R()>Math.max(f,.06+edge*.3))continue;
+  const pine=h>3.5||R()<.35+f*.2,k=pine?['pine1','pine3','pine5'][R()*3|0]:['tree1','tree3','tree5'][R()*3|0];T.push([k,x,y,h,R()*6.28,.36*(.8+R()*.45)])}
+ for(let i=0;i<14;i++){const a=R()*6.28,r=2+R()*7,x=GROVE.x+Math.cos(a)*r,y=GROVE.y+Math.sin(a)*r;if(ok(x,y,1))T.push(['twisted',x,y,thAt(x,y),R()*6.28,.2*(.8+R()*.4)])}   // the twisted grove (smaller scale: these trees are huge)
+ for(let i=0;i<12;i++){const x=150+R()*26,y=132+R()*44;if(ok(x,y,2))T.push(['dead',x,y,thAt(x,y),R()*6.28,.3*(.8+R()*.4)])}     // a few dead trees on the windy ridge
+ // city street trees
+ for(const sx of SX)for(let y=SY[0]+3.5;y<SY[4];y+=7)if(R()<.7)T.push(['tree3',sx+(y%14<7?-1.7:1.7),y,CH,R()*6.28,.26]);
+ const LEAFG=[[.34,.47,.2],[.29,.42,.17],[.4,.5,.22],[.45,.48,.2]],PINEG=[[.2,.33,.18],[.17,.29,.16],[.23,.36,.2]];
+ for(const t of T){const[k,x,y,h,ry,s]=t,lg=k.startsWith('pine')?PINEG[(x*7|0)%3]:k==='twisted'?[.42,.62,.6]:LEAFG[(y*5|0)%4];
+  EX.trees.push({k,x,y,z:h-.05,ry,s,c:lg});if(k!=='dead'||s>.2){const ci=(y|0)*EXW+(x|0);if(!TRK.has(ci))TRK.set(ci,[]);TRK.get(ci).push([x,y,k==='twisted'?.5:.16])}}
+ const small=[];for(let i=0;i<5200*q.tr;i++){const x=3+R()*(EXW-6),y=3+R()*(EXW-6);if(!ok(x,y,1.5))continue;const h=thAt(x,y);if(h>10)continue;const f=forest(x,y),r=R();
+  if(r<.12)small.push([['rock1','rock2','rock3'][R()*3|0],x,y,h-.05,R()*6.28,.18+R()*.25]);else if(r<.3&&f>.2)small.push(['fern',x,y,h,R()*6.28,.3+R()*.15]);
+  else if(r<.42)small.push([R()<.5?'bush':'bushf',x,y,h,R()*6.28,.3+R()*.15]);else if(r<.5&&f<.4)small.push(['flowers',x,y,h,R()*6.28,.25+R()*.1])}
+ for(let i=0;i<40;i++){const a=R()*6.28,r=1+R()*9;small.push(['flowers',GROVE.x+Math.cos(a)*r,GROVE.y+Math.sin(a)*r,0,R()*6.28,.28,1])}   // glowing flowers in the grove (last flag = glows at night)
+ for(const sm of small)if(!sm[3])sm[3]=thAt(sm[1],sm[2]);EX.small=small;
+ // ---- bake everything into chunk meshes, then load the kit and make the instanced kinds
+ arena=world.finish();world=null;CITY_VERTS=arena.verts();drawWC();navTops();
+ const kit=await loadKit();EX.kit=!!kit;if(!EX)return;
+ if(kit){const M=exMat({map:kit.tex,side:THREE.DoubleSide}),MS=exMat(),MG=exMat({map:kit.tex,side:THREE.DoubleSide,glow:1});EX.M=M;
+  const K=(name,max,mat=MS)=>kit[name]?kind(kit[name],max,mat):null;
+  for(const k of['tree1','tree3','tree5','pine1','pine3','pine5','twisted']){EX.near[k]=K(k,q.nc,M);EX.far[k]=K(k+'_lo',Math.ceil(q.far/6),M)}EX.near.dead=K('dead',[0,4,8][ql],MS);
+  // small things and props: placed once (they're light), only drawn near you (see exPick)
+  EX.smallK={};for(const k of['rock1','rock2','rock3','fern','bush','bushf','flowers'])EX.smallK[k]=K(k,q.smc,M);EX.glowK=K('flowers',60,MG);
+  // PROPS (lamps, fences, roof units, beacon pylons, the two landmark buildings): listed once, drawn only within a range that
+  // suits their size (see exPick). R = how far away each kind still shows (tiles).
+  EX.props=[];EX.propK={};const PR={lamp:2.6,fence:1.6,antenna:2.2,acstack:2,planter:1.6,terminal:3,column:4,bld_m:99,bld_s:99};
+  const fixed=(name,list)=>{if(!kit[name]||!list.length)return;EX.propK[name]=K(name,Math.min(list.length,name.startsWith('bld')?2:200),MS);EX.propK[name].R=PR[name];
+   for(const[x,y,ry,sc,h]of list)EX.props.push([name,x,y,ry,sc,h])};
+  // turbine rotors: three blades, turned every frame
+  {const mg=new Merger();for(let b=0;b<3;b++){const a=b*2.094;mg.add(cbox(.06,2.6,.12,.01),0xf2f4f6,{p:[Math.sin(a)*1.3,Math.cos(a)*1.3,0],r:[0,0,-a],gr:.2})}mg.add(cyl(.12,.1,.3,8),0xe4e7ea,{r:[Math.PI/2,0,0]});
+   const g=mg.geometry(false),c=g.attributes.color,c4=new Float32Array(c.count*4);for(let i=0;i<c.count;i++){c4.set([c.getX(i),c.getY(i),c.getZ(i),1],i*4)}g.setAttribute('color',new THREE.BufferAttribute(c4,4));
+   EX.rotor=kind(g,EX.turb.length,MS);EX.rotor.count=EX.turb.length}}
+ // ---- grass tufts (instanced, re-scattered around you as you move)
+ {const pos=[],nor=[],col=[];for(let b=0;b<5;b++){const a=b*1.257+.3,r=.04+b%2*.03,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.2+(b*37%11)/11*.16,lean=.06,w=.022;
+   pos.push(x-Math.sin(a)*w,0,z+Math.cos(a)*w,x+Math.sin(a)*w,0,z-Math.cos(a)*w,x+Math.cos(a)*lean,h,z+Math.sin(a)*lean);
+   for(let v=0;v<3;v++){nor.push(0,1,0);const k=v==2?1.12:.68;col.push(.44*k,.56*k,.28*k,1)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));
+  EX.grass=kind(g,q.gr,exMat({side:THREE.DoubleSide}))}
+ EX.pickT=0;exPick(true)}
+
+// a procedural building: walls + window grid + roof details. style 0 brick walk-up, 1 glass tower, 2 concrete mid-rise.
+// Windows are marked so they show the sky by day and some glow warm at night; towers get a thin light strip at the crown.
+const WLIT=(a,b)=>{const r=hsh(Math.round(a*7),Math.round(b*7));return r<.42?0xe8a868:r<.5?0xa9c8e8:0x2b2724};   // a window: warm lit, cool lit (screens), or dark
+function exBuilding(x0,y0,w,d,floors,style,base,roofs){const FH=1.25,H=floors*FH,cx=x0+w/2,cz=y0+d/2;
+ const wall=[0xa05a46,0x8a8f96,0xb8b1a4][style],trim=[0xd9cfb6,0x5c6470,0xd8d4cc][style],k=.92+hsh(x0|0,y0|0)*.14;
+ world.add(cbox(w,H,d,.03),wall,{p:[cx,base+H/2,cz],k,shadow:true,ao:AO_BASE,gr:style==1?.45:style==2?.6:.9});
+ world.add(cbox(w+.12,.18,d+.12,.03),trim,{p:[cx,base+H+.09,cz],gr:.9});                                  // parapet / cornice
+ if(style==1){world.add(cbox(w-.4,.05,.02,.005),0x7ff0e0,{p:[cx,base+H-.25,y0-.01],gr:-1});world.add(cbox(w-.4,.05,.02,.005),0x7ff0e0,{p:[cx,base+H-.25,y0+d+.01],gr:-1});   // crown light strips
+  for(const[a,b]of[[x0-.01,y0-.01],[x0+w+.01,y0+d+.01]])world.add(cbox(.03,H-.4,.03,.005),0x7ff0e0,{p:[a,base+H/2,b],gr:-1})}   // two lit corner edges
+ // windows on all four faces
+ const faces=[[0,-1,w],[0,1,w],[-1,0,d],[1,0,d]];
+ for(const[fx,fz,len]of faces){const n=Math.max(1,Math.floor(len/(style==1?.85:1.15))),sp=len/n,ry=fx?(fx>0?Math.PI/2:-Math.PI/2):(fz>0?0:Math.PI);
+  for(let f=0;f<floors;f++){const y=base+f*FH+(f==0?.62:.7);
+   if(style==2){world.add(new THREE.PlaneGeometry(len-.3,.48),WLIT(cx+f,cz+fx+fz*3),{p:[cx+fx*(w/2+.012),y,cz+fz*(d/2+.012)],r:[0,ry,0],gr:-2});continue}   // ribbon window
+   for(let i=0;i<n;i++){const o=-len/2+sp*(i+.5),px=cx+(fx?fx*(w/2+.012):o),pz=cz+(fz?fz*(d/2+.012):o);
+    if(f==0&&style==0&&i%3==1){world.add(new THREE.PlaneGeometry(sp*.7,.9),0x3a2a22,{p:[px,base+.45,pz],r:[0,ry,0],gr:.3});continue}   // street doors
+    world.add(new THREE.PlaneGeometry(style==1?sp*.86:sp*.5,style==1?FH*.8:.62),WLIT(px*3+f,pz*3+f*7),{p:[px,y,pz],r:[0,ry,0],gr:-2});
+    if(style==0&&ql>0)world.add(new THREE.BoxGeometry(sp*.6,.05,.08),trim,{p:[px+fx*.03,y-.34,pz+fz*.03],r:[0,ry,0],gr:.8})}}}   // sills
+ if(style==1)for(let f=1;f<floors;f++)world.add(cbox(w+.04,.04,d+.04,.005),0x4a525c,{p:[cx,base+f*FH,cz],gr:.4});   // floor bands on towers
+ // roof: units and antennas (kit, instanced) on the bigger roofs
+ if(w*d>14){roofs.push([cx-w*.2,cz,base+H+.18,1]);if(floors>5)roofs.push([cx+w*.25,cz-d*.2,base+H+.18,0])}}
+
+// ---- every ~0.2 s: choose which trees and small things to draw (near = full, far = simple), only in front of you,
+// and keep the grass patch around you. In a frame the GPU only draws what's listed.
+const _fwd=new V3();
+function exPick(force){if(!EX||!EX.kit)return;const q=EXQ[ql],near=q.near,far=Math.min(q.ff*ENV.fogK+10,q.ff),px=P.x,py=P.y;
+ cam.getWorldDirection(_fwd);const fx=_fwd.x,fz=_fwd.z,fl=Math.hypot(fx,fz)||1;
+ const cnt={},fc={};for(const k in EX.near)cnt[k]=0;for(const k in EX.far)fc[k]=0;
+ const cand=EX.cand||(EX.cand=[]);cand.length=0;
+ for(const t of EX.trees){const dx=t.x-px,dy=t.y-py,d=Math.hypot(dx,dy);if(d>far)continue;
+  if(d>8&&(dx*fx+dy*fz)/fl<-d*.42)continue;                        // behind you (with a wide margin, so turning doesn't pop)
+  t.d=d;cand.push(t)}
+ cand.sort((a,b)=>a.d-b.d);                                         // nearest first: when a cap is reached, it's the far ones that go
+ for(const t of cand){if(t.k==='dead'&&t.d>near*1.5)continue;const isNear=t.d<near||t.k==='dead',m=isNear?EX.near[t.k]:EX.far[t.k];if(!m)continue;const arr=isNear?cnt:fc;
+  if(arr[t.k]>=m.instanceMatrix.count)continue;_mx.compose(_p.set(t.x,t.z,t.y),_q.setFromEuler(_eu.set(0,t.ry,0)),_s.set(t.s,t.s,t.s));m.setMatrixAt(arr[t.k],_mx);m.setColorAt(arr[t.k],_gc.setRGB(...t.c));arr[t.k]++}
+ for(const k in EX.near)if(EX.near[k]){EX.near[k].count=cnt[k];EX.near[k].instanceMatrix.needsUpdate=true;if(EX.near[k].instanceColor)EX.near[k].instanceColor.needsUpdate=true}
+ for(const k in EX.far)if(EX.far[k]){EX.far[k].count=fc[k];EX.far[k].instanceMatrix.needsUpdate=true;if(EX.far[k].instanceColor)EX.far[k].instanceColor.needsUpdate=true}
+ // small things: only within the near radius x 1.4
+ const sc2={};let gl=0;for(const k in EX.smallK)sc2[k]=0;const sr=q.sm;
+ for(const s of EX.small){const dx=s[1]-px,dy=s[2]-py;if(Math.abs(dx)>sr||Math.abs(dy)>sr||((dx*fx+dy*fz)/fl<-Math.hypot(dx,dy)*.42&&Math.abs(dx)+Math.abs(dy)>5))continue;const glow=s[6]&&EX.glowK,m=glow?EX.glowK:EX.smallK[s[0]];if(!m)continue;const i=glow?gl:sc2[s[0]];if(i>=m.instanceMatrix.count)continue;
+  _mx.compose(_p.set(s[1],s[3],s[2]),_q.setFromEuler(_eu.set(0,s[4],0)),_s.set(s[5],s[5],s[5]));m.setMatrixAt(i,_mx);
+  m.setColorAt(i,glow?_gc.setRGB(.45,.95,.85):s[0]==='fern'?_gc.setRGB(.28,.42,.18):s[0].startsWith('bush')?_gc.setRGB(.3,.44,.2):_gc.setRGB(.5,.55,.3));if(glow)gl++;else sc2[s[0]]++}
+ for(const k in EX.smallK){const m=EX.smallK[k];if(m){m.count=sc2[k];m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}}if(EX.glowK){EX.glowK.count=gl;EX.glowK.instanceMatrix.needsUpdate=true;EX.glowK.instanceColor.needsUpdate=true}
+ // props: each kind within its own range (x the small-things radius), nearest first is not needed: caps are generous
+ if(EX.props){const pc={};for(const k in EX.propK)pc[k]=0;
+  for(const pp of EX.props){const m=EX.propK[pp[0]];if(!m)continue;const dx=pp[1]-px,dy=pp[2]-py,d=Math.hypot(dx,dy),R=m.R>50?far+12:m.R*q.sm;if(d>R)continue;
+   if(d>10&&(dx*fx+dy*fz)/fl<-d*.42)continue;const i=pc[pp[0]];if(i>=m.instanceMatrix.count)continue;
+   _mx.compose(_p.set(pp[1],pp[5],pp[2]),_q.setFromEuler(_eu.set(0,pp[3],0)),_s.set(pp[4],pp[4],pp[4]));m.setMatrixAt(i,_mx);pc[pp[0]]++}
+  for(const k in EX.propK){EX.propK[k].count=pc[k];EX.propK[k].instanceMatrix.needsUpdate=true}}
+ // GRASS: re-scatter only when you've moved a few tiles (positions come from a hash of the cell, so it's stable)
+ const gk=(px/4|0)+','+(py/4|0);if(EX.grass&&(force||gk!==EX.gk)){EX.gk=gk;const g=EX.grass,max=g.instanceMatrix.count,R2=Math.sqrt(max/7)*1.1;let i=0;
+  for(let y=Math.floor(py-R2);y<=py+R2&&i<max;y++)for(let x=Math.floor(px-R2);x<=px+R2&&i<max;x++){const dens=grassAt(x+.5,y+.5);if(!dens)continue;const n=Math.round(dens*7*hsh(x,y)+.3);
+   for(let j=0;j<n&&i<max;j++){const gx=x+hsh(x*3+j,y),gy=y+hsh(x,y*3+j),s=.8+hsh(y+j,x)*.7;if((gx-px)**2+(gy-py)**2>R2*R2)continue;
+    _mx.compose(_p.set(gx,thAt(gx,gy)-.02,gy),_q.setFromEuler(_eu.set(0,hsh(j,x+y)*6,0)),_s.set(s,s*(.8+hsh(x+j,y)*.6),s));g.setMatrixAt(i++,_mx)}}
+  g.count=i;g.instanceMatrix.needsUpdate=true}}
+
+// ---- per frame in Explore: wind, rotors, water, beacons, blinking light, river slow-down
+function exStep(dt){if(!EX)return;EX.t+=dt;for(const m of EXM){if(m.uniforms.t)m.uniforms.t.value=EX.t;if(m.uniforms.wind)m.uniforms.wind.value=ENV.wind}
+ if((EX.pickT-=dt)<=0){EX.pickT=.2;exPick()}
+ if(EX.rotor)EX.turb.forEach((t,i)=>{_mx.compose(_p.set(t[0],t[1],t[2]),_q.setFromEuler(_eu.set(0,t[3],EX.t*(.6+ENV.wind*1.2)+t[4],'YXZ')),_s.set(1,1,1));EX.rotor.setMatrixAt(i,_mx)}),EX.rotor.instanceMatrix.needsUpdate=true;
+ for(let i=0;i<BEACONS.length;i++){const b=BEACONS[i],got=EX.found.includes(i),bm=EX.beams[i];if(bm){bm.material.opacity=got?.06:.16+.08*Math.sin(EX.t*2+i);bm.material.color.setHex(got?0x9fb4c8:0x7ff0e0)}
+  if(!got&&Math.hypot(P.x-b.x,P.y-b.y)<2.2){EX.found.push(i);try{const s=EXSAVE();s.b=EX.found;localStorage.vzex=JSON.stringify(s)}catch(e){}
+   banner('BEACON '+EX.found.length+'/'+BEACONS.length);feed('Signal found: '+b.n);snd('pick');vib(30);if(EX.found.length==BEACONS.length)setTimeout(()=>banner('ALL SIGNALS FOUND'),1600)}}
+ const inW=thAt(P.x,P.y)<WATER-.04;if(inW&&!P.mt){P.vx*=1-dt*4;P.vy*=1-dt*4}EX.wet=inW}   // wading through the river slows you down
+// explore collision height: buildings and the border block (99), round tree trunks block, the bridge deck, else the terrain
+function exTop(x,y){const ix=Math.floor(x),iy=Math.floor(y);if(ix<0||iy<0||ix>=EXW||iy>=EXW)return 99;if(GRID[iy*EXW+ix])return 99;
+ const tr=EX&&EX.trk.get(iy*EXW+ix);if(tr)for(const t of tr)if((x-t[0])**2+(y-t[1])**2<t[2]*t[2])return 99;
+ let h=thAt(x,y);const dk=EX&&EX.deck;if(dk){const dx=x-dk.x,dy=y-dk.y,a=dx*Math.cos(dk.ry)-dy*Math.sin(dk.ry),b=dx*Math.sin(dk.ry)+dy*Math.cos(dk.ry);if(Math.abs(a)<dk.L/2&&Math.abs(b)<1.3)h=Math.max(h,dk.h)}
+ return h}
+// leave Explore: free everything and go back to a normal 40 x 40 city (for the menu backdrop and the next match)
+function leaveExplore(){if(!EX)return;for(const o of EX.objs){scene.remove(o);if(o.userData.k==='t'||o.isLine)o.geometry.dispose();if(o.isInstancedMesh)o.dispose&&o.dispose()}
+ EX=null;EXM.length=0;TH=null;if(arena){arena.dispose();arena=null}cam.far=200;cam.updateProjectionMatrix();setMapSize(40);for(const me of STATIC.meshes)me.visible=true;VD=QS[ql].vd;
+ seed=4242;lvl=lvl==4?4:lvl;genCity(seeded(4242));buildArena();drawWC();navTops()}
 
 // ============================== 6. ENEMIES: human operators ==============================
 // Each operator = upper body (hips, torso, head, arms AND gun merged: they move together, like a real shooter's)
@@ -1210,6 +1667,9 @@ const nz=(t,d,ty,f,q,v,pan)=>{const s=X.createBufferSource(),fl=X.createBiquadFi
 const tn=(t,f0,f1,d,ty,v,pan)=>{const o=X.createOscillator(),g=X.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d); // pitch sweep
  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);out(g,pan);o.start(t);o.stop(t+d+.02)};
 const pick=a=>a[Math.random()*a.length|0];
+let RAINS=null;function rainSnd(k){if(!AC||AC.state!=='running')return;if(!RAINS){if(k<.02)return;const s0=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+ s0.buffer=NB;s0.loop=true;f.type='lowpass';f.frequency.value=2400;g.gain.value=0;s0.connect(f);f.connect(g);g.connect(MG);s0.start();RAINS=g}
+ RAINS.gain.setTargetAtTime(paused||over?0:k*.16,AC.currentTime,.4)}
 const SY={ // sound recipes
  shot:(t,v)=>{nz(t,.03,'highpass',2600,.7,.5*v);nz(t,.12,'bandpass',900+Math.random()*250,.8,.5*v);tn(t,180,48,.14,'sine',.55*v)},     // crack + body + thump
  eshot:(t,v,pan)=>{nz(t,.02,'highpass',2000,.7,.35*v,pan);nz(t,.1,'bandpass',650+Math.random()*200,.8,.35*v,pan);tn(t,130,45,.12,'sine',.35*v,pan)},
@@ -1218,6 +1678,7 @@ const SY={ // sound recipes
  dmr:(t,v)=>{nz(t,.04,'highpass',3200,.8,.6*v);nz(t,.2,'bandpass',700+Math.random()*150,.9,.5*v);tn(t,240,40,.24,'sine',.65*v);nz(t+.06,.18,'lowpass',500,.6,.18*v)}}; // marksman: sharp crack + echo
 function snd(n,v,pan){if(!AC&&!ac())return;if(AC.state!=='running')return;const t=AC.currentTime;v=v===undefined?1:v;
  switch(n){
+ case'thunder':nz(t,2.6,'lowpass',160,.7,.9*v);nz(t,1.2,'lowpass',520,.6,.35*v);nz(t+.25,2.2,'lowpass',90,.5,.7*v);break;   // rumble: low noise, long tail
  case'shot':SHOTS.length?play(pick(SHOTS),v,undefined,t):SY.shot(t,v);break;
  case'sg':SGS.length?play(pick(SGS),v,undefined,t):SY.sg(t,v);nz(t+.35,.05,'bandpass',900,3,.25);nz(t+.5,.05,'bandpass',1300,3,.25);break;   // + pump rack
  case'dmr':DMRS.length?play(pick(DMRS),v,undefined,t):SY.dmr(t,v);break;
@@ -1242,11 +1703,11 @@ const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}   // phone 
 // Hit spheres [isHead, height, radius] matched to the new human bodies: head, chest, legs.
 const HS=[[1,.655,.075],[0,.48,.15],[0,.22,.12]],PL=document.querySelectorAll('.plates i'),dying=[];
 const dm=document.createElement('div');dm.style.cssText='position:absolute;left:50%;top:50%;width:6px;height:60px;margin:-90px 0 0 -3px;transform-origin:3px 90px;background:linear-gradient(#ff3050,transparent);border-radius:3px;opacity:0;transition:opacity .4s;pointer-events:none';$('hud').appendChild(dm);let dmT=0; // damage-direction bar
-const DG=new Int16Array(NN),BQ=new Int16Array(NN);let dgT=0;
+let DG=new Int16Array(NN),BQ=new Int16Array(NN);let dgT=0;
 // NAV FIELD (1.8): distance from every cell to a goal, counting the tops of containers / crates / barriers as walkable too.
 // Climbing up costs 3 steps (it's slower), dropping down costs 1, so enemies climb when it really is a shortcut or a better spot.
 // Small-integer weights, so a bucket queue (Dial's algorithm) does it in one cheap pass: fine every 0.3 s on a weak phone.
-const CTOP=new Float32Array(NN),NAVQ=[[],[],[],[]],ND=new Int16Array(NN);
+let CTOP=new Float32Array(NN),ND=new Int16Array(NN);const NAVQ=[[],[],[],[]];
 function navTops(){for(let i=0;i<NN;i++)CTOP[i]=topAt(i%MW+.5,(i/MW|0)+.5)}       // refreshed whenever the map changes
 function nav(f,goal){f.fill(-1);if(CTOP[goal]>=99)return;ND.fill(32767);ND[goal]=0;for(const q of NAVQ)q.length=0;NAVQ[0].push(goal);let left=1;
  for(let d=0;left>0&&d<6000;d++){const q=NAVQ[d&3];while(q.length){const c=q.pop();left--;if(ND[c]!==d)continue;f[c]=d;const cx=c%MW,cy=c/MW|0,tc=CTOP[c];
@@ -1328,7 +1789,7 @@ function findPerch(b){let best=-1,bd=99;const cx=b.x|0,cy=b.y|0;
  return best}
 function wander(){const r=stormR()*.8;for(let k=0;k<40;k++){const x=ST.x+(Math.random()*2-1)*r,y=ST.y+(Math.random()*2-1)*r;if(inMap(x|0,y|0)&&!cell(x,y)&&Math.hypot(x-ST.x,y-ST.y)<r)return(y|0)*MW+(x|0)}return cellOf({x:ST.x1,y:ST.y1})}
 // COVER: the nearest cell (within 5 steps) that you can't see from your last known position, preferring spots against a wall
-const CQ=new Int16Array(NN),CD=new Int8Array(NN);
+let CQ=new Int16Array(NN),CD=new Int8Array(NN);
 function findCover(b){CD.fill(-1);let h=0,t=0;const s0=cellOf(b);CD[s0]=0;CQ[t++]=s0;
  while(h<t){const c=CQ[h++],cx=c%MW,cy=c/MW|0;
   if(c!==s0){const px=cx+.5,py=cy+.5,dx=INTEL.x-px,dy=INTEL.y-py,dd=Math.hypot(dx,dy)||1;cast(px,py,dx/dd,dy/dd);
@@ -1552,9 +2013,10 @@ const SL=()=>P.sl[P.cur],WP=()=>WPN[SL().w];
 function reset(gen){
  clearInput();                                                   // a new match starts clean: no held fire, no sticky scope, no stuck thumbs
  bots.forEach(b=>{scene.remove(b.G);if(b.laser)scene.remove(b.laser)});dying.forEach(d=>scene.remove(d.G));dying.length=0;dgT=0;items.forEach(i=>scene.remove(i.G));bots=[];items=[];
- if(gen){seed=RANGE()?4242:LAB()?77:(Math.random()*2147483646|0)+1;if(LAB())genLab();else genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();navTops();   // a NEW city every match (the range always gets the same one)
+ if(EXPL()){if(!EX)buildExplore()}                                // EXPLORE: the open world is built once and kept while you play it
+ else if(gen){if(EX)leaveExplore();seed=RANGE()?4242:LAB()?77:(Math.random()*2147483646|0)+1;if(LAB())genLab();else genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();navTops();   // a NEW city every match (the range always gets the same one)
   holeI=0;holeM.count=0}
- const pad=LAB()?{x:20.5,y:37.2,a:-Math.PI/2}:gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
+ const pad=EXPL()?{x:112.5,y:52.5,a:Math.PI}:LAB()?{x:20.5,y:37.2,a:-Math.PI/2}:gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
  P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,cr:0,crk:0,jy:0,jv:0,land:0,z:0,gz:0,pz:0,mt:null,coy:0,jbuf:0,mantles:0,auto:0,jumps:0,crouches:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
   tr:0,shots:0,hits:0,heads:0,streak:0,smax:0,lastKill:-9,hb:0,stormMsg:0,edgeT:0,tgPrev:null,tgBear:0,kw:[0,0,0],long:0,meds:0,outT:0,knew:false};   // tr = screen-shake 'trauma'; the rest are end-of-match stats
  GUNS.forEach((m,w)=>m.visible=w===lo);
@@ -1570,9 +2032,10 @@ function reset(gen){
    hit:0,t:0,mode:0,sd:1,vx:0,vy:0,mv:0,seen:0,los:false,fl:false,tg:false,yaw,face:yaw,mvA:yaw,phase:Math.random()*6,turnRate:0,lean:0,kick:{x:0,v:0},mfT:0,dt:0,
    state:'patrol',stT:0,goal:-1,f:new Int16Array(NN),supp:0,peek:false,wait:0,peekDur:0,pd:0,ph2:false}))}   // brain: everyone starts on patrol
  if(LAB()){for(const[x,y,t]of[[3.5,35.5,1],[36.5,35.5,0],[12.5,23.5,2],[27.5,32.5,1],[22.5,19.5,0],[15.5,12.5,1],[26.5,8.5,2],[14.5,7.5,0]])spawnItem(x,y,t)}
- else if(!RANGE()){for(let i=0;i<15;i++){const p=open();spawnItem(p[0],p[1],i%3)}
+ else if(!RANGE()&&!EXPL()){for(let i=0;i<15;i++){const p=open();spawnItem(p[0],p[1],i%3)}
   for(let w=0;w<3;w++)if(w!==lo)for(let c=0;c<2;c++){let p,k=0;do{p=open()}while(Math.hypot(p[0]-P.x,p[1]-P.y)<4&&++k<50);spawnItem(p[0],p[1],3+w)}}   // one crate of each gun you didn't bring
  for(const c of COS){c.t=0;c.el.style.display='none'}
+ if(EXPL()){P.z=P.gz=P.pz=Math.max(0,exTop(P.x,P.y));ENV.run=true;ENV.h=9.5;ENV.w=0;ENV.wn=1;ENV.wk=0;ENV.wt=0;ENV.wdur=170;envApply()}else envMatch();   // Explore starts mid-morning, then the day and weather run
  time=0;over=false;$('feed').innerHTML='';
  if(MFREE&&DESK&&!window.mfreeTold){mfreeTold=1;setTimeout(()=>feed('Free-mouse aim: move the mouse to look, rest at an edge to keep turning'),1200)}   // say once why the cursor isn't captured
  hackClose();if(LAB())labSetup();else{if(LABS)LABS.objs.forEach(o=>scene.remove(o));LABS=null;['obj','hkp','bh'].forEach(i=>$(i).style.display='none')}
@@ -1633,11 +2096,11 @@ function reload(){const s=SL(),w=WPN[s.w];if(P.rel>0||P.sw>0||s.ammo>=w.mag||s.r
 // Feel tricks from platformer design (GDC talks on jump feel, e.g. "Building a Better Jump"): COYOTE TIME (you can still jump
 // a moment after running off an edge) and a JUMP BUFFER (a press just before landing still counts).
 const CLIMB_STEP=.3,REACH=1.28,AIR_REACH=.9,COYOTE=.1,JBUF=.14;
-const wallTop=(x,y)=>isBorder(x,y)||!inMap(x,y)?99:wallH(x,y);  // how high a block's top is (for bullets and sight)
-function topAt(x,y){x=Math.floor(x);y=Math.floor(y);if(!inMap(x,y))return 99;const t=cell(x,y);if(!t)return 0;if(isBorder(x,y))return 99;   // height you can stand at (99 = can't)
+const wallTop=(x,y)=>EX||isBorder(x,y)||!inMap(x,y)?99:wallH(x,y);  // how high a block's top is (for bullets and sight)
+function topAt(x,y){if(EX)return exTop(x,y);x=Math.floor(x);y=Math.floor(y);if(!inMap(x,y))return 99;const t=cell(x,y);if(!t)return 0;if(isBorder(x,y))return 99;   // height you can stand at (99 = can't)
  const i=(y|0)*MW+(x|0);if(LMK.has(i)&&lvl!=3)return 99;
  if(t==2||t==3)return CELL_H[t];if(t==1&&lvl!=3)return CELL_H[1];return 99}
-function groundAt(x,y,z){let g=0;for(const[ox,oy]of[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]]){const t=topAt(x+ox,y+oy);if(t<=z+CLIMB_STEP&&t>g)g=t}return g}  // highest top under your feet (your footprint overlaps an edge a little: ledge forgiveness)
+function groundAt(x,y,z){let g=EX?-99:0;for(const[ox,oy]of[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]]){const t=topAt(x+ox,y+oy);if(t<=z+CLIMB_STEP&&t>g)g=t}return g}  // highest top under your feet (your footprint overlaps an edge a little: ledge forgiveness)
 // a climbable ledge just ahead in direction a? returns the spot to climb to, or null
 function ledgeAhead(o,a,reach){const c=Math.cos(a),sn=Math.sin(a),z=o.z||0;
  for(const d of[.3,.55,.8]){const x=o.x+c*d,y=o.y+sn*d,t=topAt(x,y);if(t<=z+CLIMB_STEP)continue;if(t>z+reach||t>=99)return null;
@@ -1801,8 +2264,8 @@ const playing=()=>!over&&!paused,shown=id=>getComputedStyle($(id)).display!=='no
 // Guideline 107: let players remap ACTIONS, and show the new keys in every hint. Arrow keys always move / turn as a backup.
 // (1.9.1) FIRE, AIM and VIEW are remappable too, to any key OR mouse button (Mouse0 = left, Mouse1 = middle, Mouse2 = right,
 // Mouse3/4 = side buttons). Defaults are the PC standard: left click fire, right click aim, V switches first / third person.
-const KBD={fire:'Mouse0',aim:'Mouse2',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',crouch:'KeyC',hold:'ControlLeft',reload:'KeyR',use:'KeyF',gun1:'Digit1',gun2:'Digit2',view:'KeyV'};
-const KBN={fire:'FIRE',aim:'AIM / SCOPE',up:'FORWARD',down:'BACK',left:'LEFT',right:'RIGHT',sprint:'SPRINT',jump:'JUMP',crouch:'CROUCH (tap)',hold:'CROUCH (hold)',reload:'RELOAD',use:'TAKE GUN / HACK / SWAP',gun1:'GUN 1',gun2:'GUN 2',view:'FIRST / THIRD PERSON'};
+const KBD={fire:'Mouse0',aim:'Mouse2',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',crouch:'KeyC',hold:'ControlLeft',reload:'KeyR',use:'KeyF',gun1:'Digit1',gun2:'Digit2',view:'KeyV',map:'KeyM'};
+const KBN={fire:'FIRE',aim:'AIM / SCOPE',up:'FORWARD',down:'BACK',left:'LEFT',right:'RIGHT',sprint:'SPRINT',jump:'JUMP',crouch:'CROUCH (tap)',hold:'CROUCH (hold)',reload:'RELOAD',use:'TAKE GUN / HACK / SWAP',gun1:'GUN 1',gun2:'GUN 2',view:'FIRST / THIRD PERSON',map:'MAP'};
 let KB={...KBD};try{Object.assign(KB,JSON.parse(localStorage.vzk||'{}'))}catch(e){}
 const K=a=>!!keys[KB[a]],isK=(c,a)=>c===KB[a];
 const kName=c=>({Mouse0:'LEFT CLICK',Mouse1:'MIDDLE CLICK',Mouse2:'RIGHT CLICK',Mouse3:'MOUSE 4',Mouse4:'MOUSE 5',Space:'SPACE',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'L-CTRL',ControlRight:'R-CTRL',AltLeft:'L-ALT',Tab:'TAB',CapsLock:'CAPS',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^Key|^Digit|^Numpad/,'').toUpperCase();
@@ -1818,7 +2281,7 @@ addEventListener('keyup',e=>{keys[e.code]=0;keyAct(e.code,false)});
 function keyAct(c,down,rep){
  if(down){if(!playing())return;if(isK(c,'jump')&&!rep)jump();if(isK(c,'crouch')&&!rep)crouch();if(isK(c,'hold')&&!rep)P.cr=1;if(isK(c,'reload'))reload();if(isK(c,'sprint'))held.s=1;
   if(isK(c,'gun1'))swapTo(0);if(isK(c,'gun2')&&P.sl[1])swapTo(1);if(isK(c,'use')&&!rep){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}
-  if(isK(c,'fire')){held.f=1;fbuf=.12}if(isK(c,'aim')&&!rep){held.a=1;aimT=performance.now()}if(isK(c,'view')&&!rep)toggleView()}
+  if(isK(c,'fire')){held.f=1;fbuf=.12}if(isK(c,'aim')&&!rep){held.a=1;aimT=performance.now()}if(isK(c,'view')&&!rep)toggleView();if(isK(c,'map')&&!rep)toggleMap()}
  else{if(isK(c,'sprint'))held.s=0;if(isK(c,'hold'))P.cr=0;if(isK(c,'fire'))held.f=0;
   if(isK(c,'aim')){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}}}   // aim: tap = scope on/off, hold = while held
 // VIEW: first <-> third person (V / D-pad up / the pause menu)
@@ -1856,12 +2319,12 @@ const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[],g:null,ps:false};
 // button names for whichever controller is plugged in (shown in help + tutorial)
 // CONTROLLER LAYOUTS (Settings -> PAD): button index per action, standard Gamepad API order. STANDARD = PUBG console;
 // BUMPER JUMPER (from Halo / CoD) puts JUMP on LB / L1, so your right thumb never leaves the look stick to jump.
-const PADLAY=[{n:'STANDARD',fire:[7],aim:[6],sprint:[10],jump:[0],crouch:[1,11],reload:[2],swap:[3,5],hack:[4],view:[12]},{n:'BUMPER JUMPER',fire:[7],aim:[6],sprint:[10],jump:[4],crouch:[1,11],reload:[2],swap:[3,5],hack:[0],view:[12]}];
+const PADLAY=[{n:'STANDARD',fire:[7],aim:[6],sprint:[10],jump:[0],crouch:[1,11],reload:[2],swap:[3,5],hack:[4],view:[12],map:[8]},{n:'BUMPER JUMPER',fire:[7],aim:[6],sprint:[10],jump:[4],crouch:[1,11],reload:[2],swap:[3,5],hack:[0],view:[12],map:[8]}];
 // (1.9.1) CUSTOM CONTROLLER MAP (Settings -> CONTROLS -> REMAP CONTROLLER): starts as a copy of the chosen layout; picking
 // a layout again resets it. Options / Menu always pauses, so nobody can lock themselves out of the menu.
 let PM=null;try{PM=JSON.parse(localStorage.vzpad||'null')}catch(e){}
 const PA=a=>(PM&&PM[a])||PADLAY[padL][a]||[];
-const PACT={fire:'FIRE',aim:'AIM / SCOPE',jump:'JUMP / CLIMB',crouch:'CROUCH',reload:'RELOAD',swap:'SWAP / TAKE GUN',sprint:'SPRINT',hack:'HACK',view:'FIRST / THIRD PERSON'};
+const PACT={fire:'FIRE',aim:'AIM / SCOPE',jump:'JUMP / CLIMB',crouch:'CROUCH',reload:'RELOAD',swap:'SWAP / TAKE GUN',sprint:'SPRINT',hack:'HACK',view:'FIRST / THIRD PERSON',map:'MAP'};
 let padWait=null;
 let padL=0,psens=2;const PSENS=[.6,.8,1,1.25,1.5],PSENSL=['LOW','LOW+','MED','HIGH','MAX'];   // stick look speed, separate from touch / mouse
 const PBTN=i=>{const n=PADN();return[n.A,n.B,n.X,n.Y,n.LB,n.RB,n.LT,n.RT,pad.ps?'SHARE':'VIEW',n.ST,n.L3,pad.ps?'R3':'RS (click)','D-PAD ↑','D-PAD ↓','D-PAD ←','D-PAD →','HOME'][i]||('BUTTON '+i)};
@@ -1884,7 +2347,7 @@ function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].fi
   pad.prev=g.buttons.map(x=>x.pressed);return}
  [pad.x,pad.y]=rdz(g.axes[0],g.axes[1],.16);[pad.lx,pad.ly]=rdz(g.axes[2],g.axes[3],.12);pad.ly*=inv?-1:1;pad.f=PA('fire').some(b);pad.a=PA('aim').some(b);if(PA('sprint').some(b))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
  if(HK){if(edge(0))hackCycle(0);if(edge(2))hackRun();if(edge(1))hackClose();if(edge(12))hackCycle(-1);if(edge(13))hackCycle(1)}   // pad in the hack panel: ✕/A change value, □/X RUN, ○/B close, d-pad pick
- else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(act('view'))toggleView();if(edge(9))pause()}
+ else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(act('view'))toggleView();if(act('map'))toggleMap();if(edge(9))pause()}
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -1954,7 +2417,7 @@ function update(dt){
  // VERTICAL: climbing, then jumping / falling onto whatever is under you. P.gz = the ground you're over, P.jy = height above it.
  P.coy+=dt;P.jbuf=Math.max(0,P.jbuf-dt);
  if(P.mt){if(mantleStep(P,dt))P.jy=P.z-P.gz}
- else{let z=P.gz+P.jy;const g=groundAt(P.x,P.y,z);P.z=z;
+ else{let z=P.gz+P.jy;const g=groundAt(P.x,P.y,z);if(EX&&P.jv<=0&&z>g&&z-g<.16)z=g;P.z=z;   // (Explore: follow the slope down)
   if(P.jbuf>0&&P.jv<=0&&(z<=g+.001||P.coy<COYOTE))doJump();              // buffered press + coyote time
   if(!P.mt){if(P.jv>0||z>g+.001){P.jv-=9.8*dt;z+=P.jv*dt;P.z=z;
     if(l>0&&P.jv<1.6){const L=ledgeAhead(P,moveDir(),AIR_REACH);if(L)mantle(P,L)}   // pushing into a ledge in the air: grab it
@@ -1965,10 +2428,11 @@ function update(dt){
  if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
   if(P.spd>2.6&&!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<(PK(1)?2.5:4.5))){const was=know();reveal(P.x,P.y);   // sprinting is loud: close enemies hear you (walking is quiet)
    if(!was&&time-(P.heardT||-9)>6){P.heardT=time;feed('An enemy heard you sprinting')}}}
+ if(EX)exStep(dt);
  fbuf-=dt; if(!HK&&(held.f||held.f2||pad.f||fbuf>0||aim))fire();
  if(P.rel>0){P.rel-=dt;if(P.rel<=0){const s=SL(),n=Math.min(WP().mag-s.ammo,s.res);s.ammo+=n;s.res-=n}}
  // storm
- const sr=stormR();if(Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0){feed('Outside the storm ring: get back in!');nar('out')}P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
+ const sr=stormR();if(!EX&&Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0){feed('Outside the storm ring: get back in!');nar('out')}P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
  if(fn%30==0&&!RANGE()){const k=know();if(P.knew&&!k&&!over)feed('The enemy lost track of you');P.knew=k}   // their memory runs out after 10 s
  const sp=Math.floor(ST.t/DUR()*4);if(sp>P.stormMsg&&sp<4){P.stormMsg=sp;banner('STORM CLOSING');nar('storm');feed('Storm is '+(sp*25)+'% closed')} // storm warnings
  if(P.hp<35&&!over&&(P.hb-=dt)<=0){P.hb=.85;snd('beat');nar('low')}       // heartbeat when you're low
@@ -2065,7 +2529,7 @@ function update(dt){
  if(fn%4==0){
  if(fn%16==0&&!RANGE())zoneCheck();
  sT(H.alive,bots.filter(b=>b.hp>0).length+1);sT(H.kills,P.kills);
- const left=Math.max(0,DUR()-ST.t);sT(H.stt,RANGE()?(RG.n+'/'+RG.total):LAB()?(9-bots.filter(b=>b.hp>0).length)+'/9':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'));  // range: target count instead of storm timer
+ const left=Math.max(0,DUR()-ST.t);sT(H.stt,EX?EX.found.length+'/'+BEACONS.length:RANGE()?(RG.n+'/'+RG.total):LAB()?(9-bots.filter(b=>b.hp>0).length)+'/9':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'));  // range: target count instead of storm timer
  sT(H.hpv,Math.max(0,Math.ceil(P.hp)));sW(H.hpf,Math.round(Math.max(0,P.hp))+'%');
  PL.forEach((el,i)=>sW(el,Math.round(Math.max(0,Math.min(1,(P.ar-i*50)/50))*100)+'%'));
  const sl=SL(),w=WP();sT(H.am,P.rel>0?'···':P.sw>0?'—':sl.ammo);sT(H.rs,sl.res);sT(H.wn,w.full);
@@ -2081,7 +2545,10 @@ const H={};['alive','kills','stt','hpv','hpf','am','rs','comp','xh','low','ammo'
 const sT=(el,v)=>{v=''+v;if(el._v!==v){el._v=v;el.textContent=v}},sW=(el,v)=>{if(el._w!==v){el._w=v;el.style.width=v}},sO=(el,v)=>{if(el._o!==v){el._o=v;el.style.opacity=v}},sC=(el,c,on)=>{if(el['_'+c]!==on){el['_'+c]=on;el.classList.toggle(c,on)}};
 // DISTRICT NAME: fades in under the compass when you walk into a new part of the city
 let zoneCur=-1,zoneT=0;
-function zoneCheck(){const d=LAB()?10+labZone(P.x,P.y):district(P.x,P.y);if(d===zoneCur)return;zoneCur=d;const z=$('zone');z.textContent=d>=10?LABZ[d-10]:DNAME[d];z.style.opacity=1;clearTimeout(zoneT);zoneT=setTimeout(()=>z.style.opacity=0,2200)}
+const EXZN=['THE CITY','RELAY HILL','TWISTED GROVE','FARMLAND','SOLAR FIELD','TURBINE RIDGE','RIVER VALLEY','THE FOREST','HIGHLANDS','OPEN COUNTRY'];
+function exRegion(x,y){if(rectD(x,y,EXCITY)<2)return 0;if(Math.hypot(x-RELAY.x,y-RELAY.y)<12)return 1;if(Math.hypot(x-GROVE.x,y-GROVE.y)<11)return 2;if(inRect(x,y,FARM,2))return 3;if(inRect(x,y,SOLAR,3))return 4;
+ if(x>136&&y>124)return 5;if(polyD(x,y,RIVER)<9)return 6;if(Math.hypot((x-36)/34,(y-56)/46)<1)return 7;if(Math.min(x,y,EXW-x,EXW-y)<16)return 8;return 9}
+function zoneCheck(){const d=EX?20+exRegion(P.x,P.y):LAB()?10+labZone(P.x,P.y):district(P.x,P.y);if(d===zoneCur)return;zoneCur=d;const z=$('zone');z.textContent=d>=20?EXZN[d-20]:d>=10?LABZ[d-10]:DNAME[d];z.style.opacity=1;clearTimeout(zoneT);zoneT=setTimeout(()=>z.style.opacity=0,2200)}
 // ============================== NARRATOR: IRIS ==============================
 // A woman's voice in your ear: tips, warnings, a word when you do well. Free: it uses the speech voices already on the
 // device (Web Speech API), so nothing to download and it works offline. Normal pitch and pace (pitch 1, rate 1), the most
@@ -2175,22 +2642,59 @@ function draw(dt,al){
  VM.position.set(.14*(1-P.az)-look.vx*.02,-.13+.06*P.az-bob*.006*bobOn-.06*P.relK-.03*P.spK-.14*swp*swp,-.32+P.kick*.03);
  VM.rotation.set(P.kick*.05-.35*P.spK-.25*P.relK-.5*swp,.45*P.spK,.5*P.relK);flash.visible=P.kick>.6;
  const fl=Math.max(0,P.kick-.5)*1.6;VMM.emissive.setRGB(fl*.55,fl*.38,fl*.16);   // the flash lights up your gun for a moment
- const sr=stormR();ring.visible=lvl!==3;ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
+ const sr=stormR();ring.visible=lvl<3;ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
  for(const t of tracers)if(t.l>0){t.l-=dt;if(t.l<=0)t.m.visible=false}
  updateSparks(dt);updateDust(dt);updateCasings(dt);updateTags(dt);CLOUDS.rotation.y+=dt*.004;
- if(dn%3==0)viewCull();R.render(scene,cam);if(dn%3==0)minimap(); // radar ~10x/sec
+ envStep(dt);if(dn%3==0)viewCull();R.render(scene,cam);if(dn%3==0){minimap();if(dn%15==0&&$('bigmap').classList.contains('on'))drawBig()} // radar ~10x/sec
 }
 const WC=document.createElement('canvas');WC.width=WC.height=MW*5;
-function drawWC(){const w=WC.getContext('2d');w.clearRect(0,0,MW*5,MW*5);for(let y=0;y<MW;y++)for(let x=0;x<MW;x++)if(cell(x,y)){w.fillStyle='#'+cellColor(x,y).toString(16).padStart(6,'0');w.fillRect(x*5,y*5,5,5)}}drawWC(); // walls drawn once per arena
-function minimap(){ // rotating circular radar
- const S=5;m.clearRect(0,0,96,96);m.save();m.beginPath();m.arc(48,48,47,0,7);m.clip();m.fillStyle='rgba(10,15,24,.85)';m.fillRect(0,0,96,96);
- m.translate(48,48);m.rotate(-P.a-Math.PI/2);m.translate(-P.x*S,-P.y*S);
- m.drawImage(WC,0,0);
- m.strokeStyle='#a879ff';m.lineWidth=2;m.beginPath();m.arc(ST.x*S,ST.y*S,stormR()*S,0,7);m.stroke();
- m.fillStyle='#5ab8ff';for(const it of items)if(it.t>2){m.fillRect(it.x*S-2,it.y*S-2,4,4)}   // weapon crates show on the radar
- m.fillStyle='#ff5470';for(const b of bots)if(b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<9){m.beginPath();m.arc(b.x*S,b.y*S,2,0,7);m.fill()}
- m.restore();m.fillStyle='#35f2cf';m.beginPath();m.moveTo(48,41);m.lineTo(52,53);m.lineTo(44,53);m.fill();
-}
+// TAC MAP (2.0). The map image is drawn once per arena into WC; the radar and the full map both read it.
+//  Matches: each district's ground in its own muted tint, roads, buildings shaded by height (taller = lighter) with a
+//  soft shadow, cover in muted colours, a 5-tile grid.   Explore: the terrain itself (hill-shaded), water, roads, buildings.
+mm.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();toggleMap()},{passive:false});mm.addEventListener('click',()=>toggleMap());$('bigmap').addEventListener('click',()=>toggleMap());
+function drawWC(){const S=WC.width/MW,w=WC.getContext('2d');w.clearRect(0,0,WC.width,WC.height);
+ if(EX){const c=document.createElement('canvas');c.width=c.height=MW;const g=c.getContext('2d'),im=g.createImageData(MW,MW),d=im.data;
+  for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){const h=thAt(x+.5,y+.5),sl=(thAt(x,y)-thAt(x+1,y+1))*.35,col=groundCol(x,y,h,0),i=(y*MW+x)*4,k=Math.max(.55,Math.min(1.35,1+sl))*.62;
+   let r=col.r*k,gg=col.g*k,b=col.b*k;if(h<WATER+.02){r=.13;gg=.33;b=.4}if(GRID[y*MW+x]==4){r=gg=b=.78}else if(GRID[y*MW+x]==1){r*=.6;gg*=.6;b*=.6}
+   d[i]=r*255;d[i+1]=gg*255;d[i+2]=b*255;d[i+3]=255}
+  g.putImageData(im,0,0);w.imageSmoothingEnabled=true;w.drawImage(c,0,0,WC.width,WC.height)}
+ else{const FL=['#2b3330','#30302c','#2f2c29','#2b2f33','#34332f'];
+  for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){w.fillStyle=isRoad(x,y)?'#3a3b3d':FL[district(x,y)];w.fillRect(x*S,y*S,S,S)}
+  for(let y=0;y<MW;y++)for(let x=0;x<MW;x++){const t=cell(x,y);if(!t)continue;const h=Math.min(1,wallH(x,y)/2.8);
+   w.fillStyle='rgba(0,0,0,.35)';w.fillRect(x*S+1,y*S+1,S,S);                                                       // shadow
+   w.fillStyle=t==4?`hsl(215,8%,${44+h*34}%)`:t==2?'#7d5b4c':t==3?'#7a6a52':isBorder(x,y)?'#55585c':'#8a857c';w.fillRect(x*S,y*S,S,S)}}
+ w.strokeStyle='rgba(232,240,255,.07)';w.lineWidth=1;const G=EX?16:5;for(let i=0;i<=MW;i+=G){w.beginPath();w.moveTo(i*S,0);w.lineTo(i*S,MW*S);w.moveTo(0,i*S);w.lineTo(MW*S,i*S);w.stroke()}}
+drawWC();
+// the radar: rotates with you; a compass ring with N marked; storm ring; loot; enemies in earshot; Explore beacons
+// (pins at the rim point to the ones out of range)
+function minimap(){const Z=2,D=208,C=D/2,RR=C-3,S=WC.width/MW*(EX?1.1:1.15)*Z/1.15;m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,D,D);
+ m.save();m.beginPath();m.arc(C,C,RR,0,7);m.clip();m.fillStyle='rgba(8,12,20,.9)';m.fillRect(0,0,D,D);
+ m.translate(C,C);m.rotate(-P.a-Math.PI/2);m.scale(S/(WC.width/MW),S/(WC.width/MW));m.translate(-P.x*WC.width/MW,-P.y*WC.width/MW);
+ m.globalAlpha=.9;m.drawImage(WC,0,0);m.globalAlpha=1;m.restore();
+ const toR=(x,y)=>{const dx=(x-P.x)*S,dy=(y-P.y)*S,a=-P.a-Math.PI/2,c=Math.cos(a),sn=Math.sin(a);return[C+dx*c-dy*sn,C+dx*sn+dy*c]};
+ m.save();m.beginPath();m.arc(C,C,RR,0,7);m.clip();
+ if(!EX&&lvl<3){const[sx,sy]=toR(ST.x,ST.y);m.strokeStyle='rgba(168,121,255,.9)';m.lineWidth=3;m.beginPath();m.arc(sx,sy,stormR()*S,0,7);m.stroke()}
+ for(const it of items)if(it.t>2){const[x,y]=toR(it.x,it.y);m.fillStyle='#5ab8ff';m.fillRect(x-4,y-4,8,8)}
+ for(const b of bots)if(b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<9){const[x,y]=toR(b.x,b.y);m.fillStyle='#ff5470';m.beginPath();m.arc(x,y,4.5,0,7);m.fill()}
+ m.restore();
+ // beacons (Explore): diamonds; out of range ones sit on the rim as pins
+ if(EX)BEACONS.forEach((b,i)=>{let[x,y]=toR(b.x,b.y);const dx=x-C,dy=y-C,dd=Math.hypot(dx,dy),got=EX.found.includes(i);if(dd>RR-9){x=C+dx/dd*(RR-9);y=C+dy/dd*(RR-9)}
+  m.fillStyle=got?'rgba(159,180,200,.55)':'#7ff0e0';m.beginPath();m.moveTo(x,y-6);m.lineTo(x+5,y);m.lineTo(x,y+6);m.lineTo(x-5,y);m.fill()});
+ // compass ring: ticks every 30°, N in gold
+ m.strokeStyle='rgba(232,240,255,.25)';m.lineWidth=2;for(let k=0;k<12;k++){const a=k/12*6.283-P.a-Math.PI/2-Math.PI/2,r1=RR-(k%3?4:8);m.beginPath();m.moveTo(C+Math.cos(a)*r1,C+Math.sin(a)*r1);m.lineTo(C+Math.cos(a)*RR,C+Math.sin(a)*RR);m.stroke()}
+ {const a=-P.a-Math.PI;m.font='700 17px "Barlow Condensed",sans-serif';m.textAlign='center';m.textBaseline='middle';m.fillStyle='#DAA520';m.fillText('N',C+Math.cos(a)*(RR-17),C+Math.sin(a)*(RR-17))}
+ m.fillStyle='rgba(53,242,207,.18)';m.beginPath();m.moveTo(C,C);m.arc(C,C,RR*.62,-Math.PI/2-.55,-Math.PI/2+.55);m.fill();   // your view cone
+ m.fillStyle='#35f2cf';m.beginPath();m.moveTo(C,C-11);m.lineTo(C+8,C+9);m.lineTo(C,C+5);m.lineTo(C-8,C+9);m.fill()}
+// FULL MAP (M / controller Back / tap the radar): north up, your position and heading, beacons with names, a legend
+function toggleMap(){const el=$('bigmap'),on=!el.classList.contains('on');if(on&&!playing())return;el.classList.toggle('on',on);if(on)drawBig()}
+function drawBig(){const cv=$('bmc'),SZ=Math.min(1024,Math.round(Math.min(innerWidth*.92,innerHeight*.84)*(window.devicePixelRatio||1)));cv.width=cv.height=SZ;const g=cv.getContext('2d'),k=SZ/MW;
+ g.imageSmoothingEnabled=true;g.drawImage(WC,0,0,SZ,SZ);g.textAlign='center';g.textBaseline='middle';
+ if(EX){g.font=`600 ${Math.round(SZ/52)}px "Barlow Condensed",sans-serif`;BEACONS.forEach((b,i)=>{const got=EX.found.includes(i),x=b.x*k,y=b.y*k;g.fillStyle=got?'rgba(159,180,200,.7)':'#7ff0e0';
+   g.beginPath();g.moveTo(x,y-9);g.lineTo(x+7,y);g.lineTo(x,y+9);g.lineTo(x-7,y);g.fill();g.fillStyle='rgba(240,244,250,'+(got?.55:.95)+')';g.fillText(b.n+(got?' ✓':''),x,y-SZ/40)})}
+ else if(lvl<3){g.strokeStyle='rgba(168,121,255,.9)';g.lineWidth=3;g.beginPath();g.arc(ST.x*k,ST.y*k,stormR()*k,0,7);g.stroke()}
+ const x=P.x*k,y=P.y*k;g.save();g.translate(x,y);g.rotate(P.a+Math.PI/2);g.fillStyle='#35f2cf';g.strokeStyle='#04231d';g.lineWidth=2;g.beginPath();g.moveTo(0,-14);g.lineTo(10,11);g.lineTo(0,6);g.lineTo(-10,11);g.closePath();g.fill();g.stroke();g.restore();
+ g.font=`700 ${Math.round(SZ/30)}px "Barlow Condensed",sans-serif`;g.fillStyle='#DAA520';g.fillText('N',SZ/2,SZ/26);
+ sT($('bml'),EX?(EXZN[exRegion(P.x,P.y)]+' · Signals '+EX.found.length+'/'+BEACONS.length+' · M or Back to close'):'M or Back to close')}
 
 // ============================== 18. MAIN LOOP, QUALITY, PAUSE, OPTIONS ==============================
 // render scale range, start, FPS cap, and VIEW DISTANCE: the dust haze thickens on weaker settings, and whole chunks of the city
@@ -2211,7 +2715,7 @@ function menuView(dt){mT+=dt;if(mF^=1)return;for(const W of[STATIC,arena])for(co
  const a=mT*.05;cam.position.set(MC+Math.cos(a)*14,4.4,MC+Math.sin(a)*14);cam.lookAt(MC,1,MC);VM.visible=false;
  if(cam.fov!==72){cam.fov=72;cam.updateProjectionMatrix()}
  for(const b of bots)if(b.hp>0){b.mv=0;animate(b,dt*2);b.G.visible=true;b.G.position.x=b.x;b.G.position.z=b.y;if(b.ch)poseChar(b,false)}
- CLOUDS.rotation.y+=dt*.008;
+ CLOUDS.rotation.y+=dt*.008;envStep(dt);
  R.render(scene,cam)}
 // Auto resolution, checked every 2 s: below 85% of the cap -> 0.1 lower (and that becomes the ceiling); at the cap twice -> 0.1 higher.
 function autoRes(q){const hi=Math.min(window.devicePixelRatio||1,q.hi),lo=Math.min(q.lo,hi);
@@ -2228,13 +2732,13 @@ function start(){if(starting)return;ac();narPrime();
  requestAnimationFrame(()=>setTimeout(()=>{starting=false;
   reset(true);snap();zoneCur=-1;
   R.compile(scene,cam);   // build every shader now, so the first fight doesn't stutter
-  setTimeout(()=>{if(!TUT&&!RANGE()&&!over)nar(LAB()?'lab':'start',0,1)},900);   // Iris says hello once you can see
+  setTimeout(()=>{if(!TUT&&!RANGE()&&!EX&&!over)nar(LAB()?'lab':'start',0,1)},900);document.body.classList.toggle('ex',EXPL());   // Iris says hello once you can see
   acc=0;fc=ft=0;last=performance.now();paused=0;
-  TUT=!PRO.tut&&!RANGE()?{i:0,tt:0,mv:0,lk:0,la:P.a,lp:P.pit,sh:0,s0:0,ad:0}:null;$('tut').style.display=TUT?'flex':'none';tutStep();
-  requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0});banner(TUT?'TRAINING':RANGE()?'FIRING RANGE':'DROP IN');fpsEl.style.display=showF||RANGE()?'block':'none';
+  TUT=!PRO.tut&&!RANGE()&&!EXPL()?{i:0,tt:0,mv:0,lk:0,la:P.a,lp:P.pit,sh:0,s0:0,ad:0}:null;$('tut').style.display=TUT?'flex':'none';tutStep();
+  requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0});banner(TUT?'TRAINING':RANGE()?'FIRING RANGE':EXPL()?'EXPLORE':'DROP IN');fpsEl.style.display=showF||RANGE()?'block':'none';
   document.body.classList.remove('menu');
   if(gyS&&!gyN)setTimeout(()=>{if(!gyN)feed('Gyro unavailable here')},1500)},0))}
-function toMenu(){['end','pause','settings'].forEach(i=>$(i).style.display='none');$('start').style.display='flex';$('tut').style.display='none';TUT=null;
+function toMenu(){$('bigmap').classList.remove('on');if(EX)leaveExplore();document.body.classList.remove('ex');['end','pause','settings'].forEach(i=>$(i).style.display='none');$('start').style.display='flex';$('tut').style.display='none';TUT=null;
  document.body.classList.add('menu');rankUI();lab()}
 $('deploy').onclick=start;$('redo').onclick=start;$('emenu').onclick=toMenu;
 $('quit').onclick=()=>{over=true;paused=0;unlock();$('out').style.opacity=0;$('low').style.opacity=0;toMenu();try{AC&&AC.resume()}catch(e){}};
@@ -2243,7 +2747,7 @@ $('sback').onclick=()=>{$('settings').style.display='none';$('start').style.disp
 // Pause when you leave the app: stops the match, mutes sound, releases any stuck thumbs.
 function clearInput(){joy.id=look.id=fid=null;joy.run=joy.runT=0;if(typeof P!=='undefined'&&P)P.auto=0;$('bc').classList.remove('on');joy.dx=joy.dy=look.dx=look.dy=look.vx=look.vy=0;held.f=held.s=held.a=held.f2=0;fbuf=0;swp.x=swp.y=swp.v=0;aimOn=false;
  [jb,jk,rb,rk].forEach(e=>e.style.display='none');document.querySelectorAll('.btn.on').forEach(e=>e.classList.remove('on'));for(const k in keys)keys[k]=0}
-function pause(){narStop();if(over||paused)return;paused=1;clearInput();unlock();   // always release the mouse, or the pause buttons can't be clicked
+function pause(){narStop();$('bigmap').classList.remove('on');if(over||paused)return;paused=1;clearInput();unlock();   // always release the mouse, or the pause buttons can't be clicked
  $('pause').style.display='flex';document.body.classList.add('menu');$('tut').style.display='none';try{AC&&AC.suspend()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 addEventListener('orientationchange',()=>{if(TOUCH&&innerHeight>innerWidth)pause()});   // turned the phone upright mid-match: pause (the ROTATE screen covers the game)
@@ -2255,14 +2759,15 @@ const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.classNa
 const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=$('fin'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),bVo=mkb('vo'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 // 1.9 CAMERA + GAME settings (new) and the CHARACTER tile on the loadout tab
 const bIn=mkb('inp'),bPm=mkb('pm'),bRc=mkb('rc');bIn.disabled=true;
+const bTw=mkb('tw');bTw.onclick=()=>{ENV.set^=1;lab();sv()};   // TIME & WEATHER in matches: varied / always golden hour
 const bTp=mkb('tpv'),bSh=mkb('sh3'),bYs=mkb('ysp'),bSm=mkb('smo'),bBo=mkb('bob'),bAa=mkb('aas'),bBd=$('bod');
 const YSV=[.6,.8,1,1.2,1.4],SMOL=['OFF','LOW','MEDIUM','HIGH'],AAL=['OFF','LIGHT','STANDARD'];
 bTp.onclick=()=>{tp^=1;lab();sv()};bSh.onclick=()=>{sh3=-sh3;lab();sv()};bYs.onclick=()=>{ys=YSV[(YSV.indexOf(ys)+1)%YSV.length];lab();sv()};
 bSm.onclick=()=>{smo=(smo+1)%4;lab();sv()};bBo.onclick=()=>{bobOn^=1;lab();sv()};bAa.onclick=()=>{aas=(aas+1)%3;lab();sv()};bBd.onclick=()=>{body^=1;if(CH.ok)makePlayerChar();lab();sv()};
 // SETTINGS LAYOUT: tabs (GAME / CAMERA / CONTROLS / VIDEO), each setting one row: name on the left, value on the right.
 // The buttons keep their old ids and handlers; rowify() just splits "NAME: VALUE" into the two halves.
-const STAB={GAME:['fa','aas','vo','tu','ck'],CAMERA:['tpv','sh3','FOV','ls','ysp','sc','smo','bob','sk','iv','lk','gy'],CONTROLS:['inp','kb','pl','pm','ps','hl','he','lf','rc'],VIDEO:['ql','fp']};
-const SLBL={fa:'Auto-fire',aas:'Aim assist',vo:'Narrator (IRIS)',tu:'Tutorial',ck:'Input check',tpv:'View',sh3:'Shoulder (third person)',ls:'Look speed',ysp:'Up / down speed',sc:'Scope look speed',smo:'Camera smoothing',bob:'Head bob',sk:'Screen shake',iv:'Invert up / down',lk:'Look style',gy:'Gyro aiming',inp:'Using now',hl:'Touch button layout',he:'Move touch buttons',lf:'Left fire button',kb:'Remap keyboard & mouse',pl:'Controller layout',pm:'Remap controller',ps:'Controller look speed',rc:'Reset all controls',ql:'Graphics quality',fp:'FPS counter'};
+const STAB={GAME:['fa','aas','tw','vo','tu','ck'],CAMERA:['tpv','sh3','FOV','ls','ysp','sc','smo','bob','sk','iv','lk','gy'],CONTROLS:['inp','kb','pl','pm','ps','hl','he','lf','rc'],VIDEO:['ql','fp']};
+const SLBL={fa:'Auto-fire',aas:'Aim assist',tw:'Match time & weather',vo:'Narrator (IRIS)',tu:'Tutorial',ck:'Input check',tpv:'View',sh3:'Shoulder (third person)',ls:'Look speed',ysp:'Up / down speed',sc:'Scope look speed',smo:'Camera smoothing',bob:'Head bob',sk:'Screen shake',iv:'Invert up / down',lk:'Look style',gy:'Gyro aiming',inp:'Using now',hl:'Touch button layout',he:'Move touch buttons',lf:'Left fire button',kb:'Remap keyboard & mouse',pl:'Controller layout',pm:'Remap controller',ps:'Controller look speed',rc:'Reset all controls',ql:'Graphics quality',fp:'FPS counter'};
 (function buildSettings(){const st=$('stabs');let first=true;
  for(const t in STAB){const tb=document.createElement('button');tb.textContent=t;tb.dataset.t=t;if(first)tb.className='on';st.appendChild(tb);
   const pane=document.createElement('div');pane.className='spane'+(first?' on':'');pane.dataset.p=t;opts.appendChild(pane);first=false;
@@ -2284,21 +2789,21 @@ $('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const x of $(
 {const sp=$('splash'),off=()=>{sp.classList.add('off');setTimeout(()=>sp.remove(),700)};sp.onclick=off;setTimeout(off,1500)}
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
-const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
+const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':lvl==4?'Signals ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':''),'EXPLORE'][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none';
  bTp.textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');bSh.textContent='SHOULDER: '+(sh3>0?'RIGHT':'LEFT');bYs.textContent='UP/DOWN: '+Math.round(ys*100)+'%';
- bSm.textContent='SMOOTHING: '+SMOL[smo];bBo.textContent='HEAD BOB: '+(bobOn?'ON':'OFF');bAa.textContent='AIM ASSIST: '+AAL[aas];bBd.textContent='CHARACTER: '+(body?'FEMALE':'MALE');
+ bSm.textContent='SMOOTHING: '+SMOL[smo];bBo.textContent='HEAD BOB: '+(bobOn?'ON':'OFF');bAa.textContent='AIM ASSIST: '+AAL[aas];bTw.textContent=ENV.set?'VARIED':'GOLDEN HOUR';bBd.textContent='CHARACTER: '+(body?'FEMALE':'MALE');
  bIn.textContent='USING: '+(INPUT==='pad'?(pad.ps?'PLAYSTATION CONTROLLER':'XBOX CONTROLLER'):INPUT==='touch'?'TOUCH':'KEYBOARD & MOUSE');bPm.textContent='REMAP';bRc.textContent='RESET';
  if($('pview'))$('pview').textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');
  if($('fovr'))$('fovr').value=fovB;rowify()};
-const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body})}catch(e){}};
+const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body,tw:ENV.set})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
- if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true}
- WORLDM.uniforms.fn.value=scene.fog.near=q.fn;WORLDM.uniforms.ff.value=scene.fog.far=q.ff;VD=q.vd}
+ if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true;SKYM.defines=ql==0?{LOWQ:1}:{};SKYM.needsUpdate=true}
+ envFog()}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
  lookStyle=o.lk|0;if(o.hudL)hudL=o.hudL;if(o.hudC)hudC=o.hudC;if(o.hudO)hudO=o.hudO;if(o.padL!==undefined)padL=o.padL%PADLAY.length;if(o.psens!==undefined)psens=o.psens;if(o.vo!==undefined)vo=o.vo;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
- for(const[k,f]of[['fovB',v=>fovB=v],['ys',v=>ys=v],['smo',v=>smo=v],['bobOn',v=>bobOn=v],['tp',v=>tp=v],['sh3',v=>sh3=v],['aas',v=>aas=v],['body',v=>body=v]])if(typeof o[k]==='number')f(o[k]);   // 1.9 camera settings
+ for(const[k,f]of[['fovB',v=>fovB=v],['ys',v=>ys=v],['smo',v=>smo=v],['bobOn',v=>bobOn=v],['tp',v=>tp=v],['sh3',v=>sh3=v],['aas',v=>aas=v],['body',v=>body=v],['tw',v=>ENV.set=v]])if(typeof o[k]==='number')f(o[k]);   // 1.9 camera settings
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
 if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';bHl.style.display=bHe.style.display='none';   // no gyro or touch controls on laptops
@@ -2320,7 +2825,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.9.1';$('ver').textContent='v'+VER;
+const VER='2.0.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -2331,7 +2836,7 @@ setInterval(()=>{const el=$('ick');el.style.display=ick&&!over?'block':'none';if
   'keys held: '+(Object.keys(keys).filter(k=>keys[k]).join(' ')||'-')+'\nview angle: '+(P?(P.a*57.3%360).toFixed(0)+'°  pitch '+(P.pit*57.3).toFixed(0)+'°':'-')+
   '\ncontroller: '+(pad.on&&pad.g?pad.g.id.slice(0,40):'none')+(TOUCH?'\ntouch: move '+(joy.id!==null?'down':'-')+' · look '+(look.id!==null?'down':'-'):'')+
   (tp?'\n⚠ No mouse movement while you hold W A S D. If you are moving it: a laptop touchpad goes quiet while keys are held. Windows does this by default: Settings → Bluetooth & devices → Touchpad → Taps → Touchpad sensitivity: "Most sensitive". Or use a mouse.':'')},250);
-$('lv').onclick=()=>{lvl=(lvl+1)%4;lab();sv();if(lvl==3)$('hint').textContent='STORY · Level 1: break into a lab using its own code. Teaches variables, if and ==.'};
+$('lv').onclick=()=>{lvl=(lvl+1)%5;lab();sv();if(lvl==3)$('hint').textContent='STORY · Level 1: break into a lab using its own code. Teaches variables, if and ==.';if(lvl==4)$('hint').textContent='EXPLORE · An open world: hills, a river, forest, farms and a city. Find the 8 signal beacons. Day, night and weather change as you go.'};
 $('lo').onclick=()=>{let w=PRO.lo|0;for(let k=0;k<3;k++){w=(w+1)%3;if(gunOK(w))break}PRO.lo=w;savePro();lab();
  if(!gunOK(1))$('hint').textContent='More starting guns unlock at '+RANKN[1]+' and '+RANKN[3];else if(!gunOK(2))$('hint').textContent='LR-7 Marksman unlocks at '+RANKN[3]};
 $('pk').onclick=()=>{PRO.pk=((PRO.pk|0)+1)%PERK.length;savePro();lab();$('hint').textContent=PERK[PRO.pk].n+': '+PERK[PRO.pk].d};
