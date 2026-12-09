@@ -1,0 +1,55 @@
+from playwright.sync_api import sync_playwright
+G="""(()=>{window.__gp={id:'Sony DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)',connected:true,index:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),
+  vibrationActuator:{n:0,playEffect(){this.n++;return Promise.resolve()}}};navigator.getGamepads=()=>[window.__gp];
+  window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:window.__gp}))})()"""
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+    # ---------------- PHONE ----------------
+    ctx=b.new_context(viewport={'width':780,'height':360},device_scale_factor=2,is_mobile=True,has_touch=True)
+    pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto('http://localhost:8765/index.html');pg.wait_for_timeout(2500)
+    pg.evaluate("PRO.tut=1;lvl=1");pg.evaluate("start()");pg.wait_for_timeout(2500)
+    pg.evaluate("for(const b of bots){b.x=1.5;b.y=1.5;b.cd=99};P.x=20.5;P.y=34.5;P.a=-Math.PI/2")
+    cdp=ctx.new_cdp_session(pg)
+    def T(typ,pts):cdp.send('Input.dispatchTouchEvent',{'type':typ,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in pts]})
+    sx,sy=120,250
+    T('touchStart',[(1,(sx,sy))])
+    for k in range(1,6):T('touchMove',[(1,(sx,sy-k*8))]);pg.wait_for_timeout(16)
+    pg.wait_for_timeout(500);print('stick inside ring: speed',round(pg.evaluate("P.spd"),2),'(walk 2.2)')
+    for k in range(1,8):T('touchMove',[(1,(sx,sy-40-k*8))]);pg.wait_for_timeout(16)
+    pg.wait_for_timeout(500);print('pushed past ring: speed',round(pg.evaluate("P.spd"),2),'(sprint 3.4)  hint:',pg.evaluate("$('runl').textContent+' '+$('runl').style.display"))
+    pg.wait_for_timeout(500);T('touchEnd',[]);pg.wait_for_timeout(600);print('let go while locked -> auto-run: speed',round(pg.evaluate("P.spd"),2),'auto',pg.evaluate("P.auto"),pg.evaluate("$('runl').textContent"))
+    pg.screenshot(path='/home/claude/test15/ctl_phone.png')
+    T('touchStart',[(1,(sx,sy))]);pg.wait_for_timeout(60);T('touchEnd',[]);pg.wait_for_timeout(700);print('touch stick -> stop: auto',pg.evaluate("P.auto"),'speed',round(pg.evaluate("P.spd"),2))
+    def tap(sel,ms=80):
+        bb=pg.locator(sel).bounding_box();x,y=bb['x']+bb['width']/2,bb['y']+bb['height']/2;T('touchStart',[(7,(x,y))]);pg.wait_for_timeout(ms);T('touchEnd',[])
+    s0=pg.evaluate("P.shots");tap('#bl',400);print('LEFT FIRE shots',pg.evaluate("P.shots")-s0)
+    tap('#bj');pg.wait_for_timeout(120);print('JUMP height',round(pg.evaluate("P.jy"),2));pg.wait_for_timeout(700);print('landed',pg.evaluate("P.jy"))
+    tap('#bc');pg.wait_for_timeout(400);print('CROUCH',pg.evaluate("[P.cr,P.crk.toFixed(2),cam.position.y.toFixed(2)]"))
+    T('touchStart',[(1,(sx,sy))])
+    for k in range(1,6):T('touchMove',[(1,(sx,sy-k*8))]);pg.wait_for_timeout(16)
+    pg.wait_for_timeout(500);print('crouch-walk speed',round(pg.evaluate("P.spd"),2))
+    for k in range(1,8):T('touchMove',[(1,(sx,sy-40-k*8))]);pg.wait_for_timeout(16)
+    pg.wait_for_timeout(400);print('sprint stands up: cr',pg.evaluate("P.cr"));T('touchEnd',[]);pg.wait_for_timeout(300)
+    T('touchStart',[(1,(sx,sy))]);pg.wait_for_timeout(50);T('touchEnd',[])
+    tap('#ba');pg.wait_for_timeout(400);print('SCOPE tap',pg.evaluate("[aimOn,P.az.toFixed(2)]"));tap('#ba');pg.wait_for_timeout(300)
+    # controller on the phone
+    pg.evaluate(G);pg.wait_for_timeout(300)
+    pg.evaluate("__gp.buttons[0].pressed=true");pg.wait_for_timeout(100);pg.evaluate("__gp.buttons[0].pressed=false");pg.wait_for_timeout(100)
+    print('PAD ✕ jump',pg.evaluate("P.jumps"),'touch buttons hidden',pg.evaluate("getComputedStyle($('bf')).display"),'ps glyphs',pg.evaluate("pad.ps"))
+    pg.evaluate("__gp.buttons[1].pressed=true");pg.wait_for_timeout(100);pg.evaluate("__gp.buttons[1].pressed=false");pg.wait_for_timeout(300);print('PAD ○ crouch',pg.evaluate("P.cr"))
+    s0=pg.evaluate("P.shots");pg.evaluate("__gp.buttons[7].pressed=true");pg.wait_for_timeout(400);pg.evaluate("__gp.buttons[7].pressed=false");print('PAD R2 shots',pg.evaluate("P.shots")-s0,'rumble calls',pg.evaluate("__gp.vibrationActuator.n"))
+    a=pg.evaluate("P.a");pg.evaluate("__gp.axes[2]=.8");pg.wait_for_timeout(500);pg.evaluate("__gp.axes[2]=0");print('PAD right stick turned',round(pg.evaluate("P.a")-a,2))
+    print('phone errs',errs);ctx.close()
+    # ---------------- LAPTOP ----------------
+    pg=b.new_page(viewport={'width':1000,'height':560});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto('http://localhost:8765/index.html');pg.wait_for_timeout(2500);pg.evaluate("PRO.tut=1;lvl=1");pg.click('#deploy');pg.wait_for_timeout(2500)
+    pg.evaluate("for(const b of bots){b.x=1.5;b.y=1.5;b.cd=99};P.x=20.5;P.y=34.5;P.a=-Math.PI/2")
+    s0=pg.evaluate("P.shots");pg.keyboard.press('Space');pg.wait_for_timeout(120);print('SPACE: jumped',round(pg.evaluate("P.jy"),2)>0,'fired',pg.evaluate("P.shots")-s0)
+    pg.wait_for_timeout(700);pg.keyboard.press('KeyC');pg.wait_for_timeout(300);print('C crouch',pg.evaluate("P.cr"));pg.keyboard.press('KeyC')
+    pg.keyboard.down('ControlLeft');pg.wait_for_timeout(300);print('Ctrl hold crouch',pg.evaluate("P.cr"));pg.keyboard.up('ControlLeft');pg.wait_for_timeout(100);print('Ctrl released',pg.evaluate("P.cr"))
+    pg.keyboard.down('KeyW');pg.keyboard.down('ShiftLeft');pg.wait_for_timeout(600);print('W+Shift speed',round(pg.evaluate("P.spd"),2));pg.keyboard.up('ShiftLeft');pg.keyboard.up('KeyW')
+    pg.mouse.click(500,280,button='right');pg.wait_for_timeout(400);print('right-click tap -> scope on',pg.evaluate("[aimOn,P.az.toFixed(2)]"))
+    pg.mouse.click(500,280,button='right');pg.wait_for_timeout(400);print('right-click tap again -> off',pg.evaluate("[aimOn,P.az.toFixed(2)]"))
+    pg.mouse.down(button='right');pg.wait_for_timeout(500);h=pg.evaluate("P.az.toFixed(2)");pg.mouse.up(button='right');pg.wait_for_timeout(400);print('right-click hold',h,'-> released',pg.evaluate("P.az.toFixed(2)"))
+    print('laptop errs',errs);b.close()

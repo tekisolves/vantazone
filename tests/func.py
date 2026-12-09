@@ -1,0 +1,32 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+    ctx=b.new_context(viewport={'width':780,'height':360},device_scale_factor=1,is_mobile=True,has_touch=True)
+    pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
+    pg.goto('http://localhost:8765/index.html');pg.wait_for_timeout(2500)
+    print('touch/ql',pg.evaluate("[TOUCH,ql,VD,!!WORLDM.defines.LOWQ]"))
+    pg.tap('#pk');pg.wait_for_timeout(200);print('perk btn',pg.inner_text('#pk'),'|',pg.inner_text('#hint'))
+    pg.screenshot(path='/home/claude/test15/menu_phone.png')
+    # tutorial match (first run)
+    pg.evaluate("PRO.tut=0;PRO.pk=0;lvl=0");pg.tap('#deploy');pg.wait_for_timeout(2500)
+    print('tutorial',pg.evaluate("[!!TUT,P.ar,$('tut').style.display]"))
+    pg.wait_for_timeout(3000);pg.tap('#tutx');pg.wait_for_timeout(500)
+    print('after skip',pg.evaluate("[!!TUT,over]"))
+    # PLATED armour, LIGHTFOOT speed
+    g1=pg.evaluate("GRID.slice().join('')")
+    pg.evaluate("over=true;PRO.pk=1;savePro()");pg.evaluate("start()");pg.wait_for_timeout(2500)
+    g2=pg.evaluate("GRID.slice().join('')")
+    print('new city each match',g1!=g2,'ar with LIGHTFOOT',pg.evaluate("P.ar"))
+    v=pg.evaluate("(()=>{P.vx=P.vy=0;joy.dy=-1;for(let i=0;i<60;i++)update(1/60);joy.dy=0;return Math.hypot(P.vx,P.vy)})()");print('lightfoot speed',round(v,2),'(base 2.2)')
+    # win: kill all
+    pg.evaluate("for(const b of bots)if(b.hp>0){b.hp=0;kill(b,false,true)}");pg.wait_for_timeout(1500)
+    print('end',pg.inner_text('#et'),pg.evaluate("$('end').style.display"))
+    pg.screenshot(path='/home/claude/test15/end.png')
+    # range mode
+    pg.evaluate("lvl=2");pg.tap('#redo');pg.wait_for_timeout(3000)
+    g3=pg.evaluate("GRID.slice().join('')")
+    pg.evaluate("over=true");pg.evaluate("start()");pg.wait_for_timeout(3000)
+    print('range same city both times',g3==pg.evaluate("GRID.slice().join('')"),'range target',pg.evaluate("RG&&RG.n"))
+    pg.wait_for_timeout(3000);print('range target after wait',pg.evaluate("[RG.n,!!RG.cur,bots.length]"))
+    print('errors',errs[:6])
+    b.close()
