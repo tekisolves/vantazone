@@ -19,6 +19,11 @@ Feedback from Khaya and a friend who plays shooters:
 7. **Standards ("m0ve"):** smooth on the low-end Motorola and on laptop, simple commented code, fill gaps, test,
    document.
 
+## MILESTONE 1.9 (requested 9 Dec 2026): SHIPPED as 1.9.0 (see CHANGES_v1.9.md)
+Camera fully open + camera settings, third person, Quaternius characters on the player and enemies, sleeker menus in the
+Teki Solves style, Teki Solves branding (splash, billboard, patch). **Still to do from this request:** the voice upgrade
+(Kokoro, pre-recorded lines). Needs `kokoro-v1.0.onnx` + `voices-v1.0.bin` from the kokoro-onnx GitHub releases page.
+
 ## Open issue
 - Laptop: couldn't look around / aim. 1.7.1 added free-mouse aim and 1.7.2 added INPUT CHECK (?check). Waiting on a
   screenshot from Khaya's Chrome. Likely an old cached copy or the Windows touchpad-while-typing setting.

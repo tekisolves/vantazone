@@ -1,6 +1,6 @@
 # VANTA ZONE
 
-A landscape, last-one-standing first-person shooter that runs in a phone browser — built to play smoothly on low-end Android phones. The whole game is one HTML file plus a bundled copy of three.js r128 (`vendor/`). There are no other assets: every shape, colour, texture and sound is generated in code.
+A landscape, last-one-standing shooter (first or third person) that runs in a phone browser, built to play smoothly on low-end Android phones. A Teki Solves game. The game is one HTML file plus a bundled copy of three.js r128 (`vendor/`), the free Quaternius characters and animations (`assets/`, CC0, about 660 KB) and two bundled fonts. Everything else (the city, gear, effects and sound) is generated in code.
 
 ![Preview](docs/preview.png)
 
@@ -16,6 +16,8 @@ On Android, use **Add to Home screen** in the browser menu: it then opens full s
 **Controller (PlayStation/Xbox):** sticks move/look · R2 fire · L2 scope · L3 sprint · Square/X reload · Triangle/Y or R1 swap · Options pause · Cross/A starts from the menus.
 
 The game detects the device and sets controls, quality and aim help to match.
+
+**Camera:** look up and down almost fully on every device. Settings → CAMERA has first / third person, field of view, look speeds, smoothing and head bob.
 
 **First match:** a short tutorial walks you through the controls (skip it or replay it from ⚙ Settings).
 
@@ -35,9 +37,10 @@ MODE → **LEVEL 1: THE LAB**. Walk up to locks, cameras, turrets and terminals 
 Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit in the surfaces: one generated grime texture (rain streaks, rust, stains, cracks), half-Lambert light, a cool-shadow/warm-light grade and dust haze. Dark enemies with one hostile red-orange accent. Colour = meaning (mint = you, red-orange = enemy, violet = storm, amber = armour, green = health, sky blue = weapon crate). Hard surfaces crisp, organic shapes smooth, everything grounded with baked ambient occlusion. Full rules are at the top of `index.html`.
 
 ## Performance budget
-Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is 7 meshes · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
+Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is ONE skinned mesh (~2k-triangle body + gear), animated only while you can see them · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [1.9.0](docs/CHANGES_v1.9.md) — rigged, animated characters for you and every enemy (Quaternius, CC0), third-person view, camera opened up (85° up/down, FOV, smoothing, head bob, aim-assist level), menus rebuilt in the Teki Solves style (tabs, settings rows, staged end screen), Teki Solves splash, billboard and shoulder patch
 - [1.8.0](docs/CHANGES_v1.8.md) — IRIS narrator (free device voice, subtitles, VOICE setting) + quieter, cleaner HUD
 - [1.8.0-b](docs/CHANGES_v1.8.md) — parkour: climb containers / crates / barriers with JUMP, coyote time + jump buffer, 3D bullets over cover; enemies climb too, marksmen take high ground
 - [1.8.0-a](docs/CHANGES_v1.8.md) — controls: spaced thumb-arc phone layout (THUMBS / CLAW), button editor, icon buttons, rebindable keys, controller radial dead zone + BUMPER JUMPER + PAD LOOK

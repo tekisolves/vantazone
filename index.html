@@ -109,7 +109,7 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #slots{display:flex;gap:4px;justify-content:flex-end;margin-bottom:3px}
 #slots span{font-size:10px;font-weight:800;letter-spacing:.08em;padding:1px 6px;border-radius:4px;background:var(--glass);opacity:.5}
 #slots span.on{opacity:1;color:var(--mint);border:1px solid rgba(53,242,207,.5)}
-#keys{position:fixed;right:14px;bottom:10px;font-size:9px;letter-spacing:.1em;opacity:.55;display:none;white-space:nowrap}
+#keys{position:fixed;left:14px;bottom:10px;font-size:9px;letter-spacing:.1em;opacity:.55;display:none;white-space:nowrap}
 body.desk #keys{display:block}
 body.two #bw{display:flex}
 #out{position:absolute;inset:0;box-shadow:inset 0 0 140px 50px rgba(168,121,255,.6);opacity:0;transition:opacity .4s}
@@ -121,10 +121,98 @@ body.two #bw{display:flex}
 #flk{position:absolute;top:88px;left:50%;transform:translateX(-50%);color:#ff6a4a;border-color:rgba(255,74,46,.55);opacity:0;transition:opacity .3s}
 #clk{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:6;display:none;font-weight:800;letter-spacing:.15em;font-size:13px;background:var(--glass);padding:6px 14px;border-radius:8px;border:1px solid rgba(53,242,207,.5)}
 @media (max-height:480px){.card{padding:4px 12px}#daily,#recs{font-size:10px}#xpl{font-size:11px;line-height:1.35}.screen .go{padding:9px 26px}#tut{top:16%}#tut .msg{font-size:13px;padding:6px 12px}}
+/* ===== 1.9 UI: "sleek". Same layout ideas as before, finished like a real game menu (CoD / Valorant / Fortnite).
+   Teki Solves design language where it fits: Space Grotesk headings, DM Mono numbers/labels, gold for rank & rewards,
+   the diamond motif, restrained square corners. VANTA ZONE keeps its own colours of meaning (mint you, coral danger,
+   violet storm). Fonts are bundled (fonts/, Open Font License), so it all works offline. */
+@font-face{font-family:'Space Grotesk';font-weight:500;font-display:swap;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'DM Mono';font-weight:500;font-display:swap;src:url(fonts/dm-mono-latin-500-normal.woff2) format('woff2')}
+:root{--gold:#DAA520;--sun:#F2B63D;--line:rgba(232,240,255,.14);--panel:rgba(12,16,22,.72);--disp:'Space Grotesk',ui-sans-serif,Roboto,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;--r:4px}
+html,body{font-family:var(--disp)}
+.pill,#comp,#feed,#hpn,#ammo small,#slots span,#keys,#ver,.btn{font-family:var(--mono)}
+#ammo b,.pill b,#stt{font-family:var(--disp);font-variant-numeric:tabular-nums}
+.pill{border-radius:var(--r)}#feed div{border-radius:2px}
+#banner,#zone,.co{font-style:normal}#banner{font-family:var(--disp);font-weight:700;letter-spacing:.3em}
+/* screens */
+.screen{background:linear-gradient(90deg,rgba(7,10,15,.94) 0%,rgba(7,10,15,.78) 45%,rgba(7,10,15,.35) 100%);gap:12px}
+.screen h1{font-family:var(--disp);font-style:normal;font-weight:700;letter-spacing:.06em;background:none;color:#fff;-webkit-text-fill-color:currentColor}
+.screen h1 em,.wm em{font-style:normal;color:var(--mint)}
+.go{font-family:var(--disp);font-style:normal;border-radius:var(--r);letter-spacing:.16em;font-weight:700;background:var(--mint);color:#04231d;transition:transform .12s,filter .12s;cursor:pointer}
+.go:active{transform:scale(.97)}.go:hover{filter:brightness(1.08)}
+.go:focus-visible,.tabs button:focus-visible,.row button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sm{background:rgba(232,240,255,.08)!important;border:1px solid var(--line)!important;color:#e8f0ff!important;font-weight:500!important}
+.card{border-radius:var(--r);border:1px solid var(--line);background:var(--panel)}
+.card .top b{font-style:normal;color:var(--gold);font-family:var(--disp)}
+.xpbar{border-radius:0;height:4px}.xpbar i{background:linear-gradient(90deg,var(--gold),var(--sun))}
+/* main menu */
+#start{align-items:stretch;justify-content:space-between;text-align:left;padding:18px 26px 16px}
+.mtop{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.wm{font-family:var(--disp);font-weight:700;font-size:40px;letter-spacing:.05em;line-height:1;margin:0;color:#fff}
+.by{font-family:var(--mono);font-size:10px;letter-spacing:.28em;color:var(--gold);margin-top:6px;display:flex;align-items:center;gap:7px;text-transform:uppercase}
+.by i,.dia{display:inline-block;width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{font-family:var(--disp);font-weight:700;font-size:12px;letter-spacing:.18em;background:none;border:0;color:rgba(232,240,255,.55);padding:9px 12px 8px;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.tabs button.on{color:#fff;border-bottom-color:var(--mint)}
+.mbody{flex:1;display:flex;align-items:center;min-height:0}
+.pane{display:none;width:100%;max-width:560px;flex-direction:column;gap:10px;animation:paneIn .25s ease-out}.pane.on{display:flex}
+@keyframes paneIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.tile{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel)!important;border:1px solid var(--line)!important;border-left:2px solid var(--mint)!important;border-radius:var(--r)!important;padding:10px 14px!important;color:#fff!important;cursor:pointer}
+.tile .l{font-family:var(--mono);font-size:10px;letter-spacing:.22em;color:rgba(232,240,255,.6);text-transform:uppercase}
+.tile .v{font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.06em}
+.tile .v::after{content:' ›';color:var(--mint)}
+#lv.tile{padding:14px 16px!important}#lv .v{font-size:20px}#lv .d{display:block;font-family:var(--disp);font-weight:500;font-size:12px;opacity:.7;letter-spacing:0;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mfoot{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.mfoot .info{display:flex;flex-direction:column;gap:3px;max-width:60%}
+#deploy{padding:14px 44px;font-size:18px;letter-spacing:.24em;box-shadow:0 0 0 1px rgba(53,242,207,.4),0 8px 30px rgba(53,242,207,.18)}
+#daily{font-family:var(--disp);font-size:12px;opacity:.9}#daily b{color:var(--gold)}#daily.done b{color:#4be08a}
+#recs{font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:.6}
+#hint{font-family:var(--disp);font-size:11px;opacity:.6}
+.teki{position:absolute;right:26px;top:18px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:rgba(232,240,255,.7);text-decoration:none;text-transform:uppercase}
+.tabs #cog{font-size:12px!important;padding:9px 12px 8px!important;letter-spacing:.18em!important}
+.teki img{height:18px;opacity:.9}.teki:hover{color:var(--gold)}
+#ver{position:static;opacity:.45}
+/* settings */
+#settings{justify-content:flex-start;align-items:stretch;text-align:left;padding:16px 26px}
+.shead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.shead h2{margin:0;font-family:var(--disp);font-weight:700;font-size:24px;letter-spacing:.12em}
+#opts{display:block;max-width:none;flex:1;overflow:auto;padding-right:4px}
+.spane{display:none;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 18px}.spane.on{display:grid}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);min-height:40px}
+.row .l{font-family:var(--disp);font-size:13px;font-weight:500;color:rgba(232,240,255,.88)}
+.row button{background:none!important;border:0!important;color:#fff!important;font-family:var(--mono)!important;font-size:12px!important;letter-spacing:.08em!important;padding:6px 4px 6px 10px!important;cursor:pointer;white-space:nowrap}
+.row button::after{content:' ›';color:var(--mint)}
+.row input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:3px;background:var(--line);outline:0}
+.row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--mint);transform:rotate(45deg);border:0;cursor:pointer}
+.row input[type=range]::-moz-range-thumb{width:14px;height:14px;background:var(--mint);border:0;border-radius:0;transform:rotate(45deg)}
+.row output{font-family:var(--mono);font-size:12px;min-width:34px;text-align:right}
+#ctl{font-family:var(--disp);font-size:11px;opacity:.6;max-width:none!important;line-height:1.5;margin:0}
+.sfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* end of match: staged reveal (placement, then stats, then XP, then rank) */
+#end h1{font-size:44px;letter-spacing:.2em}#end.win h1{color:var(--gold)}
+#es{font-family:var(--disp);display:block!important}#es b{color:var(--gold);font-size:30px;font-family:var(--disp)}
+.stats{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.stats div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 12px;min-width:76px;text-align:center}
+.stats b{display:block;font-family:var(--disp);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.stats span{font-family:var(--mono);font-size:9px;letter-spacing:.2em;opacity:.6;text-transform:uppercase}
+#end>*{animation:rev .45s ease-out both}#end>*:nth-child(2){animation-delay:.15s}#end>*:nth-child(3){animation-delay:.35s}#end>*:nth-child(4){animation-delay:.6s}
+#end>*:nth-child(5){animation-delay:.85s}#end>*:nth-child(6){animation-delay:1.05s}#end>*:nth-child(7){animation-delay:1.2s}#end>*:nth-child(8){animation-delay:1.35s}
+@keyframes rev{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#unl{color:var(--gold);font-family:var(--disp)}
+/* splash */
+#splash{position:fixed;inset:0;z-index:50;background:#07090d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s;cursor:pointer}
+#splash img{height:64px;animation:spin 1.4s ease-out}#splash div{font-family:var(--mono);font-size:11px;letter-spacing:.42em;color:var(--gold);text-transform:uppercase}
+#splash.off{opacity:0;pointer-events:none}
+@keyframes spin{from{opacity:0;transform:scale(.8) rotateY(90deg)}to{opacity:1;transform:none}}
+@media (max-height:480px){#start{padding:10px 18px}.wm{font-size:28px}.tabs button{padding:7px 9px 6px;font-size:11px}.pane{gap:7px}.tile{padding:7px 12px!important}#lv.tile{padding:9px 12px!important}#lv .v{font-size:16px}
+ #deploy{padding:11px 32px;font-size:15px}.teki{top:10px;right:18px}#settings{padding:10px 18px}.row{min-height:34px;padding:4px 0}#end h1{font-size:30px}.stats b{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.pane,#end>*,#splash img{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0a0f18"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 </head><body class="menu">
+<div id="splash"><img src="assets/teki-diamond.png" alt="Teki Solves"><div>A Teki Solves game</div></div>
 <canvas id="view"></canvas>
 <div id="hud">
  <canvas id="mini" width="96" height="96"></canvas>
@@ -148,14 +236,19 @@ body.two #bw{display:flex}
 <div id="tut"><div class="msg"><small id="tuts">TRAINING 1/5</small><span id="tutm"></span></div><button id="tutx">SKIP TUTORIAL</button></div>
 <div id="clk">CLICK TO AIM</div>
 
-<div class="screen" id="start"><h1>VANTA ZONE</h1>
- <div class="card" id="rank"><div class="top"><span>RANK <b id="rkn">RECRUIT</b></span><span id="rkx">0 XP</span></div><div class="xpbar"><i id="rkb"></i></div></div>
- <button class="go" id="deploy">DEPLOY</button>
- <div id="row"><button class="go sm" id="lv">MODE: TRAINING</button><button class="go sm" id="lo">GUN: VX-9</button><button class="go sm" id="pk">PERK: PLATED</button><button class="go sm" id="cog" aria-label="Settings">⚙</button></div>
- <div id="daily"></div><div id="recs"></div><div id="hint"></div><div id="ver"></div></div>
+<div class="screen" id="start">
+ <a class="teki" href="https://tekisolves.github.io/" target="_blank" rel="noopener"><img src="assets/teki-diamond.png" alt="">Teki Solves</a>
+ <div class="mtop"><div><h1 class="wm">VANTA <em>ZONE</em></h1><div class="by"><i></i>A Teki Solves game</div></div>
+  <nav class="tabs" id="mtabs"><button data-t="play" class="on">PLAY</button><button data-t="loadout">LOADOUT</button><button data-t="career">CAREER</button><button id="cog">SETTINGS</button></nav></div>
+ <div class="mbody">
+  <section class="pane on" data-p="play"><button class="tile" id="lv">MODE: TRAINING</button><div id="daily"></div></section>
+  <section class="pane" data-p="loadout"><div class="grid2"><button class="tile" id="lo">GUN: VX-9</button><button class="tile" id="pk">PERK: PLATED</button><button class="tile" id="bod">CHARACTER: MALE</button><button class="tile" id="fin">FINISH: MINT</button></div><div id="lohint" class="by" style="color:rgba(232,240,255,.55);letter-spacing:.12em"></div></section>
+  <section class="pane" data-p="career"><div class="card" id="rank"><div class="top"><span>RANK <b id="rkn">RECRUIT</b></span><span id="rkx">0 XP</span></div><div class="xpbar"><i id="rkb"></i></div></div><div id="recs"></div></section>
+ </div>
+ <div class="mfoot"><div class="info"><div id="hint"></div><div id="ver"></div></div><button class="go" id="deploy">DEPLOY</button></div></div>
 <div class="screen" id="keysS"><h1 style="font-size:30px">KEYS</h1><p>Click an action, then press its new key (Esc cancels). Arrow keys always move and turn too.</p><div id="kbl"></div><button class="go sm" id="kbr">RESET KEYS</button><button class="go" id="kbb">BACK</button></div>
-<div class="screen" id="settings"><h1 style="font-size:30px">SETTINGS</h1><div id="opts"></div><p id="ctl"></p><button class="go" id="sback">BACK</button></div>
-<div class="screen" id="end"><h1 id="et">ELIMINATED</h1><p id="es"></p><div id="xpl"></div>
+<div class="screen" id="settings"><div class="shead"><h2>SETTINGS</h2><nav class="tabs" id="stabs"></nav></div><div id="opts"></div><div class="sfoot"><p id="ctl"></p><button class="go" id="sback">BACK</button></div></div>
+<div class="screen" id="end"><h1 id="et">ELIMINATED</h1><p id="es"></p><div class="stats" id="est"></div><div id="xpl"></div>
  <div class="card" id="erank" style="display:none"><div class="top"><span>RANK <b id="ern">RECRUIT</b></span><span id="erx"></span></div><div class="xpbar"><i id="erb"></i></div></div>
  <div id="unl"></div><div id="edaily" style="font-size:11px;opacity:.85"></div>
  <div id="endb"><button class="go" id="redo">REDEPLOY</button><button class="go sm" id="emenu">MENU</button></div></div>
@@ -164,9 +257,12 @@ body.two #bw{display:flex}
 
 <script src="vendor/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
+<script src="vendor/GLTFLoader.js"></script><script src="vendor/SkeletonUtils.js"></script>
 <script>
 /* ===================================================================================================
-   VANTA ZONE 1.7  (what changed and why: docs/CHANGES_v1.7.md, v1.6, v1.5; earlier: CHANGES_v1.0-1.4)
+   VANTA ZONE 1.9  (what changed and why: docs/CHANGES_v1.9.md, v1.8, v1.7 ... earlier: CHANGES_v1.0-1.4)
+   1.9 adds: rigged animated characters (Quaternius, CC0) for you and every enemy, a third-person view, the camera
+   opened up (85° up/down, FOV, smoothing, head bob, aim-assist level), and the menus rebuilt in the Teki Solves style.
    1.5 adds: a 40x40 city (4x the area) in five districts with buildings and landmarks, a new city every match,
    the "grit" look (one generated grime texture, half-Lambert light, colour grade, dust haze), perks as the second
    half of your loadout, district names on screen, and view-distance culling so it still runs on a weak phone.
@@ -187,7 +283,7 @@ body.two #bw{display:flex}
 
    TECH: baked vertex colours x ONE 256px tiling grime texture (made in code), one sun. 1 tile = 1 world unit (~2.7 m).
    BUDGET for a weak phone: scenery = a few chunk meshes with light baked in, culled by view and by distance (the
-   haze is thicker on LOW); each enemy = 7 small meshes; no real-time shadows; 30 FPS cap; fixed 1/60 s logic.
+   haze is thicker on LOW); each enemy = ONE skinned mesh (~2.7k triangles incl. gear), animated only while visible; no real-time shadows; 30 FPS cap; fixed 1/60 s logic.
    =================================================================================================== */
 const $=id=>document.getElementById(id);
 const mm=$('mini'),m=mm.getContext('2d');
@@ -195,7 +291,13 @@ const mm=$('mini'),m=mm.getContext('2d');
 // Phone/tablet = touch controls, LOW quality, 30 FPS. Laptop/desktop = mouse + keyboard (or a PlayStation/Xbox pad), HIGH quality, 60 FPS.
 // A coarse pointer (a finger) is the reliable signal; screen size alone isn't (big phones, small laptops).
 const TOUCH=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(pointer: fine)').matches);
-const DESK=!TOUCH;let lookStyle=0;let lfire=1,scs=1;const SCOPEK=[.7,1,1.35],SCOPEL=['SLOW','MED','FAST'];   // LEFT FIRE button on/off; SCOPE SPEED (look speed while scoped)
+const DESK=!TOUCH;
+// CAMERA (1.9): look almost straight up and down (85°), at any time, on every device. Saved settings:
+// fovB = field of view, ys = up/down speed relative to left/right, smo = camera smoothing, bobOn = head bob,
+// tp = third person, sh3 = shoulder (1 right, -1 left), aas = aim assist (0 off, 1 light, 2 standard), body = character (0 male, 1 female)
+let fovB=TOUCH?74:80,ys=1,smo=0,bobOn=1,tp=0,sh3=1,aas=TOUCH?2:1,body=0;
+const PMAX=1.48,clampP=v=>Math.max(-PMAX,Math.min(PMAX,v));
+let lookStyle=0;let lfire=1,scs=1;const SCOPEK=[.7,1,1.35],SCOPEL=['SLOW','MED','FAST'];   // LEFT FIRE button on/off; SCOPE SPEED (look speed while scoped)
    // phones: 0 = SWIPE look, 1 = STICK look (Settings)
 document.body.classList.add(TOUCH?'touch':'desk');
 addEventListener('error',e=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;right:0;z-index:99;background:#c00;color:#fff;font:11px monospace;padding:4px';d.textContent='ERR: '+e.message+' @'+e.lineno;document.body.appendChild(d)}); // shows any script error on screen
@@ -689,6 +791,17 @@ const STORMTX=(()=>{const c=document.createElement('canvas');c.width=64;c.height
  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.repeat.set(20,1);return t})();
 const ring=new THREE.Mesh(new THREE.CylinderGeometry(1,1,6,48,1,true),new THREE.MeshBasicMaterial({map:STORMTX,transparent:true,side:THREE.DoubleSide,depthWrite:false,fog:false}));
 ring.position.set(MC,3,MC);scene.add(ring);
+// TEKI SOLVES BILLBOARD (1.9): one sign standing just outside the north wall, high enough to read over cover. A 512x128
+// canvas texture (drawn again once the brand fonts arrive), one mesh for the panel, one for the frame + posts.
+const BB=(()=>{const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d'),tx=new THREE.CanvasTexture(c);
+ const draw=()=>{g.fillStyle='#0d100c';g.fillRect(0,0,512,128);g.fillStyle='#DAA520';g.fillRect(0,124,512,4);
+  g.save();g.translate(64,64);g.rotate(Math.PI/4);g.strokeStyle='#DAA520';g.lineWidth=5;g.strokeRect(-24,-24,48,48);g.fillStyle='#B2DD31';g.fillRect(-9,-9,18,18);g.restore();
+  g.fillStyle='#F4F3ED';g.font="700 46px 'Space Grotesk',sans-serif";g.fillText('TEKI SOLVES',118,66);
+  g.fillStyle='#A9B1AA';g.font="500 19px 'DM Mono',monospace";g.fillText('Keep it simple, problem solved.',120,100);tx.needsUpdate=true};
+ draw();document.fonts&&document.fonts.load("700 46px 'Space Grotesk'").then(()=>document.fonts.load("500 19px 'DM Mono'")).then(draw).catch(()=>{});
+ const G=new THREE.Group(),panel=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshBasicMaterial({map:tx}));panel.position.y=2.85;G.add(panel);
+ const f=new Merger();f.add(new THREE.BoxGeometry(6.2,1.7,.12),0x22261f,{p:[0,2.85,-.08]});for(const x of[-2.2,2.2])f.add(new THREE.BoxGeometry(.14,2.2,.14),0x3a3d38,{p:[x,1.1,-.12]});
+ G.add(new THREE.Mesh(f.geometry(false),new THREE.MeshLambertMaterial({vertexColors:true})));G.position.set(MC,0,-1.4);scene.add(G);return G})();
 
 // ============================== 6. ENEMIES: human operators ==============================
 // Each operator = upper body (hips, torso, head, arms AND gun merged: they move together, like a real shooter's)
@@ -735,7 +848,7 @@ const VISG=cbox(.085,.024,.03,.008),MFG=new THREE.OctahedronGeometry(.045,0),BLO
 // Shared materials: hit flash / visor colour / dead visor swap to another shared material instead of each enemy owning copies.
 const BODYM=new THREE.MeshLambertMaterial({vertexColors:true}),BODYF=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x999999}),
  VIS0=bmat(0xffb347),VIS1=bmat(0xff2a2a),VIS2=bmat(0x30343c),MFM=bmat(0xffc15a),BLOBM=bmat(0x0e1226,{transparent:true,opacity:.35,depthWrite:false});
-function makeSoldier(t){
+function makeBoxSoldier(t){
  const S=SOLDIER[t],G=new THREE.Group();G.rotation.order='YXZ';               // turn first, then tip (for falling)
  const upper=new THREE.Mesh(S.upper,BODYM);upper.position.y=HIP;G.add(upper);
  const vis=new THREE.Mesh(VISG,VIS0);vis.position.set(0,.292,.052);upper.add(vis); // amber visor turns red just before he fires
@@ -753,7 +866,7 @@ const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // A springy value: it chases 0 with a little overshoot, like a body absorbing a jolt (recoil, getting hit).
 function spring(s,dt){s.v+=(-s.x*160-s.v*14)*dt;s.x+=s.v*dt}
 // Returns true on the frame a foot lands (for footstep sounds).
-function animate(b,dt){
+function animateBox(b,dt){
  // 1) TURN at a human rate instead of snapping round instantly
  const maxT=(b.ty==1?7:4.5)*dt,turn=Math.max(-maxT,Math.min(maxT,wrapA(b.face-b.yaw)));
  b.yaw+=turn;b.turnRate+=(turn/dt-b.turnRate)*ez(10,dt);
@@ -777,13 +890,159 @@ function animate(b,dt){
  return fade>.5&&Math.floor(prev/Math.PI)!==Math.floor(b.phase/Math.PI)}
 // Death: knees give way (feet stay planted), he slumps, then topples backwards (away from the shot), legs straightening as he lands.
 // Cleared away a few seconds later.
-function animateDeath(b,dt){const t=(b.dt+=dt),k=Math.min(1,t/.25),f=Math.min(1,Math.max(0,(t-.12)/.5))**2,bend=k*(1-f);
+function animateDeathBox(b,dt){const t=(b.dt+=dt),k=Math.min(1,t/.25),f=Math.min(1,Math.max(0,(t-.12)/.5))**2,bend=k*(1-f);
  for(const lg of b.legs){lg.th.rotation.set(-.7*bend,0,0);lg.sh.rotation.x=1.3*bend}
  const legY=.18*Math.cos(.7*bend)+.18*Math.cos(.6*bend);         // how tall the bent legs still stand
  b.upper.rotation.set(.3*bend-.25*f,0,0);
  b.G.rotation.x=-1.45*f;
  b.G.position.y=((legY-HIP)*(1-f)+.06*f)*b.sc-(t>3.5?(t-3.5)*.3:0);
  return t<4.5}
+
+// ============================== 6b. CHARACTERS (1.9): rigged, animated people ==============================
+// Bodies: Quaternius "Universal Base Characters", animations: Quaternius "Universal Animation Library" (both CC0, free for
+// commercial use). Built by tools/build_char.mjs + build_anims.mjs into assets/char_m.glb, char_f.glb (~3.5k triangles,
+// 23 bones, no textures) and assets/anims.glb (19 clips, ~200 KB).
+// Each body vertex carries a REGION number (skin, shirt, pants, vest, gloves, boots, accent...). A two-line shader tweak
+// turns regions into colours from a 12-colour palette, so ONE mesh dresses you and every enemy kit.
+// The gear (helmet + visor, plate carrier, belt, backpack, boots, knee pads, the gun, your Teki patch) is built here from
+// boxes and baked INTO the skinned mesh, each piece glued to one bone: a fully kitted soldier is ONE draw call
+// (the old box soldiers were 7).
+// If the files can't load (e.g. the very first visit offline), the old box soldiers are used, so the game always works.
+const CH={ok:false,body:[],clips:{},geo:{}};
+const REG={skin:0,shirt:1,pants:2,vest:3,glove:4,boot:5,acc:6,gear:7,helm:8,metal:9,visor:10,gold:11};
+const rg=(r,sh)=>(r<<16)|(Math.round((sh===undefined?1:sh)*255)<<8);   // a "colour" that really carries region + shade for the shader
+const CSCALE=.385;   // models are ~1.8 m tall; 1 tile = 1 unit (~2.7 m), so the head lands at ~0.655, right on the hit spheres
+const VISC=[0xffb347,0xff2a2a,0x30343c];                         // visor: amber, red (about to fire), dark (dead)
+// PALETTES (index = region). Enemies: dark kit, masked face, ONE hostile red-orange accent. You: mint accent, gold Teki patch.
+function palette(t){if(t<0)return[body?0xb98a6a:0xc69c7d,0x3a4640,0x2c3530,0x262f2b,0x1c201e,0x221f1c,0x35f2cf,0x1d2220,0x2f3a35,0x1d2026,0x35f2cf,0xdaa520];
+ const k=KIT[t];return[MASK,k.uni,shade(k.uni,.8),k.vest,k.gear,BOOT,HOSTILE,k.gear,k.helm,GUN,VISC[0],0xdaa520]}
+function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex()}
+// One shader for every character: the vertex colour's red = region, green = shade.
+function charMat(t){const m=new THREE.MeshLambertMaterial({vertexColors:true,skinning:true});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
+ m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.vertexShader='uniform vec3 uPal[12];\n'+s.vertexShader.replace('#include <color_vertex>',
+  '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif')};
+ m.customProgramCacheKey=()=>'vzchar';return m}
+// GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
+// big gear pieces keep their bevels; small ones are plain boxes (12 triangles instead of ~44)
+const gb=(w,h,d,r)=>w*h*d>.004?cbox(w,h,d,r):new THREE.BoxGeometry(w,h,d);
+function gearList(key,fem){const t=key[0]=='e'?+key[1]:-1,w=key[0]=='p'?+key[1]:[0,1,0,2][t],L=[];
+ const add=(bone,f)=>{const m=new Merger();f(m);L.push({bone,m})},S={smooth:true},hz=fem?-.005:0;
+ add('Head',m=>{m.add(new THREE.SphereGeometry(.128,8,5,0,Math.PI*2,0,Math.PI*.56),rg(REG.helm),{p:[0,1.705,-.008+hz],s:[1.04,.92,1.1],...S}); // helmet
+  m.add(gb(.27,.022,.29,.008),rg(REG.helm,.85),{p:[0,1.712,-.006+hz]});                                                      // rim
+  m.add(gb(.19,.042,.05,.012),rg(REG.visor),{p:[0,1.672,.098+hz]});                                                         // visor band
+  m.add(gb(.05,.05,.04,.01),rg(REG.gear),{p:[.12,1.73,0]});m.add(gb(.05,.05,.04,.01),rg(REG.gear),{p:[-.12,1.73,0]})});  // side rails
+ add('spine_02',m=>{const heavy=t==2;
+  m.add(gb(heavy?.39:.35,.31,heavy?.3:.27,.03),rg(REG.vest),{p:[0,1.255,.005]});                                           // plate carrier
+  for(const x of[-.085,0,.085])m.add(gb(.075,.08,.045,.01),rg(REG.gear),{p:[x,1.17,.15]});                                // magazine pouches
+  m.add(gb(.12,.06,.02,.005),rg(t<0?REG.acc:REG.vest,.9),{p:[0,1.33,.142]})});                                             // name tape (mint on you)
+ add('pelvis',m=>{m.add(gb(.35,.055,.26,.01),rg(REG.gear),{p:[0,.995,-.01]});m.add(gb(.07,.09,.05,.01),rg(REG.gear),{p:[.17,.95,.02]})});
+ if(t!==1)add('spine_03',m=>{m.add(gb(.25,.3,.12,.03),rg(REG.gear),{p:[0,1.3,-.2]});m.add(gb(.2,.08,.06,.02),rg(REG.gear,.8),{p:[0,1.2,-.27]})}); // backpack (not the rusher)
+ for(const s of[1,-1]){const sd=s>0?'l':'r';
+  add('calf_'+sd,m=>m.add(gb(.1,.11,.05,.015),rg(REG.gear),{p:[.114*s,.53,.05]}));                                        // knee pads
+  add('foot_'+sd,m=>{m.add(gb(.125,.125,.27,.03),rg(REG.boot),{p:[.114*s,.065,.02]});m.add(gb(.13,.03,.28,.006),rg(REG.boot,.7),{p:[.114*s,.012,.02]})}); // boots + sole
+  if(t==2)add('upperarm_'+sd,m=>m.add(gb(.13,.08,.14,.02),rg(REG.vest),{p:[.26*s,1.5,-.065]}))}                         // heavy: shoulder armour
+ if(t<0)add('upperarm_l',m=>{m.add(new THREE.OctahedronGeometry(.035,0),rg(REG.gold),{p:[.31,1.507,-.065],s:[1,.25,1.3]})}); // Teki Solves diamond patch
+ // the gun, in the right hand: barrel out along the fingers (-x in the T-pose), stock back toward the shoulder
+ add('hand_r',m=>{const hx=-.71,hy=1.42,hz2=-.065,len=[.5,.46,.62][w];
+  m.add(gb(.24,.065,.045,.01),rg(REG.metal),{p:[hx-.06,hy,hz2]});                                                          // receiver
+  m.seg([hx-.18,hy+.01,hz2],[hx-.18-len*.55,hy+.01,hz2],w==1?.018:.012,rg(REG.metal,.8));                                    // barrel
+  m.add(gb(.16,.05,.04,.01),rg(REG.metal,1.2),{p:[hx+.13,hy-.01,hz2]});                                                    // stock
+  m.add(gb(.04,.09,.03,.008),rg(REG.metal,.8),{p:[hx-.03,hy-.06,hz2]});                                                    // magazine
+  if(w==2)m.add(cyl(.02,.02,.12,8),rg(REG.metal,.7),{p:[hx-.07,hy+.06,hz2],r:[0,0,Math.PI/2],smooth:true});                 // scope
+  m.add(gb(.06,.008,.047,.002),rg(REG.acc),{p:[hx-.06,hy+.034,hz2]})});                                                    // accent stripe
+ return L}
+const MUZ=[[-.71-.18-.5*.55,1.43,-.065],[-.71-.18-.46*.55,1.43,-.065],[-.71-.18-.62*.55,1.43,-.065]];   // where the barrel ends (model space)
+function prepBody(g){let sm;g.scene.traverse(o=>{if(o.isSkinnedMesh)sm=o});const G=sm.geometry,n=G.attributes.position.count;
+ const GET=['getX','getY','getZ','getW'],rd=(a,c)=>{const A=G.attributes[a],o=new Float32Array(n*c);for(let i=0;i<n;i++)for(let k=0;k<c;k++)o[i*c+k]=A[GET[k]](i);return o};   // getX..W work for plain AND interleaved data
+ const bi={};sm.skeleton.bones.forEach((b,i)=>bi[b.name]=i);
+ return{scene:g.scene,sm,pos:rd('position',3),nor:rd('normal',3),col:rd('color',4),si:rd('skinIndex',4),sw:rd('skinWeight',4),idx:Array.from(G.index.array),bi,
+  bind:sm.skeleton.boneInverses.map(m=>m.clone().invert())}}
+function bakeChar(bi,key){const id=bi+key;if(CH.geo[id])return CH.geo[id];const B=CH.body[bi];
+ const P=Array.from(B.pos),N=Array.from(B.nor),C=Array.from(B.col),SI=Array.from(B.si),SW=Array.from(B.sw),I=B.idx.slice();
+ for(const{bone,m}of gearList(key,bi%2==1)){const j=B.bi[bone],base=P.length/3,nv=m.pos.length/3;
+  for(let i=0;i<nv;i++){P.push(m.pos[i*3],m.pos[i*3+1],m.pos[i*3+2]);N.push(m.nor[i*3],m.nor[i*3+1],m.nor[i*3+2]);C.push(m.col[i*3],m.col[i*3+1],0,1);SI.push(j,0,0,0);SW.push(1,0,0,0);I.push(base+i)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(C,4));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(SW,4));
+ g.setIndex(I);g.boundingSphere=new THREE.Sphere(new V3(0,.9,0),1.4);return CH.geo[id]=g}
+// ANIMATION LAYERS: every clip is split into a LOWER half (hips + legs: walk / jog / sprint / crouch / jump) and an UPPER half
+// (spine, arms, head: aim / patrol / hit / reload), so an enemy can strafe while aiming, the way real players move.
+const LOWB=/^(root|pelvis|thigh_|calf_|foot_|ball_)/;
+function charsReady(anims){for(const c of anims){const tn=t=>t.name.split('.')[0];
+  CH.clips[c.name+'_L']=new THREE.AnimationClip(c.name+'_L',c.duration,c.tracks.filter(t=>LOWB.test(tn(t))));
+  CH.clips[c.name+'_U']=new THREE.AnimationClip(c.name+'_U',c.duration,c.tracks.filter(t=>!LOWB.test(tn(t))));CH.clips[c.name]=c}
+ CH.ok=true;makePlayerChar();if(over&&!starting&&!paused){reset();snap();over=true}}   // menu: swap the background soldiers for the new characters
+(function loadChars(){if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;const L=new THREE.GLTFLoader(),got={};
+ // bodies 0/1 = male/female at ~3.5k triangles (you, in third person); 2/3 = the same at ~2k (enemies: there are many of them)
+ const done=()=>{if(got.m&&got.f&&got.lm&&got.lf&&got.a){CH.body=[prepBody(got.m),prepBody(got.f),prepBody(got.lm),prepBody(got.lf)];charsReady(got.a.animations)}};
+ for(const[k,u]of[['m','char_m'],['f','char_f'],['lm','char_lo_m'],['lf','char_lo_f'],['a','anims']])L.load('assets/'+u+'.glb',g=>{got[k]=g;done()})})();
+// one rigged character: G (yaw + position) > o (scaled model with bones) > skinned mesh
+function makeCharObj(bi,key,t){const B=CH.body[bi],o=THREE.SkeletonUtils.clone(B.scene);let sm;o.traverse(x=>{if(x.isSkinnedMesh)sm=x});
+ sm.geometry=bakeChar(bi,key);const mat=charMat(t);sm.material=mat;sm.frustumCulled=false;o.scale.setScalar(CSCALE);
+ const bones={};sm.skeleton.bones.forEach(b=>bones[b.name]=b);const G=new THREE.Group();G.rotation.order='YXZ';G.add(o);
+ const mixer=new THREE.AnimationMixer(o);
+ return{G,o,sm,mat,pal:mat.userData.pal,bones,mixer,act:{},L:null,U:null,tw:0,hitT:0,deadA:false,bi,key,acc:0,sp:0,skip:0}}
+function makeChar(t,bi){const c=makeCharObj(bi,'e'+t,t),G=c.G;
+ const w=[0,1,0,2][t],mf=new THREE.Mesh(MFG,MFM);mf.visible=false;                     // muzzle flash, glued to the right hand at the barrel's end
+ mf.position.copy(new V3(...MUZ[w]).applyMatrix4(new THREE.Matrix4().copy(CH.body[bi].bind[CH.body[bi].bi.hand_r]).invert()));mf.scale.setScalar(1/CSCALE);c.bones.hand_r.add(mf);
+ const bl=new THREE.Mesh(BLOBG,BLOBM);bl.position.y=.012;G.add(bl);                      // soft contact shadow
+ G.scale.setScalar(KIT[t].scale);
+ let laser=null;if(t==3){laser=new THREE.Mesh(LASERG,LASERM);laser.visible=false;scene.add(laser)}
+ pose(c,'Pistol_Idle_Loop','Idle_Loop',0);c.mixer.update(Math.random()*2);             // start mid-cycle so a squad doesn't move in lock-step
+ return{G,mf,laser,ch:c,vis:null,meshes:[]}}
+function act(c,n){return c.act[n]||(c.act[n]=c.mixer.clipAction(CH.clips[n]))}
+// switch the upper (u) / lower (l) clip with a short cross-fade; ts = playback speed (negative = backwards)
+function pose(c,u,l,fade,ts){if(l){const a=act(c,l+'_L');a.timeScale=ts===undefined?1:ts;if(c.L!==a){a.reset().play();if(c.L&&fade)a.crossFadeFrom(c.L,fade,false);else if(c.L)c.L.stop();c.L=a}}
+ if(u){const a=act(c,u+'_U');if(c.U!==a){a.reset().play();if(c.U&&fade)a.crossFadeFrom(c.U,fade,false);else if(c.U)c.U.stop();c.U=a}}}
+function once(c,n,fade){const a=act(c,n+'_U');a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=false;a.reset().play();if(c.U&&c.U!==a)a.crossFadeFrom(c.U,fade,false);c.U=a;return a}
+// turn a bone round the WORLD up axis (used to twist the hips toward the walking direction while the chest keeps aiming)
+const _tq=new THREE.Quaternion(),_tp=new THREE.Quaternion(),_ti=new THREE.Quaternion(),_UP=new V3(0,1,0);
+function twist(bone,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.copy(_tp).invert();_tq.setFromAxisAngle(_UP,ang);bone.quaternion.premultiply(_ti.multiply(_tq).multiply(_tp))}
+// clip speeds in tiles/s at character scale, so feet plant instead of sliding
+const CSPD={Walk_Loop:.5,Jog_Fwd_Loop:1.1,Sprint_Loop:2,Crouch_Fwd_Loop:.42};
+function locoFor(sp,crouch){return crouch?(sp<.08?'Crouch_Idle_Loop':'Crouch_Fwd_Loop'):sp<.08?'Idle_Loop':sp<.8?'Walk_Loop':sp<1.7?'Jog_Fwd_Loop':'Sprint_Loop'}
+// LOGIC part (runs every 1/60 s step for every enemy): turning, speed, footsteps. Cheap.
+function animateChar(b,dt){const c=b.ch;
+ const maxT=(b.ty==1?7:4.5)*dt,turn=Math.max(-maxT,Math.min(maxT,wrapA(b.face-b.yaw)));b.yaw+=turn;
+ const sp=b.mv*LV[lvl].spd*b.sp;c.sp=sp;c.acc+=dt;
+ b.G.rotation.set(0,b.yaw,0);b.G.position.y=b.rz||0;
+ const L2=.55+.25*Math.min(1,sp/1.8),prev=b.phase;b.phase+=sp*dt/L2*Math.PI*2;            // footsteps by distance covered
+ return sp>.25&&Math.floor(prev/Math.PI)!==Math.floor(b.phase/Math.PI)}
+// POSE part (once per drawn frame, only for enemies you can actually see; far ones at half rate): the animation itself.
+function poseChar(b,far){const c=b.ch;if(far&&(c.skip^=1))return;const dt=Math.min(.1,c.acc);c.acc=0;if(dt<=0)return;
+ const sp=c.sp||0,rel=wrapA(b.mvA-b.yaw),back=sp>.08&&Math.abs(rel)>1.95;
+ // LOWER BODY: walk/jog/sprint by real speed; walking backwards plays the clip in reverse; climbing = jump pose
+ let l=b.mt?'Jump_Loop':locoFor(sp,false),ts=CSPD[l]?Math.max(.6,Math.min(1.5,sp/CSPD[l])):1;if(back)ts=-ts;
+ // UPPER BODY: aiming when fighting / hunting / taking cover, relaxed patrol carry otherwise; a hit plays a flinch
+ const aim=b.state==='fight'||b.state==='cover'||b.state==='flank'||b.state==='hunt'||b.tk;
+ if(c.hitT>0)c.hitT-=dt;else pose(c,aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',null,.25);
+ pose(c,null,l,.2,ts);c.mixer.update(dt);
+ // hips turn toward where he walks (up to ~70°), chest turns back to keep aiming: real strafing
+ const want=sp>.08?Math.max(-1.2,Math.min(1.2,back?wrapA(rel-Math.PI):rel)):0;c.tw+=(want-c.tw)*ez(8,dt);
+ if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,c.tw);twist(c.bones.spine_01,-c.tw*.9)}   // getWorldQuaternion refreshes just the parent chain
+ spring(b.kick,dt);if(b.kick.x)c.bones.spine_02.rotateX(-b.kick.x*.6)}                // a hit jolts the chest back
+function hitChar(b,head){const c=b.ch;c.hitT=.35;once(c,head?'Hit_Head':'Hit_Chest',.06)}
+function deathChar(b,dt){const c=b.ch,t=(b.dt+=dt);
+ if(!c.deadA){c.deadA=true;c.mixer.stopAllAction();for(const h of['_U','_L']){const a=act(c,'Death01'+h);a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;a.reset().play()}}
+ if(t<2.5)c.mixer.update(dt);b.G.position.y=(b.rz||0)-(t>3.5?(t-3.5)*.3:0);return t<4.5}
+// HOOKS used by the rest of the game, for both the new characters and the fallback box soldiers
+function makeSoldier(t){return CH.ok?makeChar(t,Math.random()<.4?3:2):makeBoxSoldier(t)}
+function animate(b,dt){return b.ch?animateChar(b,dt):animateBox(b,dt)}
+function animateDeath(b,dt){return b.ch?deathChar(b,dt):animateDeathBox(b,dt)}
+function setFlash(b,on){if(b.ch)b.ch.mat.emissive.setHex(on?0x8a8a8a:0);else{const mt=on?BODYF:BODYM;b.meshes.forEach(o=>o.material=mt)}}
+function setVisor(b,s){if(b.ch)b.ch.pal[REG.visor].setHex(VISC[s]);else b.vis.material=[VIS0,VIS1,VIS2][s]}
+// YOUR CHARACTER (third person): same rig, your colours, the gun you're holding
+function makePlayerChar(){if(PLY)scene.remove(PLY.G);const w=P&&P.sl?SL().w:0;PLY=makeCharObj(body,'p'+w,-1);PLY.w=w;PLY.G.visible=false;scene.add(PLY.G);pose(PLY,'Pistol_Idle_Loop','Idle_Loop',0)}
+function plyMuzzle(v){return v.set(...MUZ[PLY.w]).applyMatrix4(CH.body[PLY.bi].bind[CH.body[PLY.bi].bi.hand_r].clone().invert()).applyMatrix4(PLY.bones.hand_r.matrixWorld)}
+function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
+ const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;c.w=w}
+ const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
+ let l=air?'Jump_Loop':locoFor(sp*.62,crouch),ts=CSPD[l]?Math.max(.6,Math.min(1.6,sp*.62/CSPD[l])):1;if(back)ts=-ts;
+ const aim=P.az>.3||held.f||held.f2||pad.f||P.cd>-.6;
+ pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',l,.18,ts);c.mixer.update(dt);
+ const want=sp>.1?Math.max(-1.2,Math.min(1.2,back?wrapA(r2-Math.PI):r2)):0;c.tw+=(want-c.tw)*ez(10,dt);
+ c.G.position.set(x,y,z);c.G.rotation.set(0,-CA+Math.PI/2,0);c.G.updateMatrixWorld(true);
+ if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
+ c.bones.spine_02.rotateX(-CP*.45);c.bones.spine_03.rotateX(-CP*.35)}   // the chest bends up/down with your aim
 
 // ============================== 8. YOUR GUNS (attached to the camera) ==============================
 // Three guns, each one merged mesh; only the one in your hands is visible (still one draw call).
@@ -1010,7 +1269,7 @@ function rangeFinish(){over=true;const L=RG.log,k=L.filter(r=>r.kill!==null),f=L
  const tFirst=avg(f.map(r=>r.first)),tKill=avg(k.map(r=>r.kill)),ov=avg(L.map(r=>r.overs)),acc=P.shots?Math.round(P.hits/P.shots*100):0;
  const score=Math.max(0,Math.round(k.length*100-tKill*25-ov*20+acc)),key='vzRange'+(DESK?'D':'T');let best=0;try{best=+localStorage[key]||0;if(score>best)localStorage[key]=score}catch(e){}
  const tip=ov>.8?'You often swing past targets: try LOOK: LOW.':tFirst>1.3?'Slow to get on target: try LOOK: HIGH.':acc<35?'Lots of misses: fire shorter bursts, or turn AUTO-FIRE on.':'Your aim is well tuned. Try STANDARD mode.';
- $('et').textContent='RANGE RESULTS';
+ $('et').textContent='RANGE RESULTS';$('est').innerHTML='';$('end').classList.remove('win');
  $('es').innerHTML=`<b>${k.length}/${RG.total}</b> targets · score ${score}${score>best?' · new best!':' · best '+best}<br>First hit ${tFirst.toFixed(2)}s · Kill ${tKill.toFixed(2)}s · Accuracy ${acc}% · Overshoot ${ov.toFixed(1)} per target<br>${tip}`;
  unlock();['xpl','unl','edaily'].forEach(i=>$(i).innerHTML='');$('erank').style.display='none';
  $('end').style.display='flex';document.body.classList.add('menu')}
@@ -1309,7 +1568,8 @@ function hurt(n,ang){ // armour absorbs 70% first; ang = shooter direction relat
 const unlock=()=>{try{document.pointerLockElement&&document.exitPointerLock()}catch(e){}};
 function finish(win){over=true;nar(win?'win':'lose',0,1);unlock();tutEnd(true);const n=LV[lvl].n,place=win?1:bots.filter(b=>b.hp>0).length+1,acc=P.shots?Math.round(P.hits/P.shots*100):0,secs=Math.floor(time);
  $('et').textContent=win?(LAB()?'LAB INFILTRATED':'VICTORY'):'ELIMINATED';if(win&&LAB()&&!PRO.l1){PRO.l1=1;savePro()}hackClose();if(LABS)['obj','hkp','bh'].forEach(i=>$(i).style.display='none');
- $('es').innerHTML=`<b>#${place}</b> of ${n+1}<br>Eliminations ${P.kills} · Headshots ${P.heads} · Accuracy ${acc}% · ${secs}s`;
+ $('es').innerHTML=`<b>#${place}</b> <span style="opacity:.6">of ${n+1}</span>`;$('end').classList.toggle('win',!!win);
+ $('est').innerHTML=[[P.kills,'Eliminations'],[P.heads,'Headshots'],[acc+'%','Accuracy'],[Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),'Time']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
  const A=award({win,place,n,kills:P.kills,heads:P.heads,acc,shots:P.shots,secs,std:STD(),kw:P.kw,long:P.long,meds:P.meds,smax:P.smax});
  $('xpl').innerHTML=A.L.map(([t,v])=>`${t} <b>+${v}</b>`).join(' · ')+`<br>Total <b>+${A.sum} XP</b>`+(A.rec.length?'<br>New personal best: '+A.rec.join(', '):'');
  const er=$('erank'),eb=$('erb');er.style.display='block';sT($('ern'),RANKN[A.r1]);sT($('erx'),PRO.xp+' XP');
@@ -1320,7 +1580,7 @@ function finish(win){over=true;nar(win?'win':'lose',0,1);unlock();tutEnd(true);c
  $('end').style.display='flex';$('low').style.opacity=0;$('out').style.opacity=0;document.body.classList.add('menu')}
 function feed(t){const d=document.createElement('div');d.textContent=t;$('feed').appendChild(d);setTimeout(()=>d.remove(),3000)}
 function kill(b,head,byPlayer){b.tk=false;b.G.visible=true;if(b.laser)b.laser.visible=false;
- b.vis.material=VIS2;b.mf.visible=false;b.meshes.forEach(o=>o.material=BODYM);b.dt=0;b.landed=false;dying.push(b);
+ setVisor(b,2);b.mf.visible=false;setFlash(b,false);b.dt=0;b.landed=false;dying.push(b);
  if(RANGE()){P.kills++;snd('kill');return}                     // range: no drops, no match end
  if(byPlayer){P.kills++;snd('kill');P.kw[SL().w]++;P.long=Math.max(P.long,Math.hypot(b.x-P.x,b.y-P.y));
   feed((head?'Headshot! ':'')+'You eliminated Operator '+(Math.random()*90+10|0)+' · '+WP().n);
@@ -1403,7 +1663,7 @@ function fire(){
   let da,dp;if(w.pel>1){const r=w.sp*(PK(3)?.8:1)*Math.sqrt(Math.random())*(1-.25*P.az),th=Math.random()*6.283;da=Math.cos(th)*r;dp=Math.sin(th)*r}     // pellets: even cone
   else{const k=(w.sp+w.bloom*P.bl)*sh*(1-.6*P.az);da=(Math.random()-.5)*k;dp=(Math.random()-.5)*k*.4}
   const a=P.a+da,pit=P.pit+dp,cp=Math.cos(pit),hx=Math.cos(a),hy=Math.sin(a),d=_d.set(hx*cp,Math.sin(pit),hy*cp);
-  cast(P.x,P.y,hx,hy,o.y,Math.tan(pit));const wallT=Math.min(RD/cp,90),floorT=d.y<0?o.y/-d.y:99,rs=RS,rx=RX,ry=RY,rsx=RSX,rsy=RSY;let bt=Math.min(wallT,floorT),best=null,head=false;
+  cast(o.x,o.z,hx,hy,o.y,Math.tan(pit));const wallT=Math.min(RD/cp,90),floorT=d.y<0?o.y/-d.y:99,rs=RS,rx=RX,ry=RY,rsx=RSX,rsy=RSY;let bt=Math.min(wallT,floorT),best=null,head=false;
   for(let pass=0;pass<(w.mag2?2:1)&&!best;pass++){const mg=pass?(STD()?1.7:2.4):1; // pass 2 = bullet magnetism: near-misses on the BODY still count (head stays skill-only)
    for(const b of bots){if(b.hp<=0)continue;
     for(const[hd,cy,r]of HS){if(pass&&hd)continue;
@@ -1413,7 +1673,7 @@ function fire(){
    const vx=b.x-o.x,vy=.45*b.sc+(b.z||0)-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||t>bt)continue;
    if(vx*vx+vy*vy+vz*vz-t*t<1){b.supp+=.3;b.kick.v-=1.5}}       // within ~1 tile of his body
   const end=_e.copy(o).addScaledVector(d,bt);
-  if(pi<3)tracer(VM.localToWorld(_m.set(0,.005,w.mz+.02)),end);
+  if(pi<3)tracer(PLY&&PLY.G.visible?plyMuzzle(_m):VM.localToWorld(_m.set(0,.005,w.mz+.02)),end);   // third person: tracers leave your character's gun
   if(best){best.pd+=w.dmg*(head?w.hm:1)*falloff(w,bt);if(head)best.ph2=true;anyHit=true;anyHead=anyHead||head;spark(end,w.pel>1?2:3,1)}
   else if(floorT<wallT||rs==2){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);hole(end,0,1,0,0)}}   // floor: sparks + dust + a bullet hole
   else{const t=cell(rx,ry),h=wallH(rx,ry);if(end.y<h){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);
@@ -1428,6 +1688,7 @@ function fire(){
   b.supp+=.6;b.hp-=dmg;b.hit=.12;b.kick.v-=head?9:Math.min(9,dmg/7);                                        // the hit jolts his body
   walk(b,Math.cos(P.a)*(head?.06:.04),Math.sin(P.a)*(head?.06:.04));                                        // ...and knocks him back a little
   b.stg=Math.max(b.stg,(head?.45:.18)*(b.ty==2?.4:1)*(dmg>60?1.5:1));b.cd=Math.max(b.cd,head?.8:.35);           // hit = stagger
+  if(b.ch&&b.hp>dmg)hitChar(b,head);                                                // the rigged body flinches (head or chest)
   if(!shown){snd(head?'head':'hit');P.hm=.15;h.style.borderColor=head?'#ffb84d':'#fff';h.classList.add('on');shown=true}
   if(b.hp<=0){h.style.borderColor='#ff3050';P.hm=.35;kill(b,head,true)}}       // red marker = confirmed kill
 }
@@ -1543,11 +1804,11 @@ const LOCKED=()=>document.pointerLockElement===$('view');
 // resting the cursor near the left/right edge keeps turning, so you can always spin round. Every click quietly retries the capture.
 let MFREE=!Element.prototype.requestPointerLock,mX=-1;
 document.addEventListener('pointerlockerror',()=>{if(DESK&&!MFREE){MFREE=true;document.body.classList.add('mfree');if(playing()&&!window.mfreeTold){window.mfreeTold=1;feed('Free-mouse aim: move the mouse to look, rest at an edge to keep turning')}}});
-document.addEventListener('mouseleave',()=>mX=-1);
-document.addEventListener('mousemove',e=>{mX=e.clientX;if(!playing()||HK||!(LOCKED()||(MFREE&&DESK)))return;
+document.addEventListener('mouseleave',()=>mX=mY=-1);let mY=-1;
+document.addEventListener('mousemove',e=>{mX=e.clientX;mY=e.clientY;if(!playing()||HK||!(LOCKED()||(MFREE&&DESK)))return;
  if(Math.abs(e.movementX)>350||Math.abs(e.movementY)>350)return;           // some browsers send a huge bogus jump now and then: ignore it
  const k=.0022*SENS[sens]*(P.az>.5?.55*SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1);    // slower while scoped (even slower on the marksman scope)
- P.a+=e.movementX*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-e.movementY*k*(inv?-1:1)))});
+ P.a+=e.movementX*k;P.pit=clampP(P.pit-e.movementY*k*ys*(inv?-1:1))});
 document.addEventListener('mousedown',e=>{if(!DESK||!playing()||HK)return;if(MFREE&&!LOCKED()&&!e.target.closest('button'))lockMouse();   // free-mouse: keep trying to get the real capture
  if(!LOCKED()&&!MFREE){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
  if(e.button===0){held.f=1;fbuf=.12}if(e.button===2){held.a=1;aimT=performance.now()}});
@@ -1589,14 +1850,14 @@ function walk(o,dx,dy){const r=.22,z=(o.z||0)+CLIMB_STEP;   // a block only stop
 function shootFx(b,d,ha){b.kick.v-=3;b.mf.visible=true;b.mf.rotation.z=Math.random()*3;b.mfT=.05; // recoil + muzzle flash
  b.mf.getWorldPosition(_m);tracer(_m,_e.set(P.x,.5,P.y));snd('eshot',Math.max(.15,1-d/14),Math.sin(ha))}
 function update(dt){
- fn++;time+=dt;if(!TUT)ST.t+=dt;stormStep();P.sw=Math.max(0,P.sw-dt);if((dgT-=dt)<=0){dgT=.3;flood()}P.bl=Math.max(0,P.bl-dt*2.5);{const r=P.rc*Math.min(1,dt*6);P.pit-=r;P.rc-=r} // recoil recovery
+ fn++;time+=dt;if(!TUT)ST.t+=dt;stormStep();P.sw=Math.max(0,P.sw-dt);if((dgT-=dt)<=0){dgT=.3;flood()}P.bl=Math.max(0,P.bl-dt*2.5);{const r=P.rc*Math.min(1,dt*6);P.pit=clampP(P.pit-r);P.rc-=r} // recoil recovery
  readPad();
  P.az+=((held.a||pad.a?1:0)-P.az)*ez(12,dt);P.tr=Math.max(0,P.tr-dt*1.8);   // shake fades out
  if(gyS&&gyN){const f=gyS-1,k=Math.PI/180,yy=Math.abs(gyY)>.4?gyY:0,pp=Math.abs(gyP)>.4?gyP:0; // gyro: rotation rate (deg/s), deadzone, flip options
-  P.a+=yy*(f&1?-1:1)*k*dt*(1-.5*P.az);P.pit=Math.max(-.6,Math.min(.6,P.pit+pp*(f&2?-1:1)*k*dt*(1-.5*P.az)))}
+  P.a+=yy*(f&1?-1:1)*k*dt*(1-.5*P.az);P.pit=clampP(P.pit+pp*(f&2?-1:1)*k*ys*dt*(1-.5*P.az))}
  P.cd-=dt;P.kick=Math.max(0,P.kick-dt*9);P.hm-=dt;if(P.hm<=0)$('hm').classList.remove('on');
  if(keys.ArrowLeft)P.a-=2*dt;if(keys.ArrowRight)P.a+=2*dt;
- if(MFREE&&DESK&&!LOCKED()&&!HK&&mX>=0){const ex=mX/innerWidth,k=ex<.05?-(1-ex/.05):ex>.95?(ex-.95)/.05:0;P.a+=k*2.6*SENS[sens]*dt}   // free-mouse: resting at an edge keeps turning   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
+ if(MFREE&&DESK&&!LOCKED()&&!HK&&mX>=0){const ex=mX/innerWidth,k=ex<.05?-(1-ex/.05):ex>.95?(ex-.95)/.05:0;P.a+=k*2.6*SENS[sens]*dt;const ey=mY/innerHeight,kp=mY<0?0:ey<.06?(1-ey/.06):ey>.94?-(ey-.94)/.06:0;P.pit=clampP(P.pit+kp*1.6*SENS[sens]*ys*dt*(inv?-1:1))}   // free-mouse: resting at an edge keeps turning   // arrow keys can turn (accessibility); Q/E are free (PUBG players expect lean there)
  if(TUT)tutUpdate(dt);if(LABS)labUpdate(dt);
  // Console-style camera: the right stick sets turn SPEED (deadzone + response curve + ease-in)
  const crv=v=>Math.sign(v)*Math.pow(Math.max(0,Math.abs(v)-.04)/.96,1.7);   // response curve: fine aim near the centre, fast turns at the edge (the pad's dead zone is already removed above)
@@ -1607,18 +1868,21 @@ function update(dt){
    if(ad<cone&&ad<bs){cast(P.x,P.y,sx/d,sy/d,P.z+.6,((b.z||0)+.5-P.z-.6)/d);if(RD>d){bs=ad;tgt=b;tda=da;td=d}}}
   // TRACKING ASSIST (thumbs and pads only): when your target moves across your view, the camera follows part of that motion,
   // the way console shooters do. A mouse is precise enough without it.
-  if(tgt&&tgt===P.tgPrev&&!(DESK&&!pad.on)&&(look.id!==null||held.f||held.f2||pad.f||joy.id!==null)){
-   const w=wrapA(Math.atan2(tgt.y-P.y,tgt.x-P.x)-P.tgBear);P.a+=w*(STD()?.45:.6)}
+  // (1.9) Only while you're aiming or firing, never just because you're walking, and scaled by the AIM ASSIST setting.
+  const AK=[0,.5,1][aas];
+  if(AK&&tgt&&tgt===P.tgPrev&&!(DESK&&!pad.on)&&(look.id!==null||held.f||held.f2||pad.f)){
+   const w=wrapA(Math.atan2(tgt.y-P.y,tgt.x-P.x)-P.tgBear);P.a+=w*(STD()?.45:.6)*AK}
   P.tgPrev=tgt;P.tgBear=tgt?Math.atan2(tgt.y-P.y,tgt.x-P.x):0;
   P.tg=tgt;
-  if(tgt){slow*=STD()?.55:.4;if(af&&Math.abs(tda)<(STD()?.035:.05)&&td<(STD()?8:12))aim=true; // auto-fire: target dead-centre (range-capped in Standard)
-   if((look.id!==null||held.f||held.f2||pad.f)&&!(DESK&&!pad.on)){P.a+=tda*dt*(STD()?2.2:4)*(1-Math.min(1,Math.abs(look.dx)))*(1-Math.min(1,swp.v/12));P.pit+=(Math.atan2(.45-.6,td)-P.pit)*dt*2}}}   // (the gentle pull backs off while you're swiping)
+  if(tgt&&AK){slow*=1-(1-(STD()?.55:.4))*AK;if(af&&Math.abs(tda)<(STD()?.035:.05)&&td<(STD()?8:12))aim=true; // auto-fire: target dead-centre (range-capped in Standard)
+   if((look.id!==null||held.f||held.f2||pad.f)&&!(DESK&&!pad.on)){P.a+=tda*dt*(STD()?2.2:4)*AK*(1-Math.min(1,Math.abs(look.dx)))*(1-Math.min(1,swp.v/12));
+    const tp2=Math.atan2((tgt.z||0)+.45-P.z-.6,td),dp=tp2-P.pit;if(Math.abs(dp)<.25&&Math.abs(look.dy)<.2)P.pit+=dp*dt*1.2*AK}}}   // vertical pull only when you're already close (it used to drag your view down at any angle)   // (the gentle pull backs off while you're swiping)
  if(aimOn&&(held.s||pad.s||joy.run||P.auto)&&P.spd>1&&P.az<.5){aimOn=false;held.a=0;ba.classList.remove('on')}   // trying to sprint drops a tapped-on scope
  slow*=SENS[sens];                                // LOOK option: sensitivity
  // SWIPE LOOK: finger pixels -> rotation, ~0.33° per pixel at LOOK: MED. Slower while scoped (slower again on the LR-7), and the
  // same aim friction as the stick near a target. Applied here, once per logic step, so it can't fight the aim assist.
  if(swp.x||swp.y){const k=.0058*slow*(P.az>.5?SCOPEK[scs]:1)*(WP().fov<35&&P.az>.5?.7:1)*(held.f||held.f2?1/.7:1);   // (firing doesn't slow a swipe: your thumb already sets the speed)
-  P.a+=swp.x*k;P.pit=Math.max(-.6,Math.min(.6,P.pit-swp.y*k*.85*(inv?-1:1)));swp.v=Math.max(swp.v,Math.hypot(swp.x,swp.y));swp.x=swp.y=0}
+  P.a+=swp.x*k;P.pit=clampP(P.pit-swp.y*k*.85*ys*(inv?-1:1));swp.v=Math.max(swp.v,Math.hypot(swp.x,swp.y));swp.x=swp.y=0}
  swp.v*=.8;
  // TURN BOOST: hold the look stick at the very edge and turning speeds up after a moment, so 180° turns are quick
  // while small movements near the centre stay precise.
@@ -1626,7 +1890,7 @@ function update(dt){
  const ps=pad.on&&Math.abs(pad.lx)+Math.abs(pad.ly)>.01?PSENS[psens]:1;   // PAD LOOK setting (only while the stick is in use)
  look.vx+=(crv(Math.max(-1,Math.min(1,look.dx+pad.lx)))*2.6*slow*boost*ps-look.vx)*ez(18,dt);
  look.vy+=(crv(Math.max(-1,Math.min(1,look.dy+pad.ly)))*.9*slow*ps-look.vy)*ez(18,dt);
- P.a+=look.vx*dt;P.pit=Math.max(-.6,Math.min(.6,P.pit-look.vy*dt));
+ P.a+=look.vx*dt;P.pit=clampP(P.pit-look.vy*ys*dt);
  // Movement: velocity glides toward the stick's target velocity (fast start, hard braking on reverse, gentle glide on release)
  // AUTO-RUN (phone): hold the stick in the sprint zone ~0.6 s and let go = keep running forward; touching the stick stops it
  if(joy.id!==null&&joy.run)joy.runT+=dt;else if(joy.id!==null)joy.runT=0;
@@ -1748,8 +2012,8 @@ function update(dt){
    if(on&&!b.laser.visible)snd('lock',Math.max(.2,1-d/18),Math.sin(ha));   // a lock-on beep tells you which way to look
    b.laser.visible=on;if(on){b.mf.getWorldPosition(_m);_e.set(P.x,.5,P.y);_e.lerp(_m,Math.min(.9,.45/Math.max(.5,d)));  // stop short of your face so it stays a thin line
     b.laser.position.copy(_m).lerp(_e,.5);b.laser.scale.z=_m.distanceTo(_e);b.laser.lookAt(_e)}}
-  const tg=(b.tk&&b.cd<.25)||(b.ty==1&&d<2.2);if(tg!==b.tg){b.tg=tg;b.vis.material=tg?VIS1:VIS0} // visor warns you of the shot
-  if((b.hit>0)!==b.fl){b.fl=b.hit>0;const mt=b.fl?BODYF:BODYM;b.meshes.forEach(o=>o.material=mt)}}
+  const tg=(b.tk&&b.cd<.25)||(b.ty==1&&d<2.2);if(tg!==b.tg){b.tg=tg;setVisor(b,tg?1:0)} // visor warns you of the shot
+  if((b.hit>0)!==b.fl){b.fl=b.hit>0;setFlash(b,b.fl)}}
  for(let i=dying.length-1;i>=0;i--){const g=dying[i];if(!animateDeath(g,dt)){scene.remove(g.G);dying.splice(i,1);continue}
   if(!g.landed&&g.dt>.62){g.landed=true;if(g.G.visible)dust(_m.set(g.G.position.x,.05,g.G.position.z),5,3)}}   // a puff of dust where the body lands
  // HUD (checked ~15x/sec, and an element is only touched when its value changed: DOM writes are slow on phones)
@@ -1827,7 +2091,7 @@ function banner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTi
 // ============================== 17. DRAW ==============================
 // Logic runs in fixed 1/60 s steps; the frame you see is blended between the last two steps (al = 0..1).
 function snap(){P.px=P.x;P.py=P.y;P.pz=P.z;P.pa=P.a;P.pp=P.pit;for(const b of bots){b.px=b.x;b.py=b.y;b.pz=b.z||0}}
-const lp=(a,b,t)=>a+(b-a)*t;let dn=0;
+const lp=(a,b,t)=>a+(b-a)*t;let dn=0,CA=0,CP=0,PLY=null;   // CA/CP = the camera's drawn angles; PLY = your own character (third person)
 // VIEW DISTANCE CULL (see QS): a chunk whose nearest edge is past the haze is skipped, with its shadow. Checked ~10x a second.
 let VD=999;const _cc=new V3();
 function viewCull(){for(const W of[STATIC,arena])for(const me of W.meshes){if(me.material!==WORLDM)continue;const bs=me.geometry.boundingSphere;
@@ -1837,14 +2101,33 @@ function draw(dt,al){
  const bob=Math.abs(Math.sin(P.bob));dn++;
  // screen shake: 'trauma' squared feels natural (small bumps barely shake, big hits really do); smooth wobble, not random noise
  const tr=shake?P.tr*P.tr:0,w1=Math.sin(time*53),w2=Math.sin(time*41+1.7),w3=Math.sin(time*37+4.1);
- cam.position.set(lp(P.px,P.x,al)+w1*.012*tr,.6-.2*P.crk+lp(P.pz,P.z,al)-P.land*.04+bob*.012*(1-.5*P.crk)+w2*.01*tr,lp(P.py,P.y,al)+w3*.012*tr);   // eye height: lower when crouched, up when jumping, a small dip on landing
- cam.rotation.set(P.pit+w2*.012*tr,-P.a-Math.PI/2+w1*.015*tr,w3*.02*tr);VM.visible=true;   // view angle is NOT blended between steps: mouse/swipe show up on the very next frame
- for(const b of bots)if(b.hp>0){b.G.position.x=lp(b.px,b.x,al);b.G.position.z=lp(b.py,b.y,al);b.rz=lp(b.pz||0,b.z||0,al)}
- const fv=72-(72-WP().fov)*P.az;if(Math.abs(cam.fov-fv)>.05){cam.fov=fv;cam.updateProjectionMatrix()}
+ // CAMERA. The view angle is not blended between logic steps, so mouse/swipe show up on the very next frame.
+ // Optional SMOOTHING eases it instead (some players like a softer camera). Eye height: lower when crouched, up when
+ // jumping, a small dip on landing, plus the head bob (can be turned off).
+ if(smo){const k=ez([0,24,13,7][smo],dt);CA+=wrapA(P.a-CA)*k;CP+=(P.pit-CP)*k}else{CA=P.a;CP=P.pit}
+ const ex=lp(P.px,P.x,al),ez2=lp(P.py,P.y,al),eh=.6-.2*P.crk+lp(P.pz,P.z,al)-P.land*.04;
+ cam.rotation.set(CP+w2*.012*tr,-CA-Math.PI/2+w1*.015*tr,w3*.02*tr);
+ const third=tp&&!LABS?1:0;            // the lab's tight corridors stay first person
+ if(third){
+  // THIRD PERSON: over the shoulder (Fortnite / Gears style). The camera sits behind and beside your head and slides in
+  // when a wall is behind you, so it never clips into scenery. AIM pulls it in closer. Bullets still go where the
+  // crosshair points: shots come from the camera along its view.
+  cam.updateMatrix();const e=cam.matrix.elements;                  // camera axes: right = column 0, back = column 2
+  const side=.3*sh3*(1-.35*P.az),dist=1.12-.55*P.az,lift=.17;
+  const px=ex+e[0]*side,py=eh+lift,pz=ez2+e[2]*side;                // pivot: beside your head
+  let bx=e[8],by=e[9],bz=e[10],hl=Math.hypot(bx,bz)||1e-4;          // straight back from the view
+  cast(px,pz,bx/hl,bz/hl,py,by/hl);const d=Math.max(.12,Math.min(dist,RD*Math.hypot(1,by/hl)-.1));
+  cam.position.set(px+bx*d+w1*.012*tr,Math.max(.08,py+by*d)+w2*.01*tr,pz+bz*d+w3*.012*tr)}
+ else cam.position.set(ex+w1*.012*tr,eh+bob*.012*bobOn*(1-.5*P.crk)+w2*.01*tr,ez2+w3*.012*tr);
+ VM.visible=!third;if(PLY)PLY.G.visible=!!third;
+ if(third&&PLY){animatePlayerChar(dt,ex,ez2,lp(P.pz,P.z,al));PLY.G.visible=Math.hypot(cam.position.x-ex,cam.position.y-eh,cam.position.z-ez2)>.42}   // camera squeezed right up to you (wall behind, looking straight up): hide your body so it never blocks the view
+ for(const b of bots)if(b.hp>0){b.G.position.x=lp(b.px,b.x,al);b.G.position.z=lp(b.py,b.y,al);b.rz=lp(b.pz||0,b.z||0,al);
+  if(b.ch&&b.G.visible){b.G.position.y=b.rz;poseChar(b,Math.abs(b.x-P.x)+Math.abs(b.y-P.y)>12)}}   // animate only who you can see
+ const fv=fovB-(fovB-WP().fov)*P.az;if(Math.abs(cam.fov-fv)>.05){cam.fov=fv;cam.updateProjectionMatrix()}
  // gun pose: sprinting tilts it down and across, reloading tips it, AIM brings the scope to your eye
  P.spK+=((held.s&&P.spd>1.5&&P.az<.1?1:0)-P.spK)*ez(10,dt);P.relK+=((P.rel>0?1:0)-P.relK)*ez(10,dt);
  const swp=P.sw/.35;                                              // weapon swap: the new gun rises from below
- VM.position.set(.14*(1-P.az)-look.vx*.02,-.13+.06*P.az-bob*.006-.06*P.relK-.03*P.spK-.14*swp*swp,-.32+P.kick*.03);
+ VM.position.set(.14*(1-P.az)-look.vx*.02,-.13+.06*P.az-bob*.006*bobOn-.06*P.relK-.03*P.spK-.14*swp*swp,-.32+P.kick*.03);
  VM.rotation.set(P.kick*.05-.35*P.spK-.25*P.relK-.5*swp,.45*P.spK,.5*P.relK);flash.visible=P.kick>.6;
  const fl=Math.max(0,P.kick-.5)*1.6;VMM.emissive.setRGB(fl*.55,fl*.38,fl*.16);   // the flash lights up your gun for a moment
  const sr=stormR();ring.visible=lvl!==3;ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
@@ -1882,7 +2165,7 @@ let mT=0,mF=0;
 function menuView(dt){mT+=dt;if(mF^=1)return;for(const W of[STATIC,arena])for(const me of W.meshes)me.visible=true;
  const a=mT*.05;cam.position.set(MC+Math.cos(a)*14,4.4,MC+Math.sin(a)*14);cam.lookAt(MC,1,MC);VM.visible=false;
  if(cam.fov!==72){cam.fov=72;cam.updateProjectionMatrix()}
- for(const b of bots)if(b.hp>0){b.mv=0;animate(b,dt*2);b.G.visible=true;b.G.position.x=b.x;b.G.position.z=b.y}
+ for(const b of bots)if(b.hp>0){b.mv=0;animate(b,dt*2);b.G.visible=true;b.G.position.x=b.x;b.G.position.z=b.y;if(b.ch)poseChar(b,false)}
  CLOUDS.rotation.y+=dt*.008;
  R.render(scene,cam)}
 // Auto resolution, checked every 2 s: below 85% of the cap -> 0.1 lower (and that becomes the ceiling); at the cap twice -> 0.1 higher.
@@ -1924,18 +2207,50 @@ $('bp').addEventListener('pointerdown',e=>{e.preventDefault();pause()});   // on
 $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';document.body.classList.remove('menu');if(TUT)$('tut').style.display='flex';ac();acc=0;fc=ft=0;last=performance.now()};
 // SETTINGS (saved on the device). Kept off the main menu so the first screen is just: rank, DEPLOY, mode, gun, daily challenge.
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
-const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),bVo=mkb('vo'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=$('fin'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),bVo=mkb('vo'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+// 1.9 CAMERA + GAME settings (new) and the CHARACTER tile on the loadout tab
+const bTp=mkb('tpv'),bSh=mkb('sh3'),bYs=mkb('ysp'),bSm=mkb('smo'),bBo=mkb('bob'),bAa=mkb('aas'),bBd=$('bod');
+const YSV=[.6,.8,1,1.2,1.4],SMOL=['OFF','LOW','MEDIUM','HIGH'],AAL=['OFF','LIGHT','STANDARD'];
+bTp.onclick=()=>{tp^=1;lab();sv()};bSh.onclick=()=>{sh3=-sh3;lab();sv()};bYs.onclick=()=>{ys=YSV[(YSV.indexOf(ys)+1)%YSV.length];lab();sv()};
+bSm.onclick=()=>{smo=(smo+1)%4;lab();sv()};bBo.onclick=()=>{bobOn^=1;lab();sv()};bAa.onclick=()=>{aas=(aas+1)%3;lab();sv()};bBd.onclick=()=>{body^=1;if(CH.ok)makePlayerChar();lab();sv()};
+// SETTINGS LAYOUT: tabs (GAME / CAMERA / CONTROLS / VIDEO), each setting one row: name on the left, value on the right.
+// The buttons keep their old ids and handlers; rowify() just splits "NAME: VALUE" into the two halves.
+const STAB={GAME:['fa','aas','vo','tu','ck'],CAMERA:['tpv','sh3','FOV','ls','ysp','sc','smo','bob','sk','iv','lk','gy'],CONTROLS:['hl','he','lf','kb','pl','ps'],VIDEO:['ql','fp']};
+const SLBL={fa:'Auto-fire',aas:'Aim assist',vo:'Narrator (IRIS)',tu:'Tutorial',ck:'Input check',tpv:'View',sh3:'Shoulder (third person)',ls:'Look speed',ysp:'Up / down speed',sc:'Scope look speed',smo:'Camera smoothing',bob:'Head bob',sk:'Screen shake',iv:'Invert up / down',lk:'Look style',gy:'Gyro aiming',hl:'Button layout',he:'Move buttons',lf:'Left fire button',kb:'Keyboard keys',pl:'Controller layout',ps:'Controller look speed',ql:'Graphics quality',fp:'FPS counter'};
+(function buildSettings(){const st=$('stabs');let first=true;
+ for(const t in STAB){const tb=document.createElement('button');tb.textContent=t;tb.dataset.t=t;if(first)tb.className='on';st.appendChild(tb);
+  const pane=document.createElement('div');pane.className='spane'+(first?' on':'');pane.dataset.p=t;opts.appendChild(pane);first=false;
+  for(const id of STAB[t]){const row=document.createElement('div');row.className='row';const l=document.createElement('span');l.className='l';row.appendChild(l);
+   if(id==='FOV'){l.textContent='Field of view';const r=document.createElement('input');r.type='range';r.min=60;r.max=100;r.step=1;r.value=fovB;r.id='fovr';const o=document.createElement('output');o.textContent=fovB+'°';
+    r.oninput=()=>{fovB=+r.value;o.textContent=fovB+'°'};r.onchange=()=>sv();const w=document.createElement('span');w.style.cssText='display:flex;align-items:center;gap:10px';w.append(r,o);row.appendChild(w)}
+   else{const b=$(id);if(!b)continue;l.textContent=SLBL[id]||id;row.appendChild(b);b.className=''}
+   pane.appendChild(row)}}
+ st.onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const x of st.children)x.classList.toggle('on',x.dataset.t===t);for(const p of opts.children)p.classList.toggle('on',p.dataset.p===t)}})();
+function rowify(){for(const p of opts.children)for(const row of p.children){const b=row.querySelector('button');if(!b)continue;const t=b.textContent,i=t.indexOf(': ');
+  if(i>0)b.textContent=t.slice(i+2);else if(b.id==='he'||b.id==='kb')b.textContent='OPEN';else if(b.id==='tu')b.textContent=PRO.tut?'REPLAY':'NEXT MATCH';
+  row.style.display=b.style.display==='none'?'none':''}
+ for(const id of['lv','lo','pk','bod','fin']){const b=$(id),t=b.textContent,i=t.indexOf(': ');if(i<0)continue;
+  b.innerHTML=`<span><span class="l">${t.slice(0,i)}</span>${id==='lv'?'<span class="d">'+MODED[lvl]+'</span>':''}</span><span class="v">${t.slice(i+2)}</span>`}}
+const MODED=['Learn the ropes. Fewer, slower enemies.','The real thing. More enemies, a faster storm.','Aim practice against moving targets.','Story: break into a lab using its own code.'];
+// main menu tabs (SETTINGS opens its own screen)
+$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const x of $('mtabs').children)x.classList.toggle('on',x.dataset.t===t);for(const p of document.querySelectorAll('#start .pane'))p.classList.toggle('on',p.dataset.p===t)};
+// splash: "A Teki Solves game", about 1.5 s, tap to skip (once per visit)
+{const sp=$('splash'),off=()=>{sp.classList.add('off');setTimeout(()=>sp.remove(),700)};sp.onclick=off;setTimeout(off,1500)}
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
 const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
- bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none'};
-const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo})}catch(e){}};
+ bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none';
+ bTp.textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');bSh.textContent='SHOULDER: '+(sh3>0?'RIGHT':'LEFT');bYs.textContent='UP/DOWN: '+Math.round(ys*100)+'%';
+ bSm.textContent='SMOOTHING: '+SMOL[smo];bBo.textContent='HEAD BOB: '+(bobOn?'ON':'OFF');bAa.textContent='AIM ASSIST: '+AAL[aas];bBd.textContent='CHARACTER: '+(body?'FEMALE':'MALE');
+ if($('fovr'))$('fovr').value=fovB;rowify()};
+const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true}
  WORLDM.uniforms.fn.value=scene.fog.near=q.fn;WORLDM.uniforms.ff.value=scene.fog.far=q.ff;VD=q.vd}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
  lookStyle=o.lk|0;if(o.hudL)hudL=o.hudL;if(o.hudC)hudC=o.hudC;if(o.hudO)hudO=o.hudO;if(o.padL!==undefined)padL=o.padL%PADLAY.length;if(o.psens!==undefined)psens=o.psens;if(o.vo!==undefined)vo=o.vo;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
+ for(const[k,f]of[['fovB',v=>fovB=v],['ys',v=>ys=v],['smo',v=>smo=v],['bobOn',v=>bobOn=v],['tp',v=>tp=v],['sh3',v=>sh3=v],['aas',v=>aas=v],['body',v=>body=v]])if(typeof o[k]==='number')f(o[k]);   // 1.9 camera settings
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
 if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';bHl.style.display=bHe.style.display='none';   // no gyro or touch controls on laptops
@@ -1954,7 +2269,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.8.0';$('ver').textContent='v'+VER;
+const VER='1.9.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
