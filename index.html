@@ -768,7 +768,8 @@ function animate(b,dt){
  spring(b.kick,dt);
  b.upper.rotation.set(b.lean+b.kick.x+Math.sin(time*2.1+b.ph)*.015*(1-fade),-s*.3*cr,Math.sin(b.phase)*.035*fade);
  b.G.rotation.set(0,b.yaw,-b.turnRate*.03*Math.min(1,sp));
- b.G.position.y=-HIP*(1-Math.cos(s))*b.sc;
+ b.G.position.y=-HIP*(1-Math.cos(s))*b.sc+(b.rz||0);
+ if(b.mt){const k=Math.min(1,b.mt.t/b.mt.d),c=Math.sin(k*Math.PI);b.upper.rotation.x+=.7*c;for(const lg of b.legs){lg.th.rotation.x=-1.1*c;lg.sh.rotation.x=1.4*c}}   // climbing: lean in, knees up
  return fade>.5&&Math.floor(prev/Math.PI)!==Math.floor(b.phase/Math.PI)}
 // Death: knees give way (feet stay planted), he slumps, then topples backwards (away from the shot), legs straightening as he lands.
 // Cleared away a few seconds later.
@@ -962,11 +963,21 @@ const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}   // phone 
 const HS=[[1,.655,.075],[0,.48,.15],[0,.22,.12]],PL=document.querySelectorAll('.plates i'),dying=[];
 const dm=document.createElement('div');dm.style.cssText='position:absolute;left:50%;top:50%;width:6px;height:60px;margin:-90px 0 0 -3px;transform-origin:3px 90px;background:linear-gradient(#ff3050,transparent);border-radius:3px;opacity:0;transition:opacity .4s;pointer-events:none';$('hud').appendChild(dm);let dmT=0; // damage-direction bar
 const DG=new Int16Array(NN),BQ=new Int16Array(NN);let dgT=0;
-function flood(){DG.fill(-1);let h=0,t=0;const s0=(INTEL.y|0)*MW+(INTEL.x|0);DG[s0]=0;BQ[t++]=s0; // BFS distance to your LAST KNOWN position (enemies aren't psychic)
- while(h<t){const c=BQ[h++],cx=c%MW,cy=c/MW|0;for(let k=0;k<4;k++){const nx=cx+(k==0)-(k==1),ny=cy+(k==2)-(k==3);if(nx<0||ny<0||nx>MW-1||ny>MW-1)continue;const n=ny*MW+nx;if(DG[n]<0&&!cell(nx,ny)){DG[n]=DG[c]+1;BQ[t++]=n}}}}
+// NAV FIELD (1.8): distance from every cell to a goal, counting the tops of containers / crates / barriers as walkable too.
+// Climbing up costs 3 steps (it's slower), dropping down costs 1, so enemies climb when it really is a shortcut or a better spot.
+// Small-integer weights, so a bucket queue (Dial's algorithm) does it in one cheap pass: fine every 0.3 s on a weak phone.
+const CTOP=new Float32Array(NN),NAVQ=[[],[],[],[]],ND=new Int16Array(NN);
+function navTops(){for(let i=0;i<NN;i++)CTOP[i]=topAt(i%MW+.5,(i/MW|0)+.5)}       // refreshed whenever the map changes
+function nav(f,goal){f.fill(-1);if(CTOP[goal]>=99)return;ND.fill(32767);ND[goal]=0;for(const q of NAVQ)q.length=0;NAVQ[0].push(goal);let left=1;
+ for(let d=0;left>0&&d<6000;d++){const q=NAVQ[d&3];while(q.length){const c=q.pop();left--;if(ND[c]!==d)continue;f[c]=d;const cx=c%MW,cy=c/MW|0,tc=CTOP[c];
+   for(let k=0;k<4;k++){const nx=cx+(k==0)-(k==1),ny=cy+(k==2)-(k==3);if(nx<0||ny<0||nx>MW-1||ny>MW-1)continue;const n=ny*MW+nx;if(CTOP[n]>=99)continue;
+    const nd=d+(tc>CTOP[n]+CLIMB_STEP?3:1);if(nd<ND[n]){ND[n]=nd;NAVQ[nd&3].push(n);left++}}}}}   // (a bot at n walks to c: a climb if c is higher)
+function flood(){nav(DG,(INTEL.y|0)*MW+(INTEL.x|0))}   // distance to your LAST KNOWN position (enemies aren't psychic)
+// can a bot standing at height z step straight into cell (x,y)? (same level or lower; a higher top needs a climb)
+const passZ=(x,y,z)=>x>=0&&y>=0&&x<MW&&y<MW&&CTOP[y*MW+x]<99&&CTOP[y*MW+x]<=z+CLIMB_STEP;
 function steer(b,ang){const cx=b.x|0,cy=b.y|0;let best=DG[cy*MW+cx],bx=-1,by=0;if(best<0)return ang; // step to the neighbour tile closest to the player
  for(let k=0;k<8;k++){const dx=k<4?(k==0)-(k==1):(k==4||k==5?1:-1),dy=k<4?(k==2)-(k==3):(k==4||k==6?1:-1),nx=cx+dx,ny=cy+dy;
-  if(nx<0||ny<0||nx>MW-1||ny>MW-1||cell(nx,ny)||(k>3&&(cell(cx+dx,cy)||cell(cx,cy+dy))))continue;const v=DG[ny*MW+nx];if(v>=0&&v<best){best=v;bx=nx;by=ny}}
+  if(nx<0||ny<0||nx>MW-1||ny>MW-1||CTOP[ny*MW+nx]>=99||(k>3&&!(passZ(nx,ny,b.z||0)&&passZ(cx+dx,cy,b.z||0)&&passZ(cx,cy+dy,b.z||0))))continue;const v=DG[ny*MW+nx];if(v>=0&&v<best){best=v;bx=nx;by=ny}}
  return bx<0?ang:Math.atan2(by+.5-b.y,bx+.5-b.x)}
 // ============================== 13b. FIRING RANGE ==============================
 // A practice mode for tuning how aiming feels on YOUR device. 12 targets, one at a time: each steps out somewhere in front of
@@ -1014,14 +1025,27 @@ function reveal(x,y){INTEL.x=x;INTEL.y=y;INTEL.t=time}
 const cellOf=b=>(b.y|0)*MW+(b.x|0);
 function setState(b,s){if(b.state!==s){b.state=s;b.stT=0}}
 // Distance field from a goal cell (the same BFS as above); an enemy walks "downhill" along it around walls
-function field(f,goal){f.fill(-1);let h=0,t=0;f[goal]=0;BQ[t++]=goal;
- while(h<t){const c=BQ[h++],cx=c%MW,cy=c/MW|0;for(let k=0;k<4;k++){const nx=cx+(k==0)-(k==1),ny=cy+(k==2)-(k==3);if(nx<0||ny<0||nx>MW-1||ny>MW-1)continue;const n=ny*MW+nx;if(f[n]<0&&!cell(nx,ny)){f[n]=f[c]+1;BQ[t++]=n}}}}
+function field(f,goal){nav(f,goal)}
 function follow(b,f,ang){const cx=b.x|0,cy=b.y|0;let best=f[cy*MW+cx],bx=-1,by=0;if(best<0)return ang;
  for(let k=0;k<8;k++){const dx=k<4?(k==0)-(k==1):(k==4||k==5?1:-1),dy=k<4?(k==2)-(k==3):(k==4||k==6?1:-1),nx=cx+dx,ny=cy+dy;
-  if(nx<0||ny<0||nx>MW-1||ny>MW-1||cell(nx,ny)||(k>3&&(cell(cx+dx,cy)||cell(cx,cy+dy))))continue;const v=f[ny*MW+nx];if(v>=0&&v<best){best=v;bx=nx;by=ny}}
+  if(nx<0||ny<0||nx>MW-1||ny>MW-1||CTOP[ny*MW+nx]>=99||(k>3&&!(passZ(nx,ny,b.z||0)&&passZ(cx+dx,cy,b.z||0)&&passZ(cx,cy+dy,b.z||0))))continue;const v=f[ny*MW+nx];if(v>=0&&v<best){best=v;bx=nx;by=ny}}
  if(bx<0)return f===b.f&&b.goal>=0?Math.atan2((b.goal/MW|0)+.5-b.y,b.goal%MW+.5-b.x):ang;   // already in the goal cell: head for its centre
  return Math.atan2(by+.5-b.y,bx+.5-b.x)}
 function setGoal(b,c){b.goal=c;field(b.f,c)}
+// ENEMY PARKOUR: the same climb as yours. Walking into a block he can climb (and wants to go that way): he jumps up it.
+// Walking off an edge: he drops. While climbing he can't shoot (a window for you).
+function botMove(b,ang,go,spd,dt){b.z=b.z||0;
+ if(b.mt){mantleStep(b,dt);b.vx*=.9;b.vy*=.9;return}
+ if(go>.2&&b.stg<=0&&(b.zf=(b.zf||0)+1)%2==0){const L=ledgeAhead(b,ang,REACH);if(L&&L.z>b.z+CLIMB_STEP){mantle(b,L);b.climbs=(b.climbs||0)+1;return}}
+ walk(b,b.vx*spd*dt,b.vy*spd*dt);
+ const g=groundAt(b.x,b.y,b.z);if(b.z>g+.001||b.jv){b.jv=(b.jv||0)-9.8*dt;b.z+=b.jv*dt;if(b.z<=g){b.z=g;b.jv=0}}else b.z=g}
+// HIGH GROUND: a marksman settling in to fight looks for a container / crate top near him from where he can see your last
+// known spot. Height = a wider view over cover, which is exactly what a person would do.
+function findPerch(b){let best=-1,bd=99;const cx=b.x|0,cy=b.y|0;
+ for(let y=cy-4;y<=cy+4;y++)for(let x=cx-4;x<=cx+4;x++){if(!inMap(x,y))continue;const t=CTOP[y*MW+x];if(t<.9||t>=99)continue;
+  const px=x+.5,py=y+.5,dx=INTEL.x-px,dy=INTEL.y-py,dd=Math.hypot(dx,dy)||1;if(dd<4||dd>13)continue;
+  cast(px,py,dx/dd,dy/dd,t+.6,(.45-t-.6)/dd);if(RD<dd-.5)continue;const k=Math.hypot(px-b.x,py-b.y);if(k<bd){bd=k;best=y*MW+x}}
+ return best}
 function wander(){const r=stormR()*.8;for(let k=0;k<40;k++){const x=ST.x+(Math.random()*2-1)*r,y=ST.y+(Math.random()*2-1)*r;if(inMap(x|0,y|0)&&!cell(x,y)&&Math.hypot(x-ST.x,y-ST.y)<r)return(y|0)*MW+(x|0)}return cellOf({x:ST.x1,y:ST.y1})}
 // COVER: the nearest cell (within 5 steps) that you can't see from your last known position, preferring spots against a wall
 const CQ=new Int16Array(NN),CD=new Int8Array(NN);
@@ -1111,6 +1135,7 @@ const TUTS=[
  {t:'Shoot',get d(){return by(()=>'Hold '+PADN().RT,'Hold FIRE (right or left) — or drag from FIRE to aim while shooting','Left click')()},ok:s=>s.sh>=4},
  {t:'Aim down the scope',get d(){return by(()=>'Hold '+PADN().LT,'Tap SCOPE (tap again to stop)','Right click: tap = on/off, hold = while held')()},ok:s=>s.ad>.4},
  {t:'Jump and crouch',get d(){return by(()=>PBN('jump')+' jump · '+PBN('crouch')+' crouch','JUMP to dodge · CROUCH behind cover (steadier aim)',kName(KB.jump)+' jump · '+kName(KB.crouch)+' crouch')()},ok:s=>s.jc>=2},
+ {t:'Climb',get d(){return 'Run at a container or crates and '+by(()=>'press '+PBN('jump'),'tap JUMP','press '+kName(KB.jump))()+': you climb up. Walk off to drop.'},ok:s=>(P.mantles||0)>=1||s.tt>30},
  {t:'Find weapon crates',get d(){return 'Sky-blue beams hold a second gun. '+by(()=>PBN('swap')+' switches.','SWAP button switches.',kName(KB.gun1)+' / '+kName(KB.gun2)+' or mouse wheel switches.')()},ok:s=>s.tt>4},
  {t:'Last one standing wins',d:'Stay inside the violet storm ring — it shrinks and moves.',ok:s=>s.tt>4}];
 function tutStep(){if(!TUT)return;const s=TUTS[TUT.i];$('tuts').textContent='TRAINING '+(TUT.i+1)+'/'+TUTS.length+' · '+s.t.toUpperCase();$('tutm').textContent=s.d}
@@ -1199,7 +1224,7 @@ function labSetup(){if(LABS)LABS.objs.forEach(o=>scene.remove(o));
   const p=new THREE.Mesh(new THREE.BoxGeometry(.9,1.9,.9),CAMM);p.position.y=.95;G.add(p);
   const glow=new THREE.Mesh(new THREE.BoxGeometry(.92,.5,.92),bmat(0xff3a2e,{transparent:true,opacity:.85}));glow.position.y=1.2;G.add(glow);LABS.glow=glow}
  objective(0)}
-function openDoor(x,y){const i=y*MW+x,d=LABS.doors.get(i);if(!d||d.t>=0)return;d.t=0;d.lt.material=bmat(0x35f2cf);GRID[i]=0;drawWC();dgT=0;snd('pick')}   // the cell becomes floor; the slab slides away in labUpdate
+function openDoor(x,y){const i=y*MW+x,d=LABS.doors.get(i);if(!d||d.t>=0)return;d.t=0;d.lt.material=bmat(0x35f2cf);GRID[i]=0;drawWC();navTops();dgT=0;snd('pick')}   // the cell becomes floor; the slab slides away in labUpdate
 function alarm(why){INTEL.x=P.x;INTEL.y=P.y;INTEL.t=time;reveal(P.x,P.y);if(time-LABS.alarmT>6){banner('ALARM');feed(why+': guards are coming');snd('beat')}LABS.alarmT=time}
 // Per-step level logic: doors sliding, cameras sweeping and spotting, the turret, what you can hack from where you stand.
 function labUpdate(dt){if(!LABS)return;
@@ -1247,10 +1272,10 @@ const SL=()=>P.sl[P.cur],WP=()=>WPN[SL().w];
 function reset(gen){
  clearInput();                                                   // a new match starts clean: no held fire, no sticky scope, no stuck thumbs
  bots.forEach(b=>{scene.remove(b.G);if(b.laser)scene.remove(b.laser)});dying.forEach(d=>scene.remove(d.G));dying.length=0;dgT=0;items.forEach(i=>scene.remove(i.G));bots=[];items=[];
- if(gen){seed=RANGE()?4242:LAB()?77:(Math.random()*2147483646|0)+1;if(LAB())genLab();else genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();   // a NEW city every match (the range always gets the same one)
+ if(gen){seed=RANGE()?4242:LAB()?77:(Math.random()*2147483646|0)+1;if(LAB())genLab();else genCity(RANGE()?seeded(4242):Math.random);buildArena();drawWC();navTops();   // a NEW city every match (the range always gets the same one)
   holeI=0;holeM.count=0}
  const pad=LAB()?{x:20.5,y:37.2,a:-Math.PI/2}:gen&&!RANGE()?PADS[Math.random()*4|0]:PADS[0],lo=RANGE()?0:Math.min(PRO.lo|0,2);
- P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,cr:0,crk:0,jy:0,jv:0,land:0,auto:0,jumps:0,crouches:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
+ P={x:pad.x,y:pad.y,a:pad.a,pit:0,vx:0,vy:0,spd:0,hp:100,ar:PK(0)?150:100,sl:[{w:lo,ammo:WPN[lo].mag,res:Math.round(WPN[lo].res*(PK(2)?1.5:1))},null],cur:0,sw:0,near:null,rel:0,cd:0,kick:0,bob:0,cr:0,crk:0,jy:0,jv:0,land:0,z:0,gz:0,pz:0,mt:null,coy:0,jbuf:0,mantles:0,auto:0,jumps:0,crouches:0,kills:0,hm:0,bl:0,rc:0,az:0,tg:null,spK:0,relK:0,
   tr:0,shots:0,hits:0,heads:0,streak:0,smax:0,lastKill:-9,hb:0,stormMsg:0,edgeT:0,tgPrev:null,tgBear:0,kw:[0,0,0],long:0,meds:0,outT:0,knew:false};   // tr = screen-shake 'trauma'; the rest are end-of-match stats
  GUNS.forEach((m,w)=>m.visible=w===lo);
  const open=()=>{let x,y;do{x=1.5+Math.random()*(MW-3);y=1.5+Math.random()*(MW-3)}while(cell(x,y));return[x,y]};
@@ -1305,16 +1330,46 @@ function kill(b,head,byPlayer){b.tk=false;b.G.visible=true;if(b.laser)b.laser.vi
 // Real 3D rays from the camera, tested against each enemy's hit spheres. The shotgun fires 8 pellets in a cone (damage falls off
 // with distance); rifles fire one ray with a little bullet magnetism on the body (head stays skill-only).
 let RD,RS=0,RX=0,RY=0,RSX=1,RSY=1;                               // last wall hit: side (0 = x face), its cell, step direction
-function cast(x,y,dx,dy){ // 2D wall raycast (DDA) on the tile grid: distance to the first wall
+// Wall raycast (DDA) on the tile grid: horizontal distance to the first wall in RD. With a height z and a slope dz (height
+// change per tile travelled) it is 3D: a ray passing ABOVE a low block (container, crates, barrier) flies on, so you can shoot
+// over cover from high ground and be seen up there. RS = 0 / 1 for an x / y face, 2 = the block's top.
+function cast(x,y,dx,dy,z,dz){const h3=z!==undefined;dz=dz||0;
  let mx=Math.floor(x),my=Math.floor(y);const ddx=Math.abs(1/dx),ddy=Math.abs(1/dy),sx=dx<0?-1:1,sy=dy<0?-1:1;
  let sdx=(dx<0?x-mx:mx+1-x)*ddx,sdy=(dy<0?y-my:my+1-y)*ddy,side=0;
- for(let i=0;i<90;i++){if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}
-  if(cell(mx,my)){RD=side?sdy-ddy:sdx-ddx;RS=side;RX=mx;RY=my;RSX=sx;RSY=sy;return}}
+ for(let i=0;i<90;i++){const tin=Math.min(sdx,sdy);if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}
+  if(cell(mx,my)){if(h3){const top=wallTop(mx,my),zi=z+dz*tin,zo=z+dz*Math.min(sdx,sdy);
+    if(zi>=top&&zo>=top)continue;                                  // over the top: keep going
+    if(zi>=top){RD=(top-z)/dz;RS=2;RX=mx;RY=my;RSX=sx;RSY=sy;return}}   // dropped onto its top
+   RD=tin;RS=side;RX=mx;RY=my;RSX=sx;RSY=sy;return}}
  RD=90}
 function reload(){const s=SL(),w=WPN[s.w];if(P.rel>0||P.sw>0||s.ammo>=w.mag||s.res<=0)return;P.rel=w.rel;snd('reload')}
 // JUMP + CROUCH. A jump is a hop (about knee height) for dodging, like in Free Fire: it can't clear walls, but you're harder
 // to hit in the air (and so are your own shots). Crouching lowers you behind cover, steadies your aim and quiets your steps.
-function jump(){if(!playing()||P.jy>0||P.jv>0)return;P.jv=2.5;P.cr=0;P.jumps++;$('bc').classList.remove('on');snd('step',.3)}
+// PARKOUR (1.8). Containers, crates and low barriers can be stood on. Buildings, the border, lab walls and doors can't.
+// One button does it all, on every device: JUMP near a ledge up to ~1.25 high (a container is 1.0) and you climb it; JUMP in
+// the open and you hop. Hold forward into a ledge in the air and you grab it. Walk off an edge and you drop.
+// Feel tricks from platformer design (GDC talks on jump feel, e.g. "Building a Better Jump"): COYOTE TIME (you can still jump
+// a moment after running off an edge) and a JUMP BUFFER (a press just before landing still counts).
+const CLIMB_STEP=.3,REACH=1.28,AIR_REACH=.9,COYOTE=.1,JBUF=.14;
+const wallTop=(x,y)=>isBorder(x,y)||!inMap(x,y)?99:wallH(x,y);  // how high a block's top is (for bullets and sight)
+function topAt(x,y){x=Math.floor(x);y=Math.floor(y);if(!inMap(x,y))return 99;const t=cell(x,y);if(!t)return 0;if(isBorder(x,y))return 99;   // height you can stand at (99 = can't)
+ const i=(y|0)*MW+(x|0);if(LMK.has(i)&&lvl!=3)return 99;
+ if(t==2||t==3)return CELL_H[t];if(t==1&&lvl!=3)return CELL_H[1];return 99}
+function groundAt(x,y,z){let g=0;for(const[ox,oy]of[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]]){const t=topAt(x+ox,y+oy);if(t<=z+CLIMB_STEP&&t>g)g=t}return g}  // highest top under your feet (your footprint overlaps an edge a little: ledge forgiveness)
+// a climbable ledge just ahead in direction a? returns the spot to climb to, or null
+function ledgeAhead(o,a,reach){const c=Math.cos(a),sn=Math.sin(a),z=o.z||0;
+ for(const d of[.3,.55,.8]){const x=o.x+c*d,y=o.y+sn*d,t=topAt(x,y);if(t<=z+CLIMB_STEP)continue;if(t>z+reach||t>=99)return null;
+  const tx=o.x+c*(d+.3),ty=o.y+sn*(d+.3);if(Math.abs(topAt(tx,ty)-t)>CLIMB_STEP||groundAt(tx,ty,t)<t-.01)return null;   // room to stand up there
+  return{x:tx,y:ty,z:t}}return null}
+function mantle(o,L){o.mt={t:0,d:.24+.18*(L.z-(o.z||0)),x0:o.x,y0:o.y,z0:o.z||0,...L};o.jv=0;if(o===P){P.mantles=(P.mantles||0)+1;P.cr=0;$('bc').classList.remove('on');snd('step',.45);vib(12)}}
+// advance a climb: up first (ease-out), forward in the second half; true while still climbing
+function mantleStep(o,dt){const m=o.mt;m.t+=dt;const k=Math.min(1,m.t/m.d),up=1-Math.pow(1-Math.min(1,k/.7),2),fw=Math.max(0,(k-.45)/.55);
+ o.z=m.z0+(m.z-m.z0)*up;o.x=m.x0+(m.x-m.x0)*fw;o.y=m.y0+(m.y-m.y0)*fw;if(k>=1){o.mt=null;o.z=m.z;o.gz=m.z;o.jy=0;return false}return true}
+const moveDir=()=>P.spd>.4?Math.atan2(P.vy,P.vx):P.a;
+function jump(){if(!playing())return;P.jbuf=JBUF}               // the press is buffered; the step below acts on it
+function doJump(){P.jbuf=0;const L=ledgeAhead(P,moveDir(),REACH)||(P.spd>.4?ledgeAhead(P,P.a,REACH):null);
+ if(L){mantle(P,L);return}                                      // a ledge in reach: climb it
+ P.jv=2.6;P.coy=9;P.cr=0;P.jumps++;$('bc').classList.remove('on');snd('step',.3)}
 function crouch(){if(!playing())return;P.cr=P.cr?0:1;P.auto=0;P.crouches++;$('bc').classList.toggle('on',!!P.cr)}
 const hitK=()=>(P.crk>.5&&P.spd<1?.75:1)*(P.jy>0?.6:1);                // enemy hit chance: lower if you're crouched & still or mid-air
 // RUN HINT above the move stick: "RUN" while you're in the sprint zone, "AUTO" (filled) once auto-run is locked
@@ -1343,19 +1398,19 @@ function fire(){
   let da,dp;if(w.pel>1){const r=w.sp*(PK(3)?.8:1)*Math.sqrt(Math.random())*(1-.25*P.az),th=Math.random()*6.283;da=Math.cos(th)*r;dp=Math.sin(th)*r}     // pellets: even cone
   else{const k=(w.sp+w.bloom*P.bl)*sh*(1-.6*P.az);da=(Math.random()-.5)*k;dp=(Math.random()-.5)*k*.4}
   const a=P.a+da,pit=P.pit+dp,cp=Math.cos(pit),hx=Math.cos(a),hy=Math.sin(a),d=_d.set(hx*cp,Math.sin(pit),hy*cp);
-  cast(P.x,P.y,hx,hy);const wallT=Math.min(RD/cp,90),floorT=d.y<0?o.y/-d.y:99,rs=RS,rx=RX,ry=RY,rsx=RSX,rsy=RSY;let bt=Math.min(wallT,floorT),best=null,head=false;
+  cast(P.x,P.y,hx,hy,o.y,Math.tan(pit));const wallT=Math.min(RD/cp,90),floorT=d.y<0?o.y/-d.y:99,rs=RS,rx=RX,ry=RY,rsx=RSX,rsy=RSY;let bt=Math.min(wallT,floorT),best=null,head=false;
   for(let pass=0;pass<(w.mag2?2:1)&&!best;pass++){const mg=pass?(STD()?1.7:2.4):1; // pass 2 = bullet magnetism: near-misses on the BODY still count (head stays skill-only)
    for(const b of bots){if(b.hp<=0)continue;
     for(const[hd,cy,r]of HS){if(pass&&hd)continue;
-     const vx=b.x-o.x,vy=cy*b.sc-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||(pass&&t>16))continue;
+     const vx=b.x-o.x,vy=cy*b.sc+(b.z||0)-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||(pass&&t>16))continue;
      const rr2=r*b.sc*mg,q=vx*vx+vy*vy+vz*vz-t*t;if(q<rr2*rr2){const th=t-Math.sqrt(rr2*rr2-q);if(th<bt){bt=th;best=b;head=!!hd}}}}}
   if(pi==0)for(const b of bots){if(b.hp<=0||b===best)continue;            // NEAR MISSES suppress: they flinch and, if it keeps happening, take cover
-   const vx=b.x-o.x,vy=.45*b.sc-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||t>bt)continue;
+   const vx=b.x-o.x,vy=.45*b.sc+(b.z||0)-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||t>bt)continue;
    if(vx*vx+vy*vy+vz*vz-t*t<1){b.supp+=.3;b.kick.v-=1.5}}       // within ~1 tile of his body
   const end=_e.copy(o).addScaledVector(d,bt);
   if(pi<3)tracer(VM.localToWorld(_m.set(0,.005,w.mz+.02)),end);
   if(best){best.pd+=w.dmg*(head?w.hm:1)*falloff(w,bt);if(head)best.ph2=true;anyHit=true;anyHead=anyHead||head;spark(end,w.pel>1?2:3,1)}
-  else if(floorT<wallT){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);hole(end,0,1,0,0)}}   // floor: sparks + dust + a bullet hole
+  else if(floorT<wallT||rs==2){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);hole(end,0,1,0,0)}}   // floor: sparks + dust + a bullet hole
   else{const t=cell(rx,ry),h=wallH(rx,ry);if(end.y<h){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);
     const nx=rs?0:-rsx,nz=rs?-rsy:0;
     if(t==1&&lineSeg(rx,ry)&&end.y>h*.3){const k=(end.y-h*.3)/(h*.7),run=.27;   // sloped upper part of a barrier: the surface leans back, so the hole sits deeper and tilts up
@@ -1524,8 +1579,8 @@ function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].fi
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
 
 // ============================== 16. UPDATE (one fixed 1/60 s step) ==============================
-function walk(o,dx,dy){const r=.22;
- if(!cell(o.x+dx+Math.sign(dx)*r,o.y))o.x+=dx;if(!cell(o.x,o.y+dy+Math.sign(dy)*r))o.y+=dy}
+function walk(o,dx,dy){const r=.22,z=(o.z||0)+CLIMB_STEP;   // a block only stops you if its top is above your feet + a small step
+ if(topAt(o.x+dx+Math.sign(dx)*r,o.y)<=z)o.x+=dx;if(topAt(o.x,o.y+dy+Math.sign(dy)*r)<=z)o.y+=dy}
 function shootFx(b,d,ha){b.kick.v-=3;b.mf.visible=true;b.mf.rotation.z=Math.random()*3;b.mfT=.05; // recoil + muzzle flash
  b.mf.getWorldPosition(_m);tracer(_m,_e.set(P.x,.5,P.y));snd('eshot',Math.max(.15,1-d/14),Math.sin(ha))}
 function update(dt){
@@ -1544,7 +1599,7 @@ function update(dt){
  {let tgt=null,bs=9,tda=0,td=1;const cone=(STD()?.14:.22)*(DESK&&!pad.on?.5:1);   // a mouse is precise: lighter assist on laptops // aim assist: nearest-to-crosshair target (current one is "sticky"), friction + gentle pull
   for(const b of bots){if(b.hp<=0)continue;const sx=b.x-P.x,sy=b.y-P.y,d=Math.hypot(sx,sy);if(d>13)continue;
    let da=Math.atan2(sy,sx)-P.a;da=Math.atan2(Math.sin(da),Math.cos(da));const ad=Math.abs(da)*(b===P.tg?.6:1);
-   if(ad<cone&&ad<bs){cast(P.x,P.y,sx/d,sy/d);if(RD>d){bs=ad;tgt=b;tda=da;td=d}}}
+   if(ad<cone&&ad<bs){cast(P.x,P.y,sx/d,sy/d,P.z+.6,((b.z||0)+.5-P.z-.6)/d);if(RD>d){bs=ad;tgt=b;tda=da;td=d}}}
   // TRACKING ASSIST (thumbs and pads only): when your target moves across your view, the camera follows part of that motion,
   // the way console shooters do. A mouse is precise enough without it.
   if(tgt&&tgt===P.tgPrev&&!(DESK&&!pad.on)&&(look.id!==null||held.f||held.f2||pad.f||joy.id!==null)){
@@ -1577,12 +1632,21 @@ function update(dt){
  const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
  if(sprint&&P.cr){P.cr=0;$('bc').classList.remove('on')}           // sprinting stands you up (like PUBG)
  const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a),tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
- const k=P.jy>0?2.5:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9,e=ez(k,dt);   // (in the air you keep your momentum: little steering)
+ const k=P.jy>0||P.mt?4:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9,e=ez(k,dt);   // (in the air you keep most of your momentum: a little steering)
  P.vx+=(tx-P.vx)*e;P.vy+=(ty-P.vy)*e;
  if(l===0&&Math.abs(P.vx)+Math.abs(P.vy)<.02)P.vx=P.vy=0;
- const pb=P.bob;walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
+ const pb=P.bob;if(!P.mt)walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
  P.crk+=((P.cr&&P.jy===0?1:0)-P.crk)*ez(14,dt);                       // crouch blends in/out over ~0.15 s
- if(P.jv||P.jy>0){P.jv-=9.8*dt;P.jy+=P.jv*dt;if(P.jy<=0){P.jy=0;P.jv=0;P.land=1;snd('step',.4)}}   // jump arc, landing thud
+ // VERTICAL: climbing, then jumping / falling onto whatever is under you. P.gz = the ground you're over, P.jy = height above it.
+ P.coy+=dt;P.jbuf=Math.max(0,P.jbuf-dt);
+ if(P.mt){if(mantleStep(P,dt))P.jy=P.z-P.gz}
+ else{let z=P.gz+P.jy;const g=groundAt(P.x,P.y,z);P.z=z;
+  if(P.jbuf>0&&P.jv<=0&&(z<=g+.001||P.coy<COYOTE))doJump();              // buffered press + coyote time
+  if(!P.mt){if(P.jv>0||z>g+.001){P.jv-=9.8*dt;z+=P.jv*dt;P.z=z;
+    if(l>0&&P.jv<1.6){const L=ledgeAhead(P,moveDir(),AIR_REACH);if(L)mantle(P,L)}   // pushing into a ledge in the air: grab it
+    if(!P.mt&&z<=g){const fall=-P.jv;z=g;P.jv=0;P.land=Math.min(1.6,.6+fall/4);snd('step',Math.min(.7,.3+fall/12));if(fall>4)vib(20)}}   // landing: a harder dip after a longer fall
+   else{z=g;P.coy=0}
+   if(!P.mt){P.gz=g;P.jy=z-g;P.z=z}}}
  P.land=Math.max(0,P.land-dt*6);
  if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
   if(P.spd>2.6&&!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<(PK(1)?2.5:4.5))){const was=know();reveal(P.x,P.y);   // sprinting is loud: close enemies hear you (walking is quiet)
@@ -1615,10 +1679,10 @@ function update(dt){
  // enemies
  let tks=0;for(let i=0;i<bots.length;i++)if(bots[i].tk&&bots[i].hp>0)tks++;
  for(let bi=0;bi<bots.length;bi++){const b=bots[bi];if(b.hp<=0)continue;b.hit=Math.max(0,b.hit-dt);
-  const dx=P.x-b.x,dy=P.y-b.y,d=Math.hypot(dx,dy)||1;if((fn+bi)%3==0){cast(b.x,b.y,dx/d,dy/d);b.los=RD>d;                        // line of sight every 3rd step per enemy
+  const dx=P.x-b.x,dy=P.y-b.y,d=Math.hypot(dx,dy)||1;if((fn+bi)%3==0){cast(b.x,b.y,dx/d,dy/d,(b.z||0)+.6,(P.z+.45-(b.z||0)-.6)/d);b.los=RD>d;                        // line of sight every 3rd step per enemy
    // OCCLUSION CULLING: an enemy hidden behind walls isn't drawn at all. Most enemies are hidden most of the time, so this is the
    // biggest saving on a weak phone. Two extra rays to his left and right edges stop half-visible enemies from popping in late.
-   let v=b.los||d<2;if(!v)for(const sg of[-1,1]){const tx=b.x-dy/d*.3*sg-P.x,ty=b.y+dx/d*.3*sg-P.y,td=Math.hypot(tx,ty);cast(P.x,P.y,tx/td,ty/td);if(RD>td){v=true;break}}
+   let v=b.los||d<2;if(!v)for(const sg of[-1,1]){const tx=b.x-dy/d*.3*sg-P.x,ty=b.y+dx/d*.3*sg-P.y,td=Math.hypot(tx,ty);cast(P.x,P.y,tx/td,ty/td,P.z+.45,((b.z||0)+.6-P.z-.45)/td);if(RD>td){v=true;break}}
    b.G.visible=v&&d<VD}
   if(TUT){b.vx=b.vy=b.mv=0;animate(b,dt);continue}                              // tutorial: everyone holds still
   const los=b.los,L=LV[lvl],sees=los&&d<14;
@@ -1646,24 +1710,25 @@ function update(dt){
     break;
    case'flank': if(cellOf(b)===b.goal||b.stT>10){setState(b,'hunt');break}
     ang=follow(b,b.f,ang);go=1.15;break;
+   case'perch': ang=follow(b,b.f,ang);go=1.1;if(cellOf(b)===b.goal&&!b.mt){go=0;if(sees)setState(b,'fight')}if(b.stT>8)setState(b,'hunt');break;   // heading up to his spot
    case'cover': ang=follow(b,b.f,ang);go=1.25;                                  // sprint to cover
     if(cellOf(b)===b.goal){go=0;if((b.wait-=dt)<=0)setState(b,'hunt')}        // wait (reload / breathe), then go peek
     break;
    case'fight': if(!sees){setState(b,know()?'hunt':'patrol');break}
     if(b.peek&&b.stT>b.peekDur){const c=findCover(b);if(c>=0){setState(b,'cover');setGoal(b,c);b.wait=1+Math.random()*1.4}break} // peeked long enough: back into cover
     if(b.ty==1){if(d<.8)go=0}                                                   // rusher: charge straight in (but stop at arm's length, not inside your face)
-    else if(b.ty==3){if(d<6)ang+=Math.PI;else go=0}                             // marksman: keeps his distance, holds still to aim
+    else if(b.ty==3){if(d<6)ang+=Math.PI;else{go=0;if(b.z<.5&&b.stT>1.5&&!b.perchT){b.perchT=1;const c=findPerch(b);if(c>=0){setState(b,'perch');setGoal(b,c);tag(b,'HIGH GROUND')}}}}   // marksman: keeps his distance, holds still to aim, likes height
     else if(d<3)ang+=Math.PI;                                                   // too close: back away
     else if(b.mode==1)ang+=Math.PI/2*b.sd;                                      // strafe
     else if(b.mode==2||d<7)go=0;                                                // stop and aim
    }}
   if(b.stg>0){b.stg-=dt;go=0}                 // staggered: stops and cannot shoot
   b.vx+=(Math.cos(ang)*go-b.vx)*ez(4,dt);b.vy+=(Math.sin(ang)*go-b.vy)*ez(4,dt);
-  b.mv=Math.hypot(b.vx,b.vy);walk(b,b.vx*L.spd*b.sp*dt,b.vy*L.spd*b.sp*dt);
+  b.mv=Math.hypot(b.vx,b.vy);botMove(b,ang,go,L.spd*b.sp,dt);
   if(b.tk){b.tkT-=dt;if(b.tkT<=0||!los||b.stg>0){b.tk=false;tks--}} // attack tokens: only a few enemies may shoot at once
   else if(b.ty!=1&&los&&b.stg<=0&&b.cd<=.3&&tks<MT[lvl]){b.tk=true;tks++;b.tkT=.9+Math.random()*.9}
   const ha=Math.atan2(b.y-P.y,b.x-P.x)-P.a;   // his direction relative to your view (for sound panning / damage arc)
-  if(los&&d<(b.ty==3?17:12)&&!over&&b.stg<=0){
+  if(los&&d<(b.ty==3?17:12)&&!over&&b.stg<=0&&!b.mt){
    if(b.ty==1){if(d<1.3){b.cd-=dt;if(b.cd<=0){b.cd=.7;shootFx(b,d,ha);hurt(L.dmg*1.4,ha)}}} // rusher: close-range shotgun
    else if(b.ty==3){b.cd-=dt;if(b.cd<=0&&b.tk){b.cd=(1.8+Math.random())*L.rate;shootFx(b,d,ha);  // marksman: slow, hard-hitting, accurate
     if(Math.random()<(L.acc+.15-d*.01)*hitK())hurt((L.dmg+Math.random()*3)*2.2,ha)}}
@@ -1707,7 +1772,7 @@ function banner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTi
 
 // ============================== 17. DRAW ==============================
 // Logic runs in fixed 1/60 s steps; the frame you see is blended between the last two steps (al = 0..1).
-function snap(){P.px=P.x;P.py=P.y;P.pa=P.a;P.pp=P.pit;for(const b of bots){b.px=b.x;b.py=b.y}}
+function snap(){P.px=P.x;P.py=P.y;P.pz=P.z;P.pa=P.a;P.pp=P.pit;for(const b of bots){b.px=b.x;b.py=b.y;b.pz=b.z||0}}
 const lp=(a,b,t)=>a+(b-a)*t;let dn=0;
 // VIEW DISTANCE CULL (see QS): a chunk whose nearest edge is past the haze is skipped, with its shadow. Checked ~10x a second.
 let VD=999;const _cc=new V3();
@@ -1718,9 +1783,9 @@ function draw(dt,al){
  const bob=Math.abs(Math.sin(P.bob));dn++;
  // screen shake: 'trauma' squared feels natural (small bumps barely shake, big hits really do); smooth wobble, not random noise
  const tr=shake?P.tr*P.tr:0,w1=Math.sin(time*53),w2=Math.sin(time*41+1.7),w3=Math.sin(time*37+4.1);
- cam.position.set(lp(P.px,P.x,al)+w1*.012*tr,.6-.2*P.crk+P.jy-P.land*.04+bob*.012*(1-.5*P.crk)+w2*.01*tr,lp(P.py,P.y,al)+w3*.012*tr);   // eye height: lower when crouched, up when jumping, a small dip on landing
+ cam.position.set(lp(P.px,P.x,al)+w1*.012*tr,.6-.2*P.crk+lp(P.pz,P.z,al)-P.land*.04+bob*.012*(1-.5*P.crk)+w2*.01*tr,lp(P.py,P.y,al)+w3*.012*tr);   // eye height: lower when crouched, up when jumping, a small dip on landing
  cam.rotation.set(P.pit+w2*.012*tr,-P.a-Math.PI/2+w1*.015*tr,w3*.02*tr);VM.visible=true;   // view angle is NOT blended between steps: mouse/swipe show up on the very next frame
- for(const b of bots)if(b.hp>0){b.G.position.x=lp(b.px,b.x,al);b.G.position.z=lp(b.py,b.y,al)}
+ for(const b of bots)if(b.hp>0){b.G.position.x=lp(b.px,b.x,al);b.G.position.z=lp(b.py,b.y,al);b.rz=lp(b.pz||0,b.z||0,al)}
  const fv=72-(72-WP().fov)*P.az;if(Math.abs(cam.fov-fv)>.05){cam.fov=fv;cam.updateProjectionMatrix()}
  // gun pose: sprinting tilts it down and across, reloading tips it, AIM brings the scope to your eye
  P.spK+=((held.s&&P.spd>1.5&&P.az<.1?1:0)-P.spK)*ez(10,dt);P.relK+=((P.rel>0?1:0)-P.relK)*ez(10,dt);
@@ -1834,7 +1899,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.8.0-a';$('ver').textContent='v'+VER;
+const VER='1.8.0-b';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -1862,5 +1927,5 @@ bKb.onclick=()=>{$('settings').style.display='none';$('keysS').style.display='fl
 $('kbb').onclick=()=>{kbWait=null;$('keysS').style.display='none';$('settings').style.display='flex'};$('kbr').onclick=()=>{KB={...KBD};try{localStorage.vzk='{}'}catch(_){}kbList();ctlHelp()};
 applyQ();applyLayout();lab();rankUI();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});   // offline play + faster loads on a weak connection
-reset();snap();over=true;requestAnimationFrame(loop);
+navTops();reset();snap();over=true;requestAnimationFrame(loop);
 </script></body></html>

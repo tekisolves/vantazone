@@ -35,3 +35,35 @@
 - look2.py, func.py, lab.py: existing regression tests.
 - hud18.py: layout gaps, editor, saving, key rebinding.
 - pad18.py: dead zone, layouts, PAD LOOK.
+
+## 1.8.0-b: Parkour (you and the enemies)
+
+### You
+- Containers (1.0 high), crates (0.94) and low barriers (1.15) can now be climbed and stood on.
+  Buildings, the border, landmarks, lab walls and doors can't.
+- One button on every device: press JUMP near a ledge and you climb it. Press JUMP in the open and you hop.
+  Hold forward into a ledge in mid-air and you grab it. Walk off an edge and you drop.
+- Feel, from platformer design practice (GDC "Building a Better Jump"):
+  - coyote time: you can still jump 0.1 s after running off an edge
+  - jump buffer: a press up to 0.14 s before landing still counts
+  - ledge forgiveness: your feet hang on an edge a little before you fall
+  - a harder landing dip after a longer fall
+  - a little more air steering
+- Bullets and sight are now 3D over low cover: from high ground you can shoot over a container,
+  and enemies can see you up there.
+- New tutorial step: Climb.
+
+### Enemies
+- They use the same climb. Their paths count container tops as walkable; climbing up costs more than
+  walking round, so they climb when it is really a shortcut (Dial's bucket queue, cheap on a phone).
+- Marksmen look for high ground near them with a view of your last known spot ("HIGH GROUND" tag).
+- They can't shoot while climbing, which gives you a window. Climb pose: lean in, knees up.
+
+### Fixes
+- The border wall could count as climbable in one check; it can't now.
+
+### Tests (0 errors)
+- park.py: climbing, dropping, air grab, coyote time, buildings not climbable, 3D rays, lab walls not climbable.
+- botpark.py: enemy climbs and drops, shooting an enemy on a container, 15 s match with no enemy stuck in a wall.
+- All older tests pass.
+- FPS on the throttled phone test is the same as 1.7.2: 24.5 vs 24.2 (city), 28.5 vs 28.4 (lab).

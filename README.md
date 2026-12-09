@@ -38,6 +38,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is 7 meshes · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [1.8.0-b](docs/CHANGES_v1.8.md) — parkour: climb containers / crates / barriers with JUMP, coyote time + jump buffer, 3D bullets over cover; enemies climb too, marksmen take high ground
 - [1.8.0-a](docs/CHANGES_v1.8.md) — controls: spaced thumb-arc phone layout (THUMBS / CLAW), button editor, icon buttons, rebindable keys, controller radial dead zone + BUMPER JUMPER + PAD LOOK
 - [1.7.2](docs/CHANGES_v1.7.md) — version shown on the menu, page always re-checked (no stale version), INPUT CHECK (⚙ or ?check) with touchpad detection
 - [1.7.1](docs/CHANGES_v1.7.md) — laptop: free-mouse aim when a browser refuses mouse capture (you could not look/aim)
