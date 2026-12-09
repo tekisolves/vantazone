@@ -8,7 +8,7 @@ Logged from Khaya's requests. We focus on the current milestone until it feels f
   publish to players 16+. All ages needs 2FA plus 2 months of Roblox Plus/Premium or a refundable 1,000 Robux fee, and
   a mild content rating. Do it after the current milestone.
 
-## CURRENT MILESTONE: 1.8 "Finished feel" (requested 9 Dec 2026)
+## MILESTONE 1.8 "Finished feel" (requested 9 Dec 2026): SHIPPED as 1.8.0 (see CHANGES_v1.8.md). Waiting on play-test feedback.
 Feedback from Khaya and a friend who plays shooters:
 1. **Controls spaced out and ergonomic**, especially FIRE and JUMP on phones.
 2. **Parkour:** jump, vault and climb smoothly on every control scheme.

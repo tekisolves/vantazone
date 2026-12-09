@@ -9,14 +9,16 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud,#touch{position:fixed;inset:0}
 #hud{pointer-events:none;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
-.pill{background:var(--glass);border:1px solid rgba(53,242,207,.25);border-radius:8px;padding:3px 10px;font-weight:800;font-style:italic;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
-.pill b{font-size:18px;margin-right:5px;color:var(--mint)}
-#mini{position:absolute;left:12px;top:12px;width:96px;height:96px;border-radius:50%;border:2px solid rgba(53,242,207,.5);background:var(--glass)}
+/* 1.8 HUD: quieter and cleaner. No boxes-in-boxes, no italics, thin bars, one accent colour per meaning (mint = you, amber =
+   armour / direction, coral = danger, violet = storm). Pure CSS: costs nothing on a weak phone. */
+.pill{background:rgba(8,12,20,.5);border:0;border-radius:6px;padding:4px 10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px}
+.pill b{font-size:16px;margin-right:6px;color:var(--mint);font-weight:800}
+#mini{position:absolute;left:12px;top:12px;width:96px;height:96px;border-radius:50%;border:1.5px solid rgba(232,240,255,.28);background:rgba(8,12,20,.5)}
 #top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
-#comp{position:absolute;top:44px;left:50%;transform:translateX(-50%);font-weight:800;font-size:12px;letter-spacing:.2em;color:var(--amber);text-shadow:0 1px 4px #000}
-#storm{position:absolute;top:10px;right:12px;color:var(--storm);border-color:rgba(168,121,255,.45)}
+#comp{position:absolute;top:42px;left:50%;transform:translateX(-50%);font-weight:700;font-size:11px;letter-spacing:.24em;color:var(--amber);opacity:.85;text-shadow:0 1px 4px #000}
+#storm{position:absolute;top:10px;right:12px;color:var(--storm)}
 #feed{position:absolute;top:44px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;font-weight:700}
-#feed div{background:var(--glass);padding:2px 8px;border-right:3px solid var(--coral);border-radius:4px}
+#feed div{background:rgba(8,12,20,.5);padding:3px 9px;border-right:2px solid var(--coral);border-radius:4px;font-weight:600}
 #xh{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);
  background:linear-gradient(var(--mint),var(--mint)) top/2px 7px no-repeat,linear-gradient(var(--mint),var(--mint)) bottom/2px 7px no-repeat,linear-gradient(var(--mint),var(--mint)) left/7px 2px no-repeat,linear-gradient(var(--mint),var(--mint)) right/7px 2px no-repeat;filter:drop-shadow(0 0 2px #000)}
 #hm{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #fff;opacity:0;transition:opacity .25s}
@@ -24,12 +26,12 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 #vig{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px rgba(255,40,70,.75);opacity:0;transition:opacity .4s}
 #stat{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end}
 #hp{width:150px}
-#hp .bar,.plates span{height:8px;background:rgba(255,255,255,.12);display:block;border-radius:2px;overflow:hidden}
+#hp .bar,.plates span{height:6px;background:rgba(255,255,255,.12);display:block;border-radius:3px;overflow:hidden}.plates span{height:4px}
 #hp .bar i,.plates span i{display:block;height:100%}
 #hpf{background:linear-gradient(90deg,#27d9a8,#35f2cf)}
 .plates{display:flex;gap:3px;margin-top:4px}.plates span{flex:1}.plates i{background:var(--amber)}
 #hpn{font-size:11px;font-weight:800;letter-spacing:.1em;margin-bottom:3px}
-#ammo{text-align:right}#ammo b{font-size:30px;font-style:italic;line-height:1}#ammo small{display:block;font-size:10px;letter-spacing:.15em;color:var(--mint);font-weight:800}
+#ammo{text-align:right}#ammo b{font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#ammo small{display:block;font-size:10px;letter-spacing:.15em;color:var(--mint);font-weight:800}
 #touch{touch-action:none}
 .btn{position:fixed;border-radius:50%;background:rgba(10,15,24,calc(.46*var(--bo,1)));border:1.5px solid rgba(232,240,255,calc(.32*var(--bo,1)));color:rgba(232,240,255,var(--bo,1));font-weight:800;font-size:8px;letter-spacing:.12em;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;touch-action:none;z-index:5;transition:transform .06s}
 .btn svg{width:42%;height:42%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -72,6 +74,8 @@ body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{displ
 #cine{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(10,12,24,.34) 100%)}
 #low{position:absolute;inset:0;box-shadow:inset 0 0 120px 40px rgba(255,30,60,.55);opacity:0}
 #banner{position:absolute;left:0;right:0;top:30%;text-align:center;font-weight:900;font-style:italic;font-size:40px;letter-spacing:.22em;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55);opacity:0;transition:opacity .45s}
+#say{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);max-width:70vw;text-align:center;font-size:13px;font-weight:600;letter-spacing:.02em;color:#e8f0ff;background:rgba(8,12,20,.55);padding:5px 12px;border-radius:8px;opacity:0;transition:opacity .35s}
+#say::before{content:'IRIS  ';color:var(--mint);font-weight:800;letter-spacing:.14em;font-size:10px}
 #fade{position:fixed;inset:0;background:#0a0f18;z-index:15;opacity:0;pointer-events:none;transition:opacity .8s}
 #ammo.low b{color:var(--coral)}
 #bp{width:44px;height:44px;left:116px;top:12px;font-size:13px}
@@ -128,7 +132,7 @@ body.two #bw{display:flex}
  <div id="comp">N 000</div>
  <div id="storm" class="pill">Storm <b id="stt" style="color:inherit">2:30</b></div>
  <div id="feed"></div>
- <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="ick"></div><div id="zone"></div><div id="obj"></div><div id="hkp"></div>
+ <div id="cine"></div><div id="out"></div><div id="low"></div><div id="xh"></div><div id="hm"></div><div id="vig"></div><div id="banner"></div><div id="say"></div><div id="ick"></div><div id="zone"></div><div id="obj"></div><div id="hkp"></div>
  <div id="flk" class="pill">FLANKER</div>
  <div class="co"></div><div class="co"></div><div class="co"></div>
  <div id="stat">
@@ -1064,7 +1068,7 @@ function findFlank(b,eng){const a2=Math.atan2(eng.y-INTEL.y,eng.x-INTEL.x);let b
 // "SPOTTED" warning on the HUD (with a radio callout sound) when an enemy first sees you
 const spEl=document.createElement('div');spEl.className='pill';spEl.textContent='SPOTTED';
 spEl.style.cssText='position:absolute;top:64px;left:50%;transform:translateX(-50%);color:#ff4a2e;border-color:rgba(255,74,46,.55);opacity:0;transition:opacity .3s';$('hud').appendChild(spEl);
-function spotted(){spEl.style.opacity=1;clearTimeout(spotted.t);spotted.t=setTimeout(()=>spEl.style.opacity=0,1500)}
+function spotted(){nar('spot');spEl.style.opacity=1;clearTimeout(spotted.t);spotted.t=setTimeout(()=>spEl.style.opacity=0,1500)}
 
 const MT=[2,3,0]; // max enemies shooting at once (Training, Standard, Range: nobody shoots)
 
@@ -1138,8 +1142,8 @@ const TUTS=[
  {t:'Climb',get d(){return 'Run at a container or crates and '+by(()=>'press '+PBN('jump'),'tap JUMP','press '+kName(KB.jump))()+': you climb up. Walk off to drop.'},ok:s=>(P.mantles||0)>=1||s.tt>30},
  {t:'Find weapon crates',get d(){return 'Sky-blue beams hold a second gun. '+by(()=>PBN('swap')+' switches.','SWAP button switches.',kName(KB.gun1)+' / '+kName(KB.gun2)+' or mouse wheel switches.')()},ok:s=>s.tt>4},
  {t:'Last one standing wins',d:'Stay inside the violet storm ring — it shrinks and moves.',ok:s=>s.tt>4}];
-function tutStep(){if(!TUT)return;const s=TUTS[TUT.i];$('tuts').textContent='TRAINING '+(TUT.i+1)+'/'+TUTS.length+' · '+s.t.toUpperCase();$('tutm').textContent=s.d}
-function tutEnd(skip){if(!TUT)return;TUT=null;$('tut').style.display='none';PRO.tut=1;savePro();if(!skip){banner('GO!');snd('xp')}}
+function tutStep(){if(!TUT)return;const s=TUTS[TUT.i];nar('tut',LINES.tut[s.t],1);$('tuts').textContent='TRAINING '+(TUT.i+1)+'/'+TUTS.length+' · '+s.t.toUpperCase();$('tutm').textContent=s.d}
+function tutEnd(skip){if(!TUT)return;TUT=null;$('tut').style.display='none';PRO.tut=1;savePro();if(!skip){banner('GO!');snd('xp');nar('ready',0,1)}}
 function tutUpdate(dt){const s=TUT,st=TUTS[s.i];s.tt+=dt;s.mv+=P.spd*dt;s.lk+=Math.abs(wrapA(P.a-s.la))+Math.abs(P.pit-s.lp)*.5;s.la=P.a;s.lp=P.pit;s.sh=P.shots-s.s0;if(P.az>.8)s.ad+=dt;if(P.spd>2.6)s.sp=(s.sp||0)+dt;s.jc=(P.jumps||0)+(P.crouches||0)>=2?2:0;
  if(st.ok(s)){snd('pick');s.i++;s.tt=0;if(s.i>=TUTS.length)tutEnd();else tutStep()}}
 $('tutx').onclick=()=>tutEnd(true);
@@ -1225,7 +1229,7 @@ function labSetup(){if(LABS)LABS.objs.forEach(o=>scene.remove(o));
   const glow=new THREE.Mesh(new THREE.BoxGeometry(.92,.5,.92),bmat(0xff3a2e,{transparent:true,opacity:.85}));glow.position.y=1.2;G.add(glow);LABS.glow=glow}
  objective(0)}
 function openDoor(x,y){const i=y*MW+x,d=LABS.doors.get(i);if(!d||d.t>=0)return;d.t=0;d.lt.material=bmat(0x35f2cf);GRID[i]=0;drawWC();navTops();dgT=0;snd('pick')}   // the cell becomes floor; the slab slides away in labUpdate
-function alarm(why){INTEL.x=P.x;INTEL.y=P.y;INTEL.t=time;reveal(P.x,P.y);if(time-LABS.alarmT>6){banner('ALARM');feed(why+': guards are coming');snd('beat')}LABS.alarmT=time}
+function alarm(why){INTEL.x=P.x;INTEL.y=P.y;INTEL.t=time;reveal(P.x,P.y);if(time-LABS.alarmT>6){banner('ALARM');nar('alarm');feed(why+': guards are coming');snd('beat')}LABS.alarmT=time}
 // Per-step level logic: doors sliding, cameras sweeping and spotting, the turret, what you can hack from where you stand.
 function labUpdate(dt){if(!LABS)return;
  for(const d of LABS.doors.values())if(d.t>=0&&d.t<1){d.t=Math.min(1,d.t+dt*1.6);d.G.position.y=-1.7*d.t;if(d.t>=1)d.G.visible=false}
@@ -1250,7 +1254,7 @@ function labUpdate(dt){if(!LABS)return;
   if(near)$('hkp').textContent=(pad.on?PBN('hack'):DESK?kName(KB.use):'TAP HACK')+' · '+near.name}}
 
 // THE HACK PANEL: the target's code with tappable values. RUN applies it. The world runs at 20% speed while it's open.
-function hackOpen(){if(!LABS||!LABS.near||HK||over||paused)return;const g=LABS.near;HK={g,v:g.code.filter(l=>l.some(p=>typeof p==='object')).map(()=>0),sel:0};
+function hackOpen(){if(!LABS||!LABS.near||HK||over||paused)return;if(!LABS.toldHack){LABS.toldHack=1;nar('hack',0,1)}const g=LABS.near;HK={g,v:g.code.filter(l=>l.some(p=>typeof p==='object')).map(()=>0),sel:0};
  clearInput();unlock();const el=$('hack');el.style.display='flex';$('hkt').textContent=g.name;$('hkl').innerHTML='<b>'+g.lesson[0]+'</b> · '+g.lesson[1];$('hkr').textContent='';
  hackDraw();snd('swap')}
 function hackDraw(){const g=HK.g;let n=0;$('hkc').innerHTML='';
@@ -1261,7 +1265,7 @@ function hackDraw(){const g=HK.g;let n=0;$('hkc').innerHTML='';
   $('hkc').appendChild(row)}}
 function hackRun(){if(!HK)return;const vals=[];for(const l of HK.g.code)for(const p of l)if(typeof p==='object')vals.push(p.o[p.i]);
  const msg=HK.g.run(vals);$('hkr').textContent='> '+msg;const ok=/→|open|silently/.test(msg);
- if(ok){LABS.done.add(HK.g.id);snd('xp');feed('> '+msg);hackClose(true)}else snd('hurt')}   // success: close at once (still inside your tap/click/key, so the mouse can be re-captured)
+ if(ok){LABS.done.add(HK.g.id);snd('xp');nar('hacked',0,1);feed('> '+msg);hackClose(true)}else snd('hurt')}   // success: close at once (still inside your tap/click/key, so the mouse can be re-captured)
 function hackClose(relock){if(!HK)return;HK=null;hkCT=performance.now();$('hack').style.display='none';if(relock)lockMouse()}   // Esc closes WITHOUT re-capturing the mouse: the browser's own Esc would release it again and pause
 function hackCycle(dir){if(!HK)return;const toks=[];for(const l of HK.g.code)for(const p of l)if(typeof p==='object')toks.push(p);
  if(dir===0){const p=toks[HK.sel];p.i=(p.i+1)%p.o.length}else HK.sel=(HK.sel+dir+toks.length)%toks.length;hackDraw()}
@@ -1303,7 +1307,7 @@ function hurt(n,ang){ // armour absorbs 70% first; ang = shooter direction relat
  if(P.ar>0){const a=Math.min(P.ar,n*.7);P.ar-=a;n-=a}
  P.hp-=n;if(P.hp<=0&&!over)finish(false)}
 const unlock=()=>{try{document.pointerLockElement&&document.exitPointerLock()}catch(e){}};
-function finish(win){over=true;unlock();tutEnd(true);const n=LV[lvl].n,place=win?1:bots.filter(b=>b.hp>0).length+1,acc=P.shots?Math.round(P.hits/P.shots*100):0,secs=Math.floor(time);
+function finish(win){over=true;nar(win?'win':'lose',0,1);unlock();tutEnd(true);const n=LV[lvl].n,place=win?1:bots.filter(b=>b.hp>0).length+1,acc=P.shots?Math.round(P.hits/P.shots*100):0,secs=Math.floor(time);
  $('et').textContent=win?(LAB()?'LAB INFILTRATED':'VICTORY'):'ELIMINATED';if(win&&LAB()&&!PRO.l1){PRO.l1=1;savePro()}hackClose();if(LABS)['obj','hkp','bh'].forEach(i=>$(i).style.display='none');
  $('es').innerHTML=`<b>#${place}</b> of ${n+1}<br>Eliminations ${P.kills} · Headshots ${P.heads} · Accuracy ${acc}% · ${secs}s`;
  const A=award({win,place,n,kills:P.kills,heads:P.heads,acc,shots:P.shots,secs,std:STD(),kw:P.kw,long:P.long,meds:P.meds,smax:P.smax});
@@ -1321,7 +1325,8 @@ function kill(b,head,byPlayer){b.tk=false;b.G.visible=true;if(b.laser)b.laser.vi
  if(byPlayer){P.kills++;snd('kill');P.kw[SL().w]++;P.long=Math.max(P.long,Math.hypot(b.x-P.x,b.y-P.y));
   feed((head?'Headshot! ':'')+'You eliminated Operator '+(Math.random()*90+10|0)+' · '+WP().n);
   P.streak=time-P.lastKill<4?P.streak+1:1;P.lastKill=time;P.smax=Math.max(P.smax,P.streak);   // kill streaks (within 4 s of each other)
-  if(P.streak>1){banner(['','','DOUBLE KILL','TRIPLE KILL'][P.streak]||'RAMPAGE');snd('streak')}}
+  if(P.streak>1){banner(['','','DOUBLE KILL','TRIPLE KILL'][P.streak]||'RAMPAGE');snd('streak')}
+  {const left=bots.filter(o=>o.hp>0).length;if(left==1)nar('last1',0,1);else if(left==3)nar('left3');else if(P.streak>1)nar('streak');else if(head)nar('head');else if(P.kills==1||Math.random()<.35)nar('kill')}}
  {const need=[];if(P.hp<65)need.push(1);if(SL().res<WP().pick*1.5)need.push(0);if(P.ar<100)need.push(2);   // drops favour what you need
   if(Math.random()<(need.length?.85:.4)*(PK(2)?1.25:1))spawnItem(b.x,b.y,need.length?need[Math.random()*need.length|0]:Math.random()*3|0)}
  if(!bots.some(o=>o.hp>0)&&!over)finish(true)}
@@ -1361,7 +1366,7 @@ function ledgeAhead(o,a,reach){const c=Math.cos(a),sn=Math.sin(a),z=o.z||0;
  for(const d of[.3,.55,.8]){const x=o.x+c*d,y=o.y+sn*d,t=topAt(x,y);if(t<=z+CLIMB_STEP)continue;if(t>z+reach||t>=99)return null;
   const tx=o.x+c*(d+.3),ty=o.y+sn*(d+.3);if(Math.abs(topAt(tx,ty)-t)>CLIMB_STEP||groundAt(tx,ty,t)<t-.01)return null;   // room to stand up there
   return{x:tx,y:ty,z:t}}return null}
-function mantle(o,L){o.mt={t:0,d:.24+.18*(L.z-(o.z||0)),x0:o.x,y0:o.y,z0:o.z||0,...L};o.jv=0;if(o===P){P.mantles=(P.mantles||0)+1;P.cr=0;$('bc').classList.remove('on');snd('step',.45);vib(12)}}
+function mantle(o,L){o.mt={t:0,d:.24+.18*(L.z-(o.z||0)),x0:o.x,y0:o.y,z0:o.z||0,...L};o.jv=0;if(o===P){P.mantles=(P.mantles||0)+1;if(P.mantles==1&&!TUT)nar('climb');P.cr=0;$('bc').classList.remove('on');snd('step',.45);vib(12)}}
 // advance a climb: up first (ease-out), forward in the second half; true while still climbing
 function mantleStep(o,dt){const m=o.mt;m.t+=dt;const k=Math.min(1,m.t/m.d),up=1-Math.pow(1-Math.min(1,k/.7),2),fw=Math.max(0,(k-.45)/.55);
  o.z=m.z0+(m.z-m.z0)*up;o.x=m.x0+(m.x-m.x0)*fw;o.y=m.y0+(m.y-m.y0)*fw;if(k>=1){o.mt=null;o.z=m.z;o.gz=m.z;o.jy=0;return false}return true}
@@ -1382,7 +1387,7 @@ function swap(){if(over||paused)return;if(P.near)return take(P.near);if(P.sl[1])
 function take(it){const w=it.t-3,am=it.am||[WPN[w].mag,WPN[w].res],idx=items.indexOf(it);if(idx<0)return;
  if(!P.sl[1]){P.sl[1]={w,ammo:am[0],res:am[1]};swapTo(1)}
  else{const old=P.sl[P.cur],d=spawnItem2(P.x,P.y,3+old.w);d.am=[old.ammo,old.res];d.cool=1;P.sl[P.cur]={w,ammo:am[0],res:am[1]};swapTo(P.cur)}  // drop your current gun (with its ammo)
- feed('Picked up '+WPN[w].full);snd('pick');scene.remove(it.G);items.splice(items.indexOf(it),1);P.near=null}
+ feed('Picked up '+WPN[w].full);snd('pick');nar('gun');scene.remove(it.G);items.splice(items.indexOf(it),1);P.near=null}
 function spawnItem2(x,y,t){spawnItem(x,y,t);return items[items.length-1]}
 const falloff=(w,t)=>t<=w.fall[0]?1:Math.max(.25,1-(t-w.fall[0])/(w.fall[1]-w.fall[0])*.75);
 function fire(){
@@ -1654,10 +1659,10 @@ function update(dt){
  fbuf-=dt; if(!HK&&(held.f||held.f2||pad.f||fbuf>0||aim))fire();
  if(P.rel>0){P.rel-=dt;if(P.rel<=0){const s=SL(),n=Math.min(WP().mag-s.ammo,s.res);s.ammo+=n;s.res-=n}}
  // storm
- const sr=stormR();if(Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0)feed('Outside the storm ring: get back in!');P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
+ const sr=stormR();if(Math.hypot(P.x-ST.x,P.y-ST.y)>sr){P.hp-=(2+ST.t/40)*dt;if(P.outT==0){feed('Outside the storm ring: get back in!');nar('out')}P.outT+=dt}else P.outT=0;if(P.hp<=0&&!over)finish(false);
  if(fn%30==0&&!RANGE()){const k=know();if(P.knew&&!k&&!over)feed('The enemy lost track of you');P.knew=k}   // their memory runs out after 10 s
- const sp=Math.floor(ST.t/DUR()*4);if(sp>P.stormMsg&&sp<4){P.stormMsg=sp;banner('STORM CLOSING');feed('Storm is '+(sp*25)+'% closed')} // storm warnings
- if(P.hp<35&&!over&&(P.hb-=dt)<=0){P.hb=.85;snd('beat')}       // heartbeat when you're low
+ const sp=Math.floor(ST.t/DUR()*4);if(sp>P.stormMsg&&sp<4){P.stormMsg=sp;banner('STORM CLOSING');nar('storm');feed('Storm is '+(sp*25)+'% closed')} // storm warnings
+ if(P.hp<35&&!over&&(P.hb-=dt)<=0){P.hb=.85;snd('beat');nar('low')}       // heartbeat when you're low
  // PICKUPS: ammo / health / armour drift toward you when close. Weapon crates stay put: walking over one fills an empty hand,
  // adds ammo for a gun you already have, or (both hands full) lets SWAP / F / Triangle take it and drop your current gun.
  P.near=null;
@@ -1717,7 +1722,7 @@ function update(dt){
    case'fight': if(!sees){setState(b,know()?'hunt':'patrol');break}
     if(b.peek&&b.stT>b.peekDur){const c=findCover(b);if(c>=0){setState(b,'cover');setGoal(b,c);b.wait=1+Math.random()*1.4}break} // peeked long enough: back into cover
     if(b.ty==1){if(d<.8)go=0}                                                   // rusher: charge straight in (but stop at arm's length, not inside your face)
-    else if(b.ty==3){if(d<6)ang+=Math.PI;else{go=0;if(b.z<.5&&b.stT>1.5&&!b.perchT){b.perchT=1;const c=findPerch(b);if(c>=0){setState(b,'perch');setGoal(b,c);tag(b,'HIGH GROUND')}}}}   // marksman: keeps his distance, holds still to aim, likes height
+    else if(b.ty==3){if(d<6)ang+=Math.PI;else{go=0;if(b.z<.5&&b.stT>1.5&&!b.perchT){b.perchT=1;const c=findPerch(b);if(c>=0){setState(b,'perch');setGoal(b,c);tag(b,'HIGH GROUND');nar('perch')}}}}   // marksman: keeps his distance, holds still to aim, likes height
     else if(d<3)ang+=Math.PI;                                                   // too close: back away
     else if(b.mode==1)ang+=Math.PI/2*b.sd;                                      // strafe
     else if(b.mode==2||d<7)go=0;                                                // stop and aim
@@ -1768,6 +1773,55 @@ const sT=(el,v)=>{v=''+v;if(el._v!==v){el._v=v;el.textContent=v}},sW=(el,v)=>{if
 // DISTRICT NAME: fades in under the compass when you walk into a new part of the city
 let zoneCur=-1,zoneT=0;
 function zoneCheck(){const d=LAB()?10+labZone(P.x,P.y):district(P.x,P.y);if(d===zoneCur)return;zoneCur=d;const z=$('zone');z.textContent=d>=10?LABZ[d-10]:DNAME[d];z.style.opacity=1;clearTimeout(zoneT);zoneT=setTimeout(()=>z.style.opacity=0,2200)}
+// ============================== NARRATOR: IRIS ==============================
+// A woman's voice in your ear: tips, warnings, a word when you do well. Free: it uses the speech voices already on the
+// device (Web Speech API), so nothing to download and it works offline. Normal pitch and pace (pitch 1, rate 1), the most
+// natural female English voice the device has, short lines (long ones sound robotic and can cut out on Chrome), never two
+// lines on top of each other, and each kind of line has a cool-down so she doesn't nag. Subtitles show every line.
+// Settings -> VOICE: ON / QUIET / TEXT ONLY / OFF.
+const VOL=['ON','QUIET','TEXT ONLY','OFF'];let vo=0;
+const NAR={v:null,busy:0,last:{},t:0,said:{}};
+// best voice: English, female, "natural"/neural voices first. Names differ by device: Windows (Aria, Jenny, Sonia, Libby),
+// Chrome (Google UK English Female), Apple (Samantha, Karen, Moira, Tessa, Serena), Android (en-us-x-sfg / tpf / iob / iog).
+function narVoice(){if(!window.speechSynthesis)return;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return;
+ const F=/aria|jenny|sonia|libby|michelle|emma|ava|natasha|clara|female|samantha|karen|moira|tessa|serena|fiona|victoria|zira|hazel|susan|-sfg|-tpf|-iob|-iog|-tpc/i,
+  M=/\b(david|mark|guy|ryan|thomas|george|daniel|alex|fred|oliver|james|male)\b|-iom|-iol|-tpd/i;
+ let best=null,bs=-99;for(const v of vs){let k=0;if(F.test(v.name))k+=5;if(M.test(v.name))k-=8;if(/natural|neural|online|enhanced|premium/i.test(v.name))k+=4;
+  if(/google/i.test(v.name))k+=1;if(/en[-_](gb|us|ie|au)/i.test(v.lang))k+=1;if(v.default)k+=.5;if(k>bs){bs=k;best=v}}
+ NAR.v=best}
+if(window.speechSynthesis){narVoice();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',narVoice)}
+const LINES={
+ start:["I'm Iris. I'll be in your ear. Stay in the ring and pick your fights.","Iris here. Take them one at a time. I've got your back.","Eyes up. Use cover, use height, stay in the ring."],
+ lab:["This lab runs on code. Their code. Let's change it.","Every door here obeys a variable. Find the terminals.","Quietly now. Cameras first, then the doors."],
+ spot:["They've seen you.","Contact. Find cover.","You're spotted. Move."],
+ low:["You're hurt. Break line of sight.","Low health. Get behind something.","Careful. Find a health pack."],
+ storm:["The storm's moving. Head for the ring.","Ring's closing. Start moving."],
+ out:["You're in the storm. Get back inside.","Out of the ring. Move, now."],
+ kill:["Nice shot.","One down.","Good. Keep moving.","That's one."],
+ head:["Clean headshot.","Right between the eyes.","Headshot. Lovely."],
+ streak:["Two at once. Impressive.","They didn't see that coming."],
+ left3:["Three left.","Three to go. Stay sharp."],last1:["Last one. Finish it.","One left. Take your time."],
+ gun:["Good find.","Nice. New gun."],
+ climb:["Good. Height lets you see over cover. They can see you too, though.","Nice climb. High ground is yours."],
+ perch:["Marksman's going high.","Watch the rooftops. Marksman climbing."],
+ hack:["Change one value. That's all it takes.","Read the code. Then change it."],
+ hacked:["It worked. Their system believes you.","Done. That's the power of one line."],
+ alarm:["Alarm. They know you're here. Move.","They've raised the alarm. Find cover."],
+ win:["That's the match. Well played.","Last one standing. Beautiful work.","You did it. Nicely done."],
+ lose:["Shake it off. You'll get them next time.","Tough one. Go again?","Close. Try a different angle next time."],
+ tut:{Move:"First, let's get you moving.",Sprint:"Now sprint.",'Look around':"Have a look around.",Shoot:"Try your weapon.",'Aim down the scope':"Now aim down the scope.",
+  'Jump and crouch':"Jump, then crouch.",Climb:"See that container? Climb it.",'Find weapon crates':"Blue beams mean a better gun.",'Last one standing wins':"Stay inside the ring. Last one standing wins."},
+ ready:["You're ready. Go get them."]};
+const CDN={spot:12,low:25,storm:20,out:15,kill:8,head:6,gun:20,perch:30,alarm:10,climb:999};   // seconds before the same kind of line can come again
+function nar(k,txt,force){if(vo==3)return;const n=performance.now()/1000;if(!force&&n-(NAR.last[k]||-999)<(CDN[k]||0))return;
+ if(!force&&n-NAR.t<3)return;                                  // at least 3 s between lines
+ const L=txt||LINES[k];if(!L)return;const line=Array.isArray(L)?L[(NAR.said[k]=((NAR.said[k]||0)+1+Math.random()*(L.length-1)|0)%L.length)]:L;
+ NAR.last[k]=NAR.t=n;const el=$('say');el.textContent=line;el.style.opacity=1;clearTimeout(NAR.h);NAR.h=setTimeout(()=>el.style.opacity=0,1200+line.length*55);
+ if(vo>=2||!window.speechSynthesis)return;
+ try{if(force||speechSynthesis.speaking)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line);if(NAR.v){try{u.voice=NAR.v}catch(_){}u.lang=NAR.v.lang||"en-US"}
+  u.pitch=1;u.rate=1;u.volume=vo==1?.45:1;speechSynthesis.speak(u)}catch(e){}}
+function narPrime(){try{if(window.speechSynthesis&&vo<2){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}}   // phones only allow speech after a tap: unlock it inside the DEPLOY tap
+function narStop(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
 function banner(t){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(banner.t);banner.t=setTimeout(()=>b.style.opacity=0,1300)}
 
 // ============================== 17. DRAW ==============================
@@ -1837,7 +1891,7 @@ function autoRes(q){const hi=Math.min(window.devicePixelRatio||1,q.hi),lo=Math.m
  else if(fps>=q.fps*.95&&pr+.1<=Math.min(hi,ceil)+.001){if(++good>=2){good=0;pr+=.1;R.setPixelRatio(pr);size()}}
  else good=0}
 let starting=false;
-function start(){if(starting)return;ac();
+function start(){if(starting)return;ac();narPrime();
  if(DESK)lockMouse();                                  // ask for the mouse / fullscreen first, while the click still counts as a user action
  else try{document.documentElement.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}
  ['start','end','pause','settings'].forEach(i=>$(i).style.display='none');
@@ -1846,6 +1900,7 @@ function start(){if(starting)return;ac();
  requestAnimationFrame(()=>setTimeout(()=>{starting=false;
   reset(true);snap();zoneCur=-1;
   R.compile(scene,cam);   // build every shader now, so the first fight doesn't stutter
+  setTimeout(()=>{if(!TUT&&!RANGE()&&!over)nar(LAB()?'lab':'start',0,1)},900);   // Iris says hello once you can see
   acc=0;fc=ft=0;last=performance.now();paused=0;
   TUT=!PRO.tut&&!RANGE()?{i:0,tt:0,mv:0,lk:0,la:P.a,lp:P.pit,sh:0,s0:0,ad:0}:null;$('tut').style.display=TUT?'flex':'none';tutStep();
   requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0});banner(TUT?'TRAINING':RANGE()?'FIRING RANGE':'DROP IN');fpsEl.style.display=showF||RANGE()?'block':'none';
@@ -1860,7 +1915,7 @@ $('sback').onclick=()=>{$('settings').style.display='none';$('start').style.disp
 // Pause when you leave the app: stops the match, mutes sound, releases any stuck thumbs.
 function clearInput(){joy.id=look.id=fid=null;joy.run=joy.runT=0;if(typeof P!=='undefined'&&P)P.auto=0;$('bc').classList.remove('on');joy.dx=joy.dy=look.dx=look.dy=look.vx=look.vy=0;held.f=held.s=held.a=held.f2=0;fbuf=0;swp.x=swp.y=swp.v=0;aimOn=false;
  [jb,jk,rb,rk].forEach(e=>e.style.display='none');document.querySelectorAll('.btn.on').forEach(e=>e.classList.remove('on'));for(const k in keys)keys[k]=0}
-function pause(){if(over||paused)return;paused=1;clearInput();unlock();   // always release the mouse, or the pause buttons can't be clicked
+function pause(){narStop();if(over||paused)return;paused=1;clearInput();unlock();   // always release the mouse, or the pause buttons can't be clicked
  $('pause').style.display='flex';document.body.classList.add('menu');$('tut').style.display='none';try{AC&&AC.suspend()}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 addEventListener('orientationchange',()=>{if(TOUCH&&innerHeight>innerWidth)pause()});   // turned the phone upright mid-match: pause (the ROTATE screen covers the game)
@@ -1869,18 +1924,18 @@ $('bp').addEventListener('pointerdown',e=>{e.preventDefault();pause()});   // on
 $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';document.body.classList.remove('menu');if(TUT)$('tut').style.display='flex';ac();acc=0;fc=ft=0;last=performance.now()};
 // SETTINGS (saved on the device). Kept off the main menu so the first screen is just: rank, DEPLOY, mode, gun, daily challenge.
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
-const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
+const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=mkb('sn'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),bVo=mkb('vo'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
 const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
 const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':'')][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
- bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];fpsEl.style.display=showF?'block':'none'};
-const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens})}catch(e){}};
+ bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none'};
+const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true}
  WORLDM.uniforms.fn.value=scene.fog.near=q.fn;WORLDM.uniforms.ff.value=scene.fog.far=q.ff;VD=q.vd}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
- lookStyle=o.lk|0;if(o.hudL)hudL=o.hudL;if(o.hudC)hudC=o.hudC;if(o.hudO)hudO=o.hudO;if(o.padL!==undefined)padL=o.padL%PADLAY.length;if(o.psens!==undefined)psens=o.psens;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
+ lookStyle=o.lk|0;if(o.hudL)hudL=o.hudL;if(o.hudC)hudC=o.hudC;if(o.hudO)hudO=o.hudO;if(o.padL!==undefined)padL=o.padL%PADLAY.length;if(o.psens!==undefined)psens=o.psens;if(o.vo!==undefined)vo=o.vo;if(o.lf!==undefined)lfire=o.lf;if(o.scs!==undefined)scs=o.scs;
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
 if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';bHl.style.display=bHe.style.display='none';   // no gyro or touch controls on laptops
@@ -1899,7 +1954,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.8.0-b';$('ver').textContent='v'+VER;
+const VER='1.8.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -1922,6 +1977,7 @@ bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
 bHl.onclick=()=>{const o=['THUMBS','CLAW'].concat(hudC?['CUSTOM']:[]);hudL=o[(o.indexOf(hudL)+1)%o.length];applyLayout();lab();sv();
  $('hint').textContent=hudL==='CLAW'?'CLAW: jump with your LEFT thumb, so you can jump, aim and shoot at once':hudL==='THUMBS'?'THUMBS: jump sits next to FIRE, roll your thumb across':'Your own layout'};
 bHe.onclick=hedOpen;bPl.onclick=()=>{padL=(padL+1)%PADLAY.length;lab();sv();ctlHelp()};bPs.onclick=()=>{psens=(psens+1)%PSENS.length;lab();sv()};
+bVo.onclick=()=>{vo=(vo+1)%VOL.length;lab();sv();narStop();if(vo<3){NAR.t=0;nar('test',vo<2?'This is Iris. '+(NAR.v?'':'No voice found on this device, so I\'ll use subtitles.'):'Subtitles only.',1)}};
 if(!DESK)bKb.style.display='none';   // phones: no keyboard
 bKb.onclick=()=>{$('settings').style.display='none';$('keysS').style.display='flex';kbList()};
 $('kbb').onclick=()=>{kbWait=null;$('keysS').style.display='none';$('settings').style.display='flex'};$('kbr').onclick=()=>{KB={...KBD};try{localStorage.vzk='{}'}catch(_){}kbList();ctlHelp()};

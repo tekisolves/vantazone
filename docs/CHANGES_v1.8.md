@@ -67,3 +67,36 @@
 - botpark.py: enemy climbs and drops, shooting an enemy on a container, 15 s match with no enemy stuck in a wall.
 - All older tests pass.
 - FPS on the throttled phone test is the same as 1.7.2: 24.5 vs 24.2 (city), 28.5 vs 28.4 (lab).
+
+## 1.8.0: Narrator + sleeker HUD (milestone done)
+
+### IRIS, the narrator
+- A woman's voice in your ear, free and offline: the Web Speech API with the voices already on the device.
+- Picks the most natural female English voice the device has:
+  - Windows: Aria, Jenny, Sonia, Libby
+  - Chrome: Google UK English Female
+  - Apple: Samantha, Karen, Moira, Tessa, Serena
+  - Android: the female Google voices
+- Normal pitch and pace (pitch 1, rate 1). Short lines.
+- She speaks for: hello at the start, the tutorial steps, being spotted, low health, the storm, kills and headshots,
+  enemies left, new guns, your first climb, a marksman taking high ground, and lab hacks and alarms.
+- She never talks over herself. There are at least 3 s between lines, and each kind of line has a cool-down so she doesn't nag.
+- Subtitles show every line.
+- Settings → VOICE: ON / QUIET / TEXT ONLY / OFF. Tapping it plays a sample.
+- Phones only allow speech after a tap, so speech is unlocked inside the DEPLOY tap.
+
+### Look
+- Quieter, cleaner HUD, pure CSS so it costs nothing:
+  - no italics, borderless glass pills
+  - thinner health and armour bars, tabular ammo digits
+  - lighter minimap ring, slimmer kill feed
+  - one colour per meaning (mint = you, amber = armour / direction, coral = danger, violet = storm)
+
+### Tests (0 errors)
+- nar.py: voice picker prefers the natural female voice; lines, subtitles, spam guard, TEXT ONLY / OFF / QUIET.
+- All earlier tests pass.
+- FPS on the throttled phone test: 24.5 (1.7.2: 24.2).
+
+### Still open
+- The laptop look issue report (waiting on a ?check screenshot).
+- Piper TTS (better voice, ~20 MB download) is a possible later upgrade.
