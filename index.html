@@ -103,7 +103,7 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #xpl{font-size:12px;line-height:1.5;opacity:.9}#xpl b{color:var(--amber)}
 #unl{font-size:13px;font-weight:800;color:var(--amber);letter-spacing:.06em}
 #endb{display:flex;gap:8px}
-#settings,#help,#keysS{display:none}#kbl{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;max-width:560px}#kbl .go{padding:7px 10px;font-size:11px;letter-spacing:.05em;text-align:left}#kbl .go b{float:right;color:#04231d}
+#settings,#help,#keysS,#padS{display:none}#kbl{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;max-width:560px}#kbl .go{padding:7px 10px;font-size:11px;letter-spacing:.05em;text-align:left}#kbl .go b{float:right;color:#04231d}
 #ctl{max-width:640px!important;font-size:12px}
 #opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:600px}
 #slots{display:flex;gap:4px;justify-content:flex-end;margin-bottom:3px}
@@ -189,6 +189,15 @@ html,body{font-family:var(--disp)}
 .row output{font-family:var(--mono);font-size:12px;min-width:34px;text-align:right}
 #ctl{font-family:var(--disp);font-size:11px;opacity:.6;max-width:none!important;line-height:1.5;margin:0}
 .sfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* remap screens (keys / controller): same row look as settings */
+.rmap{justify-content:flex-start;align-items:stretch;text-align:left;padding:16px 26px}.rmap h2{margin:0;font-family:var(--disp);font-weight:700;font-size:22px;letter-spacing:.12em}
+.rh{font-family:var(--disp);font-size:12px;opacity:.65;margin:0;max-width:none!important}
+.rlist{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 18px;flex:1;overflow:auto;max-width:none!important}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:none;border:0;border-bottom:1px solid var(--line);color:#e8f0ff;padding:9px 2px;font-family:var(--disp);font-size:13px;text-align:left;cursor:pointer;min-height:40px}
+.rrow b{font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.06em;color:#fff;background:rgba(232,240,255,.08);border:1px solid var(--line);padding:3px 8px;border-radius:3px}
+.rrow.changed b{border-color:var(--gold);color:var(--gold)}.rrow.wait b{background:var(--mint);color:#04231d;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.55}}
+.row button:disabled{cursor:default;opacity:.85}.row button:disabled::after{content:''}
 /* end of match: staged reveal (placement, then stats, then XP, then rank) */
 #end h1{font-size:44px;letter-spacing:.2em}#end.win h1{color:var(--gold)}
 #es{font-family:var(--disp);display:block!important}#es b{color:var(--gold);font-size:30px;font-family:var(--disp)}
@@ -246,13 +255,14 @@ html,body{font-family:var(--disp)}
   <section class="pane" data-p="career"><div class="card" id="rank"><div class="top"><span>RANK <b id="rkn">RECRUIT</b></span><span id="rkx">0 XP</span></div><div class="xpbar"><i id="rkb"></i></div></div><div id="recs"></div></section>
  </div>
  <div class="mfoot"><div class="info"><div id="hint"></div><div id="ver"></div></div><button class="go" id="deploy">DEPLOY</button></div></div>
-<div class="screen" id="keysS"><h1 style="font-size:30px">KEYS</h1><p>Click an action, then press its new key (Esc cancels). Arrow keys always move and turn too.</p><div id="kbl"></div><button class="go sm" id="kbr">RESET KEYS</button><button class="go" id="kbb">BACK</button></div>
+<div class="screen rmap" id="keysS"><div class="shead"><h2>KEYBOARD &amp; MOUSE</h2></div><p class="rh">Click an action, then press a key or a mouse button. Esc cancels. A key already in use swaps places. Arrow keys always move and turn too.</p><div id="kbl" class="rlist"></div><div class="sfoot"><button class="go sm" id="kbr">RESET TO DEFAULT</button><button class="go" id="kbb">BACK</button></div></div>
+<div class="screen rmap" id="padS"><div class="shead"><h2>CONTROLLER</h2></div><p class="rh">Pick an action, then press a button on your controller. Options / Menu always pauses. A button already in use swaps places.</p><div id="pdl" class="rlist"></div><div class="sfoot"><button class="go sm" id="pdr">RESET TO LAYOUT</button><button class="go" id="pdb">BACK</button></div></div>
 <div class="screen" id="settings"><div class="shead"><h2>SETTINGS</h2><nav class="tabs" id="stabs"></nav></div><div id="opts"></div><div class="sfoot"><p id="ctl"></p><button class="go" id="sback">BACK</button></div></div>
 <div class="screen" id="end"><h1 id="et">ELIMINATED</h1><p id="es"></p><div class="stats" id="est"></div><div id="xpl"></div>
  <div class="card" id="erank" style="display:none"><div class="top"><span>RANK <b id="ern">RECRUIT</b></span><span id="erx"></span></div><div class="xpbar"><i id="erb"></i></div></div>
  <div id="unl"></div><div id="edaily" style="font-size:11px;opacity:.85"></div>
  <div id="endb"><button class="go" id="redo">REDEPLOY</button><button class="go sm" id="emenu">MENU</button></div></div>
-<div class="screen" id="pause" style="display:none"><h1>PAUSED</h1><button class="go" id="resume">RESUME</button><button class="go sm" id="quit">QUIT TO MENU</button></div>
+<div class="screen" id="pause" style="display:none"><h1>PAUSED</h1><button class="go" id="resume">RESUME</button><button class="go sm" id="pview">VIEW: FIRST PERSON</button><button class="go sm" id="quit">QUIT TO MENU</button></div>
 <div class="screen" id="rot"><h1 style="font-size:28px">ROTATE PHONE</h1><p>Play in landscape.</p></div>
 
 <script src="vendor/three.min.js"></script>
@@ -997,6 +1007,13 @@ function once(c,n,fade){const a=act(c,n+'_U');a.setLoop(THREE.LoopOnce,1);a.clam
 // turn a bone round the WORLD up axis (used to twist the hips toward the walking direction while the chest keeps aiming)
 const _tq=new THREE.Quaternion(),_tp=new THREE.Quaternion(),_ti=new THREE.Quaternion(),_UP=new V3(0,1,0);
 function twist(bone,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.copy(_tp).invert();_tq.setFromAxisAngle(_UP,ang);bone.quaternion.premultiply(_ti.multiply(_tq).multiply(_tp))}
+// BONE ADJUSTMENTS WITHOUT DRIFT. The mixer only rewrites a bone when its animated value CHANGES (three.js skips
+// unchanged values). A held pose (like the aim stance) doesn't change, so a twist added on top every frame would pile up
+// and spin the torso (the 1.9.0 bug). So: before each animation update, put the adjusted bones back to the animation's
+// own value; after it, save that value; then add this frame's adjustment fresh.
+const MODB=['pelvis','spine_01','spine_02','spine_03'];
+function modRestore(c){if(!c.base)return;for(const n of MODB)c.bones[n].quaternion.copy(c.base[n])}
+function modSave(c){if(!c.base){c.base={};for(const n of MODB)c.base[n]=new THREE.Quaternion()}for(const n of MODB)c.base[n].copy(c.bones[n].quaternion)}
 // clip speeds in tiles/s at character scale, so feet plant instead of sliding
 const CSPD={Walk_Loop:.5,Jog_Fwd_Loop:1.1,Sprint_Loop:2,Crouch_Fwd_Loop:.42};
 function locoFor(sp,crouch){return crouch?(sp<.08?'Crouch_Idle_Loop':'Crouch_Fwd_Loop'):sp<.08?'Idle_Loop':sp<.8?'Walk_Loop':sp<1.7?'Jog_Fwd_Loop':'Sprint_Loop'}
@@ -1015,14 +1032,14 @@ function poseChar(b,far){const c=b.ch;if(far&&(c.skip^=1))return;const dt=Math.m
  // UPPER BODY: aiming when fighting / hunting / taking cover, relaxed patrol carry otherwise; a hit plays a flinch
  const aim=b.state==='fight'||b.state==='cover'||b.state==='flank'||b.state==='hunt'||b.tk;
  if(c.hitT>0)c.hitT-=dt;else pose(c,aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',null,.25);
- pose(c,null,l,.2,ts);c.mixer.update(dt);
+ pose(c,null,l,.2,ts);modRestore(c);c.mixer.update(dt);modSave(c);
  // hips turn toward where he walks (up to ~70°), chest turns back to keep aiming: real strafing
- const want=sp>.08?Math.max(-1.2,Math.min(1.2,back?wrapA(rel-Math.PI):rel)):0;c.tw+=(want-c.tw)*ez(8,dt);
- if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,c.tw);twist(c.bones.spine_01,-c.tw*.9)}   // getWorldQuaternion refreshes just the parent chain
+ const want=sp>.08?Math.max(-1.1,Math.min(1.1,back?wrapA(rel-Math.PI):rel)):0;c.tw+=(want-c.tw)*ez(8,dt);
+ if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,c.tw);twist(c.bones.spine_01,-c.tw)}   // chest fully counter-turns: shoulders stay on target
  spring(b.kick,dt);if(b.kick.x)c.bones.spine_02.rotateX(-b.kick.x*.6)}                // a hit jolts the chest back
 function hitChar(b,head){const c=b.ch;c.hitT=.35;once(c,head?'Hit_Head':'Hit_Chest',.06)}
 function deathChar(b,dt){const c=b.ch,t=(b.dt+=dt);
- if(!c.deadA){c.deadA=true;c.mixer.stopAllAction();for(const h of['_U','_L']){const a=act(c,'Death01'+h);a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;a.reset().play()}}
+ if(!c.deadA){c.deadA=true;c.base=null;c.mixer.stopAllAction();for(const h of['_U','_L']){const a=act(c,'Death01'+h);a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;a.reset().play()}}
  if(t<2.5)c.mixer.update(dt);b.G.position.y=(b.rz||0)-(t>3.5?(t-3.5)*.3:0);return t<4.5}
 // HOOKS used by the rest of the game, for both the new characters and the fallback box soldiers
 function makeSoldier(t){return CH.ok?makeChar(t,Math.random()<.4?3:2):makeBoxSoldier(t)}
@@ -1038,7 +1055,7 @@ function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
  let l=air?'Jump_Loop':locoFor(sp*.62,crouch),ts=CSPD[l]?Math.max(.6,Math.min(1.6,sp*.62/CSPD[l])):1;if(back)ts=-ts;
  const aim=P.az>.3||held.f||held.f2||pad.f||P.cd>-.6;
- pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',l,.18,ts);c.mixer.update(dt);
+ pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',l,.18,ts);modRestore(c);c.mixer.update(dt);modSave(c);
  const want=sp>.1?Math.max(-1.2,Math.min(1.2,back?wrapA(r2-Math.PI):r2)):0;c.tw+=(want-c.tw)*ez(10,dt);
  c.G.position.set(x,y,z);c.G.rotation.set(0,-CA+Math.PI/2,0);c.G.updateMatrixWorld(true);
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
@@ -1782,20 +1799,31 @@ let gyY=0,gyP=0,gyN=0;addEventListener('devicemotion',e=>{const r=e.rotationRate
 const playing=()=>!over&&!paused,shown=id=>getComputedStyle($(id)).display!=='none';
 // KEY BINDINGS: every action can be moved to any key (Settings -> KEYS). Game Accessibility Guidelines + Xbox Accessibility
 // Guideline 107: let players remap ACTIONS, and show the new keys in every hint. Arrow keys always move / turn as a backup.
-const KBD={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',crouch:'KeyC',hold:'ControlLeft',reload:'KeyR',use:'KeyF',gun1:'Digit1',gun2:'Digit2'};
-const KBN={up:'FORWARD',down:'BACK',left:'LEFT',right:'RIGHT',sprint:'SPRINT',jump:'JUMP',crouch:'CROUCH (tap)',hold:'CROUCH (hold)',reload:'RELOAD',use:'TAKE GUN / HACK / SWAP',gun1:'GUN 1',gun2:'GUN 2'};
+// (1.9.1) FIRE, AIM and VIEW are remappable too, to any key OR mouse button (Mouse0 = left, Mouse1 = middle, Mouse2 = right,
+// Mouse3/4 = side buttons). Defaults are the PC standard: left click fire, right click aim, V switches first / third person.
+const KBD={fire:'Mouse0',aim:'Mouse2',up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',crouch:'KeyC',hold:'ControlLeft',reload:'KeyR',use:'KeyF',gun1:'Digit1',gun2:'Digit2',view:'KeyV'};
+const KBN={fire:'FIRE',aim:'AIM / SCOPE',up:'FORWARD',down:'BACK',left:'LEFT',right:'RIGHT',sprint:'SPRINT',jump:'JUMP',crouch:'CROUCH (tap)',hold:'CROUCH (hold)',reload:'RELOAD',use:'TAKE GUN / HACK / SWAP',gun1:'GUN 1',gun2:'GUN 2',view:'FIRST / THIRD PERSON'};
 let KB={...KBD};try{Object.assign(KB,JSON.parse(localStorage.vzk||'{}'))}catch(e){}
 const K=a=>!!keys[KB[a]],isK=(c,a)=>c===KB[a];
-const kName=c=>({Space:'SPACE',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'L-CTRL',ControlRight:'R-CTRL',AltLeft:'L-ALT',Tab:'TAB',CapsLock:'CAPS',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^Key|^Digit|^Numpad/,'').toUpperCase();
+const kName=c=>({Mouse0:'LEFT CLICK',Mouse1:'MIDDLE CLICK',Mouse2:'RIGHT CLICK',Mouse3:'MOUSE 4',Mouse4:'MOUSE 5',Space:'SPACE',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'L-CTRL',ControlRight:'R-CTRL',AltLeft:'L-ALT',Tab:'TAB',CapsLock:'CAPS',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^Key|^Digit|^Numpad/,'').toUpperCase();
 let kbWait=null;   // the action waiting for its new key (Settings -> KEYS)
 addEventListener('keydown',e=>{const c=e.code;
  if(kbWait){e.preventDefault();if(c!=='Escape'){const was=KB[kbWait];for(const a in KB)if(KB[a]===c)KB[a]=was;KB[kbWait]=c;try{localStorage.vzk=JSON.stringify(KB)}catch(_){}}kbWait=null;kbList();ctlHelp();return}   // a key in use elsewhere swaps places
  if(HK){if(c==='Enter'||c==='NumpadEnter')hackRun();else if(c==='Escape')hackClose();else if(c==='ArrowDown'||c==='Tab'||c==='ArrowRight'){hackCycle(1);e.preventDefault()}else if(c==='ArrowUp'||c==='ArrowLeft')hackCycle(-1);else if(c==='Space'){hackCycle(0);e.preventDefault()}return}   // hack panel keys
- keys[c]=1;
- if(playing()){if(isK(c,'jump')){if(!e.repeat)jump();e.preventDefault()}if(isK(c,'crouch')&&!e.repeat)crouch();if(isK(c,'hold')&&!e.repeat)P.cr=1;if(isK(c,'reload'))reload();if(isK(c,'sprint'))held.s=1;
-  if(isK(c,'gun1'))swapTo(0);if(isK(c,'gun2')&&P.sl[1])swapTo(1);if(isK(c,'use')&&!e.repeat){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}if(c==='Tab')e.preventDefault();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
+ keys[c]=1;INPUT='kb';
+ if(playing()){if(isK(c,'jump'))e.preventDefault();keyAct(c,true,e.repeat);if(c==='Tab')e.preventDefault();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
  else if(c==='Enter'||c==='NumpadEnter'){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('settings'))$('sback').click();else if(shown('start'))start()}});
-addEventListener('keyup',e=>{keys[e.code]=0;if(isK(e.code,'sprint'))held.s=0;if(isK(e.code,'hold'))P.cr=0});
+addEventListener('keyup',e=>{keys[e.code]=0;keyAct(e.code,false)});
+// ONE place that turns a bound key OR mouse button into an action (so any action works on any key or button)
+function keyAct(c,down,rep){
+ if(down){if(!playing())return;if(isK(c,'jump')&&!rep)jump();if(isK(c,'crouch')&&!rep)crouch();if(isK(c,'hold')&&!rep)P.cr=1;if(isK(c,'reload'))reload();if(isK(c,'sprint'))held.s=1;
+  if(isK(c,'gun1'))swapTo(0);if(isK(c,'gun2')&&P.sl[1])swapTo(1);if(isK(c,'use')&&!rep){if(LABS&&LABS.near&&!P.near)hackOpen();else swap()}
+  if(isK(c,'fire')){held.f=1;fbuf=.12}if(isK(c,'aim')&&!rep){held.a=1;aimT=performance.now()}if(isK(c,'view')&&!rep)toggleView()}
+ else{if(isK(c,'sprint'))held.s=0;if(isK(c,'hold'))P.cr=0;if(isK(c,'fire'))held.f=0;
+  if(isK(c,'aim')){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}}}   // aim: tap = scope on/off, hold = while held
+// VIEW: first <-> third person (V / D-pad up / the pause menu)
+function toggleView(){tp^=1;if(typeof lab==='function'){lab();sv()}if(playing())feed(tp?'Third person':'First person')}
+let INPUT=TOUCH?'touch':'kb';   // the input you're using right now (shown in Settings -> CONTROLS)
 addEventListener('blur',()=>{if(DESK&&playing())pause();else clearInput()});   // alt-tab: pause instead of leaving keys stuck down
 // LAPTOP: mouse look via pointer lock (the cursor is captured while you play; Esc releases it and pauses)
 const LOCKED=()=>document.pointerLockElement===$('view');
@@ -1811,8 +1839,11 @@ document.addEventListener('mousemove',e=>{mX=e.clientX;mY=e.clientY;if(!playing(
  P.a+=e.movementX*k;P.pit=clampP(P.pit-e.movementY*k*ys*(inv?-1:1))});
 document.addEventListener('mousedown',e=>{if(!DESK||!playing()||HK)return;if(MFREE&&!LOCKED()&&!e.target.closest('button'))lockMouse();   // free-mouse: keep trying to get the real capture
  if(!LOCKED()&&!MFREE){if(e.target===$('view')||e.target===$('touch')||e.target===$('clk'))lockMouse();return}   // lost the mouse? one click anywhere on the game takes it back
- if(e.button===0){held.f=1;fbuf=.12}if(e.button===2){held.a=1;aimT=performance.now()}});
-document.addEventListener('mouseup',e=>{if(e.button===0)held.f=0;if(e.button===2){const quick=performance.now()-aimT<260;aimOn=quick?!aimOn:false;held.a=aimOn?1:0}});   // right click: tap = scope on/off, hold = while held
+ INPUT='kb';keyAct('Mouse'+e.button,true)});
+document.addEventListener('mouseup',e=>keyAct('Mouse'+e.button,false));
+// remapping: a mouse button can be bound too (the click that opened the wait has already finished)
+document.addEventListener('mousedown',e=>{if(!kbWait||e.target.id==='kbb'||e.target.id==='kbr')return;e.preventDefault();e.stopPropagation();const c='Mouse'+e.button,was=KB[kbWait];
+ for(const a in KB)if(KB[a]===c)KB[a]=was;KB[kbWait]=c;try{localStorage.vzk=JSON.stringify(KB)}catch(_){}kbWait=null;setTimeout(()=>{kbList();ctlHelp()},0)},true);
 let wheelT=0;addEventListener('wheel',e=>{if(!playing()||!(LOCKED()||MFREE))return;const n=performance.now();if(n-wheelT<180)return;wheelT=n;swap()},{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockchange',()=>{if(DESK&&!LOCKED()&&playing()&&!HK&&performance.now()-hkCT>500)pause()});   // (not right after closing the hack panel: that Esc was for the panel)
@@ -1825,9 +1856,16 @@ const pad={x:0,y:0,lx:0,ly:0,f:0,a:0,s:0,on:0,prev:[],g:null,ps:false};
 // button names for whichever controller is plugged in (shown in help + tutorial)
 // CONTROLLER LAYOUTS (Settings -> PAD): button index per action, standard Gamepad API order. STANDARD = PUBG console;
 // BUMPER JUMPER (from Halo / CoD) puts JUMP on LB / L1, so your right thumb never leaves the look stick to jump.
-const PADLAY=[{n:'STANDARD',jump:[0],crouch:[1,11],reload:[2],swap:[3,5],hack:[4]},{n:'BUMPER JUMPER',jump:[4],crouch:[1,11],reload:[2],swap:[3,5],hack:[0]}];
+const PADLAY=[{n:'STANDARD',fire:[7],aim:[6],sprint:[10],jump:[0],crouch:[1,11],reload:[2],swap:[3,5],hack:[4],view:[12]},{n:'BUMPER JUMPER',fire:[7],aim:[6],sprint:[10],jump:[4],crouch:[1,11],reload:[2],swap:[3,5],hack:[0],view:[12]}];
+// (1.9.1) CUSTOM CONTROLLER MAP (Settings -> CONTROLS -> REMAP CONTROLLER): starts as a copy of the chosen layout; picking
+// a layout again resets it. Options / Menu always pauses, so nobody can lock themselves out of the menu.
+let PM=null;try{PM=JSON.parse(localStorage.vzpad||'null')}catch(e){}
+const PA=a=>(PM&&PM[a])||PADLAY[padL][a]||[];
+const PACT={fire:'FIRE',aim:'AIM / SCOPE',jump:'JUMP / CLIMB',crouch:'CROUCH',reload:'RELOAD',swap:'SWAP / TAKE GUN',sprint:'SPRINT',hack:'HACK',view:'FIRST / THIRD PERSON'};
+let padWait=null;
 let padL=0,psens=2;const PSENS=[.6,.8,1,1.25,1.5],PSENSL=['LOW','LOW+','MED','HIGH','MAX'];   // stick look speed, separate from touch / mouse
-const PBN=a=>{const n=PADN(),i=PADLAY[padL][a][0];return[n.A,n.B,n.X,n.Y,n.LB,n.RB,n.LT,n.RT,'',n.ST,n.L3,'R3'][i]};
+const PBTN=i=>{const n=PADN();return[n.A,n.B,n.X,n.Y,n.LB,n.RB,n.LT,n.RT,pad.ps?'SHARE':'VIEW',n.ST,n.L3,pad.ps?'R3':'RS (click)','D-PAD ↑','D-PAD ↓','D-PAD ←','D-PAD →','HOME'][i]||('BUTTON '+i)};
+const PBN=a=>PA(a).map(PBTN).join(' / ')||'—';
 const PADN=()=>pad.ps?{A:'✕',B:'○',X:'□',Y:'△',LT:'L2',RT:'R2',L3:'L3',RB:'R1',LB:'L1',ST:'OPTIONS'}:{A:'A',B:'B',X:'X',Y:'Y',LT:'LT',RT:'RT',L3:'LS (click)',RB:'RB',LB:'LB',ST:'MENU'};
 addEventListener('gamepadconnected',e=>{pad.ps=/playstation|dualsense|dualshock|054c|wireless controller/i.test(e.gamepad.id);
  if(typeof feed==='function')feed((pad.ps?'PlayStation':'Xbox')+' controller connected');ctlHelp()});
@@ -1836,10 +1874,17 @@ function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].fi
  // SCALED RADIAL DEAD ZONE (Josh Sutphin, "Doing Thumbstick Dead Zones Right", Game Developer): ignore the worn, noisy
  // centre as a circle (not a square, so diagonals don't snap to an axis), then rescale so output still runs smoothly 0 -> 1.
  const rdz=(x,y,d)=>{x=x||0;y=y||0;const m=Math.hypot(x,y);if(m<d)return[0,0];const k=Math.min(1,(m-d)/(.96-d))/m;return[x*k,y*k]};
- const b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i],act=a=>PADLAY[padL][a].some(edge);
- [pad.x,pad.y]=rdz(g.axes[0],g.axes[1],.16);[pad.lx,pad.ly]=rdz(g.axes[2],g.axes[3],.12);pad.ly*=inv?-1:1;pad.f=b(7);pad.a=b(6);if(b(10))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
+ const b=i=>!!(g.buttons[i]&&g.buttons[i].pressed),edge=i=>b(i)&&!pad.prev[i],act=a=>PA(a).some(edge);
+ if(g.buttons.some(x=>x.pressed))INPUT='pad';
+ // REMAPPING: the next button pressed (except Options / Menu) becomes the action's button; if another action used it,
+ // that action takes over the old button instead (a swap), so nothing is ever left unbound by accident.
+ if(padWait){for(let i=0;i<g.buttons.length;i++)if(i!==9&&edge(i)){if(!PM)PM=JSON.parse(JSON.stringify(PADLAY[padL]));const old=PA(padWait).slice();
+   for(const a in PACT)if(a!==padWait&&PM[a]&&PM[a].includes(i))PM[a]=PM[a].filter(x=>x!==i).concat(old.filter(x=>!PM[a].includes(x))).slice(0,2);
+   PM[padWait]=[i];try{localStorage.vzpad=JSON.stringify(PM)}catch(_){}padWait=null;pdList();ctlHelp();break}
+  pad.prev=g.buttons.map(x=>x.pressed);return}
+ [pad.x,pad.y]=rdz(g.axes[0],g.axes[1],.16);[pad.lx,pad.ly]=rdz(g.axes[2],g.axes[3],.12);pad.ly*=inv?-1:1;pad.f=PA('fire').some(b);pad.a=PA('aim').some(b);if(PA('sprint').some(b))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
  if(HK){if(edge(0))hackCycle(0);if(edge(2))hackRun();if(edge(1))hackClose();if(edge(12))hackCycle(-1);if(edge(13))hackCycle(1)}   // pad in the hack panel: ✕/A change value, □/X RUN, ○/B close, d-pad pick
- else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(edge(9))pause()}
+ else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(act('view'))toggleView();if(edge(9))pause()}
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -2209,14 +2254,15 @@ $('resume').onclick=()=>{lockMouse();paused=0;$('pause').style.display='none';do
 const opts=$('opts'),mkb=id=>{const b=document.createElement('button');b.className='go sm';b.id=id;opts.appendChild(b);return b};
 const bFa=mkb('fa'),bGy=mkb('gy'),bQl=mkb('ql'),bLs=mkb('ls'),bIv=mkb('iv'),bSk=mkb('sk'),bLk=mkb('lk'),bCk=mkb('ck'),bLf=mkb('lf'),bSc=mkb('sc'),bFp=mkb('fp'),bSn=$('fin'),bTu=mkb('tu'),bHl=mkb('hl'),bHe=mkb('he'),bKb=mkb('kb'),bPl=mkb('pl'),bPs=mkb('ps'),bVo=mkb('vo'),GYL=['OFF','ON','YAW FLIP','PITCH FLIP','BOTH FLIP'];
 // 1.9 CAMERA + GAME settings (new) and the CHARACTER tile on the loadout tab
+const bIn=mkb('inp'),bPm=mkb('pm'),bRc=mkb('rc');bIn.disabled=true;
 const bTp=mkb('tpv'),bSh=mkb('sh3'),bYs=mkb('ysp'),bSm=mkb('smo'),bBo=mkb('bob'),bAa=mkb('aas'),bBd=$('bod');
 const YSV=[.6,.8,1,1.2,1.4],SMOL=['OFF','LOW','MEDIUM','HIGH'],AAL=['OFF','LIGHT','STANDARD'];
 bTp.onclick=()=>{tp^=1;lab();sv()};bSh.onclick=()=>{sh3=-sh3;lab();sv()};bYs.onclick=()=>{ys=YSV[(YSV.indexOf(ys)+1)%YSV.length];lab();sv()};
 bSm.onclick=()=>{smo=(smo+1)%4;lab();sv()};bBo.onclick=()=>{bobOn^=1;lab();sv()};bAa.onclick=()=>{aas=(aas+1)%3;lab();sv()};bBd.onclick=()=>{body^=1;if(CH.ok)makePlayerChar();lab();sv()};
 // SETTINGS LAYOUT: tabs (GAME / CAMERA / CONTROLS / VIDEO), each setting one row: name on the left, value on the right.
 // The buttons keep their old ids and handlers; rowify() just splits "NAME: VALUE" into the two halves.
-const STAB={GAME:['fa','aas','vo','tu','ck'],CAMERA:['tpv','sh3','FOV','ls','ysp','sc','smo','bob','sk','iv','lk','gy'],CONTROLS:['hl','he','lf','kb','pl','ps'],VIDEO:['ql','fp']};
-const SLBL={fa:'Auto-fire',aas:'Aim assist',vo:'Narrator (IRIS)',tu:'Tutorial',ck:'Input check',tpv:'View',sh3:'Shoulder (third person)',ls:'Look speed',ysp:'Up / down speed',sc:'Scope look speed',smo:'Camera smoothing',bob:'Head bob',sk:'Screen shake',iv:'Invert up / down',lk:'Look style',gy:'Gyro aiming',hl:'Button layout',he:'Move buttons',lf:'Left fire button',kb:'Keyboard keys',pl:'Controller layout',ps:'Controller look speed',ql:'Graphics quality',fp:'FPS counter'};
+const STAB={GAME:['fa','aas','vo','tu','ck'],CAMERA:['tpv','sh3','FOV','ls','ysp','sc','smo','bob','sk','iv','lk','gy'],CONTROLS:['inp','kb','pl','pm','ps','hl','he','lf','rc'],VIDEO:['ql','fp']};
+const SLBL={fa:'Auto-fire',aas:'Aim assist',vo:'Narrator (IRIS)',tu:'Tutorial',ck:'Input check',tpv:'View',sh3:'Shoulder (third person)',ls:'Look speed',ysp:'Up / down speed',sc:'Scope look speed',smo:'Camera smoothing',bob:'Head bob',sk:'Screen shake',iv:'Invert up / down',lk:'Look style',gy:'Gyro aiming',inp:'Using now',hl:'Touch button layout',he:'Move touch buttons',lf:'Left fire button',kb:'Remap keyboard & mouse',pl:'Controller layout',pm:'Remap controller',ps:'Controller look speed',rc:'Reset all controls',ql:'Graphics quality',fp:'FPS counter'};
 (function buildSettings(){const st=$('stabs');let first=true;
  for(const t in STAB){const tb=document.createElement('button');tb.textContent=t;tb.dataset.t=t;if(first)tb.className='on';st.appendChild(tb);
   const pane=document.createElement('div');pane.className='spane'+(first?' on':'');pane.dataset.p=t;opts.appendChild(pane);first=false;
@@ -2227,7 +2273,7 @@ const SLBL={fa:'Auto-fire',aas:'Aim assist',vo:'Narrator (IRIS)',tu:'Tutorial',c
    pane.appendChild(row)}}
  st.onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const x of st.children)x.classList.toggle('on',x.dataset.t===t);for(const p of opts.children)p.classList.toggle('on',p.dataset.p===t)}})();
 function rowify(){for(const p of opts.children)for(const row of p.children){const b=row.querySelector('button');if(!b)continue;const t=b.textContent,i=t.indexOf(': ');
-  if(i>0)b.textContent=t.slice(i+2);else if(b.id==='he'||b.id==='kb')b.textContent='OPEN';else if(b.id==='tu')b.textContent=PRO.tut?'REPLAY':'NEXT MATCH';
+  if(i>0)b.textContent=t.slice(i+2);else if(b.id==='he'||b.id==='kb')b.textContent='OPEN';else if(b.id==='pm')b.textContent='OPEN';else if(b.id==='tu')b.textContent=PRO.tut?'REPLAY':'NEXT MATCH';
   row.style.display=b.style.display==='none'?'none':''}
  for(const id of['lv','lo','pk','bod','fin']){const b=$(id),t=b.textContent,i=t.indexOf(': ');if(i<0)continue;
   b.innerHTML=`<span><span class="l">${t.slice(0,i)}</span>${id==='lv'?'<span class="d">'+MODED[lvl]+'</span>':''}</span><span class="v">${t.slice(i+2)}</span>`}}
@@ -2243,6 +2289,8 @@ const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':'Storm ';
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none';
  bTp.textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');bSh.textContent='SHOULDER: '+(sh3>0?'RIGHT':'LEFT');bYs.textContent='UP/DOWN: '+Math.round(ys*100)+'%';
  bSm.textContent='SMOOTHING: '+SMOL[smo];bBo.textContent='HEAD BOB: '+(bobOn?'ON':'OFF');bAa.textContent='AIM ASSIST: '+AAL[aas];bBd.textContent='CHARACTER: '+(body?'FEMALE':'MALE');
+ bIn.textContent='USING: '+(INPUT==='pad'?(pad.ps?'PLAYSTATION CONTROLLER':'XBOX CONTROLLER'):INPUT==='touch'?'TOUCH':'KEYBOARD & MOUSE');bPm.textContent='REMAP';bRc.textContent='RESET';
+ if($('pview'))$('pview').textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');
  if($('fovr'))$('fovr').value=fovB;rowify()};
 const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body})}catch(e){}};
 function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
@@ -2259,17 +2307,20 @@ if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='no
 else{$('hint').textContent='Hold your phone sideways · tip: “Add to Home screen” for true full screen';
  ctlHelp()}
 // HELP LINES on the menu: written for the device you're on (and for the controller, with its own button names, once one connects)
-function kbList(){const el=$('kbl');el.innerHTML='';for(const a in KBD){const b=document.createElement('button');b.className='go sm';
- b.innerHTML=KBN[a]+'<b>'+(kbWait===a?'PRESS A KEY…':kName(KB[a]))+'</b>';b.onclick=()=>{kbWait=a;kbList()};el.appendChild(b)}}
+function kbList(){const el=$('kbl');el.innerHTML='';for(const a in KBD){const b=document.createElement('button');b.className='rrow'+(kbWait===a?' wait':'')+(KB[a]!==KBD[a]?' changed':'');
+ b.innerHTML='<span>'+KBN[a]+'</span><b>'+(kbWait===a?'PRESS A KEY OR BUTTON…':kName(KB[a]))+'</b>';b.onclick=()=>{kbWait=a;kbList()};el.appendChild(b)}}
+function pdList(){const el=$('pdl');if(!el)return;el.innerHTML='';for(const a in PACT){const b=document.createElement('button');const def=JSON.stringify(PADLAY[padL][a])===JSON.stringify(PA(a));
+  b.className='rrow'+(padWait===a?' wait':'')+(def?'':' changed');b.innerHTML='<span>'+PACT[a]+'</span><b>'+(padWait===a?'PRESS A BUTTON…':PBN(a))+'</b>';b.onclick=()=>{padWait=a;pdList()};el.appendChild(b)}
+ const r=document.createElement('div');r.className='rh';r.textContent=pad.on?'Controller found: '+(pad.ps?'PlayStation':'Xbox')+' layout':'No controller found yet: connect one and press any button.';el.appendChild(r)}
 function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[a]);
- const pl=(pad.ps?'PlayStation':'Xbox')+' controller ('+PADLAY[padL].n+'): left stick move ('+n.L3+' sprint) · right stick look · '+n.RT+' fire · '+n.LT+' scope · '+PBN('jump')+' jump · '+PBN('crouch')+' crouch · '+PBN('reload')+' reload · '+PBN('swap')+' swap · '+n.ST+' pause';
- if(DESK)el.innerHTML=[KB.up,KB.left,KB.down,KB.right].map(kName).join(' ')+' move · '+k('sprint')+' sprint · '+k('jump')+' jump · '+k('crouch')+' crouch ('+k('hold')+' hold) · Mouse look · Left click fire · Right click scope (tap = on/off, hold = while held)<br>'+k('reload')+' reload · '+k('gun1')+' / '+k('gun2')+' or wheel swap · '+k('use')+' take a gun / hack · Esc pause · change keys in Settings → KEYS<br>'+pl;
- else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE, JUMP or SCOPE to aim while using them · Settings → BUTTONS / EDIT BUTTONS to move them'+(pad.on?'<br>'+pl:'');
- const kl=$('keys');if(kl)kl.textContent=[k('sprint')+' SPRINT',k('jump')+' JUMP',k('crouch')+' CROUCH',k('reload')+' RELOAD',k('gun1')+'·'+k('gun2')+' / WHEEL SWAP',k('use')+' TAKE',' ESC PAUSE'].join(' · ')}
+ const pl=(pad.ps?'PlayStation':'Xbox')+' controller ('+(PM?'custom':PADLAY[padL].n)+'): left stick move ('+PBN('sprint')+' sprint) · right stick look · '+PBN('fire')+' fire · '+PBN('aim')+' scope · '+PBN('jump')+' jump · '+PBN('crouch')+' crouch · '+PBN('reload')+' reload · '+PBN('swap')+' swap · '+PBN('view')+' first/third person · '+n.ST+' pause';
+ if(DESK)el.innerHTML=[KB.up,KB.left,KB.down,KB.right].map(kName).join(' ')+' move · '+k('sprint')+' sprint · '+k('jump')+' jump · '+k('crouch')+' crouch ('+k('hold')+' hold) · Mouse look · '+k('fire')+' fire · '+k('aim')+' scope (tap = on/off, hold = while held)<br>'+k('reload')+' reload · '+k('gun1')+' / '+k('gun2')+' or wheel swap · '+k('use')+' take a gun / hack · '+k('view')+' first/third person · Esc pause · remap everything in Settings → CONTROLS<br>'+pl;
+ else el.innerHTML='Left stick moves: push it PAST the ring to sprint, hold there to lock AUTO-RUN · swipe on the right to look · FIRE right or left<br>Tap SCOPE on/off · JUMP · CROUCH · drag from FIRE, JUMP or SCOPE to aim while using them · first/third person in the pause menu · Settings → CONTROLS to move buttons'+(pad.on?'<br>'+pl:'');
+ const kl=$('keys');if(kl)kl.textContent=[k('sprint')+' SPRINT',k('jump')+' JUMP',k('crouch')+' CROUCH',k('reload')+' RELOAD',k('gun1')+'·'+k('gun2')+' / WHEEL SWAP',k('use')+' TAKE',k('view')+' VIEW',' ESC PAUSE'].join(' · ')}
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='1.9.0';$('ver').textContent='v'+VER;
+const VER='1.9.1';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -2291,10 +2342,16 @@ bSn.onclick=()=>{let i=PRO.skin|0;for(let k=0;k<4;k++){i=(i+1)%4;if(skinOK(i))br
 bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
 bHl.onclick=()=>{const o=['THUMBS','CLAW'].concat(hudC?['CUSTOM']:[]);hudL=o[(o.indexOf(hudL)+1)%o.length];applyLayout();lab();sv();
  $('hint').textContent=hudL==='CLAW'?'CLAW: jump with your LEFT thumb, so you can jump, aim and shoot at once':hudL==='THUMBS'?'THUMBS: jump sits next to FIRE, roll your thumb across':'Your own layout'};
-bHe.onclick=hedOpen;bPl.onclick=()=>{padL=(padL+1)%PADLAY.length;lab();sv();ctlHelp()};bPs.onclick=()=>{psens=(psens+1)%PSENS.length;lab();sv()};
+bHe.onclick=hedOpen;bPl.onclick=()=>{padL=(padL+1)%PADLAY.length;PM=null;try{localStorage.removeItem('vzpad')}catch(_){}lab();sv();ctlHelp()};   // a layout is a fresh start for the controller map
+bPs.onclick=()=>{psens=(psens+1)%PSENS.length;lab();sv()};
 bVo.onclick=()=>{vo=(vo+1)%VOL.length;lab();sv();narStop();if(vo<3){NAR.t=0;nar('test',vo<2?'This is Iris. '+(NAR.v?'':'No voice found on this device, so I\'ll use subtitles.'):'Subtitles only.',1)}};
 if(!DESK)bKb.style.display='none';   // phones: no keyboard
 bKb.onclick=()=>{$('settings').style.display='none';$('keysS').style.display='flex';kbList()};
+bPm.onclick=()=>{$('settings').style.display='none';$('padS').style.display='flex';pdList()};
+$('pdb').onclick=()=>{padWait=null;$('padS').style.display='none';$('settings').style.display='flex';lab()};$('pdr').onclick=()=>{PM=null;padWait=null;try{localStorage.removeItem('vzpad')}catch(_){}pdList();ctlHelp()};
+bRc.onclick=()=>{if(!confirm('Reset keyboard, mouse and controller to the default controls?'))return;KB={...KBD};PM=null;padL=0;try{localStorage.vzk='{}';localStorage.removeItem('vzpad')}catch(_){}sv();lab();ctlHelp();feed('Controls reset to default')};
+$('pview').onclick=()=>{toggleView();$('pview').textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON')};
+setInterval(()=>{if(shown('settings'))lab();if(shown('padS')&&!padWait)pdList()},1000);   // keeps "Using now" and the controller status live
 $('kbb').onclick=()=>{kbWait=null;$('keysS').style.display='none';$('settings').style.display='flex'};$('kbr').onclick=()=>{KB={...KBD};try{localStorage.vzk='{}'}catch(_){}kbList();ctlHelp()};
 applyQ();applyLayout();lab();rankUI();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});   // offline play + faster loads on a weak connection

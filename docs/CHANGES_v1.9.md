@@ -1,3 +1,26 @@
+# VANTA ZONE 1.9.1: torso fix, every control remappable
+
+## Enemy torsos no longer spin
+- **The bug:** the chest twist stacked up every frame whenever an enemy held a still pose (aiming, standing). The animation system only rewrites a bone when its animated value changes, so the twist was added on top of itself until the torso spun round.
+- **The fix:** the game now restores the hip and spine bones to their clean animated pose before each frame's twist. The twist is also capped at about 63°, and the spine fully counters the hips, so the chest stays on target.
+- **Tested:** worst chest angle went from 179° to 20° (the normal turn while running).
+- **Your own character** in third person gets the same fix.
+
+## Controls: all in Settings → CONTROLS, all remappable
+- **Using now:** shows which input the game is reading live: keyboard & mouse, touch, Xbox or PlayStation controller.
+- **Remap keyboard & mouse:** every action, including fire and scope, can go on any key or mouse button (left, right, middle, back, forward). A key already in use swaps places, so nothing is left unbound. Changed keys show in gold.
+- **Remap controller:** every action (fire, scope, jump, crouch, reload, swap, sprint, first/third person) can go on any button, D-pad included. Options / Menu always pauses, so you can't lock yourself out. Works on Xbox and PlayStation, with the right button names for each.
+- **Controller layout** presets are still there; picking one starts the controller map fresh.
+- **Reset all controls:** back to the defaults in one tap, with a confirm.
+- **Defaults stay standard:** WASD, mouse look, left click fire, right click scope, Space jump, C crouch, Shift sprint, R reload, F use, 1/2 swap. On a controller, RT fire, LT scope, A jump, B crouch, X reload, Y/RB swap and L3 sprint, the same as CoD and Fortnite.
+- **First / third person switch:** V on keyboard, D-pad up on controller, and a button in the pause menu (good for phones).
+- **Saved on your device**, so your setup is still there next time.
+- **Best practice followed:** Xbox Accessibility Guideline 107 and the Game Accessibility Guidelines (full remapping, mouse buttons included, conflicts handled, easy reset).
+
+## Tests
+- **New:** tests/spin19.py (torso angle while fighting) and tests/ctl19.py (remaps a key, a mouse button and a simulated controller button like a player, then uses them in a match).
+- **Whole suite still passes.** Speed is unchanged from 1.9.0.
+
 # VANTA ZONE 1.9: real characters, open camera, finished menus
 
 ## Camera: look everywhere, all the time
