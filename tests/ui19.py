@@ -7,7 +7,7 @@ async def run(p,tag,vp,mobile):
     pg=await ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append('PE '+str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
     await pg.goto('http://localhost:8765/index.html');await pg.wait_for_timeout(600);await pg.screenshot(path=OUT+tag+'_splash.png')
     await pg.wait_for_function('CH.ok',timeout=30000);await pg.wait_for_timeout(1800);await pg.screenshot(path=OUT+tag+'_menu_play.png')
-    await pg.click('#mtabs button[data-t=loadout]');await pg.wait_for_timeout(400);await pg.screenshot(path=OUT+tag+'_menu_loadout.png')
+    await pg.click('#mtabs button[data-t=loadout]');await pg.wait_for_timeout(400);await pg.screenshot(path=OUT+tag+'_menu_loadout.png');await pg.click('#loback');await pg.wait_for_timeout(200)
     await pg.click('#mtabs button[data-t=career]');await pg.wait_for_timeout(400);await pg.screenshot(path=OUT+tag+'_menu_career.png')
     await pg.click('#cog');await pg.wait_for_timeout(300);await pg.click('#stabs button[data-t=CAMERA]');await pg.wait_for_timeout(300);await pg.screenshot(path=OUT+tag+'_settings_cam.png')
     await pg.click('#tpv');await pg.wait_for_timeout(100);print(tag,'tp after click',await pg.evaluate('tp'),await pg.inner_text('#tpv'))

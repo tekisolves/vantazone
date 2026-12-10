@@ -243,6 +243,86 @@ body.ex #top{display:none}
 @media (max-height:480px){#start{padding:10px 18px}.wm{font-size:28px}.tabs button{padding:7px 9px 6px;font-size:11px}.pane{gap:7px}.tile{padding:7px 12px!important}#lv.tile{padding:9px 12px!important}#lv .v{font-size:16px}
  #deploy{padding:11px 32px;font-size:15px}.teki{top:10px;right:18px}#settings{padding:10px 18px}.row{min-height:34px;padding:4px 0}#end h1{font-size:30px}.stats b{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.pane,#end>*,#splash img{animation:none!important}}
+/* ============ 2.5 LOADOUT SHOWCASE ============
+   Layout from the genre's standard: category tabs on top (shoulder buttons switch them), a list of items on the left,
+   the operator on a lit studio stage in the middle, details + stats on the right, button prompts in the footer.
+   Look: dark glass, hairlines, one accent (the equipped finish), gold only for "equipped". Condensed caps for names,
+   mono for numbers and labels. The stage stays empty so the 3D model is the hero of the screen. */
+#loS{display:none;position:fixed;inset:0;z-index:21;padding:16px 22px 12px;gap:12px;text-align:left;
+ grid-template-columns:minmax(230px,290px) 1fr minmax(240px,310px);grid-template-rows:auto 1fr auto;grid-template-areas:"hd hd hd" "ls st in" "ft ft ft";
+ background:linear-gradient(90deg,rgba(6,9,14,.9) 0%,rgba(6,9,14,.55) 24%,rgba(6,9,14,0) 40%,rgba(6,9,14,0) 62%,rgba(6,9,14,.6) 78%,rgba(6,9,14,.9) 100%);--acc:var(--mint)}
+#loS.on{display:grid}
+#loS .lhd{grid-area:hd;display:flex;align-items:flex-end;gap:18px;border-bottom:1px solid var(--line);padding-bottom:0}
+#loback{font-family:var(--disp);font-weight:600;font-size:var(--t3);letter-spacing:.18em;background:none;border:1px solid var(--line);color:#fff;border-radius:var(--r);padding:7px 12px;margin-bottom:8px;cursor:pointer}
+#loback:hover{border-color:rgba(255,255,255,.4)}
+#loS .ttl{margin-bottom:8px}#loS .ttl small{display:block;font-family:var(--mono);font-size:var(--t1);letter-spacing:.3em;color:var(--gold)}
+#loS .ttl b{font-family:var(--disp);font-weight:700;font-size:30px;letter-spacing:.06em;line-height:1;color:#fff}
+#lotabs{display:flex;gap:4px;align-items:flex-end;margin-left:8px}
+#lotabs button{font-family:var(--disp);font-weight:600;font-size:var(--t4);letter-spacing:.2em;background:none;border:0;border-bottom:2px solid transparent;color:rgba(232,240,255,.5);padding:10px 14px 9px;cursor:pointer;transition:color .15s}
+#lotabs button:hover{color:#fff}#lotabs button.on{color:#fff;border-bottom-color:var(--acc)}
+#lotabs button i{font-style:normal;font-family:var(--mono);font-size:var(--t1);opacity:.45;margin-right:6px;letter-spacing:0}
+#lotabs kbd{margin-bottom:12px}
+#loS kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:1px solid rgba(255,255,255,.35);border-radius:3px;font-family:var(--mono);font-size:var(--t1);color:#fff;background:rgba(255,255,255,.06);line-height:1}
+#loS kbd.r{border-radius:50%;padding:0;width:20px}
+#loS .lunl{margin-left:auto;margin-bottom:12px;font-family:var(--mono);font-size:var(--t1);letter-spacing:.2em;color:rgba(232,240,255,.55)}
+/* item list */
+#lols{grid-area:ls;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:5px;padding:2px 6px 8px 2px;min-height:0;scrollbar-width:thin}
+#lols h4{margin:10px 0 3px;font-family:var(--mono);font-weight:400;font-size:var(--t1);letter-spacing:.24em;color:rgba(232,240,255,.5);display:flex;align-items:center;gap:8px}
+#lols h4:first-child{margin-top:2px}#lols h4:after{content:'';flex:1;height:1px;background:var(--line)}
+.lc{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 12px 8px 10px;text-align:left;cursor:pointer;color:#fff;
+ background:linear-gradient(90deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:var(--r);transition:background .15s,border-color .15s,transform .15s}
+.lc:hover,.lc.foc{border-color:rgba(255,255,255,.55);background:linear-gradient(90deg,rgba(255,255,255,.11),rgba(255,255,255,.04))}
+.lc.foc{transform:translateX(3px)}
+.lc.foc:before{content:'';position:absolute;left:-1px;top:-1px;bottom:-1px;width:3px;background:var(--acc);border-radius:var(--r) 0 0 var(--r)}
+.lc .ic{flex:none;width:64px;height:30px;display:flex;align-items:center;justify-content:center;color:rgba(232,240,255,.85)}
+.lc .ic svg{width:100%;height:100%;fill:currentColor}.lc .ic svg.st{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;width:26px}
+.lc .tx{display:flex;flex-direction:column;min-width:0}.lc .tx b{font-family:var(--disp);font-weight:700;font-size:var(--t5);letter-spacing:.06em;line-height:1.05}
+.lc .tx small{font-family:var(--mono);font-size:var(--t1);letter-spacing:.14em;color:rgba(232,240,255,.55);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lc .eqb{display:none;margin-left:auto;flex:none;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:#1a1405;background:var(--gold);padding:3px 6px;border-radius:2px}
+.lc.eq .eqb{display:block}
+.sw{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),inset -6px -8px 10px rgba(0,0,0,.35),inset 4px 5px 6px rgba(255,255,255,.35)}
+.sch{display:flex;width:56px;height:14px;border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.2)}.sch i{display:block;height:100%}
+/* stage: empty on purpose (the 3D operator stands here); drag to turn */
+#lostg{grid-area:st;position:relative;touch-action:none;cursor:grab;min-height:0}#lostg:active{cursor:grabbing}
+#lostg .rh{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-family:var(--mono);font-size:var(--t1);letter-spacing:.24em;color:rgba(232,240,255,.5);white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#lostg .rh:before,#lostg .rh:after{content:'';display:inline-block;width:26px;height:1px;background:currentColor;vertical-align:middle;margin:0 10px;opacity:.6}
+/* details */
+#loin{grid-area:in;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:2px 2px 4px 6px;scrollbar-width:thin}
+#loin .ov{font-family:var(--mono);font-size:var(--t1);letter-spacing:.26em;color:var(--acc)}
+#loin h3{margin:0;font-family:var(--disp);font-weight:700;font-size:44px;letter-spacing:.04em;line-height:.95;color:#fff}
+#loin .fn{font-family:var(--disp);font-weight:500;font-size:var(--t4);letter-spacing:.14em;color:rgba(232,240,255,.7);margin-top:-4px}
+#loin p{margin:0;font-size:var(--t3);line-height:1.45;color:rgba(232,240,255,.8);display:block}
+.sts{display:flex;flex-direction:column;gap:7px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.str{display:grid;grid-template-columns:88px 1fr 30px;align-items:center;gap:10px}
+.str span{font-family:var(--mono);font-size:var(--t1);letter-spacing:.14em;color:rgba(232,240,255,.65)}.str em{font-style:normal;font-family:var(--mono);font-size:var(--t1);text-align:right;color:#fff}
+.bar{position:relative;height:5px;background:rgba(255,255,255,.1);border-radius:1px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#f1f4f8;transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.bar u{position:absolute;top:0;bottom:0;transition:left .3s,width .3s}.bar u.up{background:#4fe08a}.bar u.dn{background:#ff5470}
+.bar:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(6,9,14,.9) calc(10% - 1px) 10%)}
+.spc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.spc div{border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;background:rgba(255,255,255,.03)}
+.spc small{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:rgba(232,240,255,.5)}.spc b{font-family:var(--disp);font-weight:700;font-size:var(--t5);font-variant-numeric:tabular-nums}
+.big{display:flex;gap:10px;align-items:center}.big .sw{width:46px;height:46px}.big .sch{width:100%;height:18px}
+.lgd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:rgba(232,240,255,.5);margin-top:4px}
+.pki{width:54px;height:54px;color:var(--acc)}.pki svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+#loeq{margin-top:auto;align-self:stretch;padding:12px 18px;font-size:var(--t4);background:var(--acc)}#loeq.done{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);cursor:default}
+/* footer: button prompts for the device you're using */
+#loft{grid-area:ft;display:flex;justify-content:flex-end;align-items:center;gap:18px;border-top:1px solid var(--line);padding-top:9px;font-family:var(--mono);font-size:var(--t1);letter-spacing:.16em;color:rgba(232,240,255,.7)}
+#loft span{display:inline-flex;align-items:center;gap:6px}#loft .sum{margin-right:auto;color:rgba(232,240,255,.5)}
+#loS button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* the menu's loadout summary (PLAY tab) */
+#losum{display:flex;align-items:center;gap:14px;width:100%;padding:10px 14px;border:1px solid var(--line);border-left:2px solid var(--gold);border-radius:var(--r);background:var(--panel);color:#fff;text-align:left;cursor:pointer}
+#losum:hover{border-color:rgba(255,255,255,.4)}#losum .ic{width:70px;height:26px;color:#fff}#losum .ic svg{width:100%;height:100%;fill:currentColor}
+#losum .tx{display:flex;flex-direction:column}#losum small{font-family:var(--mono);font-size:var(--t1);letter-spacing:.2em;color:var(--gold)}#losum b{font-family:var(--disp);font-weight:700;font-size:var(--t4);letter-spacing:.1em}
+#losum .ed{margin-left:auto;font-family:var(--disp);font-weight:600;font-size:var(--t2);letter-spacing:.2em;color:rgba(232,240,255,.7)}
+/* laptops with small windows */
+@media (max-width:900px){#loS{grid-template-columns:minmax(200px,240px) 1fr minmax(210px,250px);padding:12px 16px 10px}#loin h3{font-size:36px}.spc{grid-template-columns:repeat(2,1fr)}}
+/* phones, landscape: tighter type, compact cards, footer prompts trimmed */
+@media (max-height:500px){#loS{grid-template-columns:200px 1fr 214px;padding:8px 14px 6px calc(14px + env(safe-area-inset-left));gap:8px}
+ #loS .ttl b{font-size:20px}#loS .ttl small{display:none}#lotabs button{font-size:var(--t3);padding:7px 9px 6px}#lotabs kbd,#loS .lunl{display:none}#loback{padding:5px 9px;margin-bottom:5px}
+ .lc{min-height:40px;padding:5px 8px;gap:8px}.lc .eqb{font-size:0;padding:0;width:16px;height:16px;border-radius:50%;position:relative}.lc .eqb:after{content:'✓';font-size:10px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.lc .ic{width:46px;height:22px}.lc .tx b{font-size:var(--t4)}.sw{width:22px;height:22px}.sch{width:42px;height:11px}
+ #loin{gap:6px}#loin h3{font-size:28px}#loin p{font-size:var(--t2);line-height:1.35}.sts{gap:5px;padding:6px 0}.str{grid-template-columns:70px 1fr 26px;gap:7px}.spc{display:none}
+ #loeq{padding:8px 12px;font-size:var(--t3)}#loft{padding-top:5px;gap:12px}#loft .sum{display:none}.big .sw{width:34px;height:34px}.pki{width:40px;height:40px}}
 </style>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0a0f18"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -277,11 +357,15 @@ body.ex #top{display:none}
  <div class="mtop"><div><h1 class="wm">VANTA <em>ZONE</em></h1><div class="by"><i></i>A Teki Solves game</div></div>
   <nav class="tabs" id="mtabs"><button data-t="play" class="on">PLAY</button><button data-t="loadout">LOADOUT</button><button data-t="career">CAREER</button><button id="cog">SETTINGS</button></nav></div>
  <div class="mbody">
-  <section class="pane on" data-p="play"><button class="tile" id="lv">MODE: TRAINING</button><div id="daily"></div></section>
+  <section class="pane on" data-p="play"><button class="tile" id="lv">MODE: TRAINING</button><button id="losum" aria-label="Open loadout"></button><div id="daily"></div></section>
   <section class="pane" data-p="loadout"><div class="grid2"><button class="tile" id="lo">GUN: VX-9</button><button class="tile" id="pk">PERK: PLATED</button><button class="tile" id="bod">CHARACTER: MALE</button><button class="tile" id="fin">FINISH: MINT</button></div><div id="lohint" class="by" style="color:rgba(232,240,255,.55);letter-spacing:.12em"></div></section>
   <section class="pane" data-p="career"><div class="card" id="rank"><div class="top"><span>RANK <b id="rkn">RECRUIT</b></span><span id="rkx">0 XP</span></div><div class="xpbar"><i id="rkb"></i></div></div><div id="recs"></div></section>
  </div>
  <div class="mfoot"><div class="info"><div id="hint"></div><div id="ver"></div></div><button class="go" id="deploy">DEPLOY</button></div></div>
+<!-- 2.5 LOADOUT SHOWCASE: its own screen (built by loBuild in section "LOADOUT SHOWCASE") -->
+<div id="loS" role="dialog" aria-label="Loadout"><div class="lhd"><button id="loback">‹ BACK</button><div class="ttl"><small>VANTA ZONE · ARMORY</small><b>LOADOUT</b></div>
+ <div id="lotabs" role="tablist"></div><span class="lunl">ALL ITEMS UNLOCKED</span></div>
+ <div id="lols" role="listbox"></div><div id="lostg"><span class="rh">DRAG TO ROTATE</span></div><div id="loin" aria-live="polite"></div><div id="loft"></div></div>
 <div class="screen rmap" id="keysS"><div class="shead"><h2>KEYBOARD &amp; MOUSE</h2></div><p class="rh">Click an action, then press a key or a mouse button. Esc cancels. A key already in use swaps places. Arrow keys always move and turn too.</p><div id="kbl" class="rlist"></div><div class="sfoot"><button class="go sm" id="kbr">RESET TO DEFAULT</button><button class="go" id="kbb">BACK</button></div></div>
 <div class="screen rmap" id="padS"><div class="shead"><h2>CONTROLLER</h2></div><p class="rh">Pick an action, then press a button on your controller. Options / Menu always pauses. A button already in use swaps places.</p><div id="pdl" class="rlist"></div><div class="sfoot"><button class="go sm" id="pdr">RESET TO LAYOUT</button><button class="go" id="pdb">BACK</button></div></div>
 <div class="screen" id="settings"><div class="shead"><h2>SETTINGS</h2><nav class="tabs" id="stabs"></nav></div><div id="opts"></div><div class="sfoot"><p id="ctl"></p><button class="go" id="sback">BACK</button></div></div>
@@ -1431,7 +1515,19 @@ const VISC=[0xffb347,0xff2a2a,0x30343c];                         // visor: amber
 //  - 60 / 30 / 10 colour: 60% graphite (base layer, trousers, gear), 30% warm bone (carrier, pauldrons, scarf), 10% mint + gold accents
 //  - value hierarchy: the lightest value is the helmet, so the eye goes to the head first; legs are darkest, so they rest
 //  - opposite of the enemies (dark kit + one red-orange accent), so you can never mistake yourself for them in third person
-function palette(t){if(t<0)return[0x23272d,0x2a2e35,0x30343a,0xa39780,0x1d2024,0x2a2622,0x3a4f4d,0x23272d,0xc2b89f,0x1d2026,0x16232a,0xdaa520,0x35f2cf];   // skin = balaclava (face fully covered); body accent muted; mint only in 'glow'
+// OPERATOR COLOUR SCHEMES (2.5), picked in the loadout. The 60/30/10 rule from interior and UI design: ~60% a base colour
+// (uniform), ~30% a second (plates, helmet), ~10% accent (pouch tabs, plus your weapon FINISH in the small lights).
+// All muted and close in value, so the operator stays "serious" and the finish is the one thing that pops.
+// c = [balaclava, shirt, pants, vest, gloves, boots, accent, gear, helmet]  (the region order of REG)
+const SCHEMES=[
+ {n:'NIGHT',d:'Graphite and slate under sand-coloured plates. The default: reads cleanly on every map.',c:[0x23272d,0x2a2e35,0x30343a,0xa39780,0x1d2024,0x2a2622,0x3a4f4d,0x23272d,0xc2b89f]},
+ {n:'VANGUARD',d:'Deep navy with ivory armour. Parade-ground sharp.',c:[0x151a24,0x1f2a3d,0x232c3a,0xd8d2c2,0x151a24,0x1d2230,0x2f4f7a,0x18202c,0xe8e2d2]},
+ {n:'ARCTIC',d:'Cold greys and bone-white plates for snow light and concrete.',c:[0x2e3339,0x9aa3ab,0x7d868e,0xdfe2e0,0x2e3339,0x3b4046,0x4f6f80,0x4a525a,0xeceeea]},
+ {n:'DUNE',d:'Coyote brown and khaki. Made for the arena\'s dust.',c:[0x3a3328,0x6e624c,0x5d5340,0xc4ad80,0x3a3328,0x4a3b2c,0x7a5b3c,0x4d4433,0xd6c49b]},
+ {n:'URBAN',d:'Gunmetal layers with a single oxblood accent.',c:[0x23272d,0x3d4249,0x2f3338,0x6d737b,0x1d2024,0x24262a,0x8a3a3a,0x2a2d32,0x9198a0]},
+ {n:'FOREST',d:'Olive drab and moss for the country and the tree line.',c:[0x22261e,0x3b4434,0x30382b,0x6b7350,0x22261e,0x2c2a22,0x4f5a3a,0x2b3026,0x8c8c6c]}];
+function palette(t,sch,sk){if(t<0){let S=sch,K=sk;try{if(S===undefined)S=PRO.sch|0;if(K===undefined)K=PRO.skin|0}catch(e){S=S|0;K=K|0}
+  const c=(SCHEMES[S]||SCHEMES[0]).c;return[c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7],c[8],0x1d2026,0x16232a,0xdaa520,(SKINS[K]||SKINS[0]).c]}   // skin = balaclava (face fully covered); 'glow' = your weapon finish
  const k=KIT[t];return[MASK,k.uni,shade(k.uni,.8),k.vest,k.gear,BOOT,HOSTILE,k.gear,k.helm,GUN,VISC[0],0xdaa520,HOSTILE]}
 function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex()}
 // One shader for every character: the vertex colour's red = region, green = shade.
@@ -1480,7 +1576,7 @@ function gunGear(add,w){
   m.add(gb(.16,.05,.04,.01),rg(REG.metal,1.2),{p:[hx+.13,hy-.01,hz2]});                                                    // stock
   m.add(gb(.04,.09,.03,.008),rg(REG.metal,.8),{p:[hx-.03,hy-.06,hz2]});                                                    // magazine
   if(w==2)m.add(cyl(.02,.02,.12,8),rg(REG.metal,.7),{p:[hx-.07,hy+.06,hz2],r:[0,0,Math.PI/2],smooth:true});                 // scope
-  m.add(gb(.06,.008,.047,.002),rg(REG.acc),{p:[hx-.06,hy+.034,hz2]})})}                                                    // accent stripe
+  m.add(gb(.06,.008,.047,.002),rg(REG.glow),{p:[hx-.06,hy+.034,hz2]})})}                                                   // accent stripe (= your finish)
 // THE HERO KIT. Design rules used (character art practice):
 //  - SILHOUETTE first: a V-shape (shoulder armour, carrier, narrow waist) and ONE asymmetric landmark, the antenna on the left
 //  - SHAPE LANGUAGE: armour that follows the body (shells), one soft shape (the collar scarf)
@@ -1666,9 +1762,12 @@ const WPN=[
  {n:'VX-9',full:'VX-9 ASSAULT',mag:30,res:120,pick:30,cd:.095,dmg:34,hm:2,pel:1,sp:.012,bloom:.03,bl:.2,rec:.01,kick:1,tr:.05,fov:50,mag2:true,rel:1.6,mz:-.38,snd:'shot',vib:8,fall:[40,40]},
  {n:'KR-12',full:'KR-12 BREACHER',mag:6,res:24,pick:8,cd:.78,dmg:15,hm:1.5,pel:8,sp:.075,bloom:0,bl:0,rec:.045,kick:1.6,tr:.3,fov:58,mag2:false,rel:2.2,mz:-.42,snd:'sg',vib:30,fall:[4,12]},
  {n:'LR-7',full:'LR-7 MARKSMAN',mag:8,res:32,pick:10,cd:.36,dmg:72,hm:2,pel:1,sp:.002,bloom:.012,bl:.35,rec:.035,kick:1.3,tr:.14,fov:28,mag2:true,rel:2,mz:-.47,snd:'dmr',vib:18,fall:[40,40]}];
-const SKINS=[{n:'MINT',c:0x35f2cf},{n:'AMBER',c:0xffb84d},{n:'CORAL',c:0xff5470},{n:'GOLD',c:0xe8c25a}];
+const SKINS=[{n:'MINT',c:0x35f2cf,d:'The house colour. Cool, clean, easy to spot.'},{n:'AMBER',c:0xffb84d,d:'Warm signal orange.'},{n:'CORAL',c:0xff5470,d:'Hot coral red.'},
+ {n:'GOLD',c:0xe8c25a,d:'Brushed gold. Quietly loud.'},{n:'COBALT',c:0x4d8dff,d:'Electric blue, like a status light.'},{n:'VIOLET',c:0xa879ff,d:'Storm violet, borrowed from the zone.'}];
 const VM=new THREE.Group();cam.add(VM);
-const VMM=new THREE.MeshLambertMaterial({vertexColors:true});        // shared, so the muzzle flash can light the gun for a frame (emissive)
+// 2.5: cel finish to match the characters (per-pixel). LOW quality keeps the old per-vertex Lambert: cheapest on weak phones.
+// Shared, so the muzzle flash can light the gun (emissive). applyQ picks one.
+const VMT=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:TOONG}),VML=new THREE.MeshLambertMaterial({vertexColors:true});let VMM=VMT;
 const GD=0x2b2f3a,GDD=0x1b1f27,GLOVE=0x3a3530,SLEEVE=0x4a5240;
 function armsF(g,hx,hz){ // gloves + forearms; (hx,hz) = where the left hand holds the front of the gun
  g.add(ico(.03,1),GLOVE,{p:[0,-.05,.07],s:[1,1.2,1.3],smooth:true});                   // right hand on the grip
@@ -1818,6 +1917,8 @@ const SY={ // sound recipes
  dmr:(t,v)=>{nz(t,.04,'highpass',3200,.8,.6*v);nz(t,.2,'bandpass',700+Math.random()*150,.9,.5*v);tn(t,240,40,.24,'sine',.65*v);nz(t+.06,.18,'lowpass',500,.6,.18*v)}}; // marksman: sharp crack + echo
 function snd(n,v,pan){if(!AC&&!ac())return;if(AC.state!=='running')return;const t=AC.currentTime;v=v===undefined?1:v;
  switch(n){
+ case'ui':nz(t,.025,'bandpass',2600,5,.1*v);break;                                                  // menu tick: a tiny filtered click
+ case'equip':nz(t,.04,'bandpass',1100,4,.22*v);nz(t+.06,.05,'bandpass',1900,5,.16*v);break;          // equip: two-step metallic clack
  case'thunder':nz(t,2.6,'lowpass',160,.7,.9*v);nz(t,1.2,'lowpass',520,.6,.35*v);nz(t+.25,2.2,'lowpass',90,.5,.7*v);break;   // rumble: low noise, long tail
  case'shot':SHOTS.length?play(pick(SHOTS),v,undefined,t):SY.shot(t,v);break;
  case'sg':SGS.length?play(pick(SGS),v,undefined,t):SY.sg(t,v);nz(t+.35,.05,'bandpass',900,3,.25);nz(t+.5,.05,'bandpass',1300,3,.25);break;   // + pump rack
@@ -1953,8 +2054,7 @@ const MT=[2,3,0]; // max enemies shooting at once (Training, Standard, Range: no
 const RANKS=[0,400,1000,1800,2800,4000,5500,7500,10000,13000],RANKN=['RECRUIT','PRIVATE','CORPORAL','SERGEANT','STAFF SGT','LIEUTENANT','CAPTAIN','MAJOR','COLONEL','VANTA'];
 const rankOf=x=>{let r=0;while(r+1<RANKS.length&&x>=RANKS[r+1])r++;return r};
 const rankPct=x=>{const r=rankOf(x);return r>=RANKS.length-1?100:(x-RANKS[r])/(RANKS[r+1]-RANKS[r])*100};
-const UNL={1:'KR-12 BREACHER as a starting gun',3:'LR-7 MARKSMAN as a starting gun',4:'AMBER gun finish',6:'CORAL gun finish',9:'GOLD gun finish'};
-const GUN_RANK=[0,1,3],SKIN_RANK=[0,4,6,9];
+const UNL={};   // 2.5: every gun, finish, scheme and perk is unlocked from the start (rank is now just for pride)
 let PRO={xp:0,m:0,w:0,k:0,h:0,bk:0,bp:99,ft:0,day:'',dd:0,tut:0,skin:0,lo:0,pk:0};
 // PERKS: the second half of your loadout. One pick, one clear effect, chosen with the PERK button on the menu. All available from the start.
 const PERK=[{n:'PLATED',d:'Start with all 3 armour plates (normally 2).'},{n:'LIGHTFOOT',d:'Move 10% faster. Enemies only hear you sprint up close.'},
@@ -2414,6 +2514,8 @@ addEventListener('keydown',e=>{const c=e.code;
  if(kbWait){e.preventDefault();if(c!=='Escape'){const was=KB[kbWait];for(const a in KB)if(KB[a]===c)KB[a]=was;KB[kbWait]=c;try{localStorage.vzk=JSON.stringify(KB)}catch(_){}}kbWait=null;kbList();ctlHelp();return}   // a key in use elsewhere swaps places
  if(HK){if(c==='Enter'||c==='NumpadEnter')hackRun();else if(c==='Escape')hackClose();else if(c==='ArrowDown'||c==='Tab'||c==='ArrowRight'){hackCycle(1);e.preventDefault()}else if(c==='ArrowUp'||c==='ArrowLeft')hackCycle(-1);else if(c==='Space'){hackCycle(0);e.preventDefault()}return}   // hack panel keys
  keys[c]=1;INPUT='kb';
+ if(LO.on&&over){if(LO.inp!==INPUT+pad.ps)loFoot();loKey(e);return}                    // the loadout screen has its own keys
+ if(over&&!paused&&c==='KeyL'&&shown('start')){loOpen(1);return}                   // L opens the loadout from the menu
  if(playing()){if(isK(c,'jump'))e.preventDefault();keyAct(c,true,e.repeat);if(c==='Tab')e.preventDefault();if((c==='Escape'||c==='KeyP')&&!LOCKED())pause()}
  else if(c==='Enter'||c==='NumpadEnter'){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('settings'))$('sback').click();else if(shown('start'))start()}});
 addEventListener('keyup',e=>{keys[e.code]=0;keyAct(e.code,false)});
@@ -2488,6 +2590,8 @@ function readPad(){const g=navigator.getGamepads?[...navigator.getGamepads()].fi
  [pad.x,pad.y]=rdz(g.axes[0],g.axes[1],.16);[pad.lx,pad.ly]=rdz(g.axes[2],g.axes[3],.12);pad.ly*=inv?-1:1;pad.f=PA('fire').some(b);pad.a=PA('aim').some(b);if(PA('sprint').some(b))pad.s=1;if(Math.hypot(pad.x,pad.y)<.3)pad.s=0;
  if(HK){if(edge(0))hackCycle(0);if(edge(2))hackRun();if(edge(1))hackClose();if(edge(12))hackCycle(-1);if(edge(13))hackCycle(1)}   // pad in the hack panel: ✕/A change value, □/X RUN, ○/B close, d-pad pick
  else if(playing()){if(act('hack'))hackOpen();if(act('jump'))jump();if(act('crouch'))crouch();if(act('reload'))reload();if(act('swap'))swap();if(act('view'))toggleView();if(act('map'))toggleMap();if(edge(9))pause()}
+ else if(LO.on&&over)loPad(edge);                                                   // the loadout screen: LB/RB, d-pad, A, B
+ else if(over&&!paused&&edge(3)&&shown('start'))loOpen(1);                          // Y / △ on the menu opens the loadout
  else if(edge(0)||edge(9)){if(paused)$('resume').click();else if(shown('end'))$('redo').click();else if(shown('start'))start()}
  pad.prev=g.buttons.map(x=>x.pressed)}
 setInterval(()=>{if(over||paused)readPad()},120);                  // menus: the pad still works while the game loop is idle
@@ -2851,7 +2955,7 @@ function loop(n){requestAnimationFrame(loop);
  fc++;ft+=dt;if(ft>2){fps=fc/ft;fc=ft=0;autoRes(q);if(showF||RANGE())sT(fpsEl,Math.round(fps)+' FPS · '+Math.round(1000/fps)+' ms · '+pr.toFixed(2)+'x')}}  // the range always shows FPS
 // Menu background: the camera circles the arena while enemies idle. Drawn at ~15 FPS: plenty behind a menu, saves battery.
 let mT=0,mF=0;
-function menuView(dt){mT+=dt;if(mF^=1)return;for(const W of[STATIC,arena])for(const me of W.meshes)me.visible=true;
+function menuView(dt){if(LO.on){loView(dt);return}mT+=dt;if(mF^=1)return;for(const W of[STATIC,arena])for(const me of W.meshes)me.visible=true;
  const a=mT*.05;cam.position.set(MC+Math.cos(a)*14,4.4,MC+Math.sin(a)*14);cam.lookAt(MC,1,MC);VM.visible=false;
  if(cam.fov!==72){cam.fov=72;cam.updateProjectionMatrix()}
  for(const b of bots)if(b.hp>0){b.mv=0;animate(b,dt*2);b.G.visible=true;b.G.position.x=b.x;b.G.position.z=b.y;if(b.ch)poseChar(b,false)}
@@ -2929,11 +3033,12 @@ function rowify(){for(const p of opts.children)for(const row of p.children){cons
   b.innerHTML=`<span><span class="l">${t.slice(0,i)}</span>${id==='lv'?'<span class="d">'+MODED[lvl]+'</span>':''}</span><span class="v">${t.slice(i+2)}</span>`}}
 const MODED=['Learn the ropes. Fewer, slower enemies.','The real thing. More enemies, a faster storm.','Aim practice against moving targets.','Story: break into a lab using its own code.'];
 // main menu tabs (SETTINGS opens its own screen)
-$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const x of $('mtabs').children)x.classList.toggle('on',x.dataset.t===t);for(const p of document.querySelectorAll('#start .pane'))p.classList.toggle('on',p.dataset.p===t)};
+$('mtabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(t==='loadout'){loOpen(1);return}   // 2.5: the loadout is its own screen
+ for(const x of $('mtabs').children)x.classList.toggle('on',x.dataset.t===t);for(const p of document.querySelectorAll('#start .pane'))p.classList.toggle('on',p.dataset.p===t)};
 // splash: "A Teki Solves game", about 1.5 s, tap to skip (once per visit)
 {const sp=$('splash'),off=()=>{sp.classList.add('off');setTimeout(()=>sp.remove(),700)};sp.onclick=off;setTimeout(off,1500)}
 const fpsEl=document.createElement('div');fpsEl.className='pill';fpsEl.style.cssText='position:absolute;left:12px;top:114px;font-size:11px;display:none';$('hud').appendChild(fpsEl);
-const gunOK=w=>rankOf(PRO.xp)>=GUN_RANK[w],skinOK=i=>rankOf(PRO.xp)>=SKIN_RANK[i];
+const gunOK=w=>w>=0&&w<WPN.length,skinOK=i=>i>=0&&i<SKINS.length;   // all unlocked (2.5)
 const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':lvl==4?'Signals ':'Storm ';$('lv').textContent='MODE: '+['TRAINING','STANDARD','RANGE','LEVEL 1: THE LAB'+(PRO.l1?' ✓':''),'EXPLORE'][lvl];$('lo').textContent='GUN: '+WPN[PRO.lo|0].n;$('pk').textContent='PERK: '+PERK[PRO.pk|0].n;
  bFa.textContent='AUTO-FIRE: '+(af?'ON':'OFF');bGy.textContent='GYRO: '+GYL[gyS];bQl.textContent='QUALITY: '+QS[ql].n;bLs.textContent='LOOK: '+SENSL[sens];bIv.textContent='INVERT Y: '+(inv?'ON':'OFF');bLk.textContent='LOOK STYLE: '+(lookStyle?'STICK':'SWIPE');bCk.textContent='INPUT CHECK: '+(ick?'ON':'OFF');bLf.textContent='LEFT FIRE: '+(lfire?'ON':'OFF');bSc.textContent='SCOPE SPEED: '+SCOPEL[scs];document.body.classList.toggle('nolf',!lfire);
  bSk.textContent='SHAKE: '+(shake?'ON':'OFF');bFp.textContent='FPS: '+(showF?'ON':'OFF');bSn.textContent='FINISH: '+SKINS[PRO.skin|0].n;bTu.textContent=PRO.tut?'REPLAY TUTORIAL':'TUTORIAL: NEXT MATCH';bHl.textContent='BUTTONS: '+hudL;bHe.textContent='EDIT BUTTONS';bKb.textContent='KEYS…';bPl.textContent='PAD: '+PADLAY[padL].n;bPs.textContent='PAD LOOK: '+PSENSL[psens];bVo.textContent='VOICE: '+VOL[vo];fpsEl.style.display=showF?'block':'none';
@@ -2943,7 +3048,7 @@ const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':lvl==4?'S
  if($('pview'))$('pview').textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');
  if($('fovr'))$('fovr').value=fovB;rowify()};
 const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body,tw:ENV.set,aa:aaPref})}catch(e){}};
-function applyQ(){const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
+function applyQ(){VMM=ql==0?VML:VMT;for(const m of GUNS)m.material=VMM;const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true;SKYM.defines=ql==0?{LOWQ:1}:{};SKYM.needsUpdate=true}
  envFog()}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
@@ -2952,7 +3057,7 @@ try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.g
  if(o.v>=5){if(o.ql!==undefined)ql=o.ql;showF=o.showF|0;if(o.shake!==undefined)shake=o.shake;if(o.sens!==undefined)sens=o.v===5?o.sens+1:o.sens;inv=o.inv|0}}catch(e){}   // v5 had 3 look speeds; v6 has 5
 if(!gunOK(PRO.lo|0))PRO.lo=0;if(!skinOK(PRO.skin|0))PRO.skin=0;if(PRO.skin)applySkin(PRO.skin);
 if(DESK){bGy.style.display='none';bLk.style.display='none';bLf.style.display='none';bHl.style.display=bHe.style.display='none';   // no gyro or touch controls on laptops
- $('hint').textContent='Click DEPLOY or press Enter · Esc pauses';
+ $('hint').textContent='Click DEPLOY or press Enter · L loadout · Esc pauses';
  ctlHelp()}
 else{$('hint').textContent='Hold your phone sideways · tip: “Add to Home screen” for true full screen';
  ctlHelp()}
@@ -2970,7 +3075,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.4.0';$('ver').textContent='v'+VER;
+const VER='2.5.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -2982,13 +3087,155 @@ setInterval(()=>{const el=$('ick');el.style.display=ick&&!over?'block':'none';if
   '\ncontroller: '+(pad.on&&pad.g?pad.g.id.slice(0,40):'none')+(TOUCH?'\ntouch: move '+(joy.id!==null?'down':'-')+' · look '+(look.id!==null?'down':'-'):'')+
   (tp?'\n⚠ No mouse movement while you hold W A S D. If you are moving it: a laptop touchpad goes quiet while keys are held. Windows does this by default: Settings → Bluetooth & devices → Touchpad → Taps → Touchpad sensitivity: "Most sensitive". Or use a mouse.':'')},250);
 $('lv').onclick=()=>{lvl=(lvl+1)%5;lab();sv();if(lvl==3)$('hint').textContent='STORY · Level 1: break into a lab using its own code. Teaches variables, if and ==.';if(lvl==4)$('hint').textContent='EXPLORE · An open world: hills, a river, forest, farms and a city. Find the 8 signal beacons. Day, night and weather change as you go.'};
-$('lo').onclick=()=>{let w=PRO.lo|0;for(let k=0;k<3;k++){w=(w+1)%3;if(gunOK(w))break}PRO.lo=w;savePro();lab();
- if(!gunOK(1))$('hint').textContent='More starting guns unlock at '+RANKN[1]+' and '+RANKN[3];else if(!gunOK(2))$('hint').textContent='LR-7 Marksman unlocks at '+RANKN[3]};
+$('lo').onclick=()=>{PRO.lo=((PRO.lo|0)+1)%WPN.length;savePro();lab()};
 $('pk').onclick=()=>{PRO.pk=((PRO.pk|0)+1)%PERK.length;savePro();lab();$('hint').textContent=PERK[PRO.pk].n+': '+PERK[PRO.pk].d};
+// ============================== LOADOUT SHOWCASE (2.5) ==============================
+// Its own screen, laid out like the big shooters' loadout screens: categories across the top (Q / E, LB / RB), items in a
+// list on the left, your operator on a lit studio stage in the middle, details and stat bars on the right, prompts below.
+// FOCUS PREVIEWS, SELECT EQUIPS: moving the highlight (arrows, d-pad, stick, mouse hover) shows the item on the operator
+// and in the stat bars, with green/red against what you have equipped. Click, tap, Enter or A equips it.
+// The stage is a tiny separate scene: one skinned character, a floor disc, two rings. Far cheaper than the arena.
+const GSVG=[   // weapon silhouettes, drawn for this game (muzzle to the right)
+ '<svg viewBox="0 0 120 40"><path d="M3 15l17-3 4 3h14l2-3h40l2 3h20v3h12v3h-12l-4 2H82l-3 3H61l-2 10h-8l2-10h-6l-4 8h-8l3-10-10-2-4 4H3z"/><path d="M44 7h22v4H44z" opacity=".75"/></svg>',
+ '<svg viewBox="0 0 120 40"><path d="M3 17l18-4 6 3h30v-3h60v4H62v2h50v3H62l-4 3H45l-4 8h-8l3-9-9-1-5 5H3z"/><path d="M66 20h22v6H66z" opacity=".7"/></svg>',
+ '<svg viewBox="0 0 120 40"><path d="M3 15l16-2 3-4h9l2 6h11l2-2h34l1 3h37v3H81l-3 3H58l-2 11h-8l2-11h-5l-4 7h-8l3-9-10-1-3 4H3z"/><path d="M42 5h28v6H42z"/><path d="M38 7h4v2h-4zM70 6h4v4h-4z" opacity=".7"/></svg>'];
+const PSVG=[   // perk icons (line style)
+ '<svg class="st" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M8 10h8M8 13.5h8"/></svg>',
+ '<svg class="st" viewBox="0 0 24 24"><path d="M4 16l6-6M8 18l7-7M12 20l8-8"/><path d="M16 4l4 4"/></svg>',
+ '<svg class="st" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>',
+ '<svg class="st" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.2"/></svg>'];
+const OSVG='<svg class="st" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/><path d="M8.5 8h7"/></svg>';
+const WCLS=['ASSAULT RIFLE','SHOTGUN','MARKSMAN RIFLE'],
+ WDESC=['All-rounder. Full auto, steady and accurate out to mid range. Never the wrong pick.',
+  'Pump-action. Eight pellets that end fights up close, but they spread out fast past a few metres.',
+  'Semi-auto, hard-hitting and precise, with a strong scope. A headshot drops anything but a heavy.'],
+ OPS=[{n:'VANTA',s:'OPERATOR · MALE',d:'Point man of the Vanta unit. Layered plates, a shoulder antenna, face fully covered.'},
+  {n:'NOVA',s:'OPERATOR · FEMALE',d:'Vanta\'s recon specialist. The same kit, cut lighter for speed.'}];
+// stats, scaled 0..1 from the guns' real numbers (nothing invented: each bar comes from the values the game shoots with)
+function wStats(w){const W=WPN[w],c=v=>Math.max(.04,Math.min(1,v));
+ return[['DAMAGE',c(W.dmg*W.pel/120),W.dmg*W.pel],['FIRE RATE',c(60/W.cd/650),Math.round(60/W.cd)],['RANGE',c(Math.min(1,W.fall[1]/40)*.6+(1-W.fov/72)*.4),W.fall[1]+'m'],
+  ['ACCURACY',c(1-(W.sp+W.bloom*.5)/.08),0],['CONTROL',c(1-W.rec/.05),0],['HANDLING',c((2.6-W.rel)/1.2),W.rel+'s']]}
+const LOC=[
+ {n:'OPERATOR',g:[['OPERATOR',OPS.map((o,i)=>({k:'body',v:i}))],['COLOUR SCHEME',SCHEMES.map((o,i)=>({k:'sch',v:i}))]]},
+ {n:'WEAPON',g:WCLS.map((h,i)=>[h+'S',[{k:'gun',v:i}]])},
+ {n:'FINISH',g:[['WEAPON FINISH',SKINS.map((o,i)=>({k:'skin',v:i}))]]},
+ {n:'PERK',g:[['PERK',PERK.map((o,i)=>({k:'perk',v:i}))]]}];
+const LO={on:0,cat:1,foc:0,items:[],yaw:.55,vy:0,idle:9,drag:null,cd:[0,.36,2.15],cz:2.15,reT:0,rep:-1,inp:''};
+const loEq=it=>it.k=='body'?body===it.v:it.k=='sch'?(PRO.sch|0)===it.v:it.k=='gun'?(PRO.lo|0)===it.v:it.k=='skin'?(PRO.skin|0)===it.v:(PRO.pk|0)===it.v;
+function loCard(it){const sc=(SCHEMES[it.v]||{}).c;
+ const ic=it.k=='gun'?GSVG[it.v]:it.k=='perk'?PSVG[it.v]:it.k=='body'?OSVG:it.k=='skin'?`<i class="sw" style="background:#${SKINS[it.v].c.toString(16).padStart(6,'0')}"></i>`
+  :`<span class="sch">${[[1,60],[3,30],[6,10]].map(([j,w])=>`<i style="width:${w}%;background:#${sc[j].toString(16).padStart(6,'0')}"></i>`).join('')}</span>`;
+ const n=it.k=='gun'?WPN[it.v].n:it.k=='perk'?PERK[it.v].n:it.k=='body'?OPS[it.v].n:it.k=='skin'?SKINS[it.v].n:SCHEMES[it.v].n;
+ const s=it.k=='gun'?WPN[it.v].full.split(' ')[1]+' · '+WPN[it.v].mag+' RD':it.k=='perk'?'PERK':it.k=='body'?OPS[it.v].s:it.k=='skin'?'FINISH':'SCHEME';
+ return`<span class="ic">${ic}</span><span class="tx"><b>${n}</b><small>${s}</small></span><span class="eqb">EQUIPPED</span>`}
+function loBuild(){const T=$('lotabs'),L=$('lols');
+ T.innerHTML='<kbd class="kq"></kbd>'+LOC.map((c,i)=>`<button role="tab" data-c="${i}" class="${i==LO.cat?'on':''}"><i>0${i+1}</i>${c.n}</button>`).join('')+'<kbd class="ke"></kbd>';
+ LO.items=[];let h='';for(const[g,its]of LOC[LO.cat].g){h+=`<h4>${g}</h4>`;for(const it of its){h+=`<button class="lc" role="option" data-i="${LO.items.length}" data-k="${it.k}" data-v="${it.v}">${loCard(it)}</button>`;LO.items.push(it)}}
+ L.innerHTML=h;loMark();loFoot()}
+function loMark(){const L=$('lols');for(const b of L.children){if(b.tagName!=='BUTTON')continue;const i=+b.dataset.i;b.classList.toggle('eq',loEq(LO.items[i]));b.classList.toggle('foc',i===LO.foc);b.setAttribute('aria-selected',i===LO.foc)}
+ const f=L.querySelector('.lc.foc');if(f){const r=f.getBoundingClientRect(),R2=L.getBoundingClientRect();if(r.top<R2.top+4||r.bottom>R2.bottom-4)L.scrollTop+=r.top-R2.top-R2.height/2+r.height/2}
+ loInfo();loPreview()}
+function hex(c){return'#'+c.toString(16).padStart(6,'0')}
+function loInfo(){const it=LO.items[LO.foc];if(!it)return;const eq=loEq(it);let h='';
+ if(it.k=='gun'){const st=wStats(it.v),me=wStats(PRO.lo|0),W=WPN[it.v];
+  h=`<div class="ov">${WCLS[it.v]}</div><h3>${W.n}</h3><div class="fn">${W.full}</div><p>${WDESC[it.v]}</p><div class="sts">`+st.map((s,j)=>{const a=s[1],b=me[j][1],lo2=Math.min(a,b),d=a-b;
+   return`<div class="str"><span>${s[0]}</span><div class="bar"><i style="width:${lo2*100}%"></i>${Math.abs(d)>.005?`<u class="${d>0?'up':'dn'}" style="left:${lo2*100}%;width:${Math.abs(d)*100}%"></u>`:''}</div><em>${Math.round(a*100)}</em></div>`}).join('')+
+   `</div><div class="spc"><div><small>DAMAGE</small><b>${W.pel>1?W.dmg+'×'+W.pel:W.dmg}</b></div><div><small>RPM</small><b>${Math.round(60/W.cd)}</b></div><div><small>MAG</small><b>${W.mag}</b></div><div><small>RELOAD</small><b>${W.rel}s</b></div></div>`}
+ else if(it.k=='skin')h=`<div class="ov">WEAPON FINISH</div><h3>${SKINS[it.v].n}</h3><p>${SKINS[it.v].d} Coats the accent on all three guns and lights up your operator's small lights.</p><div class="big"><i class="sw" style="background:${hex(SKINS[it.v].c)}"></i><i class="sw" style="background:${hex(SKINS[it.v].c)};filter:brightness(.6)"></i><i class="sw" style="background:#2b2f3a"></i></div>`;
+ else if(it.k=='sch'){const c=SCHEMES[it.v].c;h=`<div class="ov">COLOUR SCHEME</div><h3>${SCHEMES[it.v].n}</h3><p>${SCHEMES[it.v].d}</p><div><div class="big"><span class="sch"><i style="width:60%;background:${hex(c[1])}"></i><i style="width:30%;background:${hex(c[3])}"></i><i style="width:10%;background:${hex(c[6])}"></i></span></div><div class="lgd"><span>BASE 60</span><span>ARMOUR 30</span><span>ACCENT 10</span></div></div>`}
+ else if(it.k=='body')h=`<div class="ov">OPERATOR</div><h3>${OPS[it.v].n}</h3><div class="fn">${OPS[it.v].s}</div><p>${OPS[it.v].d}</p>`;
+ else h=`<div class="ov">PERK</div><div class="pki">${PSVG[it.v]}</div><h3>${PERK[it.v].n}</h3><p>${PERK[it.v].d}</p>`;
+ $('loin').innerHTML=h+`<button class="go${eq?' done':''}" id="loeq">${eq?'EQUIPPED ✓':'EQUIP'}</button>`;$('loeq').onclick=()=>loEquip()}
+function loEquip(i){if(i!==undefined)LO.foc=i;const it=LO.items[LO.foc];if(!it)return;if(loEq(it)){snd('ui');loMark();return}
+ if(it.k=='body'){body=it.v;sv()}else if(it.k=='sch')PRO.sch=it.v;else if(it.k=='gun'){PRO.lo=it.v;LO.reT=1.3}else if(it.k=='skin'){PRO.skin=it.v;applySkin(it.v)}else PRO.pk=it.v;
+ savePro();lab();loSum();loFoot();snd('equip');vib(12);loMark()}
+function loMove(d){const n=LO.items.length;if(!n)return;LO.foc=(LO.foc+d+n)%n;snd('ui');loMark()}
+function loFace(){LO.yt=Math.round((LO.yaw-.35)/(2*Math.PI))*2*Math.PI+.35;LO.idle=0;LO.vy=0}   // turn to a 3/4 front view
+function loCat(c,abs){LO.cat=abs?c:(LO.cat+c+LOC.length)%LOC.length;loFace();loBuild();const e=LO.items.findIndex(loEq);LO.foc=Math.max(0,e);snd('ui');loMark()}
+// what the operator wears on the stage: the focused item over your equipped kit
+function loPreview(){if(!PLY||!LO.on)return;const it=LO.items[LO.foc]||{};let bi=body,w=PRO.lo|0,sch=PRO.sch|0,sk=PRO.skin|0;
+ if(it.k=='body')bi=it.v;else if(it.k=='sch')sch=it.v;else if(it.k=='gun')w=it.v;else if(it.k=='skin')sk=it.v;
+ if(PLY.bi!==bi){const b0=body;body=bi;makePlayerChar();body=b0;loStage(1)}
+ if(PLY.w!==w){const g=bakeChar(PLY.bi,'p'+w);PLY.sm.geometry=g;if(PLY.ol)PLY.ol.geometry=g;PLY.w=w;LO.reT=1.3}
+ plyPal(sch,sk);SHOWR.material.color.setHex(SKINS[sk].c);SHOWH.material.color.setHex(SKINS[sk].c);
+ $('loS').style.setProperty('--acc',hex(SKINS[sk].c));
+ // camera: weapons and finishes frame the upper body and the gun; operator and perks show the whole figure
+ LO.cd=it.k=='gun'||it.k=='skin'?[.05,.44,1.62]:[0,.35,2.15]}
+function plyPal(sch,sk){if(!PLY)return;const p=palette(-1,sch,sk);PLY.pal.forEach((c,i)=>c.setHex(p[i]))}
+// the studio: a dark backdrop (soft radial gradient), a floor disc that fades out, a thin ring in your finish colour,
+// a faint halo behind the figure, and the classic 3-point light (warm key, cool rim, sky fill). Same light COUNT as the
+// arena (1 hemisphere + 2 directional) and the same fog type, so the character's shader is reused, never recompiled.
+const SHOW=new THREE.Scene(),SHOWC=new THREE.PerspectiveCamera(28,1,.05,40);
+SHOW.fog=new THREE.Fog(0x0b0f16,30,40);
+const radTex=(stops,sz)=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),g=x.createRadialGradient(sz/2,sz/2,0,sz/2,sz/2,sz/2);
+ for(const[o,col]of stops)g.addColorStop(o,col);x.fillStyle=g;x.fillRect(0,0,sz,sz);return new THREE.CanvasTexture(c)};
+SHOW.background=radTex([[0,'#25303f'],[.45,'#121821'],[1,'#06080c']],256);
+SHOW.add(new THREE.HemisphereLight(0xcfd9ee,0x2a2622,.4));
+{const k=new THREE.DirectionalLight(0xfff0dc,.64);k.position.set(1.3,2.2,1.8);const r=new THREE.DirectionalLight(0x9fd6ff,.7);r.position.set(-1.6,1.3,-1.8);SHOW.add(k,r)}
+const SHOWF=new THREE.Mesh(new THREE.CircleGeometry(.62,48),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(120,135,160,.55)'],[.5,'rgba(70,82,100,.32)'],[1,'rgba(20,26,34,0)']],128),transparent:true,depthWrite:false,fog:false}));
+SHOWF.rotation.x=-Math.PI/2;SHOW.add(SHOWF);
+const SHOWB=new THREE.Mesh(new THREE.CircleGeometry(.2,24),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(0,0,0,.75)'],[1,'rgba(0,0,0,0)']],64),transparent:true,depthWrite:false,fog:false}));
+SHOWB.rotation.x=-Math.PI/2;SHOWB.position.y=.002;SHOW.add(SHOWB);
+const SHOWR=new THREE.Mesh(new THREE.RingGeometry(.36,.368,72),new THREE.MeshBasicMaterial({color:0x35f2cf,transparent:true,opacity:.85,depthWrite:false,fog:false}));
+SHOWR.rotation.x=-Math.PI/2;SHOWR.position.y=.003;SHOW.add(SHOWR);
+{const r2=new THREE.Mesh(new THREE.RingGeometry(.5,.503,72),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,depthWrite:false,fog:false}));r2.rotation.x=-Math.PI/2;r2.position.y=.003;SHOW.add(r2)}
+const SHOWH=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(255,255,255,.22)'],[.6,'rgba(255,255,255,.05)'],[1,'rgba(255,255,255,0)']],128),color:0x35f2cf,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+SHOWH.position.set(0,.42,-.55);SHOW.add(SHOWH);
+function loStage(on){if(!PLY)return;if(on){SHOW.add(PLY.G);PLY.G.position.set(0,0,0);PLY.G.visible=true;pose(PLY,'Pistol_Idle_Loop','Idle_Loop',.2)}
+ else{scene.add(PLY.G);PLY.G.visible=false}}
+function loOpen(cat){if(LO.on)return;LO.on=1;if(cat!==undefined)LO.cat=cat;$('start').style.display='none';$('loS').classList.add('on');
+ loBuild();LO.foc=Math.max(0,LO.items.findIndex(loEq));LO.yaw=.35;LO.yt=null;LO.idle=0;LO.cz=LO.cd[2];loStage(1);loMark();snd('ui');
+ const f=$('lols').querySelector('.lc.foc');if(f&&INPUT!=='touch')f.focus({preventScroll:true})}
+function loClose(){if(!LO.on)return;LO.on=0;$('loS').classList.remove('on');$('start').style.display='flex';
+ if(PLY){if(PLY.bi!==body)makePlayerChar();else{loStage(0);const g=bakeChar(PLY.bi,'p'+(PRO.lo|0));PLY.sm.geometry=g;if(PLY.ol)PLY.ol.geometry=g;PLY.w=PRO.lo|0;plyPal()}}
+ snd('ui');loSum()}
+// footer prompts: written for the device you're using right now (keys, Xbox or PlayStation names, or touch)
+function loFoot(){const pd=INPUT==='pad',ps=pad.ps,kb=DESK&&!pd;LO.inp=INPUT+ps;
+ const K=(t,c)=>`<kbd${c?' class="r"':''}>${t}</kbd>`,it=(k,t)=>`<span>${k}${t}</span>`;
+ const q=$('lotabs').querySelector('.kq'),e=$('lotabs').querySelector('.ke');if(q){q.textContent=pd?(ps?'L1':'LB'):'Q';e.textContent=pd?(ps?'R1':'RB'):'E';q.style.display=e.style.display=pd||kb?'':'none'}
+ $('loft').innerHTML='<span class="sum">'+[WPN[PRO.lo|0].n,PERK[PRO.pk|0].n,SKINS[PRO.skin|0].n,SCHEMES[PRO.sch|0].n].join(' · ')+'</span>'+(pd?
+  it(K('↕'),'BROWSE')+it(K(ps?'✕':'A',1),'EQUIP')+it(K(ps?'○':'B',1),'BACK')+it(K(ps?'R':'RS',1),'ROTATE'):kb?
+  it(K('↑')+K('↓'),'BROWSE')+it(K('ENTER'),'EQUIP')+it(K('A')+K('D'),'ROTATE')+it(K('ESC'),'BACK'):
+  it('','TAP TO EQUIP')+it('','DRAG TO ROTATE'))}
+// the PLAY tab's summary card: what you'll deploy with, one tap to change it
+function loSum(){const b=$('losum');if(!b)return;b.innerHTML=`<span class="ic">${GSVG[PRO.lo|0]}</span><span class="tx"><small>LOADOUT</small><b>${WPN[PRO.lo|0].n} · ${PERK[PRO.pk|0].n} · ${SKINS[PRO.skin|0].n}</b></span><span class="ed">${DESK?'L · ':''}EDIT ›</span>`}
+$('losum').onclick=()=>loOpen(1);$('loback').onclick=loClose;
+$('lotabs').onclick=e=>{const b=e.target.closest('button');if(b)loCat(+b.dataset.c,1)};
+$('lols').addEventListener('click',e=>{const b=e.target.closest('.lc');if(b){LO.foc=+b.dataset.i;loEquip()}});
+$('lols').addEventListener('mouseover',e=>{const b=e.target.closest('.lc');if(b&&+b.dataset.i!==LO.foc&&INPUT!=='touch'){LO.foc=+b.dataset.i;loMark()}});
+// turn the operator: drag (mouse or finger) with a little inertia; the slow turntable comes back after 4 s of no input
+{const s=$('lostg');s.addEventListener('pointerdown',e=>{LO.drag={x:e.clientX,t:performance.now()};LO.vy=0;s.setPointerCapture(e.pointerId)});
+ s.addEventListener('pointermove',e=>{if(!LO.drag)return;const dx=e.clientX-LO.drag.x,n=performance.now();LO.yaw+=dx*.011;LO.vy=dx*.011/Math.max(.008,(n-LO.drag.t)/1000);LO.drag.x=e.clientX;LO.drag.t=n;LO.idle=0});
+ const up=()=>{LO.drag=null};s.addEventListener('pointerup',up);s.addEventListener('pointercancel',up)}
+function loKey(e){const c=e.code;
+ if(c==='Escape'||c==='Backspace'){loClose();e.preventDefault()}
+ else if(c==='KeyQ'||c==='PageUp')loCat(-1);else if(c==='KeyE'||c==='PageDown'||c==='Tab'){loCat(e.shiftKey&&c==='Tab'?-1:1);e.preventDefault()}
+ else if(c==='ArrowUp'||c==='KeyW'){loMove(-1);e.preventDefault()}else if(c==='ArrowDown'||c==='KeyS'){loMove(1);e.preventDefault()}
+ else if(c==='ArrowLeft'||c==='ArrowRight')e.preventDefault();
+ else if(c==='Enter'||c==='NumpadEnter'||c==='Space'){loEquip();e.preventDefault()}
+ else if(/^Digit[1-4]$/.test(c))loCat(+c[5]-1,1)}
+function loPad(edge){if(edge(4)||edge(14))loCat(-1);if(edge(5)||edge(15))loCat(1);if(edge(12))loMove(-1);if(edge(13))loMove(1);if(edge(0))loEquip();if(edge(1)||edge(8))loClose();
+ const y=pad.y;if(Math.abs(y)>.55){if(LO.rep<=0){loMove(Math.sign(y));LO.rep=LO.rep<0?3:1}else LO.rep--}else LO.rep=-1;   // stick: one step, a short wait, then repeat
+ if(INPUT+pad.ps!==LO.inp)loFoot()}
+// drawn every frame while open (the stage is cheap): turntable, camera glide, the operator's idle (and a reload flourish
+// when you pick a gun, the "inspect" beat every shooter's armory has)
+function loView(dt){const c=PLY;
+ if(LO.drag)LO.yt=null;
+ if(LO.yt!=null){LO.yaw+=(LO.yt-LO.yaw)*ez(5,dt);if(Math.abs(LO.yt-LO.yaw)<.005)LO.yt=null}
+ if(!LO.drag){LO.idle+=dt;LO.yaw+=LO.vy*dt;LO.vy*=Math.exp(-4*dt);const kr=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(kr){LO.yaw+=kr*2.2*dt;LO.idle=0;LO.yt=null}else if(Math.abs(pad.lx)>.05){LO.yaw+=pad.lx*2.4*dt;LO.idle=0;LO.yt=null}else if(LO.idle>4)LO.yaw+=dt*.32}
+ const k=ez(6,dt);LO.cz+=(LO.cd[2]-LO.cz)*k;LO.ty=(LO.ty??LO.cd[1])+(LO.cd[1]-(LO.ty??LO.cd[1]))*k;LO.tx=(LO.tx??0)+(LO.cd[0]-(LO.tx??0))*k;
+ const W=innerWidth,H=innerHeight,st=$('lostg').getBoundingClientRect(),cx=st.left+st.width/2;
+ if(SHOWC.aspect!==W/H){SHOWC.aspect=W/H}SHOWC.setViewOffset(W,H,W/2-cx,0,W,H);
+ SHOWC.position.set(LO.tx,LO.ty+.08+LO.cz*.05,LO.cz);SHOWC.lookAt(LO.tx,LO.ty,0);
+ if(c){c.G.rotation.set(0,LO.yaw,0);if(LO.reT>0){if(LO.reT>=1.29)pose(c,'Pistol_Reload','Idle_Loop',.15);LO.reT-=dt;if(LO.reT<=0)pose(c,'Pistol_Idle_Loop','Idle_Loop',.25)}
+  modRestore(c);c.mixer.update(dt);modSave(c)}
+ $('lostg').firstChild.style.opacity=LO.idle>4?1:0;
+ R.render(SHOW,SHOWC)}
+loSum();
 bFa.onclick=()=>{af^=1;lab();sv()};bGy.onclick=()=>{gyS=(gyS+1)%5;lab();sv()};bQl.onclick=()=>{ql=(ql+1)%3;applyQ();lab();sv()};bFp.onclick=()=>{showF^=1;lab();sv()};
 bLs.onclick=()=>{sens=(sens+1)%SENS.length;lab();sv()};bCk.onclick=()=>{ick^=1;lab()};bLf.onclick=()=>{lfire^=1;lab();sv()};bSc.onclick=()=>{scs=(scs+1)%3;lab();sv()};bLk.onclick=()=>{lookStyle^=1;lab();sv()};bIv.onclick=()=>{inv^=1;lab();sv()};bSk.onclick=()=>{shake^=1;lab();sv()};
-bSn.onclick=()=>{let i=PRO.skin|0;for(let k=0;k<4;k++){i=(i+1)%4;if(skinOK(i))break}PRO.skin=i;savePro();applySkin(i);lab();
- if(!skinOK(1))bSn.textContent='FINISH: MINT · more at '+RANKN[4]};
+bSn.onclick=()=>{PRO.skin=((PRO.skin|0)+1)%SKINS.length;savePro();applySkin(PRO.skin);if(PLY)plyPal();lab()};
 bTu.onclick=()=>{PRO.tut=0;savePro();lab()};
 bHl.onclick=()=>{const o=['THUMBS','CLAW'].concat(hudC?['CUSTOM']:[]);hudL=o[(o.indexOf(hudL)+1)%o.length];applyLayout();lab();sv();
  $('hint').textContent=hudL==='CLAW'?'CLAW: jump with your LEFT thumb, so you can jump, aim and shoot at once':hudL==='THUMBS'?'THUMBS: jump sits next to FIRE, roll your thumb across':'Your own layout'};

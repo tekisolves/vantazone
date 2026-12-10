@@ -5,7 +5,7 @@ with sync_playwright() as p:
     pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
     pg.goto('http://localhost:8765/index.html');pg.wait_for_timeout(2500)
     print('touch/ql',pg.evaluate("[TOUCH,ql,VD,!!WORLDM.defines.LOWQ]"))
-    pg.tap('#mtabs [data-t=loadout]');pg.tap('#pk');pg.tap('#mtabs [data-t=play]');pg.wait_for_timeout(200);print('perk btn',pg.inner_text('#pk'),'|',pg.inner_text('#hint'))
+    pg.tap('#mtabs [data-t=loadout]');pg.tap('#lotabs [data-c="3"]');pg.tap('#lols .lc[data-v="1"]');print('perk',pg.evaluate('PERK[PRO.pk].n'),'|',pg.inner_text('#loin h3'));pg.tap('#loback');pg.wait_for_timeout(200)
     pg.screenshot(path='/home/claude/test15/menu_phone.png')
     # tutorial match (first run)
     pg.evaluate("PRO.tut=0;PRO.pk=0;lvl=0");pg.tap('#deploy');pg.wait_for_timeout(2500)

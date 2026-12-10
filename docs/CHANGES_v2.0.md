@@ -1,3 +1,29 @@
+# VANTA ZONE 2.5: the loadout, as a showcase
+
+- **A loadout screen of its own.** It follows the layout the big shooters have settled on: category tabs across the top, items on the left, your operator on a studio stage in the middle, details and stats on the right, and button prompts at the bottom.
+  - Four categories: OPERATOR (two operators and six colour schemes), WEAPON (grouped by class), FINISH (six) and PERK (four).
+  - Moving the highlight previews the item on the operator. Selecting it equips it.
+  - Gun stats sit in six bars: damage, fire rate, range, accuracy, control and handling. Each bar is scaled from the numbers the game actually fires with, and green or red shows the difference from what you have equipped. Damage, RPM, magazine and reload are also shown as plain numbers.
+  - Picking a gun plays a reload "inspect" on the stage.
+- **Everything unlocked.** All guns, finishes, schemes and perks are free from the start. Rank is now for pride only.
+- **The studio stage.**
+  - A tiny separate scene: dark radial backdrop, a floor disc that fades out, a ring and a soft halo in your finish colour, and 3-point lighting (warm key, cool rim, sky fill).
+  - It uses the same light count and fog type as the arena, so the character shader is reused and never recompiles.
+  - The camera frames the whole figure for operator and perks, and moves in to the upper body and gun for weapons and finishes.
+  - The figure turns to a 3/4 front view when you open the screen or change category. A slow turntable starts after 4 s without input.
+- **All devices.**
+  - Keyboard: Q / E or 1–4 for categories, arrows to browse, Enter to equip, A / D to rotate, Esc to go back. L opens the loadout from the menu.
+  - Mouse: hover previews, click equips, drag rotates (with inertia).
+  - Touch: tap to equip, drag to rotate. On phones the layout is compact and the equipped badge becomes a gold tick.
+  - Controller: LB / RB for categories, d-pad or stick to browse (with key-repeat), A to equip, B to go back, right stick to rotate. Y opens the loadout from the menu. Prompts show Xbox or PlayStation names.
+  - The footer prompts change to match the device you are using.
+- **Colour schemes (60/30/10).** Each scheme is about 60% base, 30% armour and 10% accent, all muted: NIGHT (default), VANGUARD, ARCTIC, DUNE, URBAN, FOREST. Your weapon finish now also colours the operator's small lights and the stripe on the gun in their hands, so the kit reads as one set.
+- **Two new finishes:** COBALT and VIOLET.
+- **Menu.** The PLAY tab shows a loadout summary card (gun silhouette, gun, perk, finish). One tap opens the loadout.
+- **Cel finish on your guns.** The first-person guns use the same soft 3-step toon ramp as the characters. LOW quality keeps the old per-vertex material, so weak phones pay nothing extra.
+- **Cost.** At match time the cost is the same as 2.4 on the phone profile (LOW quality). The stage draws one character and four flat meshes.
+- **Tests:** tests/lo25.py covers keyboard, mouse, controller and touch, checks that equipped items persist, and checks that the game's character is restored afterwards.
+
 # VANTA ZONE 2.4: hands that hold, bodies that move
 
 - **Gripping hands.**
