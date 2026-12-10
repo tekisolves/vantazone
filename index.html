@@ -1435,31 +1435,41 @@ function palette(t){if(t<0)return[0x23272d,0x2a2e35,0x30343a,0xa39780,0x1d2024,0
  const k=KIT[t];return[MASK,k.uni,shade(k.uni,.8),k.vest,k.gear,BOOT,HOSTILE,k.gear,k.helm,GUN,VISC[0],0xdaa520,HOSTILE]}
 function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex()}
 // One shader for every character: the vertex colour's red = region, green = shade.
-function charMat(t){const m=new THREE.MeshLambertMaterial({vertexColors:true,skinning:true});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
+// 2.3 FINISH: soft cel shading (a 3-step light ramp, blended, so it's smooth not stepped), a rim light that lifts the
+// silhouette off the background, and (see makeCharObj) a thin dark-navy outline. Anime/Fortnite-style readability while
+// keeping real proportions and muted colours: serious, not Borderlands (no heavy black ink, no hatching).
+const TOONG=(()=>{const t=new THREE.DataTexture(new Uint8Array([110,110,110,255,182,182,182,255,255,255,255,255]),3,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t})();
+const OLM=(()=>{const m=new THREE.MeshLambertMaterial({color:0,emissive:0x0d1220,skinning:true,side:THREE.BackSide});   // outline: the body pushed out a few mm, back faces only
+ m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','transformed+=normalize(objectNormal)*.0065;\n#include <project_vertex>')};m.customProgramCacheKey=()=>'vzol';return m})();
+function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinning:true,gradientMap:TOONG});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
  m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
-  '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif')};
- m.customProgramCacheKey=()=>'vzchar';return m}
+  '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif');
+  s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float rf=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*pow(rf,3.)*.28;}')};   // rim light
+ m.customProgramCacheKey=()=>'vzchar3';return m}
 // GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
-// big gear pieces keep their bevels; small ones are plain boxes (12 triangles instead of ~44)
+// GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
+// 2.3: most gear is now a SHELL grown out of the body's own surface (see bakeChar): the body triangles in an area are copied,
+// pushed out along their normals by the gear's thickness, and keep the body's skin weights. So pads, boots, carriers and
+// helmets hug the anatomy and bend with the joints like real kit: no blocks, nothing sticking out. Only true hardware
+// (pouches, antenna, pack, the gun) is still modelled separately, small and bevelled.
+//   A shell takes a test, a thickness and a colour. The test sees each triangle's centre, normal and main bone and picks it.
+//   The colour can depend on the vertex, so one shell can blend: the visor's lower edge turns into a light.
 const gb=(w,h,d,r)=>w*h*d>.004?cbox(w,h,d,r):new THREE.BoxGeometry(w,h,d);
+const isB=(b,...n)=>n.some(k=>b.startsWith(k));
 function gearList(key,fem){const t=key[0]=='e'?+key[1]:-1,w=key[0]=='p'?+key[1]:[0,1,0,2][t],L=[];
- const add=(bone,f)=>{const m=new Merger();f(m);L.push({bone,m})},S={smooth:true},hz=fem?-.005:0;
- if(t<0){heroGear(add,hz);gunGear(add,w);return L}
- add('Head',m=>{m.add(new THREE.SphereGeometry(.128,8,5,0,Math.PI*2,0,Math.PI*.56),rg(REG.helm),{p:[0,1.705,-.008+hz],s:[1.04,.92,1.1],...S}); // helmet
-  m.add(gb(.27,.022,.29,.008),rg(REG.helm,.85),{p:[0,1.712,-.006+hz]});                                                      // rim
-  m.add(gb(.19,.042,.05,.012),rg(REG.visor),{p:[0,1.672,.098+hz]});                                                         // visor band
-  m.add(gb(.05,.05,.04,.01),rg(REG.gear),{p:[.12,1.73,0]});m.add(gb(.05,.05,.04,.01),rg(REG.gear),{p:[-.12,1.73,0]})});  // side rails
- add('spine_02',m=>{const heavy=t==2;
-  m.add(gb(heavy?.39:.35,.31,heavy?.3:.27,.03),rg(REG.vest),{p:[0,1.255,.005]});                                           // plate carrier
-  for(const x of[-.085,0,.085])m.add(gb(.075,.08,.045,.01),rg(REG.gear),{p:[x,1.17,.15]});                                // magazine pouches
-  m.add(gb(.12,.06,.02,.005),rg(t<0?REG.acc:REG.vest,.9),{p:[0,1.33,.142]})});                                             // name tape (mint on you)
- add('pelvis',m=>{m.add(gb(.35,.055,.26,.01),rg(REG.gear),{p:[0,.995,-.01]});m.add(gb(.07,.09,.05,.01),rg(REG.gear),{p:[.17,.95,.02]})});
- if(t!==1)add('spine_03',m=>{m.add(gb(.25,.3,.12,.03),rg(REG.gear),{p:[0,1.3,-.2]});m.add(gb(.2,.08,.06,.02),rg(REG.gear,.8),{p:[0,1.2,-.27]})}); // backpack (not the rusher)
- for(const s of[1,-1]){const sd=s>0?'l':'r';
-  add('calf_'+sd,m=>m.add(gb(.1,.11,.05,.015),rg(REG.gear),{p:[.114*s,.53,.05]}));                                        // knee pads
-  add('foot_'+sd,m=>{m.add(gb(.125,.125,.27,.03),rg(REG.boot),{p:[.114*s,.065,.02]});m.add(gb(.13,.03,.28,.006),rg(REG.boot,.7),{p:[.114*s,.012,.02]})}); // boots + sole
-  if(t==2)add('upperarm_'+sd,m=>m.add(gb(.13,.08,.14,.02),rg(REG.vest),{p:[.26*s,1.5,-.065]}))}                         // heavy: shoulder armour
- if(t<0)add('upperarm_l',m=>{m.add(new THREE.OctahedronGeometry(.035,0),rg(REG.gold),{p:[.31,1.507,-.065],s:[1,.25,1.3]})}); // Teki Solves diamond patch
+ const add=(bone,f)=>{const m=new Merger();f(m);L.push({bone,m})},shell=(test,off,col,shape)=>L.push({shell:{test,off,col,shape}}),hz=fem?-.005:0;
+ if(t<0){heroGear(add,shell,hz);gunGear(add,w);return L}
+ const heavy=t==2;
+ // ENEMY KIT: a full helmet with side rails, amber goggle band, plate carrier, belt. (Their boots and pads are the body's own
+ // colours: enemies are small on screen and there can be 20 of them, so they skip the extra shell triangles.)
+ shell((x,y,z,nx,ny,nz,b)=>b=='Head'&&(y>1.7||(z<-.02&&y>1.64)),.024,rg(REG.helm));                                  // helmet (covers the back of the head)
+ shell((x,y,z,nx,ny,nz,b)=>b=='Head'&&z>.04&&y>1.645&&y<=1.7,.03,rg(REG.visor));                                       // goggle band (turns red when they fire)
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'spine')&&y>1.1&&y<1.42&&Math.abs(x)<.17,heavy?.04:.026,rg(REG.vest),q=>{if(q[2]>0)q[2]=Math.max(q[2],heavy?.155:.142);else q[2]=Math.min(q[2],heavy?-.175:-.162)}); // plate carrier
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'pelvis','spine_01')&&y>.95&&y<1.04,.02,rg(REG.gear));                                // belt
+ if(heavy)shell((x,y,z,nx,ny,nz,b)=>isB(b,'upperarm','clavicle')&&y>1.46&&Math.abs(x)>.15&&Math.abs(x)<.4,.03,rg(REG.vest));   // heavy: shoulder armour
+ add('Head',m=>{m.add(gb(.026,.05,.07,.008),rg(REG.gear),{p:[.112,1.705,-.01+hz]});m.add(gb(.026,.05,.07,.008),rg(REG.gear),{p:[-.112,1.705,-.01+hz]})});   // helmet rails
+ add('spine_02',m=>{for(const x of[-.08,0,.08])m.add(gb(.068,.072,.04,.012),rg(REG.gear),{p:[x,1.16,.17]})});            // magazine pouches on the plate
+ if(t!==1)add('spine_03',m=>{m.add(gb(.24,.28,.11,.03),rg(REG.gear),{p:[0,1.3,-.245]});m.add(gb(.2,.07,.05,.02),rg(REG.gear,.8),{p:[0,1.2,-.3]})});   // backpack (not the rusher)
  gunGear(add,w);
  return L}
 // the gun, in the right hand: barrel out along the fingers (-x in the T-pose), stock back toward the shoulder
@@ -1472,34 +1482,37 @@ function gunGear(add,w){
   if(w==2)m.add(cyl(.02,.02,.12,8),rg(REG.metal,.7),{p:[hx-.07,hy+.06,hz2],r:[0,0,Math.PI/2],smooth:true});                 // scope
   m.add(gb(.06,.008,.047,.002),rg(REG.acc),{p:[hx-.06,hy+.034,hz2]})})}                                                    // accent stripe
 // THE HERO KIT. Design rules used (character art practice):
-//  - SILHOUETTE first (~70% of a design's read): a V-shape (angular pauldrons, broad carrier, narrow waist) and ONE asymmetric
-//    landmark, the antenna on the left of the helmet, so you're recognisable as a black shape from any angle
-//  - SHAPE LANGUAGE: hard angles for armour (capable, tactical), one soft shape (the scarf) for contrast
+//  - SILHOUETTE first: a V-shape (shoulder armour, carrier, narrow waist) and ONE asymmetric landmark, the antenna on the left
+//  - SHAPE LANGUAGE: armour that follows the body (shells), one soft shape (the collar scarf)
 //  - DETAIL clusters at the focal points (head, chest, left wrist); arms and legs stay quiet
-//  - FACE COVERED (visor + mask): no uncanny low-poly face, and it reads as "operator"
-//  - a QUIET TECH HINT: a thin mint light under the visor, a line on the carrier, a wrist display
-function heroGear(add,hz){const S={smooth:true};
- add('Head',m=>{m.add(new THREE.SphereGeometry(.134,14,8,0,Math.PI*2,0,Math.PI*.52),rg(REG.helm),{p:[0,1.712,-.014+hz],s:[1.02,.9,1.08],...S});   // helmet shell (lightest value: the focal point)
-  m.add(gb(.21,.026,.07,.01),rg(REG.helm,.88),{p:[0,1.738,.098+hz],r:[.28,0,0]});                                         // brow ridge
-  m.add(new THREE.CylinderGeometry(.122,.118,.056,14,1,true,-1.15,2.3),rg(REG.visor),{p:[0,1.668,-.008+hz],...S});         // wrap-around visor (dark glass)
-  m.add(new THREE.CylinderGeometry(.124,.124,.006,14,1,true,-1.05,2.1),rg(REG.glow),{p:[0,1.641,-.008+hz],...S});           // thin mint light under the visor
-  m.add(gb(.15,.075,.07,.02),rg(REG.gear,.9),{p:[0,1.598,.068+hz]});                                                       // lower face mask
-  m.add(gb(.045,.075,.07,.012),rg(REG.gear),{p:[.132,1.672,-.004+hz]});m.add(gb(.04,.06,.06,.012),rg(REG.gear),{p:[-.13,1.672,-.004+hz]});   // ear modules
-  m.seg([.145,1.7,-.03+hz],[.16,1.86,-.07+hz],.005,rg(REG.metal),{r2:.003,n:5})});                                        // antenna: the asymmetric landmark
- add('neck_01',m=>m.add(new THREE.TorusGeometry(.085,.03,6,14),rg(REG.vest,.8),{p:[0,1.53,.005],r:[Math.PI/2,0,0],...S}));   // scarf: the one soft shape
- add('spine_02',m=>{m.add(gb(.34,.3,.26,.035),rg(REG.vest,.9),{p:[0,1.255,.005]});                                       // plate carrier
-  m.add(gb(.27,.21,.03,.012),rg(REG.vest,1),{p:[0,1.285,.142],r:[-.06,0,0]});                                          // sculpted front plate
-  for(const x of[-.09,0,.09])m.add(gb(.075,.075,.045,.012),rg(REG.gear),{p:[x,1.15,.155]});                               // magazine pouches
-  m.add(gb(.2,.006,.008,.002),rg(REG.glow),{p:[0,1.205,.16]});                                                              // mint line across the chest
-  for(const x of[-.1,.1])m.add(gb(.065,.022,.25,.008),rg(REG.vest,.85),{p:[x,1.415,-.01]})});                              // shoulder straps
- add('spine_03',m=>{m.add(gb(.24,.27,.1,.03),rg(REG.gear),{p:[0,1.31,-.19]});m.add(gb(.18,.006,.006,.002),rg(REG.glow),{p:[0,1.27,-.242]})});   // slim pack + a light
- add('pelvis',m=>{m.add(gb(.34,.05,.25,.01),rg(REG.gear),{p:[0,.995,-.01]});m.add(gb(.07,.1,.06,.012),rg(REG.gear,.9),{p:[-.18,.9,.02]})});   // belt + thigh holster
- for(const s of[1,-1]){const sd=s>0?'l':'r';
-  add('upperarm_'+sd,m=>m.add(gb(.135,.05,.15,.018),rg(REG.vest,.95),{p:[.255*s,1.515,-.065],r:[0,0,-.38*s]}));           // angular pauldrons: the V
-  add('calf_'+sd,m=>m.add(gb(.1,.11,.055,.018),rg(REG.gear,1),{p:[.114*s,.53,.05]}));                                    // knee pads
-  add('foot_'+sd,m=>{m.add(gb(.13,.13,.28,.035),rg(REG.boot),{p:[.114*s,.066,.02]});m.add(gb(.135,.03,.29,.006),rg(REG.boot,.65),{p:[.114*s,.012,.02]})})}   // boots + sole
- add('lowerarm_l',m=>{m.add(gb(.085,.04,.075,.012),rg(REG.gear),{p:[.5,1.465,-.065]});m.add(gb(.05,.006,.04,.002),rg(REG.glow),{p:[.5,1.488,-.065]})});   // wrist display
- add('upperarm_l',m=>m.add(new THREE.OctahedronGeometry(.035,0),rg(REG.gold),{p:[.3,1.46,-.065],s:[1,.25,1.3],r:[0,0,-.38]}))}   // Teki Solves diamond patch
+//  - FACE COVERED (balaclava + visor + mask): no uncanny low-poly face, and it reads as "operator"
+//  - a QUIET TECH HINT: the visor's lower edge glows mint, a line across the chest, a wrist display
+function heroGear(add,shell,hz){
+ // head: helmet over the crown and the back of the head, a wrap visor whose lower edge is a mint light, a fitted mask below
+ shell((x,y,z,nx,ny,nz,b)=>b=='Head'&&(y>1.712||(z<-.03&&y>1.65)),.022,rg(REG.helm));
+ shell((x,y,z,nx,ny,nz,b)=>b=='Head'&&z>.03&&y>1.622&&y<=1.712,.027,(x,y)=>y<1.638?rg(REG.glow):rg(REG.visor));
+ shell((x,y,z,nx,ny,nz,b)=>b=='Head'&&z>-.01&&y<=1.622,.013,rg(REG.gear,.85));
+ shell((x,y,z,nx,ny,nz,b)=>b=='neck_01'||(b=='spine_03'&&y>1.47&&Math.abs(x)<.12),.022,rg(REG.gear,1));             // collar scarf (the soft shape)
+ // torso: carrier, a raised front plate and back plate, belt
+ const FLAT=(f,bk)=>q=>{if(q[2]>0)q[2]=Math.max(q[2],f);else q[2]=Math.min(q[2],bk)};   // plates: flat front and back, sides still follow the body
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'spine')&&y>1.1&&y<1.42&&Math.abs(x)<.17,.026,rg(REG.vest,.82),FLAT(.142,-.162));
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'spine')&&Math.abs(z)>.06&&y>1.16&&y<1.39&&Math.abs(x)<.13,.04,rg(REG.vest,.95),FLAT(.158,-.178));
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'pelvis','spine_01')&&y>.95&&y<1.035,.02,rg(REG.gear));
+ // arms: fitted shoulder armour (the V), a forearm guard on the left wrist
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'upperarm','clavicle')&&y>1.48&&Math.abs(x)>.17&&Math.abs(x)<.36,.022,rg(REG.gear,1.0));
+ shell((x,y,z,nx,ny,nz,b)=>b=='lowerarm_l'&&x>.48&&x<.64,.012,rg(REG.gear));
+ // legs: a holster on the right thigh, a pocket on the left, knee pads, boots with a darker sole
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'calf','thigh')&&z>0&&y>.47&&y<.57,.014,rg(REG.gear));
+ shell((x,y,z,nx,ny,nz,b)=>isB(b,'foot','ball')||(isB(b,'calf')&&y<.18),.01,(x,y,z,ny)=>ny<-.6||y<.025?rg(REG.boot,.6):rg(REG.boot));
+ // hardware (small, bevelled, sitting on the shells)
+ add('Head',m=>{m.add(gb(.03,.062,.064,.01),rg(REG.gear),{p:[.115,1.672,-.008+hz]});m.add(gb(.026,.05,.056,.01),rg(REG.gear),{p:[-.114,1.672,-.008+hz]});   // ear modules
+  m.seg([.122,1.703,-.03+hz],[.138,1.86,-.068+hz],.0045,rg(REG.metal),{r2:.0025,n:5})});                                // antenna: the landmark
+ add('spine_02',m=>{for(const x of[-.08,0,.08])m.add(gb(.066,.07,.04,.012),rg(REG.gear),{p:[x,1.15,.172]});             // magazine pouches on the plate
+  m.add(gb(.19,.005,.006,.002),rg(REG.glow),{p:[0,1.205,.166]});                                                        // mint line across the chest
+  m.add(new THREE.OctahedronGeometry(.026,0),rg(REG.gold),{p:[.085,1.355,.168],s:[1,1.3,.22]})});                      // Teki Solves diamond patch (left chest)
+ add('spine_03',m=>{m.add(gb(.23,.26,.1,.03),rg(REG.gear),{p:[0,1.31,-.245]});m.add(gb(.17,.005,.006,.002),rg(REG.glow),{p:[0,1.27,-.297]})});   // slim pack + its light
+ add('lowerarm_l',m=>m.add(gb(.045,.004,.03,.001),rg(REG.glow),{p:[.56,1.524,-.082]}));
+ add('thigh_r',m=>{m.add(gb(.035,.12,.075,.014),rg(REG.gear,.9),{p:[-.205,.86,.0]});m.add(gb(.03,.025,.08,.008),rg(REG.gear),{p:[-.205,.93,.0]})})}   // holster: slim, sitting on the thigh                               // wrist display
 const MUZ=[[-.71-.18-.5*.55,1.43,-.065],[-.71-.18-.46*.55,1.43,-.065],[-.71-.18-.62*.55,1.43,-.065]];   // where the barrel ends (model space)
 function prepBody(g){let sm;g.scene.traverse(o=>{if(o.isSkinnedMesh)sm=o});const G=sm.geometry,n=G.attributes.position.count;
  const GET=['getX','getY','getZ','getW'],rd=(a,c)=>{const A=G.attributes[a],o=new Float32Array(n*c);for(let i=0;i<n;i++)for(let k=0;k<c;k++)o[i*c+k]=A[GET[k]](i);return o};   // getX..W work for plain AND interleaved data
@@ -1508,7 +1521,20 @@ function prepBody(g){let sm;g.scene.traverse(o=>{if(o.isSkinnedMesh)sm=o});const
   bind:sm.skeleton.boneInverses.map(m=>m.clone().invert())}}
 function bakeChar(bi,key){const id=bi+key;if(CH.geo[id])return CH.geo[id];const B=CH.body[bi];
  const P=Array.from(B.pos),N=Array.from(B.nor),C=Array.from(B.col),SI=Array.from(B.si),SW=Array.from(B.sw),I=B.idx.slice();
- for(const{bone,m}of gearList(key,bi%2==1)){const j=B.bi[bone]!==undefined?B.bi[bone]:B.bi.spine_02,base=P.length/3,nv=m.pos.length/3;
+ if(!B.vb){const inv=[];for(const n in B.bi)inv[B.bi[n]]=n;B.vb=[];for(let v=0;v<B.pos.length/3;v++){let k=0;for(let q=1;q<4;q++)if(B.sw[v*4+q]>B.sw[v*4+k])k=q;B.vb[v]=inv[B.si[v*4+k]]||''}}   // each body vertex's main bone
+ for(const e of gearList(key,bi%2==1)){
+  if(e.shell){const{test,off,col,shape}=e.shell,map=new Map();                    // SHELL: copy the chosen body triangles, push them out, keep their skinning
+   // (a shell's optional shape step can reshape its pushed-out vertices, e.g. flatten a plate)
+   // each VERTEX is tested; a triangle is used if any of its vertices passes. Vertices that pass are pushed out by the
+   // thickness; the others (the edge ring) sink just under the skin, so every gear edge is a clean slope into the body
+   // instead of a torn zigzag along the low-poly triangles.
+   const ok=v=>test(B.pos[v*3],B.pos[v*3+1],B.pos[v*3+2],B.nor[v*3],B.nor[v*3+1],B.nor[v*3+2],B.vb[v]);
+   for(let t=0;t<B.idx.length;t+=3){const v3=[B.idx[t],B.idx[t+1],B.idx[t+2]];if(!v3.some(ok))continue;
+    for(const v of v3){let k=map.get(v);if(k===undefined){k=P.length/3;map.set(v,k);const px=B.pos[v*3],py=B.pos[v*3+1],pz=B.pos[v*3+2],ny=B.nor[v*3+1],o2=ok(v)?off:-.003;
+      const q=[px+B.nor[v*3]*o2,py+ny*o2,pz+B.nor[v*3+2]*o2];if(shape&&o2>0)shape(q);P.push(q[0],q[1],q[2]);N.push(B.nor[v*3],ny,B.nor[v*3+2]);const cc=typeof col==='function'?col(px,py,pz,ny):col;
+      C.push(((cc>>16)&255)/255,((cc>>8)&255)/255,0,1);for(let q=0;q<4;q++){SI.push(B.si[v*4+q]);SW.push(B.sw[v*4+q])}}
+     I.push(k)}}continue}
+  const{bone,m}=e,j=B.bi[bone]!==undefined?B.bi[bone]:B.bi.spine_02,base=P.length/3,nv=m.pos.length/3;
   for(let i=0;i<nv;i++){P.push(m.pos[i*3],m.pos[i*3+1],m.pos[i*3+2]);N.push(m.nor[i*3],m.nor[i*3+1],m.nor[i*3+2]);C.push(m.col[i*3],m.col[i*3+1],0,1);SI.push(j,0,0,0);SW.push(1,0,0,0);I.push(base+i)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(C,4));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(SW,4));
@@ -1527,9 +1553,10 @@ function charsReady(anims){for(const c of anims){const tn=t=>t.name.split('.')[0
 // one rigged character: G (yaw + position) > o (scaled model with bones) > skinned mesh
 function makeCharObj(bi,key,t){const B=CH.body[bi],o=THREE.SkeletonUtils.clone(B.scene);let sm;o.traverse(x=>{if(x.isSkinnedMesh)sm=x});
  sm.geometry=bakeChar(bi,key);const mat=charMat(t);sm.material=mat;sm.frustumCulled=false;o.scale.setScalar(CSCALE);
+ let ol=null;if(t<0||ql>0){ol=new THREE.SkinnedMesh(sm.geometry,OLM);ol.bind(sm.skeleton,sm.bindMatrix);ol.frustumCulled=false;sm.parent.add(ol)}   // outline (enemies skip it on LOW quality)
  const bones={};sm.skeleton.bones.forEach(b=>bones[b.name]=b);const G=new THREE.Group();G.rotation.order='YXZ';G.add(o);
  const mixer=new THREE.AnimationMixer(o);
- return{G,o,sm,mat,pal:mat.userData.pal,bones,mixer,act:{},L:null,U:null,tw:0,hitT:0,deadA:false,bi,key,acc:0,sp:0,skip:0}}
+ return{G,o,sm,ol,mat,pal:mat.userData.pal,bones,mixer,act:{},L:null,U:null,tw:0,hitT:0,deadA:false,bi,key,acc:0,sp:0,skip:0}}
 function makeChar(t,bi){const c=makeCharObj(bi,'e'+t,t),G=c.G;
  const w=[0,1,0,2][t],mf=new THREE.Mesh(MFG,MFM);mf.visible=false;                     // muzzle flash, glued to the right hand at the barrel's end
  mf.position.copy(new V3(...MUZ[w]).applyMatrix4(new THREE.Matrix4().copy(CH.body[bi].bind[CH.body[bi].bi.hand_r]).invert()));mf.scale.setScalar(1/CSCALE);c.bones.hand_r.add(mf);
@@ -1593,7 +1620,7 @@ function makePlayerChar(){if(PLY)scene.remove(PLY.G);const w=P&&P.sl?SL().w:0;PL
 PLY.G.visible=false;scene.add(PLY.G);pose(PLY,'Pistol_Idle_Loop','Idle_Loop',0)}
 function plyMuzzle(v){return v.set(...MUZ[PLY.w]).applyMatrix4(CH.body[PLY.bi].bind[CH.body[PLY.bi].bi.hand_r].clone().invert()).applyMatrix4(PLY.bones.hand_r.matrixWorld)}
 function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
- const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;c.w=w}
+ const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;if(c.ol)c.ol.geometry=g;c.w=w}
  const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
  let l=air?'Jump_Loop':locoFor(sp*.62,crouch),ts=CSPD[l]?Math.max(.6,Math.min(1.6,sp*.62/CSPD[l])):1;if(back)ts=-ts;
  const aim=P.az>.3||held.f||held.f2||pad.f||P.cd>-.6;
@@ -2915,7 +2942,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.2.0';$('ver').textContent='v'+VER;
+const VER='2.3.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key

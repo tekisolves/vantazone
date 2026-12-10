@@ -1,3 +1,34 @@
+# VANTA ZONE 2.3: fitted gear, stylised finish
+
+## Gear that fits the body (VANTA and the enemies)
+- **Gear grown from the body's own surface.**
+  - Most gear is now a SHELL: the body's triangles in an area, pushed out by the gear's thickness, keeping the body's skin weights.
+  - Pads, boots, carrier, helmet and visor hug the anatomy and bend with the joints like real kit.
+  - No boxes and nothing sticking out.
+- **Edges slope into the body.** Each gear edge sinks just under the skin, so a low-poly mesh never leaves torn, zigzag borders.
+- **Plates are flat.** The carrier's front and back plates are flattened like real armour plates, while the sides still follow the body. It doesn't look muscle-shaped.
+- **Feet are real boots.** They follow the foot's shape, with a darker sole. No more blocks.
+- **Knee pads sit flush.**
+- **Hardware stays separate, small and bevelled:** pouches, ear modules, antenna, pack, holster and the gun.
+- **VANTA's details:**
+  - a wrap visor whose lower edge glows mint
+  - a fitted mask
+  - a collar scarf
+  - shoulder armour
+  - a left-wrist display
+  - the Teki diamond on the left chest
+  - a slim holster
+- **Enemies:** fitted helmets with side rails, amber goggle bands (red when they fire), flat carriers, belts. Their boots and pads use body colours only, so 20 of them cost no extra triangles.
+
+## Stylised finish (stylised realism, not Borderlands)
+- **Soft cel shading:** a 3-step light ramp, blended so it's smooth, not stepped.
+- **A rim light** lifts characters off the background.
+- **A thin dark-navy outline** (an inverted hull, a few mm). Enemies skip it on LOW quality.
+- **No heavy black ink, no hatching.** Real proportions and muted colours keep it serious.
+
+## Speed
+- **Same as 2.2** on the throttled phone test (22.7/24.2 vs 21.3/23.8 FPS). Enemies are 2.8k triangles each (body 2.0k).
+
 # VANTA ZONE 2.2: the hero, "VANTA"
 
 Your default operator, redesigned with established character-design practice. See docs/hero_vanta.png (front, three-quarter,
