@@ -1572,12 +1572,31 @@ function pose(c,u,l,fade,ts){if(l){const a=act(c,l+'_L');a.timeScale=ts===undefi
 function once(c,n,fade){const a=act(c,n+'_U');a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=false;a.reset().play();if(c.U&&c.U!==a)a.crossFadeFrom(c.U,fade,false);c.U=a;return a}
 // turn a bone round the WORLD up axis (used to twist the hips toward the walking direction while the chest keeps aiming)
 const _tq=new THREE.Quaternion(),_tp=new THREE.Quaternion(),_ti=new THREE.Quaternion(),_UP=new V3(0,1,0);
+// PROCEDURAL LAYER (2.4), added on top of the animation clips each frame, the way most action games do it:
+//  - LEAN into turns (a few degrees, from turn rate x speed): without it characters "feel weightless" running round corners
+//  - HEAD LOOK: enemies glance around on patrol; heads and chests follow the aim up and down
+//  - FOOT IK on Explore's slopes: two-bone IK plants each foot on the ground and the hips drop to let the low leg reach
+function roll(bone,axis,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.copy(_tp).invert();_tq.setFromAxisAngle(axis,ang);bone.quaternion.premultiply(_ti.multiply(_tq).multiply(_tp))}
+const _fw=new THREE.Vector3(),_ia=new THREE.Vector3(),_ib=new THREE.Vector3(),_ic=new THREE.Vector3(),_it=new THREE.Vector3(),_in=new THREE.Vector3(),_iu=new THREE.Vector3(),_iq=new THREE.Quaternion(),_iq2=new THREE.Quaternion();
+function rotW(bone,qW){bone.parent.getWorldQuaternion(_tp);_ti.copy(_tp).invert();bone.quaternion.premultiply(_iq2.copy(_ti).multiply(qW).multiply(_tp));bone.updateMatrixWorld(true)}
+// two-bone IK: bend the knee so hip-to-ankle matches the target distance, then swing the thigh so the ankle lands on it
+function legIK(th,ca,ft,target){th.getWorldPosition(_ia);ca.getWorldPosition(_ib);ft.getWorldPosition(_ic);
+ const l1=_ia.distanceTo(_ib),l2=_ib.distanceTo(_ic),d=Math.max(.05,Math.min(l1+l2-1e-4,_ia.distanceTo(target)));
+ _iu.subVectors(_ib,_ia);_it.subVectors(_ic,_ib);_in.crossVectors(_iu,_it);if(_in.lengthSq()<1e-12)return;_in.normalize();
+ const cur=_iu.angleTo(_it),want=Math.PI-Math.acos(Math.max(-1,Math.min(1,(l1*l1+l2*l2-d*d)/(2*l1*l2))));
+ _iq.setFromAxisAngle(_in,want-cur);rotW(ca,_iq);ft.getWorldPosition(_ic);
+ _iq.setFromUnitVectors(_iu.subVectors(_ic,_ia).normalize(),_it.subVectors(target,_ia).normalize());rotW(th,_iq)}
+function leanHead(c,G,yaw,sp,dt,pitch,look){const rate=wrapA(yaw-(c.py??yaw))/Math.max(dt,1e-3);c.py=yaw;
+ c.ln=(c.ln||0)+((Math.max(-.22,Math.min(.22,-rate*sp*.09)))-(c.ln||0))*ez(6,dt);G.updateMatrixWorld(true);_fw.set(0,0,1).applyQuaternion(G.quaternion);
+ if(Math.abs(c.ln)>.004){roll(c.bones.spine_01,_fw,c.ln*.6);roll(c.bones.spine_03,_fw,c.ln*.4)}
+ if(pitch){c.bones.spine_02.rotateX(-pitch*.4);c.bones.spine_03.rotateX(-pitch*.3);c.bones.Head.rotateX(-pitch*.25)}
+ if(look)twist(c.bones.Head,look)}
 function twist(bone,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.copy(_tp).invert();_tq.setFromAxisAngle(_UP,ang);bone.quaternion.premultiply(_ti.multiply(_tq).multiply(_tp))}
 // BONE ADJUSTMENTS WITHOUT DRIFT. The mixer only rewrites a bone when its animated value CHANGES (three.js skips
 // unchanged values). A held pose (like the aim stance) doesn't change, so a twist added on top every frame would pile up
 // and spin the torso (the 1.9.0 bug). So: before each animation update, put the adjusted bones back to the animation's
 // own value; after it, save that value; then add this frame's adjustment fresh.
-const MODB=['pelvis','spine_01','spine_02','spine_03'];
+const MODB=['pelvis','spine_01','spine_02','spine_03','neck_01','Head','thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r'];   // every bone the procedural layer touches
 function modRestore(c){if(!c.base)return;for(const n of MODB)c.bones[n].quaternion.copy(c.base[n])}
 function modSave(c){if(!c.base){c.base={};for(const n of MODB)c.base[n]=new THREE.Quaternion()}for(const n of MODB)c.base[n].copy(c.bones[n].quaternion)}
 // clip speeds in tiles/s at character scale, so feet plant instead of sliding
@@ -1602,6 +1621,8 @@ function poseChar(b,far){const c=b.ch;if(far&&(c.skip^=1))return;const dt=Math.m
  // hips turn toward where he walks (up to ~70°), chest turns back to keep aiming: real strafing
  const want=sp>.08?Math.max(-1.1,Math.min(1.1,back?wrapA(rel-Math.PI):rel)):0;c.tw+=(want-c.tw)*ez(8,dt);
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,c.tw);twist(c.bones.spine_01,-c.tw)}   // chest fully counter-turns: shoulders stay on target
+ const pitch=aim?Math.atan2((P.z+.5)-.5,Math.max(.5,Math.hypot(P.x-b.x,P.y-b.y))):0,look=aim?0:Math.sin(time*.55+b.x*3.1)*.45*Math.max(0,Math.sin(time*.23+b.y));
+ leanHead(c,b.G,b.yaw,sp,dt,pitch,look);                                                // chest + head follow the aim; heads glance around on patrol; lean into turns
  spring(b.kick,dt);if(b.kick.x)c.bones.spine_02.rotateX(-b.kick.x*.6)}                // a hit jolts the chest back
 function hitChar(b,head){const c=b.ch;c.hitT=.35;once(c,head?'Hit_Head':'Hit_Chest',.06)}
 function deathChar(b,dt){const c=b.ch,t=(b.dt+=dt);
@@ -1628,7 +1649,14 @@ function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const want=sp>.1?Math.max(-1.2,Math.min(1.2,back?wrapA(r2-Math.PI):r2)):0;c.tw+=(want-c.tw)*ez(10,dt);
  c.G.position.set(x,y,z);c.G.rotation.set(0,-CA+Math.PI/2,0);c.G.updateMatrixWorld(true);
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
- c.bones.spine_02.rotateX(-CP*.45);c.bones.spine_03.rotateX(-CP*.35)}   // the chest bends up/down with your aim
+ c.bones.spine_02.rotateX(-CP*.45);c.bones.spine_03.rotateX(-CP*.35);   // the chest bends up/down with your aim
+ leanHead(c,c.G,P.a,sp*.6,dt,0,0);
+ // FOOT IK (Explore's slopes): find the ground under each foot, drop the hips by the lower one, plant both feet
+ if(EX&&!air){c.G.updateMatrixWorld(true);const fl=c.bones.foot_l,fr=c.bones.foot_r,pl=new THREE.Vector3(),pr2=new THREE.Vector3();fl.getWorldPosition(pl);fr.getWorldPosition(pr2);
+  const gl=exTop(pl.x,pl.z)-y,gr=exTop(pr2.x,pr2.z)-y,ok=Math.abs(gl)<.35&&Math.abs(gr)<.35,drop=ok?Math.max(-.16,Math.min(0,gl,gr)):0;
+  c.ik=(c.ik||0)+(drop-(c.ik||0))*ez(12,dt);c.G.position.y=y+c.ik;c.G.updateMatrixWorld(true);
+  if(ok){fl.getWorldPosition(pl);fr.getWorldPosition(pr2);pl.y+=gl-c.ik;pr2.y+=gr-c.ik;legIK(c.bones.thigh_l,c.bones.calf_l,fl,pl);legIK(c.bones.thigh_r,c.bones.calf_r,fr,pr2)}}
+ else c.ik=0}
 
 // ============================== 8. YOUR GUNS (attached to the camera) ==============================
 // Three guns, each one merged mesh; only the one in your hands is visible (still one draw call).
@@ -2942,7 +2970,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.3.0';$('ver').textContent='v'+VER;
+const VER='2.4.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key

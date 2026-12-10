@@ -1,3 +1,16 @@
+# VANTA ZONE 2.4: hands that hold, bodies that move
+
+- **Gripping hands.**
+  - The fingers are baked into a grip pose in the build tool: each finger chain curls at its knuckles and the mesh is re-skinned into that pose, then the finger bones fold into the hand as before.
+  - Hands now close round the gun, and the index finger stays a little open on the trigger.
+  - Same triangle count and same bone count: free at runtime (tools/build_char.mjs, GRIP=0 to turn off).
+- **Lean into turns.** A few degrees from turn rate x speed, for you and the enemies. Without it, characters look weightless running round corners.
+- **Heads and chests follow the aim.** Enemies' chests and heads tilt up and down with where they aim, and on patrol their heads glance around.
+- **Foot IK in Explore.**
+  - On slopes, two-bone IK plants each foot on the ground under it.
+  - The hips drop to let the lower leg reach, smoothed so it never snaps.
+- **No drift.** Every bone the procedural layer touches is restored before each frame's animation, so nothing piles up.
+
 # VANTA ZONE 2.3: fitted gear, stylised finish
 
 ## Gear that fits the body (VANTA and the enemies)
