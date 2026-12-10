@@ -40,6 +40,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is ONE skinned mesh (~2k-triangle body + gear), animated only while you can see them · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [2.6.0](docs/CHANGES_v2.0.md) — solved power grip (fingers wrap the grip, index on the trigger), detailed hands, upright gun built around the grip, clean hero body (gear removed)
 - [2.5.0](docs/CHANGES_v2.0.md) — loadout showcase screen (categories, 3D studio stage, stat bars, all devices), everything unlocked, 60/30/10 operator colour schemes, 2 new finishes, cel-shaded guns
 - [2.4.0](docs/CHANGES_v2.0.md) — gripping hands (baked grip pose, free), lean into turns, heads/chests follow the aim, foot IK on Explore slopes
 - [2.3.0](docs/CHANGES_v2.0.md) — fitted gear grown from the body (no blocks, nothing sticking out, real boots, flat plates), soft cel shading + rim light + thin outline for a serious stylised finish

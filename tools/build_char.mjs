@@ -8,30 +8,75 @@
 //  - simplified to about 4k triangles each
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
-import {simplify,weld,prune,dedup,quantize} from '@gltf-transform/functions';
+import {weld,prune,dedup,compactPrimitive} from '@gltf-transform/functions';
 import {MeshoptSimplifier} from 'meshoptimizer';
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const [,, outPath, ...ins]=process.argv;
 const FINGER=/^(index|middle|pinky|ring|thumb)_|_leaf/;
 const out=new (await import('@gltf-transform/core')).Document();
-// GRIP POSE. Degrees per knuckle (01, 02, 03). Fingers run along x in the T-pose with the palm down, so a curl is a turn about
-// z (sign flips for the right hand); the thumb tucks under the palm with a turn about x (same sign both sides, mirroring
-// across the body leaves x-turns unchanged). Index stays a little open: it's the trigger finger.
-const GRIP={index:[22,38,28],middle:[68,82,58],ring:[72,84,58],pinky:[76,84,58],thumb:[32,22,12]};
+// GRIP POSE (2.6): SOLVED, not guessed. The gun's pistol grip is modelled as what it is in the real world: a raked oval
+// (5 cm front-to-back, 3.2 cm wide, raked 18 degrees) pressed into the palm. For every finger a small search picks the three
+// knuckle angles that lay the finger ON that oval (contact everywhere, never through it): the proximal bone crosses the front
+// strap, the middle bone runs down the far panel, the tip curls in. That is how a real power grip looks, and how AAA rigs
+// author per-weapon "grip poses" (one set of finger angles per hand per weapon).
+//  - index: the trigger finger. Its pad goes onto the trigger, 2 cm in front of the grip, curled less than the others.
+//  - thumb: wraps over the top of the grip and rests along the far side, pointing forward (a "thumb over" rifle grip).
+//  - left hand: the support hand cups the right fist (the two-handed hold the animations use), so it wraps a bigger oval.
+// T-pose bind space: palm down (-y), right-hand fingers along -x, thumb side +z. The left hand is solved mirrored (x -> -x).
+// The grip's position is written to assets/grip.json so the game builds the gun exactly where the fingers close.
+const GA=.024,GB=.016,RAKE=18*Math.PI/180,TRIG=.02;          // grip half-depth, half-width, rake, trigger distance
 function rot(ax,deg,p){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t),[x,y,z]=ax,C=1-c;   // 4x4 (row-major) turn about axis ax through point p
  const R=[c+x*x*C,x*y*C-z*s,x*z*C+y*s,y*x*C+z*s,c+y*y*C,y*z*C-x*s,z*x*C-y*s,z*y*C+x*s,c+z*z*C];
  return[R[0],R[1],R[2],p[0]-(R[0]*p[0]+R[1]*p[1]+R[2]*p[2]),R[3],R[4],R[5],p[1]-(R[3]*p[0]+R[4]*p[1]+R[5]*p[2]),R[6],R[7],R[8],p[2]-(R[6]*p[0]+R[7]*p[1]+R[8]*p[2]),0,0,0,1]}
 const mul=(A,B)=>{const o=new Array(16).fill(0);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)o[i*4+j]+=A[i*4+k]*B[k*4+j];return o};
 const ap=(M,v,w)=>[M[0]*v[0]+M[1]*v[1]+M[2]*v[2]+M[3]*w,M[4]*v[0]+M[5]*v[1]+M[6]*v[2]+M[7]*w,M[8]*v[0]+M[9]*v[1]+M[10]*v[2]+M[11]*w];
-function gripPose(joints,prim,J,W,POS){const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],T=joints.map(()=>I);
- for(const side of['l','r'])for(const f in GRIP){let M=I;
-  for(let k=1;k<=4;k++){const j=joints.findIndex(x=>x.getName()===(k<4?`${f}_0${k}_${side}`:`${f}_04_leaf_${side}`));if(j<0)continue;
-   if(k<4){const ax=f==='thumb'?[1,0,0]:[0,0,side==='l'?-1:1];M=mul(M,rot(ax,GRIP[f][k-1],joints[j].getWorldTranslation()))}
-   T[j]=M}}
+function fk(pts,rots){let M=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];const out=[pts[0]];
+ for(let k=0;k<rots.length;k++){for(const[ax,deg]of rots[k])M=mul(M,rot(ax,deg,pts[k]));out.push(ap(M,pts[k+1],1))}return out}
+const lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+// signed distance (approx.) from p to the oval tube (grip oval grown by the finger radius), at p's height
+function gripSD(p,G,fr){const xc=G.xc+(G.z0-p[2])*Math.tan(RAKE),A=G.a+fr,B=G.b+fr;
+ const e=Math.hypot((p[0]-xc)/A,(p[1]-G.yc)/B);return(e-1)*Math.min(A,B)}
+function samples(P){const o=[];for(let k=0;k<P.length-1;k++)for(let t=k?0:.5;t<=1.001;t+=.25)o.push(lerp(P[k],P[k+1],t));return o}
+function search(pts,mk,cost,ranges){let best=null,bc=1e9;const N=ranges.length;
+ const go=(step,lo,hi)=>{const a=new Array(N);const rec=i=>{if(i===N){const c=cost(fk(pts,mk(a)),a);if(c<bc){bc=c;best=a.slice()}return}
+  for(let v=lo[i];v<=hi[i]+1e-9;v+=step)if(v>=ranges[i][0]-1e-9&&v<=ranges[i][1]+1e-9){a[i]=v;rec(i+1)}};rec(0)};
+ go(4,ranges.map(r=>r[0]),ranges.map(r=>r[1]));
+ for(const st of[1.5,.5]){const b=best.slice();go(st,b.map(v=>v-3*st*2),b.map(v=>v+3*st*2))}
+ return{a:best,c:bc}}
+function solveHand(joints,side,body){
+ const W=n=>{const j=joints.find(x=>x.getName()===n);if(!j)return null;const t=j.getWorldTranslation();return side==='l'?[-t[0],t[1],t[2]]:[...t]};
+ const ch=f=>[1,2,3].map(k=>W(`${f}_0${k}_${side}`)).concat([W(`${f}_04_leaf_${side}`)]);
+ const mid=W('middle_01_'+side),fr=body==='female'?.0082:.0092,sup=side==='l';
+ // support hand cups the other fist: a bigger, looser oval
+ const G={a:sup?GA+.014:GA,b:sup?GB+.014:GB,z0:mid[2]};G.xc=mid[0]+G.a+fr;G.yc=mid[1]-.011-G.b;
+ const Z=[0,0,1],X=[1,0,0],Y=[0,1,0],res={},pose={};
+ const wrap=(P,a)=>{let c=0;for(const q of samples(P)){const d=gripSD(q,G,fr);c+=d>0?d*d:30*d*d}return c+1e-9*(a[0]*a[0])};
+ for(const f of['middle','ring','pinky','index']){const P=ch(f);if(P.some(x=>!x))continue;
+  const mk=a=>a.map(v=>[[Z,v]]);let cost=wrap;
+  if(f==='index'&&!sup){const top=G.xc+(G.z0-P[0][2])*Math.tan(RAKE);G.trig=[top-G.a-TRIG,G.yc,P[0][2]];
+   cost=(Q,a)=>{const pad=lerp(Q[2],Q[3],.45),d=Math.hypot(pad[0]-G.trig[0],pad[1]-(G.trig[1]-fr),pad[2]-G.trig[2]);let c=d*d*40;
+    for(const q of samples(Q)){const s=gripSD(q,G,fr);if(s<0)c+=30*s*s}return c}}
+  const r=search(P,mk,cost,[[0,100],[0,110],[0,90]]);res[f]=r.a.map(v=>+v.toFixed(1));pose[f]=mk(r.a)}
+ // thumb: over the top of the grip, resting forward along the far panel just above the middle finger
+ const T=ch('thumb');if(!T.some(x=>!x)){const tgt=[G.xc-G.a*.55,G.yc-G.b-fr*.9,G.z0+.014];
+  const mk=a=>[[[X,a[0]],[Y,a[1]]],[[X,a[2]]],[[X,a[3]]]];
+  const cost=(Q,a)=>{const d=Math.hypot(...Q[3].map((v,i)=>v-tgt[i]));let c=d*d*40;for(const q of samples(Q)){const s=gripSD(q,G,fr*.95);if(s<0)c+=30*s*s}return c};
+  const r=search(T,mk,cost,[[-30,70],[-40,40],[-10,50],[-10,50]]);res.thumb=r.a.map(v=>+v.toFixed(1));pose.thumb=mk(r.a)}
+ return{G,res,pose}}
+function gripPose(joints,prim,J,W,POS,body){const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],T=joints.map(()=>I),info={};
+ for(const side of['l','r']){const S=solveHand(joints,side,body);info[side]=S;
+  // mirror back for the left hand: turns about z and y change sign, turns about x don't
+  const fix=([ax,deg])=>[ax,side==='l'&&ax[0]===0?-deg:deg];
+  for(const f in S.pose){let M=I;const rots=S.pose[f];
+   for(let k=1;k<=4;k++){const j=joints.findIndex(x=>x.getName()===(k<4?`${f}_0${k}_${side}`:`${f}_04_leaf_${side}`));if(j<0)continue;
+    if(k<4)for(const r of rots[k-1]){const[ax,deg]=fix(r);M=mul(M,rot(ax,deg,joints[j].getWorldTranslation()))}
+    T[j]=M}}
+  console.log(body,side,'grip angles',JSON.stringify(S.res))}
  const NOR=prim.getAttribute('NORMAL'),v=[],nn=[],jj=[],ww=[];
  for(let i=0;i<POS.getCount();i++){J.getElement(i,jj);W.getElement(i,ww);if(!jj.some((j,k)=>ww[k]>0&&T[j]!==I))continue;
   POS.getElement(i,v);const p=[0,0,0];for(let k=0;k<4;k++)if(ww[k]>0){const q=ap(T[jj[k]],v,1);for(let d=0;d<3;d++)p[d]+=q[d]*ww[k]}POS.setElement(i,p);
-  if(NOR){NOR.getElement(i,nn);const m=[0,0,0];for(let k=0;k<4;k++)if(ww[k]>0){const q=ap(T[jj[k]],nn,0);for(let d=0;d<3;d++)m[d]+=q[d]*ww[k]}const l=Math.hypot(...m)||1;NOR.setElement(i,m.map(x=>x/l))}}}
+  if(NOR){NOR.getElement(i,nn);const m=[0,0,0];for(let k=0;k<4;k++)if(ww[k]>0){const q=ap(T[jj[k]],nn,0);for(let d=0;d<3;d++)m[d]+=q[d]*ww[k]}const l=Math.hypot(...m)||1;NOR.setElement(i,m.map(x=>x/l))}}
+ const G=info.r.G;return{xc:+G.xc.toFixed(4),yc:+G.yc.toFixed(4),z0:+G.z0.toFixed(4),a:GA,b:GB,rake:18,trig:G.trig.map(x=>+x.toFixed(4))}}
 async function prep(path,tag){
  const doc=await io.read(path),root=doc.getRoot();
  // keep only the body mesh
@@ -46,7 +91,7 @@ async function prep(path,tag){
  keep.forEach((j,i)=>{const m=[];ibm.getElement(joints.indexOf(j),m);newIbm.setElement(i,m)});
  const prim=root.listMeshes()[0].listPrimitives()[0];
  const J=prim.getAttribute('JOINTS_0'),W=prim.getAttribute('WEIGHTS_0'),POS=prim.getAttribute('POSITION'),n=POS.getCount();
- if(process.env.GRIP!=='0')gripPose(joints,prim,J,W,POS);
+ const grip=process.env.GRIP!=='0'?gripPose(joints,prim,J,W,POS,tag):null;
  const col=new Float32Array(n*4),v=[],jj=[],ww=[];
  const regionOfJoint=nm=>/Head/.test(nm)?0:/neck/.test(nm)?7:/spine|clavicle/.test(nm)?1:/pelvis|root/.test(nm)?2:/upperarm|lowerarm/.test(nm)?1:/hand/.test(nm)?4:/thigh|calf/.test(nm)?2:/foot|ball/.test(nm)?5:1;
  const nj=new Uint16Array(n*4),nw=new Float32Array(n*4);
@@ -64,7 +109,7 @@ async function prep(path,tag){
   if(r===2&&y<.17)r=5;                                                         // boots come up over the ankle
   if(r===1&&/upperarm/.test(dom)&&ax>.25&&ax<.31)r=6;                          // armband (team accent)
   if(r===1&&/lowerarm/.test(dom)&&ax>.62)r=4;                                  // glove cuffs
-  col.set([r/255,sh,0,1],i*4)}
+  col.set([r/255,sh,/hand/.test(dom)?1:0,1],i*4)}                              // .b = hand flag (for the simplifier; cleared after)
  prim.setAttribute('JOINTS_0',doc.createAccessor().setType('VEC4').setArray(nj));
  prim.setAttribute('WEIGHTS_0',doc.createAccessor().setType('VEC4').setArray(nw));
  prim.setAttribute('COLOR_0',doc.createAccessor().setType('VEC4').setArray(col));
@@ -74,10 +119,21 @@ async function prep(path,tag){
  skin.setInverseBindMatrices(newIbm);
  for(const j of joints)if(!keep.includes(j)){for(const c of j.listChildren())j.removeChild(c);j.dispose()}
  const mat=prim.getMaterial();mat.setName('body_'+tag).setBaseColorFactor([1,1,1,1]).setMetallicFactor(0).setRoughnessFactor(1);
- await doc.transform(weld(),simplify({simplifier:MeshoptSimplifier,ratio:+process.env.RATIO||.28,error:.004,lockBorder:false}),prune(),dedup());
+ await doc.transform(weld());
+ // SIMPLIFY, but spend the triangles where they show. Hands are a quarter of the source mesh and the first thing a
+ // simplifier wrecks (fingers fuse into paddles). The hero's hands keep 60%; the rest of the body gets the usual ratio.
+ // Two passes with the seam between hand and arm locked, so the two halves still meet without cracks.
+ {await MeshoptSimplifier.ready;const pr=root.listMeshes()[0].listPrimitives()[0],ix=pr.getIndices().getArray(),pos=pr.getAttribute('POSITION').getArray(),C=pr.getAttribute('COLOR_0');
+  const ratio=+process.env.RATIO||.28,hr=process.env.RATIO?ratio:.6,isH=v=>C.getElement(v,[])[2]>.5,bd=[],hd=[];
+  for(let t=0;t<ix.length;t+=3){const h=(isH(ix[t])?1:0)+(isH(ix[t+1])?1:0)+(isH(ix[t+2])?1:0);(h>=2?hd:bd).push(ix[t],ix[t+1],ix[t+2])}
+  const run=(a,r,e)=>MeshoptSimplifier.simplify(new Uint32Array(a),pos,3,Math.floor(a.length*r/3)*3,e,['LockBorder'])[0];
+  const A=run(bd,ratio,.004),B=run(hd,hr,.0015),out=new Uint32Array(A.length+B.length);out.set(A);out.set(B,A.length);
+  pr.setIndices(doc.createAccessor().setType('SCALAR').setArray(out));compactPrimitive(pr);
+  const C2=pr.getAttribute('COLOR_0'),e=[];for(let i=0;i<C2.getCount();i++){C2.getElement(i,e);e[2]=0;C2.setElement(i,e)}}
+ await doc.transform(prune(),dedup());
  const p2=root.listMeshes()[0].listPrimitives()[0];console.log(tag,'joints',skin.listJoints().length,'tris',p2.getIndices().getCount()/3,'verts',p2.getAttribute('POSITION').getCount());
  root.listMeshes()[0].setName(tag);root.listNodes().find(n=>n.getMesh()).setName(tag);root.listScenes()[0].setName(tag);
- return doc}
+ doc.grip=grip;return doc}
 const docs=[];for(const [i,p] of ins.entries())docs.push(await prep(p,['male','female'][i]));
 // write each body as its own glb (simpler and safer than merging two skeletons into one file)
-for(const [i,d] of docs.entries()){await io.write(outPath.replace('.glb','_'+['m','f'][i]+'.glb'),d)}
+for(const [i,d] of docs.entries()){await io.write(outPath.replace('.glb','_'+['m','f'][i]+'.glb'),d);console.log('GRIP_'+['m','f'][i],JSON.stringify(d.grip))}

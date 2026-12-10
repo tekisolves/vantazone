@@ -1,3 +1,18 @@
+# VANTA ZONE 2.6: hands that really hold, a clean body
+
+- **Solved power grip.**
+  - The finger angles are no longer guessed numbers. The build tool models the gun's pistol grip as a real-world object: a raked oval, 5 cm front-to-back, 3.2 cm wide, raked 18°.
+  - For each finger, a small search picks the three knuckle angles that lay the finger on that oval, touching it all the way along and never going through it. The first bone crosses the front of the grip, the middle bone runs down the far side, and the tip curls in. This is the per-weapon "grip pose" that AAA rigs author.
+  - The index finger's pad rests on the trigger. The thumb wraps over the top of the grip. The left hand cups the right fist, which is the two-handed hold the animations use.
+- **Hands keep their detail.** The simplifier used to fuse the fingers into paddles. Now the hero's hands keep 60% of their triangles and the rest of the body is simplified as before, in two passes with the hand-to-arm seam locked so nothing cracks. The hero body is about 4.6k triangles. Enemies stay on the old budget (~2.1k).
+- **The gun now sits upright and in the hand.**
+  - It used to be built with the wrong "up", so it was rolled 90° onto its side in every pose.
+  - It used to float about 6 cm off the female hand.
+  - Both are fixed. The gun is built around the solved grip, for each body.
+  - New gun shapes: rounded grip, trigger guard and trigger, stock and butt pad. The VX-9 gets a red dot and a curved magazine, the KR-12 a barrel over a tube with a pump grip, and the LR-7 a scope and a short magazine. Muzzle points follow the new guns.
+- **Hero: clean body.** All the baked-on gear (helmet, visor, plates, scarf, pouches, pack) is removed. The hero is now the base body as one bodysuit: top, legs, darker gloves and boots, and one small accent band. Proper outfits will come later as real assets. Colour schemes now show TOP / LEGS / ACCENT.
+- **Cost.** Enemies are the same as before. The hero has no gear shells, so it is lighter even with the better hands.
+
 # VANTA ZONE 2.5: the loadout, as a showcase
 
 - **A loadout screen of its own.** It follows the layout the big shooters have settled on: category tabs across the top, items on the left, your operator on a studio stage in the middle, details and stats on the right, and button prompts at the bottom.

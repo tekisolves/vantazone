@@ -5,8 +5,8 @@ Turn the free Quaternius packs into the light files the game loads. Needs Node 1
 ```
 npm i @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4 meshoptimizer
 # bodies: (strip textures from the .gltf first; the game colours characters itself)
-node build_char.mjs out/char.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf            # ~3.5k triangles -> char_m/f.glb
-RATIO=.16 node build_char.mjs out/char_lo.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf # ~2k triangles  -> char_lo_m/f.glb (enemies)
+node build_char.mjs out/char.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf            # ~4.6k triangles (hands kept at 60%) -> char_m/f.glb; prints GRIP_m/f for index.html
+RATIO=.138 node build_char.mjs out/char_lo.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf # ~2k triangles  -> char_lo_m/f.glb (enemies)
 # animations:
 node build_anims.mjs UAL1_Standard.glb out/anims.glb
 ```
