@@ -1,3 +1,25 @@
+# VANTA ZONE 2.2: the hero, "VANTA"
+
+Your default operator, redesigned with established character-design practice. See docs/hero_vanta.png (front, three-quarter,
+side, back, silhouette).
+
+- **Silhouette first.**
+  - A V-shape: angular pauldrons, a broad plate carrier, a narrow waist.
+  - One asymmetric landmark: the antenna on the left of the helmet. You read as yourself even as a black shape.
+- **Shape language:** hard angles for the armour, one soft shape (a scarf) for contrast.
+- **60 / 30 / 10 colour:**
+  - 60% graphite (base layer, trousers, gear)
+  - 30% warm bone (carrier, pauldrons, scarf)
+  - 10% accents: a thin mint light under the visor, a line across the chest, a wrist display, the gold Teki diamond
+- **Value hierarchy:** the helmet is the lightest value, so the eye goes to the head first. The legs are darkest, so they rest.
+- **The opposite of the enemies** (dark kit with a red-orange accent), so you never mistake yourself for one in third person.
+- **Face covered** (balaclava, wrap visor, mask): no uncanny low-poly face, and it reads as "operator".
+- **Heroic proportions:** a touch bigger head and hands (the Fortnite trick), which reads better on a small screen.
+- **Still one draw call.** The gear is baked into the skinned mesh like before.
+- **Fixes:**
+  - A colour-packing bug: shades above 1.0 spilled into the region bits, so some pieces rendered black. This hit the enemy gun stocks too.
+  - Bright accents now have their own colour slot, so they stay small.
+
 # VANTA ZONE 2.1: smoother, more filmic, still light
 
 Everything here works inside the existing shaders. There are no post-processing passes: Arm's mobile guidance is that extra

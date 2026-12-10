@@ -40,6 +40,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is ONE skinned mesh (~2k-triangle body + gear), animated only while you can see them · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [2.2.0](docs/CHANGES_v2.0.md) — the hero "VANTA": new default operator designed by the book (silhouette, shape language, 60/30/10 colour, value hierarchy, covered face, heroic proportions)
 - [2.1.0](docs/CHANGES_v2.0.md) — smoother and more filmic with no post-processing passes: MSAA on all devices (with a safety net), alpha-to-coverage leaves, ACES filmic tone mapping, sun-lit fog, dithered LOD fades, contact shadows, night lamp glows
 - [2.0.0](docs/CHANGES_v2.0.md) — EXPLORE mode (open world: hills, river, forest, farms, turbine ridge, city; 8 beacons), day/night + weather in every mode (real star sky, clouds, rain, fog, storms with lightning), new tac map + full-screen map (M), Barlow type system, Quaternius city/nature/sci-fi kits
 - [1.9.1](docs/CHANGES_v1.9.md) — enemy torso spin fixed; every keyboard, mouse and controller control remappable in Settings → CONTROLS; first/third person on V, D-pad up and the pause menu
