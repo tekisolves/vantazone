@@ -77,33 +77,52 @@ function grassAt(x,y){const h=thAt(x,y);if(h<WATER+.08||rectD(x,y,EXCITY)<1||roa
 // Lighting is the same half-lambert as the baked world (sun + sky + ground bounce), done per vertex here because instances
 // rotate. Leaves (colour alpha 0) take each tree's own green from instanceColor and are cut out with the leaf atlas.
 // Colour alpha tags (see tools/build_world.mjs): .25 tech light, .5 lit window, .75 glass, 1 plain.
-function exMat(o={}){const U=WORLDM.uniforms;const m=new THREE.RawShaderMaterial({side:o.side||THREE.FrontSide,
- uniforms:{map:{value:o.map||null},fc:U.fc,tint:U.tint,em:U.em,sk:U.sk,fn:{value:20},ff:{value:120},t:{value:0},wind:{value:.3},glow:{value:o.glow||0},
-  L:{value:LD},skyC:{value:SKYC},gndC:{value:GNDC},sunC:{value:SUNC}},
- vertexShader:`precision highp float;uniform mat4 viewMatrix,projectionMatrix;uniform vec3 L,skyC,gndC,sunC;uniform float t,wind;
+function exMat(o={}){const U=WORLDM.uniforms,a2c=!!AAON&&!!o.map;const m=new THREE.RawShaderMaterial({side:o.side||THREE.FrontSide,defines:a2c?{A2C:1}:{},
+ uniforms:{map:{value:o.map||null},fc:U.fc,tint:U.tint,em:U.em,sk:U.sk,cp:U.cp,sd:U.sd,sfc:U.sfc,fn:{value:20},ff:{value:120},t:{value:0},wind:{value:.3},glow:{value:o.glow||0},
+  fade:{value:new THREE.Vector4(-1,0,1e5,1e6)},L:{value:LD},skyC:{value:SKYC},gndC:{value:GNDC},sunC:{value:SUNC}},
+ vertexShader:`precision highp float;uniform mat4 viewMatrix,projectionMatrix;uniform vec3 L,skyC,gndC,sunC,cp;uniform float t,wind;
 attribute vec3 position,normal;attribute vec4 color;attribute vec2 uv;attribute mat4 instanceMatrix;attribute vec3 instanceColor;
-varying vec3 vC,vR;varying vec2 vU;varying float vA,vD,vH;
+varying vec3 vC,vR,vW;varying vec2 vU;varying float vA,vD,vH,vI;
 void main(){vec4 wp=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);float leaf=1.-step(.1,color.a);
  n=normalize(mix(n,vec3(0.,1.,0.),leaf*.5));
  float h=max(position.y,0.);wp.xz+=vec2(sin(t*1.6+wp.x*.4+wp.z*.23),cos(t*1.25+wp.z*.37))*wind*.03*h*(.25+leaf);   // wind sway, more higher up
  float w=dot(n,L)*.5+.5;vec3 li=mix(gndC,skyC,.5*n.y+.5)*.46+sunC*w*w;
- vR=mix(color.rgb,instanceColor,leaf);vC=vR*li;vA=color.a;vU=uv;vH=fract(sin(dot(floor(wp.xyz*1.5),vec3(12.9,78.2,37.7)))*43758.);
+ vR=mix(color.rgb,instanceColor,leaf);vC=vR*li;vA=color.a;vU=uv;vW=wp.xyz;vH=fract(sin(dot(floor(wp.xyz*1.5),vec3(12.9,78.2,37.7)))*43758.);
+ vI=distance(instanceMatrix[3].xz,cp.xz);                          // this copy's distance from you (the same for every pixel of it)
  vec4 mv=viewMatrix*wp;vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
- fragmentShader:HI+`uniform sampler2D map;uniform vec3 fc,tint,sk;uniform float fn,ff,em,glow;varying vec3 vC,vR;varying vec2 vU;varying float vA,vD,vH;
-void main(){vec3 c=vC*tint;
- if(vA<.1){vec4 tx=texture2D(map,vU);if(tx.a<.5)discard;c*=tx.rgb;c+=vR*glow*em*1.1;}
+ fragmentShader:HI+TMGL+`uniform sampler2D map;uniform vec3 fc,tint,sk,cp,sd,sfc;uniform float fn,ff,em,glow;uniform vec4 fade;varying vec3 vC,vR,vW;varying vec2 vU;varying float vA,vD,vH,vI;
+void main(){
+ // DITHERED FADE between detail levels and at the edge of view: no popping, no blending cost (screen-door, like most engines' LOD cross-fade)
+ float vis=smoothstep(fade.x,fade.y,vI)*(1.-smoothstep(fade.z,fade.w,vI));if(vis<.999&&vis<ign(gl_FragCoord.xy))discard;
+ vec3 c=vC*tint;float alpha=1.;
+ if(vA<.1){vec4 tx=texture2D(map,vU);float a=tx.a*(1.+clamp(vD/45.,0.,1.)*.8);   // far leaves keep their body (mip averaging thins the alpha)
+#ifdef A2C
+  alpha=clamp((a-.5)*2.6+.5,0.,1.);if(alpha<.02)discard;             // alpha-to-coverage: MSAA turns this into smooth, stable leaf edges
+#else
+  if(a<.5)discard;
+#endif
+  c*=tx.rgb;c+=vR*glow*em*1.1;}
  else if(vA<.35)c=vR*(tint*.4+em*.9+.3);
  else if(vA<.6)c=mix(mix(vec3(.12,.15,.19)*tint,sk*.5,.5),vR*1.15,em*step(.45,vH));
  else if(vA<.85)c=mix(vR*tint,sk*.55+vR*.3,.55);
- gl_FragColor=vec4(mix(c,fc,smoothstep(fn,ff,vD)),1.);}`});EXM.push(m);return m}
+ vec3 f=fc+sfc*pow(max(dot(normalize(vW-cp),sd),0.),6.);
+ gl_FragColor=vec4(tmap(mix(c,f,smoothstep(fn,ff,vD))),alpha);}`});m.alphaToCoverage=a2c;EXM.push(m);return m}
+// CONTACT SHADOWS: a soft dark disc under each nearby tree and prop. Grounds things for one instanced draw.
+function blobMat(){const m=new THREE.RawShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,uniforms:{em:WORLDM.uniforms.em},
+ vertexShader:'precision highp float;uniform mat4 viewMatrix,projectionMatrix;attribute vec3 position;attribute vec2 uv;attribute mat4 instanceMatrix;varying vec2 vU;void main(){vU=uv*2.-1.;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}',
+ fragmentShader:'precision mediump float;uniform float em;varying vec2 vU;void main(){float r=length(vU);gl_FragColor=vec4(0.,0.,0.,(1.-smoothstep(.15,1.,r))*.34*(1.-em*.6));}'});return m}
+// LAMP GLOW at night: a soft camera-facing light sprite on each street light (additive, no lights, no extra pass)
+function haloMat(){const m=new THREE.RawShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{em:WORLDM.uniforms.em,ff:{value:120}},
+ vertexShader:'precision highp float;uniform mat4 viewMatrix,projectionMatrix;attribute vec3 position;attribute vec2 uv;attribute mat4 instanceMatrix;varying vec2 vU;varying float vD;void main(){vU=uv*2.-1.;vec4 c=viewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vD=-c.z;c.xy+=position.xy*.9;gl_Position=projectionMatrix*c;}',
+ fragmentShader:'precision mediump float;uniform float em,ff;varying vec2 vU;varying float vD;void main(){float r=length(vU);float a=pow(max(0.,1.-r),2.2)*em*(1.-smoothstep(ff*.5,ff,vD));gl_FragColor=vec4(vec3(.62,.9,1.)*a*.55,1.);}'});EXM.push(m);return m}
 // WATER: the river. Dark teal, reflects more sky at shallow angles (fresnel), slow moving ripples, a little sparkle.
 function waterMat(){const U=WORLDM.uniforms;const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,
  uniforms:{fc:U.fc,tint:U.tint,sk:U.sk,fn:{value:20},ff:{value:120},t:{value:0}},
  vertexShader:'varying vec3 vW;varying float vD;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vec4 mv=viewMatrix*w;vD=-mv.z;gl_Position=projectionMatrix*mv;}',
- fragmentShader:HI+`uniform vec3 fc,tint,sk;uniform float fn,ff,t;varying vec3 vW;varying float vD;
+ fragmentShader:HI+TMGL+`uniform vec3 fc,tint,sk;uniform float fn,ff,t;varying vec3 vW;varying float vD;
 void main(){vec3 v=normalize(cameraPosition-vW);float r=sin(vW.x*3.1+t*1.3)*sin(vW.z*2.7-t*.9)+sin(vW.x*7.3-vW.z*5.1+t*2.2)*.5;
  float fr=.18+.7*pow(1.-max(v.y,0.),3.)+r*.04;vec3 c=mix(vec3(.08,.2,.22)*tint,sk*1.05,fr)+pow(max(r,0.),6.)*.08*tint;
- gl_FragColor=vec4(mix(c,fc,smoothstep(fn,ff,vD)),.86);}`});EXM.push(m);return m}
+ gl_FragColor=vec4(tmap(mix(c,fc,smoothstep(fn,ff,vD))),.86);}`});EXM.push(m);return m}
 
 // ---- load world.glb + the leaf atlas once (only when you first open Explore)
 function loadKit(){if(WKITP)return WKITP;WKITP=new Promise(res=>{if(!THREE.GLTFLoader)return res(null);
@@ -228,16 +247,18 @@ async function buildExplore(){const q=EXQ[ql];setMapSize(EXW);cam.far=520;cam.up
  const small=[];for(let i=0;i<5200*q.tr;i++){const x=3+R()*(EXW-6),y=3+R()*(EXW-6);if(!ok(x,y,1.5))continue;const h=thAt(x,y);if(h>10)continue;const f=forest(x,y),r=R();
   if(r<.12)small.push([['rock1','rock2','rock3'][R()*3|0],x,y,h-.05,R()*6.28,.18+R()*.25]);else if(r<.3&&f>.2)small.push(['fern',x,y,h,R()*6.28,.3+R()*.15]);
   else if(r<.42)small.push([R()<.5?'bush':'bushf',x,y,h,R()*6.28,.3+R()*.15]);else if(r<.5&&f<.4)small.push(['flowers',x,y,h,R()*6.28,.25+R()*.1])}
- for(let i=0;i<40;i++){const a=R()*6.28,r=1+R()*9;small.push(['flowers',GROVE.x+Math.cos(a)*r,GROVE.y+Math.sin(a)*r,0,R()*6.28,.28,1])}   // glowing flowers in the grove (last flag = glows at night)
+ for(let i=0;i<46;i++){const a=R()*6.28,r=1+R()*9;small.push(['flowers',GROVE.x+Math.cos(a)*r,GROVE.y+Math.sin(a)*r,0,R()*6.28,.42+R()*.18,1])}   // glowing flowers in the grove (last flag = glows at night)
  for(const sm of small)if(!sm[3])sm[3]=thAt(sm[1],sm[2]);EX.small=small;
  // ---- bake everything into chunk meshes, then load the kit and make the instanced kinds
  arena=world.finish();world=null;CITY_VERTS=arena.verts();drawWC();navTops();
  const kit=await loadKit();EX.kit=!!kit;if(!EX)return;
- if(kit){const M=exMat({map:kit.tex,side:THREE.DoubleSide}),MS=exMat(),MG=exMat({map:kit.tex,side:THREE.DoubleSide,glow:1});EX.M=M;
+ if(kit){const M=exMat({map:kit.tex,side:THREE.DoubleSide}),MF=exMat({map:kit.tex,side:THREE.DoubleSide}),MSm=exMat({map:kit.tex,side:THREE.DoubleSide}),MS=exMat(),MG=exMat({map:kit.tex,side:THREE.DoubleSide,glow:1});EX.M=M;EX.MF=MF;EX.MSm=MSm;EX.MG=MG;
   const K=(name,max,mat=MS)=>kit[name]?kind(kit[name],max,mat):null;
-  for(const k of['tree1','tree3','tree5','pine1','pine3','pine5','twisted']){EX.near[k]=K(k,q.nc,M);EX.far[k]=K(k+'_lo',Math.ceil(q.far/6),M)}EX.near.dead=K('dead',[0,4,8][ql],MS);
+  for(const k of['tree1','tree3','tree5','pine1','pine3','pine5','twisted']){EX.near[k]=K(k,q.nc+6,M);EX.far[k]=K(k+'_lo',Math.ceil(q.far/6),MF)}EX.near.dead=K('dead',[0,4,8][ql],MS);
   // small things and props: placed once (they're light), only drawn near you (see exPick)
-  EX.smallK={};for(const k of['rock1','rock2','rock3','fern','bush','bushf','flowers'])EX.smallK[k]=K(k,q.smc,M);EX.glowK=K('flowers',60,MG);
+  EX.smallK={};for(const k of['rock1','rock2','rock3','fern','bush','bushf','flowers'])EX.smallK[k]=K(k,q.smc,MSm);EX.glowK=K('flowers',60,MG);
+  {const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);EX.blob=kind(g,q.nc*7+60,blobMat());EX.blob.renderOrder=1;
+   EX.halo=kind(new THREE.PlaneGeometry(1,1),120,haloMat());EX.halo.renderOrder=2}
   // PROPS (lamps, fences, roof units, beacon pylons, the two landmark buildings): listed once, drawn only within a range that
   // suits their size (see exPick). R = how far away each kind still shows (tiles).
   EX.props=[];EX.propK={};const PR={lamp:2.6,fence:1.6,antenna:2.2,acstack:2,planter:1.6,terminal:3,column:4,bld_m:99,bld_s:99};
@@ -288,8 +309,12 @@ function exPick(force){if(!EX||!EX.kit)return;const q=EXQ[ql],near=q.near,far=Ma
   if(d>8&&(dx*fx+dy*fz)/fl<-d*.42)continue;                        // behind you (with a wide margin, so turning doesn't pop)
   t.d=d;cand.push(t)}
  cand.sort((a,b)=>a.d-b.d);                                         // nearest first: when a cap is reached, it's the far ones that go
- for(const t of cand){if(t.k==='dead'&&t.d>near*1.5)continue;const isNear=t.d<near||t.k==='dead',m=isNear?EX.near[t.k]:EX.far[t.k];if(!m)continue;const arr=isNear?cnt:fc;
-  if(arr[t.k]>=m.instanceMatrix.count)continue;_mx.compose(_p.set(t.x,t.z,t.y),_q.setFromEuler(_eu.set(0,t.ry,0)),_s.set(t.s,t.s,t.s));m.setMatrixAt(arr[t.k],_mx);m.setColorAt(arr[t.k],_gc.setRGB(...t.c));arr[t.k]++}
+ const B=3,put=(m,arr,t)=>{if(!m||arr[t.k]>=m.instanceMatrix.count)return;m.setMatrixAt(arr[t.k],_mx);m.setColorAt(arr[t.k],_gc.setRGB(...t.c));arr[t.k]++};let nb=0;
+ for(const t of cand){if(t.k==='dead'&&t.d>near*1.5)continue;_mx.compose(_p.set(t.x,t.z,t.y),_q.setFromEuler(_eu.set(0,t.ry,0)),_s.set(t.s,t.s,t.s));
+  if(t.d<near+B||t.k==='dead')put(EX.near[t.k],cnt,t);                // inside the band a tree is in BOTH lists: the dithered fade swaps them smoothly
+  if(t.d>near-B&&t.k!=='dead')put(EX.far[t.k],fc,t);
+  if(t.d<near&&EX.blob&&nb<EX.blob.instanceMatrix.count){const r=t.s*(t.k==='twisted'?14:t.k.startsWith('pine')?7:9);_mx.compose(_p.set(t.x,t.z+.06,t.y),_q.identity(),_s.set(r,1,r));EX.blob.setMatrixAt(nb++,_mx)}}
+ EX.M.uniforms.fade.value.set(-1,0,near,near+B);EX.MF.uniforms.fade.value.set(near-B,near,far-10,far);EX.MSm.uniforms.fade.value.set(-1,0,q.sm-3,q.sm);EX.MG.uniforms.fade.value.set(-1,0,q.sm-3,q.sm);
  for(const k in EX.near)if(EX.near[k]){EX.near[k].count=cnt[k];EX.near[k].instanceMatrix.needsUpdate=true;if(EX.near[k].instanceColor)EX.near[k].instanceColor.needsUpdate=true}
  for(const k in EX.far)if(EX.far[k]){EX.far[k].count=fc[k];EX.far[k].instanceMatrix.needsUpdate=true;if(EX.far[k].instanceColor)EX.far[k].instanceColor.needsUpdate=true}
  // small things: only within the near radius x 1.4
@@ -303,7 +328,11 @@ function exPick(force){if(!EX||!EX.kit)return;const q=EXQ[ql],near=q.near,far=Ma
   for(const pp of EX.props){const m=EX.propK[pp[0]];if(!m)continue;const dx=pp[1]-px,dy=pp[2]-py,d=Math.hypot(dx,dy),R=m.R>50?far+12:m.R*q.sm;if(d>R)continue;
    if(d>10&&(dx*fx+dy*fz)/fl<-d*.42)continue;const i=pc[pp[0]];if(i>=m.instanceMatrix.count)continue;
    _mx.compose(_p.set(pp[1],pp[5],pp[2]),_q.setFromEuler(_eu.set(0,pp[3],0)),_s.set(pp[4],pp[4],pp[4]));m.setMatrixAt(i,_mx);pc[pp[0]]++}
-  for(const k in EX.propK){EX.propK[k].count=pc[k];EX.propK[k].instanceMatrix.needsUpdate=true}}
+  for(const k in EX.propK){EX.propK[k].count=pc[k];EX.propK[k].instanceMatrix.needsUpdate=true}
+  // lamp glows (night) and props' contact shadows
+  let nh=0;const glow=WORLDM.uniforms.em.value>.05;for(const pp of EX.props){if(pp[0]!=='lamp'||!glow||nh>=EX.halo.instanceMatrix.count)continue;const d=Math.hypot(pp[1]-px,pp[2]-py);if(d>far)continue;
+   _mx.compose(_p.set(pp[1]+Math.sin(pp[3])*.21,pp[5]+1.05,pp[2]+Math.cos(pp[3])*.21),_q.identity(),_s.set(1,1,1));EX.halo.setMatrixAt(nh++,_mx)}EX.halo.count=nh;EX.halo.instanceMatrix.needsUpdate=true}
+ if(EX.blob){EX.blob.count=nb;EX.blob.instanceMatrix.needsUpdate=true}
  // GRASS: re-scatter only when you've moved a few tiles (positions come from a hash of the cell, so it's stable)
  const gk=(px/4|0)+','+(py/4|0);if(EX.grass&&(force||gk!==EX.gk)){EX.gk=gk;const g=EX.grass,max=g.instanceMatrix.count,R2=Math.sqrt(max/7)*1.1;let i=0;
   for(let y=Math.floor(py-R2);y<=py+R2&&i<max;y++)for(let x=Math.floor(px-R2);x<=px+R2&&i<max;x++){const dens=grassAt(x+.5,y+.5);if(!dens)continue;const n=Math.round(dens*7*hsh(x,y)+.3);

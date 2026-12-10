@@ -1,3 +1,32 @@
+# VANTA ZONE 2.1: smoother, more filmic, still light
+
+Everything here works inside the existing shaders. There are no post-processing passes: Arm's mobile guidance is that extra
+full-screen passes are what slow phones down (memory bandwidth on tile-based GPUs), so the same looks are built in directly.
+
+## Smooth edges
+- **MSAA anti-aliasing on every device** (before: laptops only). On phone GPUs (Mali, Adreno), 4x MSAA drawn straight to the screen is close to free: Arm measures about 1-2%, and Google's Android team calls it "almost free on tile-based hardware". A post-process AA pass would cost far more and look softer.
+- **Safety net:** if a phone is still slow at its lowest resolution for about 8 s, AA turns itself off from the next load and the game tells you.
+- **Setting:** Settings → VIDEO → Anti-aliasing. It applies on the next load, because browsers only allow it at start-up.
+- **Leaves and plants use alpha-to-coverage** (Ben Golus's method): MSAA smooths their cut-out edges, so foliage stops shimmering.
+- **Far leaves stay full:** they get a boost so they don't thin out and vanish with distance (the mip-alpha fix).
+
+## Film look
+- **ACES filmic tone mapping** (Narkowicz's fit, the curve most AAA games use) in every shader and on three.js's own materials: deeper shadows, lifted mid-tones, highlights that roll off instead of clipping.
+- **Sun-lit fog** (Inigo Quilez): the haze glows warm when you look toward the sun and stays cool away from it. That's real aerial perspective.
+- **No banding in the sky:** a tiny dither stops the gradient from banding on 8-bit screens (from Meta's dithering tech note).
+
+## No popping (Explore)
+- **Dithered cross-fades:** trees blend between near and far detail with a fine dither pattern instead of snapping. The pattern is interleaved gradient noise (Jimenez, from Call of Duty: Advanced Warfare): a few instructions, no texture. Small plants and the far edge of view fade the same way.
+
+## Grounding and night
+- **Contact shadows:** a soft shadow under every nearby tree, one draw for all of them.
+- **Street lights glow softly at night** (additive light sprites, one draw).
+- **Glowing flowers in the twisted grove** are fuller.
+
+## Speed (throttled phone test, matches)
+- **AA off:** same speed as 2.0 (25.4 vs 26.7 FPS, within run-to-run noise). The new shader work is effectively free.
+- **AA on:** the test machine draws on the CPU, where MSAA costs 4x, so it can't show a phone GPU's on-chip MSAA. That's why the safety net exists.
+
 # VANTA ZONE 2.0: Explore, day & night, weather, a real tac map, refined type
 
 ## Explore (new mode)
