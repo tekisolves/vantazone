@@ -1,3 +1,13 @@
+# VANTA ZONE 2.7: first person shows your real hands
+
+- **First person uses the third-person character.**
+  - In first person you now see the same body, solved grip, gun and colours as in third person. It replaces the old separate viewmodel (blob hands on stick forearms).
+  - Only the forearms and hands are drawn. The body is cut just above the elbow, so nothing of the torso or shoulders can poke into the camera.
+  - The rig is placed so its gun lands exactly where the old viewmodel gun sat. Sway, bob, sprint tilt, reload tip, aim down sights, kick and weapon swap all carry over unchanged. The hands breathe with the idle animation around the steady gun.
+  - When you aim, the sight lines up with the eye line. Muzzle flash, tracers and shell casings start from the new gun.
+- **Cost.** Measured on one fixed view (phone profile, LOW quality): no difference from the old gun. On LOW the close-up arms skip the outline pass.
+- **Fallback.** If the characters can't load, the old viewmodel is still there.
+
 # VANTA ZONE 2.6: hands that really hold, a clean body
 
 - **Solved power grip.**

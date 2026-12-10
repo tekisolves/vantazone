@@ -1554,7 +1554,7 @@ function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinni
 //   The colour can depend on the vertex, so one shell can blend: the visor's lower edge turns into a light.
 const gb=(w,h,d,r)=>w*h*d>.004?cbox(w,h,d,r):new THREE.BoxGeometry(w,h,d);
 const isB=(b,...n)=>n.some(k=>b.startsWith(k));
-function gearList(key,fem){const t=key[0]=='e'?+key[1]:-1,w=key[0]=='p'?+key[1]:[0,1,0,2][t],L=[];
+function gearList(key,fem){const t=key[0]=='e'?+key[1]:-1,w=key[0]!='e'?+key[1]:[0,1,0,2][t],L=[];
  const add=(bone,f)=>{const m=new Merger();f(m);L.push({bone,m})},shell=(test,off,col,shape)=>L.push({shell:{test,off,col,shape}}),hz=fem?-.005:0;
  if(t<0){gunGear(add,w,fem);return L}           // 2.6: the hero is the clean body + gun; real outfits come later as proper assets
  const heavy=t==2;
@@ -1626,6 +1626,8 @@ function bakeChar(bi,key){const id=bi+key;if(CH.geo[id])return CH.geo[id];const 
   for(let i=0;i<nv;i++){P.push(m.pos[i*3],m.pos[i*3+1],m.pos[i*3+2]);N.push(m.nor[i*3],m.nor[i*3+1],m.nor[i*3+2]);C.push(m.col[i*3],m.col[i*3+1],0,1);SI.push(j,0,0,0);SW.push(1,0,0,0);I.push(base+i)}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(C,4));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(SW,4));
+ if(key[0]=='v'){const nB=B.pos.length/3,cut=bi%2==1?.33:.4,arm=v=>v>=nB||(Math.abs(B.pos[v*3])>cut&&B.pos[v*3+1]>1.2);   // first person: forearms + hands + gun only
+  const K=[];for(let t=0;t<I.length;t+=3)if(arm(I[t])&&arm(I[t+1])&&arm(I[t+2]))K.push(I[t],I[t+1],I[t+2]);I.length=0;I.push(...K)}
  g.setIndex(I);g.boundingSphere=new THREE.Sphere(new V3(0,.9,0),1.4);return CH.geo[id]=g}
 // ANIMATION LAYERS: every clip is split into a LOWER half (hips + legs: walk / jog / sprint / crouch / jump) and an UPPER half
 // (spine, arms, head: aim / patrol / hit / reload), so an enemy can strafe while aiming, the way real players move.
@@ -1728,6 +1730,31 @@ function makePlayerChar(){if(PLY)scene.remove(PLY.G);const w=P&&P.sl?SL().w:0;PL
  if(PLY.bones.Head)PLY.bones.Head.scale.setScalar(1.06);for(const h of['hand_l','hand_r'])if(PLY.bones[h])PLY.bones[h].scale.setScalar(1.08);
 PLY.G.visible=false;scene.add(PLY.G);pose(PLY,'Pistol_Idle_Loop','Idle_Loop',0)}
 function plyMuzzle(v){return v.set(...muzP(PLY.bi,PLY.w)).applyMatrix4(CH.body[PLY.bi].bind[CH.body[PLY.bi].bi.hand_r].clone().invert()).applyMatrix4(PLY.bones.hand_r.matrixWorld)}
+// ============================== FIRST PERSON = THE SAME CHARACTER (2.6) ==============================
+// The arms you see in first person are your third-person character: same body, same solved grip, same gun, same colours.
+// Only the forearms and hands are drawn (key 'v': the body is cut just above the elbow, so nothing of the torso or the
+// inside of the shoulders can poke into the camera). The rig is placed so its GUN lands exactly where the old viewmodel
+// gun sat in the camera group VM; every existing motion (sway, bob, sprint tilt, reload tip, aim-down-sights, kick,
+// swap) still moves VM, so all of it carries over. The hands breathe with the idle animation around the steady gun.
+let FPV=null,fpSig='';
+const FPS=.6,FPO=[0,.016,0];                              // viewmodel scale; where the top of the grip sits inside VM (sight lands on the eye line when aiming)
+const _fH=new THREE.Matrix4(),_fG=new THREE.Matrix4(),_fI=new THREE.Matrix4();
+// gun-local axes (x right, y up, z back toward the stock) -> bind space, origin = top of the grip (see gunFrame)
+function gunMat(bi,out){const O=gunFrame(bi%2==1).L(0,0);return out.set(0,0,1,O[0],1,0,0,O[1],0,1,0,O[2],0,0,0,1)}
+const fpMuz=w=>[0,FPO[1]+FPS*(w==1?.045:.036),FPO[2]-FPS*(GUNL[w]+.012)];   // barrel end inside VM
+function fpvStep(dt){if(!CH.ok||!CH.body)return;const w=SL().w,sig=body+','+w+','+(PRO.skin|0)+','+(PRO.sch|0);
+ if(sig!==fpSig){const nb=!FPV||FPV.bi!==body;
+  if(nb){if(FPV)VM.remove(FPV.G);FPV=makeCharObj(body,'v'+w,-1);FPV.w=w;if(ql==0&&FPV.ol){FPV.ol.parent.remove(FPV.ol);FPV.ol=null}   // LOW: no outline pass on the big close-up arms
+  FPV.G.matrixAutoUpdate=false;VM.add(FPV.G);pose(FPV,'Pistol_Idle_Loop','Idle_Loop',0)}
+  else if(FPV.w!==w){const g=bakeChar(body,'v'+w);FPV.sm.geometry=g;if(FPV.ol)FPV.ol.geometry=g;FPV.w=w}
+  const p=palette(-1);FPV.pal.forEach((c,i)=>c.setHex(p[i]));fpSig=sig;
+  WPN.forEach((W,i)=>W.mz=fpMuz(i)[2])}                 // tracers start at the new muzzles
+ for(const m of GUNS)m.visible=false;flash.position.set(...fpMuz(w));
+ FPV.mixer.update(dt);
+ // place the rig: G = S * (gun frame in rig space)^-1, so gun frame -> VM is exactly translate(FPO) * scale(FPS)
+ FPV.G.matrix.identity();FPV.G.updateMatrixWorld(true);const sk=FPV.sm.skeleton,hi=sk.bones.indexOf(FPV.bones.hand_r);
+ _fH.copy(FPV.G.matrixWorld).invert().multiply(sk.bones[hi].matrixWorld).multiply(sk.boneInverses[hi]).multiply(gunMat(body,_fG));
+ FPV.G.matrix.makeScale(FPS,FPS,FPS).setPosition(...FPO).multiply(_fI.copy(_fH).invert());FPV.G.updateMatrixWorld(true)}
 function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;if(c.ol)c.ol.geometry=g;c.w=w}
  const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
@@ -1858,7 +1885,7 @@ const CSN=14,csPos=new Float32Array(CSN*3).fill(-50),csVel=new Float32Array(CSN*
 const csGeo=new THREE.BufferGeometry();csGeo.setAttribute('position',new THREE.BufferAttribute(csPos,3));csGeo.setAttribute('color',new THREE.BufferAttribute(csCol,3));
 const casings=new THREE.Points(csGeo,new THREE.PointsMaterial({vertexColors:true,size:3,sizeAttenuation:false}));casings.frustumCulled=false;scene.add(casings);
 const CSC=[new THREE.Color(0xd9a640),new THREE.Color(0xc0392b),new THREE.Color(0xd9a640)];
-function casing(w){const j=csI++%CSN,p=VM.localToWorld(_m.set(.035,.02,-.04)),C=CSC[w];csPos[j*3]=p.x;csPos[j*3+1]=p.y;csPos[j*3+2]=p.z;
+function casing(w){const j=csI++%CSN,p=VM.localToWorld(FPV?_m.set(.02,FPO[1]+FPS*.04,FPO[2]-FPS*.07):_m.set(.035,.02,-.04)),C=CSC[w];csPos[j*3]=p.x;csPos[j*3+1]=p.y;csPos[j*3+2]=p.z;
  csCol[j*3]=C.r;csCol[j*3+1]=C.g;csCol[j*3+2]=C.b;csB[j]=0;csLife[j]=1.1;
  const a=P.a+Math.PI/2+(Math.random()-.5)*.6,v=1.2+Math.random()*.6;csVel[j*3]=Math.cos(a)*v+P.vx;csVel[j*3+1]=1+Math.random()*.6;csVel[j*3+2]=Math.sin(a)*v+P.vy;
  csOn=1.2;csGeo.attributes.color.needsUpdate=true}
@@ -2385,7 +2412,7 @@ function fire(){
    const vx=b.x-o.x,vy=.45*b.sc+(b.z||0)-o.y,vz=b.y-o.z,t=vx*d.x+vy*d.y+vz*d.z;if(t<=0||t>bt)continue;
    if(vx*vx+vy*vy+vz*vz-t*t<1){b.supp+=.3;b.kick.v-=1.5}}       // within ~1 tile of his body
   const end=_e.copy(o).addScaledVector(d,bt);
-  if(pi<3)tracer(PLY&&PLY.G.visible?plyMuzzle(_m):VM.localToWorld(_m.set(0,.005,w.mz+.02)),end);   // third person: tracers leave your character's gun
+  if(pi<3)tracer(PLY&&PLY.G.visible?plyMuzzle(_m):VM.localToWorld(_m.copy(flash.position)),end);   // third person: tracers leave your character's gun
   if(best){best.pd+=w.dmg*(head?w.hm:1)*falloff(w,bt);if(head)best.ph2=true;anyHit=true;anyHead=anyHead||head;spark(end,w.pel>1?2:3,1)}
   else if(floorT<wallT||rs==2){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);hole(end,0,1,0,0)}}   // floor: sparks + dust + a bullet hole
   else{const t=cell(rx,ry),h=wallH(rx,ry);if(end.y<h){spark(end,w.pel>1?2:5);if(pi<4){dust(end,w.pel>1?1:3);
@@ -2876,8 +2903,8 @@ function draw(dt,al){
  P.spK+=((held.s&&P.spd>1.5&&P.az<.1?1:0)-P.spK)*ez(10,dt);P.relK+=((P.rel>0?1:0)-P.relK)*ez(10,dt);
  const swp=P.sw/.35;                                              // weapon swap: the new gun rises from below
  VM.position.set(.14*(1-P.az)-look.vx*.02,-.13+.06*P.az-bob*.006*bobOn-.06*P.relK-.03*P.spK-.14*swp*swp,-.32+P.kick*.03);
- VM.rotation.set(P.kick*.05-.35*P.spK-.25*P.relK-.5*swp,.45*P.spK,.5*P.relK);flash.visible=P.kick>.6;
- const fl=Math.max(0,P.kick-.5)*1.6;VMM.emissive.setRGB(fl*.55,fl*.38,fl*.16);   // the flash lights up your gun for a moment
+ VM.rotation.set(P.kick*.05-.35*P.spK-.25*P.relK-.5*swp,.45*P.spK,.5*P.relK);flash.visible=P.kick>.6;if(!third)fpvStep(dt);
+ const fl=Math.max(0,P.kick-.5)*1.6;VMM.emissive.setRGB(fl*.55,fl*.38,fl*.16);if(FPV)FPV.mat.emissive.setRGB(fl*.55,fl*.38,fl*.16);   // the flash lights up your gun for a moment
  const sr=stormR();ring.visible=lvl<3;ring.scale.set(sr,1,sr);ring.position.x=ST.x;ring.position.z=ST.y;STORMTX.offset.x+=dt*.05;
  for(const t of tracers)if(t.l>0){t.l-=dt;if(t.l<=0)t.m.visible=false}
  updateSparks(dt);updateDust(dt);updateCasings(dt);updateTags(dt);CLOUDS.rotation.y+=dt*.004;
@@ -3067,7 +3094,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.6.0';$('ver').textContent='v'+VER;
+const VER='2.7.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
