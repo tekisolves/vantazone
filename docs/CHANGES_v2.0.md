@@ -1,3 +1,35 @@
+# VANTA ZONE 2.9.2: climb any building, smoother animation, cloth designs
+
+**Every building can be climbed** (they still look like normal buildings)
+- Jump at a building wall, or push into one in the air, and you grab it. Hold forward to climb hand over hand at 1.9 m/s. Near the top, the climb hands over to the normal mantle and you pull up onto the roof.
+- Let go of forward to drop. Press jump to kick off the wall: a short backward leap with its momentum held for a third of a second.
+- Roofs are real ground. You can stand, fight, and hop or mantle from roof to roof. Ruins and plaza blocks are low enough to mantle straight onto.
+- Bots don't wall-climb. Their navigation still treats buildings as solid, so their paths and high-ground picks are unchanged, and roofs are a player's edge.
+- Not in the Lab (it's an infiltration level). Explore's buildings come next.
+- `tests/climb.py` climbs three buildings onto their roofs, then checks letting go, kicking off and a plain tap-jump (no climb). It also runs the match 20 s and checks no bot ever ends up on a building. PASS.
+
+**Smoother animation: inertialization** (Bollo, GDC 2018; Holden, "dead blending", 2023)
+- Any time a bone's rotation jumps faster than a real body can move (a clip cut, a climb starting, a landing, IK switching on), the jump is measured as an offset from the pose you were just seeing. That offset then decays to zero over 0.22 s on a smooth curve.
+- The new motion starts exactly where the old one was and eases in. Nothing is filtered unless it jumps, so there is no lag the rest of the time. It costs one pose (a crossfade has to evaluate two).
+- Runs on your third-person character and your first-person arms.
+- `tests/inert.py`: a hard cut from Idle to Jump_Start is a 1.73 rad jump in one frame. Filtered, the first frame moves 0.03 rad and the worst frame 0.20 rad, landing exactly on the new pose (error 0.0007). PASS.
+
+**Cloth designs** (drawn per pixel: no triangles, no textures)
+- **Plate carrier:**
+  - a thin ringed sigil on the right chest: two rings, three ticks and a centre point, with a faint glow (old magic);
+  - three stacked chevrons on the back;
+  - woven webbing bands across the lower front and back.
+- **Sleeves:** a circuit trace along the top of each arm with a node every 9 cm, glowing faintly (cyberpunk). You see it on your own arms in first person.
+- **Trousers:** knee-panel seams and an outer side seam.
+- **Helmet:** a thin centre stripe and a ring on each side.
+- **Boots:** a darker rubber sole.
+- Every line uses the colour scheme's own accent colour, lifted to read on dark cloth. Lines are antialiased with screen-space derivatives, so they stay thin and clean at any distance.
+- The designs are fixed to the body's bind pose, so they stay put on the cloth as it moves. They are off on LOW quality.
+
+**Loadout, calmer:** gold highlights (selected card, EQUIPPED badges) are now warm off-white. The stage ring, glow and accent take only a hint of your finish colour instead of full neon.
+
+**Tests:** climb, inert, lodup, ui19, chars19, func, lab, move29 and ex20 (phone) PASS. Perf on the phone profile (perf3, back to back): old 14.0/13.0 FPS vs new 13.0/13.7, which is parity.
+
 # VANTA ZONE 2.9.1: calmer UI, soft edges, wind and mountains
 
 **UI: less colour, more finish**

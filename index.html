@@ -47,19 +47,19 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 #bf,#bl{border-color:rgba(255,84,112,calc(.85*var(--bo,1)));color:var(--coral)}#bf svg{width:38%;height:38%}
 #bh{border-color:var(--mint);color:var(--mint);display:none}
 #bw{display:none}
-.btn.on{background:rgba(53,242,207,.3);transform:scale(.93)}
+.btn.on{background:rgba(200,222,226,.3);transform:scale(.93)}
 #runl{position:fixed;width:76px;margin-left:-38px;white-space:nowrap;text-align:center;font-size:9px;font-weight:900;letter-spacing:.12em;padding:3px 0;border-radius:9px;
- background:var(--glass);border:1px solid rgba(53,242,207,.5);display:none;z-index:5;pointer-events:none}
+ background:var(--glass);border:1px solid rgba(200,222,226,.5);display:none;z-index:5;pointer-events:none}
 #runl.on{background:var(--mint);color:#06121a}
 body.nolf #bl{display:none!important}
 #ver{position:fixed;left:10px;bottom:8px;font-size:10px;letter-spacing:.12em;opacity:.5}
-#ick{position:absolute;left:12px;top:140px;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(6,10,18,.85);border:1px solid rgba(53,242,207,.5);border-radius:8px;padding:6px 9px;display:none;max-width:60vw;z-index:6;white-space:pre-wrap}
+#ick{position:absolute;left:12px;top:140px;font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;background:rgba(6,10,18,.85);border:1px solid rgba(200,222,226,.5);border-radius:8px;padding:6px 9px;display:none;max-width:60vw;z-index:6;white-space:pre-wrap}
 body.mfree:not(.menu) #touch,body.mfree:not(.menu) #view{cursor:none}   /* free-mouse aim: the crosshair is your cursor */
 /* LEVEL 1 (THE LAB): objective line, hack prompt + button, and the hack panel (code you edit by tapping values) */
 #obj{position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;letter-spacing:.08em;background:var(--glass);padding:4px 10px;border-radius:8px;border-left:3px solid var(--mint);white-space:nowrap;display:none}
 #hkp{position:absolute;left:50%;top:58%;transform:translateX(-50%);font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--mint);text-shadow:0 1px 4px #000;display:none;white-space:nowrap}
 #hack{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,10,18,.55);z-index:20;touch-action:none}
-#hack .card{background:#0b1220;border:1px solid rgba(53,242,207,.5);border-radius:12px;padding:12px 14px;max-width:92vw;width:520px;box-shadow:0 10px 40px #000}
+#hack .card{background:#0b1220;border:1px solid rgba(200,222,226,.5);border-radius:12px;padding:12px 14px;max-width:92vw;width:520px;box-shadow:0 10px 40px #000}
 #hkt{font-size:11px;font-weight:900;letter-spacing:.2em;color:var(--mint)}#hkl{font-size:12px;margin:6px 0 8px;opacity:.9;line-height:1.35}#hkl b{color:var(--amber)}
 #hkc{font:14px/1.9 ui-monospace,Menlo,Consolas,monospace;background:#060a12;border-radius:8px;padding:8px 10px;white-space:pre}#hkc .cm{color:#6b7a8f}
 .tok{font:inherit;color:#ffd27a;background:#1d2a40;border:1px solid #ffd27a;border-radius:6px;padding:1px 7px;margin:0 1px;cursor:pointer}.tok.sel{box-shadow:0 0 0 2px var(--mint)}
@@ -69,7 +69,7 @@ body.mfree:not(.menu) #touch,body.mfree:not(.menu) #view{cursor:none}   /* free-
 body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{display:none!important}   /* a controller is in use: hide the touch buttons */
 #jb,#jk,#rb,#rk{position:fixed;border-radius:50%;display:none;pointer-events:none;z-index:4}
 #jb,#rb{width:100px;height:100px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.05)}
-#jk,#rk{width:44px;height:44px;background:rgba(53,242,207,.55)}#rk{background:rgba(255,184,77,.55)}
+#jk,#rk{width:44px;height:44px;background:rgba(200,222,226,.55)}#rk{background:rgba(255,184,77,.55)}
 .screen{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 35%,rgba(20,30,52,.35),rgba(8,11,20,.88) 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:16px}
 .screen h1{margin:0;font-size:46px;font-style:italic;letter-spacing:.12em;color:#f2f5f9}
 .screen p{margin:0;font-size:13px;opacity:.8;max-width:420px;line-height:1.4}
@@ -85,7 +85,7 @@ body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{displ
 #fade{position:fixed;inset:0;background:#0a0f18;z-index:15;opacity:0;pointer-events:none;transition:opacity .8s}
 #ammo.low b{color:var(--coral)}
 #bp{width:44px;height:44px;left:116px;top:12px;font-size:13px}
-#hed{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:none;background:rgba(8,12,20,.9);border:1px solid rgba(53,242,207,.4);border-radius:12px;padding:8px 10px;text-align:center}
+#hed{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:40;display:none;background:rgba(8,12,20,.9);border:1px solid rgba(200,222,226,.4);border-radius:12px;padding:8px 10px;text-align:center}
 #hed .hd{font-size:10px;font-weight:800;letter-spacing:.14em;opacity:.8;margin-bottom:6px}#hed .row{display:flex;gap:8px}#hed .go{padding:8px 12px;font-size:11px}
 body.hed #hed{display:block}body.hed .btn{visibility:visible!important;display:flex!important}body.hed #bp{display:none!important}
 body.hed .btn.sel{box-shadow:0 0 0 3px var(--mint)}body.hed .btn.bad{box-shadow:0 0 0 3px var(--coral)}
@@ -99,7 +99,7 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #zone{position:absolute;top:94px;left:50%;transform:translateX(-50%);font-weight:900;font-style:italic;letter-spacing:.3em;font-size:13px;color:#fff;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .8s;white-space:nowrap}
 .sm{padding:8px 12px!important;letter-spacing:.06em!important;font-size:11px!important;background:#2b2350!important;color:#e8f0ff!important}
 #cog{font-size:15px!important;padding:6px 12px!important}
-.card{background:var(--glass);border:1px solid rgba(53,242,207,.25);border-radius:10px;padding:6px 14px;min-width:240px;text-align:left}
+.card{background:var(--glass);border:1px solid rgba(200,222,226,.25);border-radius:10px;padding:6px 14px;min-width:240px;text-align:left}
 .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:11px;font-weight:800;letter-spacing:.12em}
 .card .top b{font-size:15px;font-style:italic;color:var(--mint)}
 .xpbar{height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden;margin-top:5px}
@@ -114,18 +114,18 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 #opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:600px}
 #slots{display:flex;gap:4px;justify-content:flex-end;margin-bottom:3px}
 #slots span{font-size:10px;font-weight:800;letter-spacing:.08em;padding:1px 6px;border-radius:4px;background:var(--glass);opacity:.5}
-#slots span.on{opacity:1;color:var(--mint);border:1px solid rgba(53,242,207,.5)}
+#slots span.on{opacity:1;color:var(--mint);border:1px solid rgba(200,222,226,.5)}
 #keys{position:fixed;left:14px;bottom:10px;font-size:9px;letter-spacing:.1em;opacity:.55;display:none;white-space:nowrap}
 body.desk #keys{display:block}
 body.two #bw{display:flex}
 #out{position:absolute;inset:0;box-shadow:inset 0 0 140px 50px rgba(168,121,255,.6);opacity:0;transition:opacity .4s}
 #tut{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:6;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
-#tut .msg{background:rgba(10,15,24,.78);border:1px solid rgba(53,242,207,.55);border-radius:10px;padding:8px 16px;font-weight:800;font-size:15px;letter-spacing:.06em;text-align:center}
+#tut .msg{background:rgba(10,15,24,.78);border:1px solid rgba(200,222,226,.55);border-radius:10px;padding:8px 16px;font-weight:800;font-size:15px;letter-spacing:.06em;text-align:center}
 #tut .msg small{display:block;font-size:10px;letter-spacing:.2em;color:var(--mint);margin-bottom:2px}
 #tut button{pointer-events:auto;background:transparent;border:1px solid rgba(255,255,255,.35);color:#e8f0ff;border-radius:6px;font-size:10px;letter-spacing:.15em;padding:4px 10px}
 .co{position:absolute;left:0;top:0;font-size:10px;font-weight:900;font-style:italic;letter-spacing:.12em;color:#ff6a4a;text-shadow:0 1px 3px #000;display:none;white-space:nowrap}
 #flk{position:absolute;top:88px;left:50%;transform:translateX(-50%);color:#ff6a4a;border-color:rgba(255,74,46,.55);opacity:0;transition:opacity .3s}
-#clk{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:6;display:none;font-weight:800;letter-spacing:.15em;font-size:13px;background:var(--glass);padding:6px 14px;border-radius:8px;border:1px solid rgba(53,242,207,.5)}
+#clk{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:6;display:none;font-weight:800;letter-spacing:.15em;font-size:13px;background:var(--glass);padding:6px 14px;border-radius:8px;border:1px solid rgba(200,222,226,.5)}
 @media (max-height:480px){.card{padding:4px 12px}#daily,#recs{font-size:10px}#xpl{font-size:11px;line-height:1.35}.screen .go{padding:9px 26px}#tut{top:16%}#tut .msg{font-size:13px;padding:6px 12px}}
 /* ===== 1.9 UI: "sleek". Same layout ideas as before, finished like a real game menu (CoD / Valorant / Fortnite).
    Teki Solves design language where it fits (2.0: Barlow Condensed / Barlow type, see below), gold for rank & rewards,
@@ -141,7 +141,7 @@ body.two #bw{display:flex}
 /* 2.0 TYPE: Barlow Condensed for everything you glance at (headings, HUD, numbers, buttons, tabs) - a DIN-style
    condensed grotesk, the family of look CoD and Valorant use; Barlow for anything you read; DM Mono only for tiny
    technical labels. One size scale (--t1 smallest ... --t7 largest), fewer weights, wider tracking only on small caps. */
-:root{--gold:#DAA520;--sun:#F2B63D;--line:rgba(232,240,255,.12);--panel:rgba(10,14,20,.7);--disp:'Barlow Condensed','Arial Narrow',ui-sans-serif,sans-serif;--body:'Barlow',ui-sans-serif,Roboto,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;--r:3px;
+:root{--gold:#d9cfb8;--sun:#e8e1cf;--line:rgba(232,240,255,.12);--panel:rgba(10,14,20,.7);--disp:'Barlow Condensed','Arial Narrow',ui-sans-serif,sans-serif;--body:'Barlow',ui-sans-serif,Roboto,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;--r:3px;
  --t1:10px;--t2:11px;--t3:13px;--t4:15px;--t5:19px;--t6:28px;--t7:52px}
 html,body{font-family:var(--body)}
 .pill,#comp,#feed,#hpn,#ammo small,#slots span,.btn,#zone,#flk{font-family:var(--disp);font-weight:600;letter-spacing:.14em}
@@ -180,7 +180,7 @@ html,body{font-family:var(--body)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mfoot{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .mfoot .info{display:flex;flex-direction:column;gap:3px;max-width:60%}
-#deploy{padding:14px 44px;font-size:18px;letter-spacing:.24em;box-shadow:0 0 0 1px rgba(53,242,207,.4),0 8px 30px rgba(53,242,207,.18)}
+#deploy{padding:14px 44px;font-size:18px;letter-spacing:.24em;box-shadow:0 0 0 1px rgba(200,222,226,.4),0 8px 30px rgba(200,222,226,.18)}
 #daily{font-family:var(--disp);font-size:12px;opacity:.9}#daily b{color:var(--gold)}#daily.done b{color:#b9d9c8}
 #recs{font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:.6}
 #hint{font-family:var(--disp);font-size:11px;opacity:.6}
@@ -1619,11 +1619,50 @@ const OLM=(()=>{const m=new THREE.MeshLambertMaterial({color:0,emissive:0x0d1220
  // It is also pushed 1.5 cm AWAY from the camera (view space): the standard inverted-hull fix, so the outline only shows
  // at real silhouettes (where nothing is close behind) and never slices through pockets, flaps and creases in front.
  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','transformed+=normalize(objectNormal)*.0065*color.w;\n#include <project_vertex>\nmvPosition.z-=.015;gl_Position=projectionMatrix*mvPosition;')};m.customProgramCacheKey=()=>'vzol3';return m})();
+// CLOTH DESIGNS (2.9.2): fine, subtle detail drawn per pixel in the character shader, so it costs no triangles and no
+// textures and follows every outfit colour scheme (lines use the scheme's own accent colour, uPal[6]). Positions are the
+// body's bind pose (metres, y up, facing +z), so a design stays put on the cloth while the body moves.
+//  - plate carrier: a thin ringed sigil high on the right chest, like a patch (old-magic seal: two rings, three ticks, a centre point) with a faint
+//    glow; three stacked chevrons on the back; woven webbing bands across the lower front and back
+//  - sleeves: a circuit trace along the top of each arm with nodes every 9 cm (cyberpunk), glowing faintly
+//  - trousers: knee-panel seams and an outer side seam;  helmet: a centre stripe and a ring on each side;  boots: a darker sole
+// Every line is antialiased with screen-space derivatives (fwidth), so it stays thin and clean at any distance.
+const CLU={value:1};   // cloth designs on/off (off on LOW quality: phones keep every millisecond)
+const CLOTH_GLSL=`
+float ln(float d,float w){float f=fwidth(d)+1e-5;return 1.-smoothstep(w-f,w+f,abs(d));}
+uniform float uCl;
+vec3 cloth(vec3 c,inout vec3 glow){if(uCl<.5)return c;vec3 p=vBP,A=uPal[6];int r=int(vRg+.5);float a=0.,dk=0.,g=0.;
+ if(r==3){                                                            // plate carrier
+  vec2 q=vec2(p.x+.095,p.y-1.43);float d=length(q),fr=smoothstep(.12,.16,p.z),bk=smoothstep(-.13,-.17,p.z);
+  float sig=max(ln(d-.036,.0018),ln(d-.025,.0011));float an=atan(q.y,q.x);
+  float tk=ln(fract(an/2.0944+.25)-.5,.02)*step(.025,d)*step(d,.036);sig=max(max(sig,tk*.9),1.-smoothstep(.003,.005,d));
+  a+=sig*fr;g+=sig*fr;
+  float ch=0.;for(int k=0;k<3;k++){float yk=1.38-float(k)*.045;ch=max(ch,ln(p.y-yk+abs(p.x)*.65,.0025)*step(abs(p.x),.045));}
+  a+=ch*bk*.85;
+  float wb=step(1.08,p.y)*step(p.y,1.22)*step(.38,abs(fract(p.y/.026)-.5))*(fr+bk);dk+=wb*.22;}
+ else if(r==1&&abs(p.x)>.27){                                         // base-layer sleeves
+  float an=atan(p.z+.045,p.y-1.415);float tr=ln(an,.085);
+  float nd=1.-smoothstep(.008,.011,length(vec2((fract(abs(p.x)/.09)-.5)*.09,an*.05)));
+  a+=max(tr*.75,nd);g+=max(tr*.4,nd);}
+ else if(r==2){                                                       // trousers
+  float fr=smoothstep(0.,.05,p.z);dk+=max(ln(p.y-.5,.003),ln(p.y-.64,.003))*fr*.35;
+  dk+=ln(p.z+.02,.0025)*step(.15,abs(p.x))*.3;}
+ else if(r==8){                                                       // helmet
+  a+=ln(p.x,.0055)*step(1.72,p.y)*.6;
+  a+=ln(length(vec2(p.y-1.72,p.z-.02))-.02,.0022)*step(.12,abs(p.x));}
+ else if(r==5){dk+=(1.-smoothstep(.03,.04,p.y))*.45;}                 // boots: rubber sole
+ vec3 L=min(A*2.1,vec3(.85));                                         // line colour: the accent lifted to read on dark cloth
+ a=clamp(a,0.,1.);glow=L*clamp(g,0.,1.)*.25;
+ return mix(c*(1.-clamp(dk,0.,.8)),L,a*.7);}
+`;
 function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinning:true,gradientMap:TOONG});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
- m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
-  '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif');
-  s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float rf=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*pow(rf,3.)*.28;}')};   // rim light
- m.customProgramCacheKey=()=>'vzchar3';return m}
+ m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.uniforms.uCl=CLU;s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
+  '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif\n vBP=position;vRg=color.x*255.;').replace('void main() {','varying vec3 vBP;varying float vRg;\nvoid main() {');
+  s.fragmentShader='uniform vec3 uPal[13];varying vec3 vBP;varying float vRg;\n'+CLOTH_GLSL+s.fragmentShader
+   .replace('#include <color_fragment>','#include <color_fragment>\nvec3 clG=vec3(0.);diffuseColor.rgb=cloth(diffuseColor.rgb,clG);')
+   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=clG;')
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float rf=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*pow(rf,3.)*.28;}')};   // rim light
+ m.extensions={derivatives:true};m.customProgramCacheKey=()=>'vzchar5';return m}
 // GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
 // GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
 // 2.3: most gear is now a SHELL grown out of the body's own surface (see bakeChar): the body triangles in an area are copied,
@@ -1864,6 +1903,23 @@ function twist(bone,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.
 // and spin the torso (the 1.9.0 bug). So: before each animation update, put the adjusted bones back to the animation's
 // own value; after it, save that value; then add this frame's adjustment fresh.
 const MODB=['pelvis','spine_01','spine_02','spine_03','neck_01','Head','thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r','upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r'];   // every bone the procedural layer touches
+// INERTIALIZATION (2.9.2): a pop filter for the skeleton (after Bollo, "Inertialization", GDC 2018, and Holden's "dead
+// blending", 2023). Any time a bone's rotation jumps faster than a real body can move (a clip switch, a climb starting, a
+// landing, IK switching on), the jump is measured as an OFFSET from the pose you were just seeing, and that offset is
+// decayed to zero over ~0.2 s with a smooth curve. So the new motion starts exactly where the old one was and eases in:
+// no pop, no lag at other times (nothing is filtered unless it jumps), and it costs only the current pose (a crossfade
+// has to evaluate both clips). inRestore puts back the clean pose before the next animation update, so offsets never pile up.
+const IN_T=.22,IN_W=20,_inA=new THREE.Quaternion(),_inB=new THREE.Quaternion();
+function inertia(c,dt){const B=c.sm.skeleton.bones,n=B.length;if(window.NOIN){c.inC=c.inL=null;return}   // (test switch)
+ if(!c.inL){c.inL=B.map(b=>b.quaternion.clone());c.inC=B.map(b=>b.quaternion.clone());c.inO=B.map(()=>new THREE.Quaternion());c.inT=9;return}
+ let pop=false;const lim=Math.max(.35,IN_W*dt);
+ for(let i=0;i<n&&!pop;i++){const d=Math.abs(B[i].quaternion.dot(c.inC[i]));if(2*Math.acos(Math.min(1,d))>lim)pop=true}   // the ANIMATION jumped (clean pose vs last clean pose)
+ if(pop&&dt<.25){for(let i=0;i<n;i++)c.inO[i].copy(c.inL[i]).multiply(_inA.copy(B[i].quaternion).invert());c.inT=0;c.pops=(c.pops||0)+1}
+ for(let i=0;i<n;i++)c.inC[i].copy(B[i].quaternion);
+ if(c.inT<IN_T){c.inT+=dt;const x=Math.min(1,c.inT/IN_T),w=(1-x)*(1-x)*(1+2*x);   // 1 -> 0, flat at both ends
+  for(let i=0;i<n;i++)B[i].quaternion.premultiply(_inB.identity().slerp(c.inO[i],w))}
+ for(let i=0;i<n;i++)c.inL[i].copy(B[i].quaternion)}
+function inRestore(c){if(c.inC)c.sm.skeleton.bones.forEach((b,i)=>b.quaternion.copy(c.inC[i]))}
 function modRestore(c){if(!c.base)return;for(const n of MODB)c.bones[n].quaternion.copy(c.base[n])}
 function modSave(c){if(!c.base){c.base={};for(const n of MODB)c.base[n]=new THREE.Quaternion()}for(const n of MODB)c.base[n].copy(c.bones[n].quaternion)}
 // clip speeds in tiles/s at character scale, so feet plant instead of sliding
@@ -1929,7 +1985,7 @@ function fpvStep(dt){if(!CH.ok||!CH.body)return;const w=SL().w,sig=body+','+w+',
   const p=palette(-1);FPV.pal.forEach((c,i)=>{c.setHex(p[i]);if(i<9)c.multiplyScalar(.5)});fpSig=sig;   // 2.9.1: the close-up arms fill the frame square to sun and sky and read about 2x brighter than the same cloth at 3 m; halve the cloth albedo here so the sleeve reads as the scheme colour
   WPN.forEach((W,i)=>W.mz=fpMuz(i)[2])}                 // tracers start at the new muzzles
  for(const m of GUNS)m.visible=false;
- modRestore(FPV);FPV.mixer.update(dt);modSave(FPV);FPV.G.matrix.identity();longGunIK(FPV,true,dt);   // the same shouldered hold as third person
+ inRestore(FPV);modRestore(FPV);FPV.mixer.update(dt);modSave(FPV);FPV.G.matrix.identity();longGunIK(FPV,true,dt);inertia(FPV,dt);   // the same shouldered hold as third person
  // place the rig: G = S * (gun frame in rig space)^-1, so gun frame -> VM is exactly translate(FPO) * scale(FPS)
  FPV.G.matrix.identity();FPV.G.updateMatrixWorld(true);const sk=FPV.sm.skeleton,hi=sk.bones.indexOf(FPV.bones.hand_r);
  _fH.copy(FPV.G.matrixWorld).invert().multiply(sk.bones[hi].matrixWorld).multiply(sk.boneInverses[hi]).multiply(gunMat(body,_fG));
@@ -1947,16 +2003,17 @@ let HIPO=[.12,-.04,-.14];   // HIPO: hip-fire framing (camera-space units): the 
 const EYE=[.075,.09],SIGHT=[.086,.066,.098],VMB=[.14,-.13,-.32],VMA=[0,-.07,-.32],FPOe=[0,0,0],_fe=new THREE.Vector3(),_fJ=new THREE.Matrix4();
 function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;if(c.ol)c.ol.geometry=g;c.w=w}
- const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
+ const sp=P.spd,air=P.jy>0.02||P.mt||P.cl,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
  const aim=P.az>.3||held.f||held.f2||pad.f||P.cd>-.6;
  pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',null,.18);
- locoBlend(c,P.sld>0?0:sp*.62,P.sld>0?1:P.crk,air,back,dt);modRestore(c);c.mixer.update(dt);modSave(c);
+ locoBlend(c,P.sld>0?0:sp*.62,P.sld>0?1:P.crk,air,back,dt);inRestore(c);modRestore(c);c.mixer.update(dt);modSave(c);
  const want=sp>.1?Math.max(-1.2,Math.min(1.2,back?wrapA(r2-Math.PI):r2)):0;c.tw+=(want-c.tw)*ez(10,dt);
  c.G.position.set(x,y,z);c.G.rotation.set(0,-CA+Math.PI/2,0);c.G.updateMatrixWorld(true);
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
  c.bones.spine_02.rotateX(-CP*.45);c.bones.spine_03.rotateX(-CP*.35);   // the chest bends up/down with your aim
  leanHead(c,c.G,P.a,sp*.6,dt,0,0);
  longGunIK(c,!(P.rel>0),dt);                                                             // shouldered gun, support hand under the handguard (off while reloading)
+ inertia(c,dt);                                                                          // no pops at transitions
  // FOOT IK (Explore's slopes): find the ground under each foot, drop the hips by the lower one, plant both feet
  if(EX&&!air){c.G.updateMatrixWorld(true);const fl=c.bones.foot_l,fr=c.bones.foot_r,pl=new THREE.Vector3(),pr2=new THREE.Vector3();fl.getWorldPosition(pl);fr.getWorldPosition(pr2);
   const gl=exTop(pl.x,pl.z)-y,gr=exTop(pr2.x,pr2.z)-y,ok=Math.abs(gl)<.35&&Math.abs(gr)<.35,drop=ok?Math.max(-.16,Math.min(0,gl,gr)):0;
@@ -2159,7 +2216,7 @@ let DG=new Int16Array(NN),BQ=new Int16Array(NN);let dgT=0;
 // Climbing up costs 3 steps (it's slower), dropping down costs 1, so enemies climb when it really is a shortcut or a better spot.
 // Small-integer weights, so a bucket queue (Dial's algorithm) does it in one cheap pass: fine every 0.3 s on a weak phone.
 let CTOP=new Float32Array(NN),ND=new Int16Array(NN);const NAVQ=[[],[],[],[]];
-function navTops(){for(let i=0;i<NN;i++)CTOP[i]=topAt(i%MW+.5,(i/MW|0)+.5)}       // refreshed whenever the map changes
+function navTops(){for(let i=0;i<NN;i++)CTOP[i]=GRID[i]==4?99:topAt(i%MW+.5,(i/MW|0)+.5)}   // (buildings: solid for bots, who don't wall-climb)       // refreshed whenever the map changes
 function nav(f,goal){f.fill(-1);if(CTOP[goal]>=99)return;ND.fill(32767);ND[goal]=0;for(const q of NAVQ)q.length=0;NAVQ[0].push(goal);let left=1;
  for(let d=0;left>0&&d<6000;d++){const q=NAVQ[d&3];while(q.length){const c=q.pop();left--;if(ND[c]!==d)continue;f[c]=d;const cx=c%MW,cy=c/MW|0,tc=CTOP[c];
    for(let k=0;k<4;k++){const nx=cx+(k==0)-(k==1),ny=cy+(k==2)-(k==3);if(nx<0||ny<0||nx>MW-1||ny>MW-1)continue;const n=ny*MW+nx;if(CTOP[n]>=99)continue;
@@ -2549,21 +2606,45 @@ const CLIMB_STEP=.3,REACH=1.28,AIR_REACH=.9,COYOTE=.1,JBUF=.14;
 const wallTop=(x,y)=>EX||isBorder(x,y)||!inMap(x,y)?99:wallH(x,y);  // how high a block's top is (for bullets and sight)
 function topAt(x,y){if(EX)return exTop(x,y);x=Math.floor(x);y=Math.floor(y);if(!inMap(x,y))return 99;const t=cell(x,y);if(!t)return 0;if(isBorder(x,y))return 99;   // height you can stand at (99 = can't)
  const i=(y|0)*MW+(x|0);if(LMK.has(i)&&lvl!=3)return 99;
- if(t==2||t==3)return CELL_H[t];if(t==1&&lvl!=3)return CELL_H[1];return 99}
+ if(t==2||t==3)return CELL_H[t];if(t==1&&lvl!=3)return CELL_H[1];
+ if(t==4&&lvl!=3)return BH[GROUP[i]]+(district(x,y)==2?0:.065);   // 2.9.2: a building has a roof you can stand on (parapet cap on top; ruins are bare)
+ return 99}
 function groundAt(x,y,z){let g=EX?-99:0;for(const[ox,oy]of[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]]){const t=topAt(x+ox,y+oy);if(t<=z+CLIMB_STEP&&t>g)g=t}return g}  // highest top under your feet (your footprint overlaps an edge a little: ledge forgiveness)
 // a climbable ledge just ahead in direction a? returns the spot to climb to, or null
 function ledgeAhead(o,a,reach){const c=Math.cos(a),sn=Math.sin(a),z=o.z||0;
  for(const d of[.3,.55,.8]){const x=o.x+c*d,y=o.y+sn*d,t=topAt(x,y);if(t<=z+CLIMB_STEP)continue;if(t>z+reach||t>=99)return null;
+  if(o!==P&&!EX&&cell(Math.floor(x),Math.floor(y))===4)return null;          // roofs are for players: bots' navigation treats buildings as solid
   const tx=o.x+c*(d+.3),ty=o.y+sn*(d+.3);if(Math.abs(topAt(tx,ty)-t)>CLIMB_STEP||groundAt(tx,ty,t)<t-.01)return null;   // room to stand up there
   return{x:tx,y:ty,z:t}}return null}
 function mantle(o,L){o.mt={t:0,d:.24+.18*(L.z-(o.z||0)),x0:o.x,y0:o.y,z0:o.z||0,...L};o.jv=0;if(o===P){P.mantles=(P.mantles||0)+1;if(P.mantles==1&&!TUT)nar('climb');P.cr=0;$('bc').classList.remove('on');snd('step',.45);vib(12)}}
 // advance a climb: up first (ease-out), forward in the second half; true while still climbing
 function mantleStep(o,dt){const m=o.mt;m.t+=dt;const k=Math.min(1,m.t/m.d),up=1-Math.pow(1-Math.min(1,k/.7),2),fw=Math.max(0,(k-.45)/.55);
  o.z=m.z0+(m.z-m.z0)*up;o.x=m.x0+(m.x-m.x0)*fw;o.y=m.y0+(m.y-m.y0)*fw;if(k>=1){o.mt=null;o.z=m.z;o.gz=m.z;o.jy=0;return false}return true}
+// WALL CLIMB (2.9.2): every building looks like a normal building, and every one can be climbed. Jump at a wall (or push
+// into it in the air) and you grab it; hold forward and you climb hand over hand; near the top it hands over to the normal
+// mantle onto the roof. Let go of forward to drop, press jump to kick off the wall. Like the mantle, it's one button on
+// every device. Bots don't wall-climb (their navigation still treats buildings as solid), so roofs are a player's edge.
+const CLIMB_V=1.9;
+function wallAhead(o,a){if(EX||lvl==3)return null;const z=o.z||0,c=Math.cos(a),sn=Math.sin(a),cx=Math.floor(o.x),cy=Math.floor(o.y);
+ for(const d of[.3,.45,.6]){const x=o.x+c*d,y=o.y+sn*d,X=Math.floor(x),Y=Math.floor(y);if(!inMap(X,Y)||cell(X,Y)!==4)continue;
+  const t=topAt(x,y);if(t>=99||t<=z+REACH)return null;                      // low enough to mantle: the normal climb does it
+  const ax=X!==cx?(X>cx?0:Math.PI):(Y>cy?Math.PI/2:-Math.PI/2);            // face the wall square on (the face you're touching)
+  return{a:ax,top:t}}return null}
+function grabWall(W){P.cl={a:W.a,top:W.top,t:0};P.jv=0;P.vx=P.vy=0;P.cr=0;P.sld=0;$('bc').classList.remove('on');snd('step',.4);vib(10);
+ P.climbs=(P.climbs||0)+1}
+// one climb tick: true while still on the wall
+function climbStep(dt,fw,jumped){const W=P.cl;W.t+=dt;
+ if(jumped){P.cl=null;P.jv=2.4;P.vx=-Math.cos(W.a)*2.8;P.vy=-Math.sin(W.a)*2.8;P.wj=.35;P.coy=9;P.dj=0;snd('step',.3);return false}   // kick off the wall
+ if(fw<.25&&W.t>.15){P.cl=null;P.jv=0;return false}                       // let go: drop
+ P.z+=CLIMB_V*(fw>.25?1:.4)*dt;P.vx=P.vy=0;
+ if(Math.floor(W.t*4)!==Math.floor((W.t-dt)*4))snd('step',.18);            // hand-over-hand
+ if(P.z>=W.top-REACH*.7){const L=ledgeAhead(P,W.a,REACH);P.cl=null;if(L){mantle(P,L);return false}P.jv=0;return false}
+ return true}
 const moveDir=()=>P.spd>.4?Math.atan2(P.vy,P.vx):P.a;
 function jump(){if(!playing())return;P.jbuf=JBUF}               // the press is buffered; the step below acts on it
 function doJump(){P.jbuf=0;const L=ledgeAhead(P,moveDir(),REACH)||(P.spd>.4?ledgeAhead(P,P.a,REACH):null);
  if(L){mantle(P,L);P.dj=0;return}                               // a ledge in reach: climb it
+ {const W=wallAhead(P,P.a)||(P.spd>.4?wallAhead(P,moveDir()):null);if(W){grabWall(W);P.dj=0;return}}   // a building wall: grab it
  if(P.sld>0){P.sld=0;P.vx*=1.08;P.vy*=1.08}                     // slide-hop keeps (a bit more of) the speed
  P.jv=2.6;P.coy=9;P.cr=0;P.jumps++;$('bc').classList.remove('on');snd('step',.3)}
 function crouch(){if(!playing())return;
@@ -2876,25 +2957,27 @@ function update(dt){
  const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
  if(sprint&&P.cr&&!(P.sld>0)){P.cr=0;$('bc').classList.remove('on')}   // sprinting stands you up (like PUBG), but not mid-slide
  const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a);let tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
- let k=P.jy>0||P.mt?4:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9;              // (in the air you keep most of your momentum: a little steering)
+ if(P.wj>0)P.wj-=dt;
+ let k=P.jy>0||P.mt?(P.wj>0?.4:4):l>0?((P.vx*tx+P.vy*ty)<0?34:18):9;              // (in the air you keep most of your momentum: a little steering)
  if(P.sld>0){P.sld-=dt;P.sv*=Math.exp(-1.05*dt);                         // sliding: ride the momentum, steer ~10%
   const sx=P.sdx*P.sv+tx*.1,sy=P.sdy*P.sv+ty*.1;tx=sx;ty=sy;k=30;if(P.jy>0||P.mt)P.sld=0}
  const e=ez(k,dt);
  P.vx+=(tx-P.vx)*e;P.vy+=(ty-P.vy)*e;
  if(l===0&&Math.abs(P.vx)+Math.abs(P.vy)<.02)P.vx=P.vy=0;
- const pb=P.bob;if(!P.mt)walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
+ const pb=P.bob;if(P.cl){P.vx=P.vy=0}else if(!P.mt)walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
  P.crk+=((P.cr&&P.jy===0?1:0)-P.crk)*ez(14,dt);                       // crouch blends in/out over ~0.15 s
  // VERTICAL: climbing, then jumping / falling onto whatever is under you. P.gz = the ground you're over, P.jy = height above it.
  P.coy+=dt;P.jbuf=Math.max(0,P.jbuf-dt);
  if(P.mt){if(mantleStep(P,dt))P.jy=P.z-P.gz}
+ else if(P.cl){const j=P.jbuf>0;if(j)P.jbuf=0;if(climbStep(dt,fw,j))P.jy=P.z-P.gz;else if(!P.mt){P.jy=P.z-P.gz}}
  else{let z=P.gz+P.jy;const g=groundAt(P.x,P.y,z);if(EX&&P.jv<=0&&z>g&&z-g<.16)z=g;P.z=z;   // (Explore: follow the slope down)
   if(P.jbuf>0&&P.jv<=0&&(z<=g+.001||P.coy<COYOTE))doJump();              // buffered press + coyote time
   else if(P.jbuf>0&&!P.dj&&z>g+.05&&P.coy>=COYOTE)thrusterHop(tx,ty);    // in the air: the thruster hop (once)
   if(!P.mt){if(P.jv>0||z>g+.001){P.jv-=9.8*dt;z+=P.jv*dt;P.z=z;
-    if(l>0&&P.jv<1.6){const L=ledgeAhead(P,moveDir(),AIR_REACH);if(L)mantle(P,L)}   // pushing into a ledge in the air: grab it
-    if(!P.mt&&z<=g){const fall=-P.jv;z=g;P.jv=0;P.land=Math.min(1.6,.6+fall/4);snd('step',Math.min(.7,.3+fall/12));if(fall>4)vib(20)}}   // landing: a harder dip after a longer fall
+    if(l>0&&P.jv<1.6){const L=ledgeAhead(P,moveDir(),AIR_REACH);if(L)mantle(P,L);else if(fw>.3){const W=wallAhead(P,P.a);if(W)grabWall(W)}}   // pushing into a ledge in the air: grab it (or a building wall)
+    if(!P.mt&&!P.cl&&z<=g){const fall=-P.jv;z=g;P.jv=0;P.land=Math.min(1.6,.6+fall/4);snd('step',Math.min(.7,.3+fall/12));if(fall>4)vib(20)}}   // landing: a harder dip after a longer fall
    else{z=g;P.coy=0;P.dj=0}
-   if(!P.mt){P.gz=g;P.jy=z-g;P.z=z}}}
+   if(!P.mt&&!P.cl){P.gz=g;P.jy=z-g;P.z=z}}}
  P.land=Math.max(0,P.land-dt*6);
  if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
   if(P.spd>2.6&&!RANGE()&&!TUT&&bots.some(b=>b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<(PK(1)?2.5:4.5))){const was=know();reveal(P.x,P.y);   // sprinting is loud: close enemies hear you (walking is quiet)
@@ -3154,7 +3237,7 @@ function minimap(){const Z=2,D=208,C=D/2,RR=C-3,S=WC.width/MW*(EX?1.1:1.15)*Z/1.
  // compass ring: ticks every 30°, N in gold
  m.strokeStyle='rgba(232,240,255,.25)';m.lineWidth=2;for(let k=0;k<12;k++){const a=k/12*6.283-P.a-Math.PI/2-Math.PI/2,r1=RR-(k%3?4:8);m.beginPath();m.moveTo(C+Math.cos(a)*r1,C+Math.sin(a)*r1);m.lineTo(C+Math.cos(a)*RR,C+Math.sin(a)*RR);m.stroke()}
  {const a=-P.a-Math.PI;m.font='700 17px "Barlow Condensed",sans-serif';m.textAlign='center';m.textBaseline='middle';m.fillStyle='#DAA520';m.fillText('N',C+Math.cos(a)*(RR-17),C+Math.sin(a)*(RR-17))}
- m.fillStyle='rgba(53,242,207,.18)';m.beginPath();m.moveTo(C,C);m.arc(C,C,RR*.62,-Math.PI/2-.55,-Math.PI/2+.55);m.fill();   // your view cone
+ m.fillStyle='rgba(235,240,245,.14)';m.beginPath();m.moveTo(C,C);m.arc(C,C,RR*.62,-Math.PI/2-.55,-Math.PI/2+.55);m.fill();   // your view cone
  m.fillStyle='#f2f5f9';m.beginPath();m.moveTo(C,C-11);m.lineTo(C+8,C+9);m.lineTo(C,C+5);m.lineTo(C-8,C+9);m.fill()}
 // FULL MAP (M / controller Back / tap the radar): north up, your position and heading, beacons with names, a legend
 function toggleMap(){const el=$('bigmap'),on=!el.classList.contains('on');if(on&&!playing())return;el.classList.toggle('on',on);if(on)drawBig()}
@@ -3275,7 +3358,7 @@ const lab=()=>{$('storm').firstChild.textContent=lvl==3?'Guards down ':lvl==4?'S
  if($('pview'))$('pview').textContent='VIEW: '+(tp?'THIRD PERSON':'FIRST PERSON');
  if($('fovr'))$('fovr').value=fovB;rowify()};
 const sv=()=>{try{localStorage.vz=JSON.stringify({v:6,af,gyS,ql,lvl,showF,sens,shake,inv,lk:lookStyle,lf:lfire,scs,hudL,hudC,hudO,padL,psens,vo,fovB,ys,smo,bobOn,tp,sh3,aas,body,tw:ENV.set,aa:aaPref})}catch(e){}};
-function applyQ(){VMM=ql==0?VML:VMT;for(const m of GUNS)m.material=VMM;const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
+function applyQ(){VMM=ql==0?VML:VMT;CLU.value=ql>0?1:0;for(const m of GUNS)m.material=VMM;const q=QS[ql],hi=Math.min(window.devicePixelRatio||1,q.hi);pr=Math.min(q.st,hi);ceil=9;good=0;R.setPixelRatio(pr);size();
  if(!!WORLDM.defines.LOWQ!==(ql==0)){WORLDM.defines=ql==0?{LOWQ:1}:{};WORLDM.needsUpdate=true;SKYM.defines=ql==0?{LOWQ:1}:{};SKYM.needsUpdate=true}
  envFog()}
 try{const o=JSON.parse(localStorage.vz||'{}');if(o.af!==undefined)af=o.af;if(o.gyS!==undefined)gyS=o.gyS;if(o.lvl!==undefined)lvl=o.lvl;
@@ -3302,7 +3385,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.9.1';$('ver').textContent='v'+VER;
+const VER='2.9.2';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -3384,8 +3467,8 @@ function loPreview(){if(!PLY||!LO.on)return;const it=LO.items[LO.foc]||{};let bi
  if(it.k=='body')bi=it.v;else if(it.k=='sch')sch=it.v;else if(it.k=='gun')w=it.v;else if(it.k=='skin')sk=it.v;
  if(PLY.bi!==bi){const b0=body;body=bi;makePlayerChar();body=b0;loStage(1)}
  if(PLY.w!==w){const g=bakeChar(PLY.bi,'p'+w);PLY.sm.geometry=g;if(PLY.ol)PLY.ol.geometry=g;PLY.w=w;LO.reT=1.3}
- plyPal(sch,sk);SHOWR.material.color.setHex(SKINS[sk].c);SHOWH.material.color.setHex(SKINS[sk].c);
- $('loS').style.setProperty('--acc',hex(SKINS[sk].c));
+ plyPal(sch,sk);{const t=new THREE.Color(0xdfe6ee).lerp(new THREE.Color(SKINS[sk].c),.3);SHOWR.material.color.copy(t);SHOWH.material.color.copy(t).multiplyScalar(.7)}   // a hint of the finish colour
+ $('loS').style.setProperty('--acc',hex(new THREE.Color(0xe3e8ee).lerp(new THREE.Color(SKINS[sk].c),.3).getHex()));   // 2.9.2: a hint of your finish colour, not the full neon
  // camera: weapons and finishes frame the upper body and the gun; operator and perks show the whole figure
  LO.cd=it.k=='gun'||it.k=='skin'?[.05,.44,1.62]:[0,.35,2.15]}
 function plyPal(sch,sk){if(!PLY)return;const p=palette(-1,sch,sk);PLY.pal.forEach((c,i)=>c.setHex(p[i]))}
@@ -3403,10 +3486,10 @@ const SHOWF=new THREE.Mesh(new THREE.CircleGeometry(.62,48),new THREE.MeshBasicM
 SHOWF.rotation.x=-Math.PI/2;SHOW.add(SHOWF);
 const SHOWB=new THREE.Mesh(new THREE.CircleGeometry(.2,24),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(0,0,0,.75)'],[1,'rgba(0,0,0,0)']],64),transparent:true,depthWrite:false,fog:false}));
 SHOWB.rotation.x=-Math.PI/2;SHOWB.position.y=.002;SHOW.add(SHOWB);
-const SHOWR=new THREE.Mesh(new THREE.RingGeometry(.36,.368,72),new THREE.MeshBasicMaterial({color:0x35f2cf,transparent:true,opacity:.85,depthWrite:false,fog:false}));
+const SHOWR=new THREE.Mesh(new THREE.RingGeometry(.36,.368,72),new THREE.MeshBasicMaterial({color:0xdfe6ee,transparent:true,opacity:.55,depthWrite:false,fog:false}));
 SHOWR.rotation.x=-Math.PI/2;SHOWR.position.y=.003;SHOW.add(SHOWR);
 {const r2=new THREE.Mesh(new THREE.RingGeometry(.5,.503,72),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,depthWrite:false,fog:false}));r2.rotation.x=-Math.PI/2;r2.position.y=.003;SHOW.add(r2)}
-const SHOWH=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(255,255,255,.22)'],[.6,'rgba(255,255,255,.05)'],[1,'rgba(255,255,255,0)']],128),color:0x35f2cf,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
+const SHOWH=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(255,255,255,.22)'],[.6,'rgba(255,255,255,.05)'],[1,'rgba(255,255,255,0)']],128),color:0x9fb4c4,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
 SHOWH.position.set(0,.42,-.55);SHOW.add(SHOWH);
 function loStage(on){if(!PLY)return;if(on){locoOff(PLY);SHOW.add(PLY.G);PLY.G.position.set(0,0,0);PLY.G.visible=true;pose(PLY,'Pistol_Idle_Loop','Idle_Loop',.2)}
  else{scene.add(PLY.G);PLY.G.visible=false}}

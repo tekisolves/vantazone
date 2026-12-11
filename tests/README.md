@@ -10,6 +10,8 @@ Each script prints its results and `errs []` when there are no page errors.
 They expect Chrome at `/usr/bin/google-chrome`; change `executable_path` if yours is elsewhere.
 
 ## Main scripts
+- **2.9.2:** climb.py (wall climb onto roofs, drop, kick-off, bots stay off roofs), inert.py (animation pop filter).
+- **2.9:** lodup.py (loadout duplicate), move29.py (slide, thruster hop, locomotion blend).
 - **Controls:** ctl.py (phone, controller, laptop), look2.py, hud18.py (button layout, editor, keys), pad18.py (controller).
 - **Gameplay:** func.py, park.py (player parkour), botpark.py (enemy parkour).
 - **Lab level:** lab.py, lab2.py.
