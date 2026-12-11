@@ -1,3 +1,41 @@
+# VANTA ZONE 2.9: a real outfit, nothing blends, light superpowers
+
+**Loadout bug fixed: the character duplicated.** Changing operator built a new character but removed the old one only from the arena scene, while it was standing in the loadout's stage scene. Every change added another body (measured: 1, 2, 3, 4… up to 6 after a few changes). Now it is removed from whichever scene holds it. `tests/lodup.py` checks the count stays at 1 through operator, scheme, gun and keyboard changes, and fails on 2.8.
+
+**The outfit: real clothes, fitted properly** (`tools/fit_outfit.py`, the standard proxy-fitting pipeline)
+- **The clothes:** MakeHuman community clothes (CC0, and CC BY from Mindfront). A skin suit, cargo trousers, a plate carrier, field boots, a balaclava and a KZ-45 helmet. All are made for the MakeHuman body, so they are moved onto ours in steps:
+  1. **Pose and proportions.** MakeHuman's A-pose skeleton is matched bone group by bone group onto our T-pose skeleton.
+  2. **Shape.** A smooth displacement field is fitted in six passes, ending at a 0.01 cm mean gap.
+  3. **Offsets turn with the body.** Each clothing vertex rides on its attached base-mesh triangle, and its offset turns and scales in that triangle's own local frame. This is what keeps sleeves round when the arms go from A-pose to T-pose.
+- **Layers, inside out.** Each garment is pushed out of the body and every layer under it to a minimum gap. The push is smoothed so it never creases. Soft cloth is ironed with Taubin smoothing, which irons without shrinking the garment. The skin suit is held within 1.2 cm of the body.
+- **Nothing pokes through:**
+  - Body and inner-layer triangles fully covered by an outer layer are deleted.
+  - Feet are always inside the boots, and trousers are tucked in at each boot's own collar height.
+  - The helmet is a rigid shell, grown until the head is fully under it. Everything under it rides the head bone.
+- **Layers share skin weights.** An inner layer takes the outer layer's weights where they overlap. Two surfaces 7 mm apart driven by identical weights stay 7 mm apart in every pose. This is the fix for the suit showing through the vest when the body bends.
+- **Clean surfaces:**
+  - Winding is made consistent in each piece and faced outward, so there are no holes from back-face culling.
+  - Inner surfaces (liners, pouch insides) are kept out of the outline.
+  - The outline is pushed 1.5 cm away from the camera, so it shows only at real silhouettes and never slices through pockets and flaps.
+- **Detail and cost.** Each garment's own texture is baked into vertex shade (blurred, so it keeps the panels and straps but not the noise). Garments are decimated to a budget. The hero is about 11k triangles in one draw call. Enemies are unchanged.
+
+**Distinct pieces**
+- One colour per garment, chosen so neighbours differ in value as well as hue (the silhouette rule). The colour schemes now colour every piece.
+- The scheme panel shows each garment's swatch.
+- Colours are stored at 0.62 of how they read on screen, because the toon ramp, sun and sky lift an albedo about 1.6×. This was measured on the first-person sleeve at noon.
+
+**Movement**
+- **Locomotion blend space (your character):**
+  - Idle, walk, jog and sprint all play at once, weighted by speed, on one shared phase. Footfalls stay in step and the cadence matches the speed, so there is no foot sliding and no popping between clips.
+  - Crouch blends in by its own amount.
+  - Air time crossfades to take-off, then the jump loop, then a short knee-bend on landing.
+  - The weights always sum to 1 (tested).
+- **Light superpowers:**
+  - **Slide:** crouch while sprinting. You drop low and glide about 0.75 s on 1.3× sprint speed with friction. Jump out of it to keep the speed (a slide-hop). 0.9 s between slides.
+  - **Thruster hop:** one extra jump in the air. It can turn your momentum toward where you're pushing, and it resets when you land or climb.
+
+**Tests:** `lodup.py` (duplication) and `move29.py` (slide, hop, blend weights).
+
 # VANTA ZONE 2.8: a real long-gun hold, support hand under the gun
 
 **Why the old hold couldn't work**

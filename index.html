@@ -305,6 +305,8 @@ body.ex #top{display:none}
 .big{display:flex;gap:10px;align-items:center}.big .sw{width:46px;height:46px}.big .sch{width:100%;height:18px}
 .lgd{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:rgba(232,240,255,.5);margin-top:4px}
 .pki{width:54px;height:54px;color:var(--acc)}.pki svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+#loin .kit{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}#loin .kit span{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:rgba(232,240,255,.65)}
+#loin .kit i{width:16px;height:16px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
 #loeq{margin-top:auto;align-self:stretch;padding:12px 18px;font-size:var(--t4);background:var(--acc)}#loeq.done{background:transparent;color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);cursor:default}
 /* footer: button prompts for the device you're using */
 #loft{grid-area:ft;display:flex;justify-content:flex-end;align-items:center;gap:18px;border-top:1px solid var(--line);padding-top:9px;font-family:var(--mono);font-size:var(--t1);letter-spacing:.16em;color:rgba(232,240,255,.7)}
@@ -1520,17 +1522,24 @@ const VISC=[0xffb347,0xff2a2a,0x30343c];                         // visor: amber
 // (uniform), ~30% a second (plates, helmet), ~10% accent (pouch tabs, plus your weapon FINISH in the small lights).
 // All muted and close in value, so the operator stays "serious" and the finish is the one thing that pops.
 // c = [balaclava, shirt, pants, vest, gloves, boots, accent, gear, helmet]  (the region order of REG)
+// OPERATOR COLOUR SCHEMES (2.9: for the real outfit). One colour per garment, chosen so neighbours never blend: each
+// piece differs from the pieces it touches in VALUE (light/dark) by a clear step, not just in hue - the rule character
+// artists use so a silhouette reads at a glance (and why Fortnite reads at 100 m). Order of the list = region order:
+// c = [balaclava, base layer (sleeves), trousers, plate carrier, gloves, boots, accent, belt/neck, helmet]
+// Typical values (0-1 luminance) for NIGHT: balaclava .11, helmet .30, sleeves .27, vest .52, trousers .16, boots .10.
 const SCHEMES=[
- {n:'NIGHT',d:'Graphite top, slate legs. The default: reads cleanly on every map.',c:[0x23272d,0x2a2e35,0x30343a,0xa39780,0x1d2024,0x2a2622,0x3a4f4d,0x23272d,0xc2b89f]},
- {n:'VANGUARD',d:'Deep navy with a steel-blue accent. Parade-ground sharp.',c:[0x151a24,0x1f2a3d,0x232c3a,0xd8d2c2,0x151a24,0x1d2230,0x2f4f7a,0x18202c,0xe8e2d2]},
- {n:'ARCTIC',d:'Cold light greys for snow light and concrete.',c:[0x2e3339,0x9aa3ab,0x7d868e,0xdfe2e0,0x2e3339,0x3b4046,0x4f6f80,0x4a525a,0xeceeea]},
- {n:'DUNE',d:'Coyote brown and khaki. Made for the arena\'s dust.',c:[0x3a3328,0x6e624c,0x5d5340,0xc4ad80,0x3a3328,0x4a3b2c,0x7a5b3c,0x4d4433,0xd6c49b]},
- {n:'URBAN',d:'Gunmetal with a single oxblood accent.',c:[0x23272d,0x3d4249,0x2f3338,0x6d737b,0x1d2024,0x24262a,0x8a3a3a,0x2a2d32,0x9198a0]},
- {n:'FOREST',d:'Olive drab and moss for the country and the tree line.',c:[0x22261e,0x3b4434,0x30382b,0x6b7350,0x22261e,0x2c2a22,0x4f5a3a,0x2b3026,0x8c8c6c]}];
+ {n:'NIGHT',d:'Slate sleeves, charcoal trousers, a sand plate carrier. The default: reads cleanly on every map.',c:[0x1b1e23,0x3d4552,0x262a31,0x6c6654,0x2b2622,0x1c1916,0x3a5a56,0x262a31,0x4a4e48]},
+ {n:'VANGUARD',d:'Deep navy kit under an ivory carrier. Parade-ground sharp.',c:[0x12161e,0x2c3a52,0x1a2130,0xc9c2ae,0x1a1d24,0x121418,0x3d6a9e,0x1a2130,0x2a3446]},
+ {n:'ARCTIC',d:'Cold light greys and a bone-white carrier for snow light and concrete.',c:[0x2a2f35,0xa7b0b8,0x5f6870,0xe2e4e0,0x30353b,0x2a2d31,0x4f7a90,0x5f6870,0xc8ccc8]},
+ {n:'DUNE',d:'Coyote brown and khaki. Made for the arena\'s dust.',c:[0x2e2820,0x7a6b52,0x4e4636,0xc8b088,0x3a3228,0x2a2018,0x8a5e38,0x4e4636,0x9a8a68]},
+ {n:'URBAN',d:'Gunmetal layers with a single oxblood accent.',c:[0x1d2024,0x4a5058,0x2a2d32,0x7c838c,0x1d2024,0x18191c,0x9a3a3a,0x2a2d32,0x3c4046]},
+ {n:'FOREST',d:'Olive drab and moss for the country and the tree line.',c:[0x1c2018,0x4a5640,0x2c3326,0x76805a,0x24261e,0x221e18,0x5a6a3a,0x2c3326,0x3e4434]}];
 function palette(t,sch,sk){if(t<0){let S=sch,K=sk;try{if(S===undefined)S=PRO.sch|0;if(K===undefined)K=PRO.skin|0}catch(e){S=S|0;K=K|0}
-  const c=(SCHEMES[S]||SCHEMES[0]).c;return[c[0],c[1],c[2],c[1],c[4],c[5],c[6],c[1],c[8],0x1d2026,0x16232a,0xdaa520,(SKINS[K]||SKINS[0]).c]}
-  // 2.6: a clean bodysuit until real outfits arrive: the body's painted vest/belt/knee regions take the top colour, so the
-  // hero reads as ONE suit (top, legs, darker gloves and boots, one small accent band). 'glow' = your weapon finish.
+  // the scheme lists colours as they READ in daylight; the toon ramp + sun + sky lift an albedo about 1.6x, so the
+  // albedo actually stored is 0.62 of it (measured on the first-person sleeve at noon). The menu swatches show the read.
+  const c=(SCHEMES[S]||SCHEMES[0]).c.map(h=>new THREE.Color(h).multiplyScalar(.62).getHex());
+  return[c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7],c[8],0x1d2026,0x16232a,0xdaa520,(SKINS[K]||SKINS[0]).c]}
+  // 'glow' = your weapon finish (the small lights and the gun's accent lines).
  const k=KIT[t];return[MASK,k.uni,shade(k.uni,.8),k.vest,k.gear,BOOT,HOSTILE,k.gear,k.helm,GUN,VISC[0],0xdaa520,HOSTILE]}
 function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex()}
 // One shader for every character: the vertex colour's red = region, green = shade.
@@ -1538,8 +1547,12 @@ function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex
 // silhouette off the background, and (see makeCharObj) a thin dark-navy outline. Anime/Fortnite-style readability while
 // keeping real proportions and muted colours: serious, not Borderlands (no heavy black ink, no hatching).
 const TOONG=(()=>{const t=new THREE.DataTexture(new Uint8Array([110,110,110,255,182,182,182,255,255,255,255,255]),3,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t})();
-const OLM=(()=>{const m=new THREE.MeshLambertMaterial({color:0,emissive:0x0d1220,skinning:true,side:THREE.BackSide});   // outline: the body pushed out a few mm, back faces only
- m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','transformed+=normalize(objectNormal)*.0065;\n#include <project_vertex>')};m.customProgramCacheKey=()=>'vzol';return m})();
+const OLM=(()=>{const m=new THREE.MeshLambertMaterial({color:0,emissive:0x0d1220,skinning:true,side:THREE.BackSide,vertexColors:true});   // outline: the body pushed out a few mm, back faces only
+ // vertex alpha (2.9): 1 = outer surface, 0 = an inner surface of a garment (lining, pouch inside, helmet liner), which
+ // must not be pushed out or it slices dark lines through the outside. Gear and old bodies have alpha 1.
+ // It is also pushed 1.5 cm AWAY from the camera (view space): the standard inverted-hull fix, so the outline only shows
+ // at real silhouettes (where nothing is close behind) and never slices through pockets, flaps and creases in front.
+ m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','transformed+=normalize(objectNormal)*.0065*color.w;\n#include <project_vertex>\nmvPosition.z-=.015;gl_Position=projectionMatrix*mvPosition;')};m.customProgramCacheKey=()=>'vzol3';return m})();
 function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinning:true,gradientMap:TOONG});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
  m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
   '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif');
@@ -1662,6 +1675,33 @@ function act(c,n){return c.act[n]||(c.act[n]=c.mixer.clipAction(CH.clips[n]))}
 function pose(c,u,l,fade,ts){if(l){const a=act(c,l+'_L');a.timeScale=ts===undefined?1:ts;if(c.L!==a){a.reset().play();if(c.L&&fade)a.crossFadeFrom(c.L,fade,false);else if(c.L)c.L.stop();c.L=a}}
  if(u){const a=act(c,u+'_U');if(c.U!==a){a.reset().play();if(c.U&&fade)a.crossFadeFrom(c.U,fade,false);else if(c.U)c.U.stop();c.U=a}}}
 function once(c,n,fade){const a=act(c,n+'_U');a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=false;a.reset().play();if(c.U&&c.U!==a)a.crossFadeFrom(c.U,fade,false);c.U=a;return a}
+// LOCOMOTION BLEND SPACE (2.9), the standard way to move a character without foot sliding or popping:
+// every lower-body loop plays at once and their weights follow your speed (idle 0 -> walk 0.5 -> jog 1.1 -> sprint 2 m/s
+// in clip units, linear in between), so speeding up morphs the stride instead of snapping from clip to clip.
+// The loops share ONE phase, so their footfalls stay in step while they blend (no double-stepping in the mix), and the
+// phase advances at the speed-matched rate of the blend (feet don't skate). Crouching blends in by its own 0..1 amount,
+// air time crossfades to the jump clips (take-off, loop, then a landing beat). Weights sum to 1 and are smoothed.
+const LOCOS=['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop','Jump_Start','Jump_Loop','Jump_Land'],
+ LSYNC={Walk_Loop:.5,Jog_Fwd_Loop:1.1,Sprint_Loop:2,Crouch_Fwd_Loop:.42};
+function locoBlend(c,s,crk,air,back,dt){
+ if(!c.lb){c.lb={};c.lbw={};c.ph=0;c.aw=0;c.jt=9;c.lt=9;for(const n of LOCOS){const a=act(c,n+'_L');a.enabled=true;a.setEffectiveTimeScale(LSYNC[n]?0:1);if(/Start|Land/.test(n)){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}a.play();a.setEffectiveWeight(0);c.lb[n]=a;c.lbw[n]=0}
+  if(c.L&&!LOCOS.includes(c.L.getClip().name.replace(/_L$/,'')))c.L.stop();c.L=null;c.lbw.Idle_Loop=1}
+ // take-off / landing beats
+ if(air&&!c.wasAir){c.jt=0;c.lb.Jump_Start.reset().play()}if(!air&&c.wasAir){c.lt=0;c.lb.Jump_Land.reset().play()}c.wasAir=air;c.jt+=dt;c.lt+=dt;
+ c.aw+=((air?1:0)-c.aw)*ez(14,dt);
+ const T={};for(const n of LOCOS)T[n]=0;
+ const K=[0,.5,1.1,2],N=['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop'],st=1-crk,ga=1-c.aw;
+ if(s>=2)T.Sprint_Loop=1;else for(let i=0;i<3;i++)if(s<=K[i+1]){const t=Math.max(0,(s-K[i])/(K[i+1]-K[i]));T[N[i]]=1-t;T[N[i+1]]=t;break}
+ for(const n of N)T[n]*=st*ga;
+ const tc=Math.min(1,s/.42);T.Crouch_Idle_Loop=crk*ga*(1-tc);T.Crouch_Fwd_Loop=crk*ga*tc;
+ const js=Math.max(0,1-c.jt/.25);T.Jump_Start=c.aw*js;T.Jump_Loop=c.aw*(1-js);
+ const lk=Math.max(0,1-c.lt/.3)*.7;if(lk>0){for(const n of LOCOS)T[n]*=1-lk;T.Jump_Land+=lk}      // a short knee-bend on touchdown
+ // shared phase at the blend's speed-matched cadence
+ let r=0,wsum=0;for(const n in LSYNC){const w=T[n];if(w>0){r+=w*Math.max(.6,Math.min(1.6,s/LSYNC[n]))/CH.clips[n].duration;wsum+=w}}
+ c.ph=((c.ph+(wsum>0?r/wsum:0)*dt*(back?-1:1))%1+1)%1;
+ const k=ez(16,dt);for(const n of LOCOS){c.lbw[n]+=(T[n]-c.lbw[n])*k;const a=c.lb[n];a.setEffectiveWeight(c.lbw[n]);if(LSYNC[n])a.time=c.ph*CH.clips[n].duration}}
+// hand the lower body back to pose() (the loadout stage, cut-scenes): blend actions off, one clip on
+function locoOff(c){if(!c||!c.lb)return;for(const n of LOCOS){c.lb[n].stop();c.lb[n].setEffectiveTimeScale(1)}c.lb=null;c.L=null}
 // turn a bone round the WORLD up axis (used to twist the hips toward the walking direction while the chest keeps aiming)
 const _tq=new THREE.Quaternion(),_tp=new THREE.Quaternion(),_ti=new THREE.Quaternion(),_UP=new V3(0,1,0);
 // PROCEDURAL LAYER (2.4), added on top of the animation clips each frame, the way most action games do it:
@@ -1797,7 +1837,8 @@ function animateDeath(b,dt){return b.ch?deathChar(b,dt):animateDeathBox(b,dt)}
 function setFlash(b,on){if(b.ch)b.ch.mat.emissive.setHex(on?0x8a8a8a:0);else{const mt=on?BODYF:BODYM;b.meshes.forEach(o=>o.material=mt)}}
 function setVisor(b,s){if(b.ch)b.ch.pal[REG.visor].setHex(VISC[s]);else b.vis.material=[VIS0,VIS1,VIS2][s]}
 // YOUR CHARACTER (third person): same rig, your colours, the gun you're holding
-function makePlayerChar(){if(PLY)scene.remove(PLY.G);const w=P&&P.sl?SL().w:0;PLY=makeCharObj(body,'p'+w,-1);PLY.w=w;
+function makePlayerChar(){if(PLY&&PLY.G.parent)PLY.G.parent.remove(PLY.G);   // from whichever scene it stands in (arena OR loadout stage)
+ const w=P&&P.sl?SL().w:0;PLY=makeCharObj(body,'p'+w,-1);PLY.w=w;
  // heroic proportions: a slightly bigger head and hands read better on a small screen
  if(PLY.bones.Head)PLY.bones.Head.scale.setScalar(1.06);for(const h of['hand_l','hand_r'])if(PLY.bones[h])PLY.bones[h].scale.setScalar(1.08);
 PLY.G.visible=false;scene.add(PLY.G);pose(PLY,'Pistol_Idle_Loop','Idle_Loop',0)}
@@ -1841,9 +1882,9 @@ const EYE=[.075,.09],SIGHT=[.086,.066,.098],VMB=[.14,-.13,-.32],VMA=[0,-.07,-.32
 function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;if(c.ol)c.ol.geometry=g;c.w=w}
  const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
- let l=air?'Jump_Loop':locoFor(sp*.62,crouch),ts=CSPD[l]?Math.max(.6,Math.min(1.6,sp*.62/CSPD[l])):1;if(back)ts=-ts;
  const aim=P.az>.3||held.f||held.f2||pad.f||P.cd>-.6;
- pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',l,.18,ts);modRestore(c);c.mixer.update(dt);modSave(c);
+ pose(c,P.rel>0?'Pistol_Reload':aim?'Pistol_Aim_Neutral':'Pistol_Idle_Loop',null,.18);
+ locoBlend(c,P.sld>0?0:sp*.62,P.sld>0?1:P.crk,air,back,dt);modRestore(c);c.mixer.update(dt);modSave(c);
  const want=sp>.1?Math.max(-1.2,Math.min(1.2,back?wrapA(r2-Math.PI):r2)):0;c.tw+=(want-c.tw)*ez(10,dt);
  c.G.position.set(x,y,z);c.G.rotation.set(0,-CA+Math.PI/2,0);c.G.updateMatrixWorld(true);
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
@@ -2456,9 +2497,22 @@ function mantleStep(o,dt){const m=o.mt;m.t+=dt;const k=Math.min(1,m.t/m.d),up=1-
 const moveDir=()=>P.spd>.4?Math.atan2(P.vy,P.vx):P.a;
 function jump(){if(!playing())return;P.jbuf=JBUF}               // the press is buffered; the step below acts on it
 function doJump(){P.jbuf=0;const L=ledgeAhead(P,moveDir(),REACH)||(P.spd>.4?ledgeAhead(P,P.a,REACH):null);
- if(L){mantle(P,L);return}                                      // a ledge in reach: climb it
+ if(L){mantle(P,L);P.dj=0;return}                               // a ledge in reach: climb it
+ if(P.sld>0){P.sld=0;P.vx*=1.08;P.vy*=1.08}                     // slide-hop keeps (a bit more of) the speed
  P.jv=2.6;P.coy=9;P.cr=0;P.jumps++;$('bc').classList.remove('on');snd('step',.3)}
-function crouch(){if(!playing())return;P.cr=P.cr?0:1;P.auto=0;P.crouches++;$('bc').classList.toggle('on',!!P.cr)}
+function crouch(){if(!playing())return;
+ if(!P.cr&&P.spd>2.6&&P.jy===0&&!P.mt&&!(P.sld>0)&&time-(P.sldT||-9)>.9){slide();return}         // crouch while sprinting = slide
+ P.cr=P.cr?0:1;P.auto=0;P.crouches++;$('bc').classList.toggle('on',!!P.cr)}
+// LIGHT SUPERPOWERS (2.9): two moves from the genre, tuned a little past human, never past fair.
+//  SLIDE (CoD): crouch while sprinting. You drop low and glide ~6 m (0.75 s) on your momentum (a short burst above sprint speed,
+//   then friction), with almost no steering. Jump out of it to keep the speed (a slide-hop). 0.9 s between slides.
+//  THRUSTER HOP: one extra jump in the air (a boot thruster), which can also turn your momentum toward where you're
+//   pushing. Resets when you land or climb. Your regular hop stays a dodge; the second one reaches ledges a hop can't.
+function slide(){const d=Math.atan2(P.vy,P.vx);P.sld=.75;P.sldT=time;P.sdx=Math.cos(d);P.sdy=Math.sin(d);P.sv=Math.max(P.spd,3.4)*1.3;
+ P.cr=1;P.crouches++;$('bc').classList.add('on');snd('step',.5);vib(14);dust(new THREE.Vector3(P.x,P.z+.03,P.y),8,.7)}
+function thrusterHop(tx,ty){P.dj=1;P.jbuf=0;P.jv=Math.max(P.jv,0)*.25+3.1;
+ const l=Math.hypot(tx,ty);if(l>.1){const sp=Math.max(Math.hypot(P.vx,P.vy),2.4);P.vx=P.vx*.35+tx/l*sp*.65;P.vy=P.vy*.35+ty/l*sp*.65}   // redirect
+ P.cr=0;$('bc').classList.remove('on');snd('step',.45);vib(10);dust(new THREE.Vector3(P.x,P.z+.05,P.y),10,.8)}                                    // a puff where the thruster fired
 const hitK=()=>(P.crk>.5&&P.spd<1?.75:1)*(P.jy>0?.6:1);                // enemy hit chance: lower if you're crouched & still or mid-air
 // RUN HINT above the move stick: "RUN" while you're in the sprint zone, "AUTO" (filled) once auto-run is locked
 let rhK='';function runHint(){if(DESK)return;const r=$('runl'),on=joy.id!==null&&joy.run,lock=(on&&joy.runT>.6)||(P.auto&&joy.id===null);
@@ -2754,9 +2808,12 @@ function update(dt){
  let fw=-joy.dy-pad.y+(K('up')||keys.ArrowUp?1:0)-(K('down')||keys.ArrowDown?1:0)+(P.auto&&joy.id===null?1:0),st=joy.dx+pad.x+(K('right')?1:0)-(K('left')?1:0),l=Math.hypot(fw,st);
  if(l<.1||HK){fw=st=l=0}else{const sc=Math.min(1,(l-.1)/.9)/l;fw*=sc;st*=sc;l=Math.min(1,l*sc)}
  const sprint=(held.s||pad.s||(joy.id!==null&&joy.run)||P.auto)&&fw>.3&&P.az<.5;
- if(sprint&&P.cr){P.cr=0;$('bc').classList.remove('on')}           // sprinting stands you up (like PUBG)
- const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a),tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
- const k=P.jy>0||P.mt?4:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9,e=ez(k,dt);   // (in the air you keep most of your momentum: a little steering)
+ if(sprint&&P.cr&&!(P.sld>0)){P.cr=0;$('bc').classList.remove('on')}   // sprinting stands you up (like PUBG), but not mid-slide
+ const top=(sprint?3.4:2.2)*(PK(1)?1.1:1)*(1-.45*P.crk),c=Math.cos(P.a),sn=Math.sin(P.a);let tx=(c*fw-sn*st)*top,ty=(sn*fw+c*st)*top;
+ let k=P.jy>0||P.mt?4:l>0?((P.vx*tx+P.vy*ty)<0?34:18):9;              // (in the air you keep most of your momentum: a little steering)
+ if(P.sld>0){P.sld-=dt;P.sv*=Math.exp(-1.05*dt);                         // sliding: ride the momentum, steer ~10%
+  const sx=P.sdx*P.sv+tx*.1,sy=P.sdy*P.sv+ty*.1;tx=sx;ty=sy;k=30;if(P.jy>0||P.mt)P.sld=0}
+ const e=ez(k,dt);
  P.vx+=(tx-P.vx)*e;P.vy+=(ty-P.vy)*e;
  if(l===0&&Math.abs(P.vx)+Math.abs(P.vy)<.02)P.vx=P.vy=0;
  const pb=P.bob;if(!P.mt)walk(P,P.vx*dt,P.vy*dt);P.spd=Math.hypot(P.vx,P.vy);if(P.spd>.1&&P.jy===0)P.bob+=dt*P.spd*4.1;
@@ -2766,10 +2823,11 @@ function update(dt){
  if(P.mt){if(mantleStep(P,dt))P.jy=P.z-P.gz}
  else{let z=P.gz+P.jy;const g=groundAt(P.x,P.y,z);if(EX&&P.jv<=0&&z>g&&z-g<.16)z=g;P.z=z;   // (Explore: follow the slope down)
   if(P.jbuf>0&&P.jv<=0&&(z<=g+.001||P.coy<COYOTE))doJump();              // buffered press + coyote time
+  else if(P.jbuf>0&&!P.dj&&z>g+.05&&P.coy>=COYOTE)thrusterHop(tx,ty);    // in the air: the thruster hop (once)
   if(!P.mt){if(P.jv>0||z>g+.001){P.jv-=9.8*dt;z+=P.jv*dt;P.z=z;
     if(l>0&&P.jv<1.6){const L=ledgeAhead(P,moveDir(),AIR_REACH);if(L)mantle(P,L)}   // pushing into a ledge in the air: grab it
     if(!P.mt&&z<=g){const fall=-P.jv;z=g;P.jv=0;P.land=Math.min(1.6,.6+fall/4);snd('step',Math.min(.7,.3+fall/12));if(fall>4)vib(20)}}   // landing: a harder dip after a longer fall
-   else{z=g;P.coy=0}
+   else{z=g;P.coy=0;P.dj=0}
    if(!P.mt){P.gz=g;P.jy=z-g;P.z=z}}}
  P.land=Math.max(0,P.land-dt*6);
  if(P.spd>.6&&Math.floor(pb/Math.PI)!==Math.floor(P.bob/Math.PI)){snd('step',(sprint?.35:.22)*(P.crk>.5?.5:1));   // your own footsteps
@@ -3178,7 +3236,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.8.0';$('ver').textContent='v'+VER;
+const VER='2.9.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -3212,8 +3270,8 @@ const WCLS=['ASSAULT RIFLE','SHOTGUN','MARKSMAN RIFLE'],
  WDESC=['All-rounder. Full auto, steady and accurate out to mid range. Never the wrong pick.',
   'Pump-action. Eight pellets that end fights up close, but they spread out fast past a few metres.',
   'Semi-auto, hard-hitting and precise, with a strong scope. A headshot drops anything but a heavy.'],
- OPS=[{n:'VANTA',s:'OPERATOR · MALE',d:'Point man of the Vanta unit. Base suit; field outfits are on the way.'},
-  {n:'NOVA',s:'OPERATOR · FEMALE',d:'Vanta\'s recon specialist. Base suit; field outfits are on the way.'}];
+ OPS=[{n:'VANTA',s:'OPERATOR · MALE',d:'Point man of the Vanta unit. KZ-45 helmet, plate carrier, cargo trousers, field boots.'},
+  {n:'NOVA',s:'OPERATOR · FEMALE',d:'Vanta\'s recon specialist. The same kit, cut for her.'}];
 // stats, scaled 0..1 from the guns' real numbers (nothing invented: each bar comes from the values the game shoots with)
 function wStats(w){const W=WPN[w],c=v=>Math.max(.04,Math.min(1,v));
  return[['DAMAGE',c(W.dmg*W.pel/120),W.dmg*W.pel],['FIRE RATE',c(60/W.cd/650),Math.round(60/W.cd)],['RANGE',c(Math.min(1,W.fall[1]/40)*.6+(1-W.fov/72)*.4),W.fall[1]+'m'],
@@ -3227,7 +3285,7 @@ const LO={on:0,cat:1,foc:0,items:[],yaw:.55,vy:0,idle:9,drag:null,cd:[0,.36,2.15
 const loEq=it=>it.k=='body'?body===it.v:it.k=='sch'?(PRO.sch|0)===it.v:it.k=='gun'?(PRO.lo|0)===it.v:it.k=='skin'?(PRO.skin|0)===it.v:(PRO.pk|0)===it.v;
 function loCard(it){const sc=(SCHEMES[it.v]||{}).c;
  const ic=it.k=='gun'?GSVG[it.v]:it.k=='perk'?PSVG[it.v]:it.k=='body'?OSVG:it.k=='skin'?`<i class="sw" style="background:#${SKINS[it.v].c.toString(16).padStart(6,'0')}"></i>`
-  :`<span class="sch">${[[1,60],[2,30],[6,10]].map(([j,w])=>`<i style="width:${w}%;background:#${sc[j].toString(16).padStart(6,'0')}"></i>`).join('')}</span>`;
+  :`<span class="sch">${[[1,60],[3,30],[6,10]].map(([j,w])=>`<i style="width:${w}%;background:#${sc[j].toString(16).padStart(6,'0')}"></i>`).join('')}</span>`;
  const n=it.k=='gun'?WPN[it.v].n:it.k=='perk'?PERK[it.v].n:it.k=='body'?OPS[it.v].n:it.k=='skin'?SKINS[it.v].n:SCHEMES[it.v].n;
  const s=it.k=='gun'?WPN[it.v].full.split(' ')[1]+' · '+WPN[it.v].mag+' RD':it.k=='perk'?'PERK':it.k=='body'?OPS[it.v].s:it.k=='skin'?'FINISH':'SCHEME';
  return`<span class="ic">${ic}</span><span class="tx"><b>${n}</b><small>${s}</small></span><span class="eqb">EQUIPPED</span>`}
@@ -3245,7 +3303,7 @@ function loInfo(){const it=LO.items[LO.foc];if(!it)return;const eq=loEq(it);let 
    return`<div class="str"><span>${s[0]}</span><div class="bar"><i style="width:${lo2*100}%"></i>${Math.abs(d)>.005?`<u class="${d>0?'up':'dn'}" style="left:${lo2*100}%;width:${Math.abs(d)*100}%"></u>`:''}</div><em>${Math.round(a*100)}</em></div>`}).join('')+
    `</div><div class="spc"><div><small>DAMAGE</small><b>${W.pel>1?W.dmg+'×'+W.pel:W.dmg}</b></div><div><small>RPM</small><b>${Math.round(60/W.cd)}</b></div><div><small>MAG</small><b>${W.mag}</b></div><div><small>RELOAD</small><b>${W.rel}s</b></div></div>`}
  else if(it.k=='skin')h=`<div class="ov">WEAPON FINISH</div><h3>${SKINS[it.v].n}</h3><p>${SKINS[it.v].d} Coats the accent on all three guns and lights up your operator's small lights.</p><div class="big"><i class="sw" style="background:${hex(SKINS[it.v].c)}"></i><i class="sw" style="background:${hex(SKINS[it.v].c)};filter:brightness(.6)"></i><i class="sw" style="background:#2b2f3a"></i></div>`;
- else if(it.k=='sch'){const c=SCHEMES[it.v].c;h=`<div class="ov">COLOUR SCHEME</div><h3>${SCHEMES[it.v].n}</h3><p>${SCHEMES[it.v].d}</p><div><div class="big"><span class="sch"><i style="width:60%;background:${hex(c[1])}"></i><i style="width:30%;background:${hex(c[2])}"></i><i style="width:10%;background:${hex(c[6])}"></i></span></div><div class="lgd"><span>TOP 60</span><span>LEGS 30</span><span>ACCENT 10</span></div></div>`}
+ else if(it.k=='sch'){const c=SCHEMES[it.v].c;h=`<div class="ov">COLOUR SCHEME</div><h3>${SCHEMES[it.v].n}</h3><p>${SCHEMES[it.v].d}</p><div class="kit">${[[8,'HELMET'],[0,'BALACLAVA'],[1,'BASE LAYER'],[3,'CARRIER'],[2,'TROUSERS'],[4,'GLOVES'],[5,'BOOTS']].map(([j,l])=>`<span><i style="background:${hex(c[j])}"></i>${l}</span>`).join('')}</div>`}
  else if(it.k=='body')h=`<div class="ov">OPERATOR</div><h3>${OPS[it.v].n}</h3><div class="fn">${OPS[it.v].s}</div><p>${OPS[it.v].d}</p>`;
  else h=`<div class="ov">PERK</div><div class="pki">${PSVG[it.v]}</div><h3>${PERK[it.v].n}</h3><p>${PERK[it.v].d}</p>`;
  $('loin').innerHTML=h+`<button class="go${eq?' done':''}" id="loeq">${eq?'EQUIPPED ✓':'EQUIP'}</button>`;$('loeq').onclick=()=>loEquip()}
@@ -3284,7 +3342,7 @@ SHOWR.rotation.x=-Math.PI/2;SHOWR.position.y=.003;SHOW.add(SHOWR);
 {const r2=new THREE.Mesh(new THREE.RingGeometry(.5,.503,72),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,depthWrite:false,fog:false}));r2.rotation.x=-Math.PI/2;r2.position.y=.003;SHOW.add(r2)}
 const SHOWH=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.4),new THREE.MeshBasicMaterial({map:radTex([[0,'rgba(255,255,255,.22)'],[.6,'rgba(255,255,255,.05)'],[1,'rgba(255,255,255,0)']],128),color:0x35f2cf,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
 SHOWH.position.set(0,.42,-.55);SHOW.add(SHOWH);
-function loStage(on){if(!PLY)return;if(on){SHOW.add(PLY.G);PLY.G.position.set(0,0,0);PLY.G.visible=true;pose(PLY,'Pistol_Idle_Loop','Idle_Loop',.2)}
+function loStage(on){if(!PLY)return;if(on){locoOff(PLY);SHOW.add(PLY.G);PLY.G.position.set(0,0,0);PLY.G.visible=true;pose(PLY,'Pistol_Idle_Loop','Idle_Loop',.2)}
  else{scene.add(PLY.G);PLY.G.visible=false}}
 function loOpen(cat){if(LO.on)return;LO.on=1;if(cat!==undefined)LO.cat=cat;$('start').style.display='none';$('loS').classList.add('on');
  loBuild();LO.foc=Math.max(0,LO.items.findIndex(loEq));LO.yaw=.35;LO.yt=null;LO.idle=0;LO.cz=LO.cd[2];loStage(1);loMark();snd('ui');

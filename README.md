@@ -40,6 +40,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is ONE skinned mesh (~2k-triangle body + gear), animated only while you can see them · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [2.9.0](docs/CHANGES_v2.0.md) — real fitted outfit (no poke-through), distinct garment colours, loadout duplicate fix, locomotion blend space, slide + thruster hop
 - [2.8.0](docs/CHANGES_v2.0.md) — real long-gun hold: gun shouldered, support hand solved under the handguard (exact contact, every frame), true first-person framing, open sights
 - [2.7.0](docs/CHANGES_v2.0.md) — first person shows your real character: same hands, grip and gun as third person
 - [2.6.0](docs/CHANGES_v2.0.md) — solved power grip (fingers wrap the grip, index on the trigger), detailed hands, upright gun built around the grip, clean hero body (gear removed)

@@ -30,3 +30,17 @@ node build_world.mjs out/world.glb      # -> assets/world.glb (~2.6 MB, ~60k tri
 - **Simplifying:** pieces are simplified to a budget (organic ones with meshopt's sloppy pass).
 - **Buildings:** the landmark buildings stay full detail, because their trim can't be simplified cleanly.
 - **Explore code:** `explore_src.js` is a readable copy of section 5b of index.html (the Explore world).
+
+## Outfit (2.9)
+
+```
+pip install trimesh rtree fast_simplification scipy numpy pillow --break-system-packages
+# clothes: unzip the MakeHuman packs (suits02, pants01, shoes01/03, equipment03, hats04, masks01) into <clothes>/clothes/...
+# MakeHuman base mesh + skeleton: git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman
+#   then: git sparse-checkout set makehuman/data/3dobjs makehuman/data/rigs
+python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Male_FullBody.gltf   m tools/outfit/outfit_m.json
+python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Female_FullBody.gltf f tools/outfit/outfit_f.json
+OUTFIT=tools/outfit node tools/build_char.mjs assets/char.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf
+```
+The fitted outfits are committed (tools/outfit/*.json), so rebuilding the hero only needs the last line.
+The low-detail enemy bodies are built without OUTFIT (`RATIO=.138`).

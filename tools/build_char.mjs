@@ -6,6 +6,7 @@
 //  - every vertex gets a REGION number (skin, shirt, pants, vest, gloves, boots, accent, gear) in COLOR_0.r;
 //    the game turns regions into colours with a small palette, so one mesh serves the player and every enemy kit
 //  - simplified to about 4k triangles each
+import fs from 'fs';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {weld,prune,dedup,compactPrimitive} from '@gltf-transform/functions';
@@ -110,9 +111,33 @@ async function prep(path,tag){
   if(r===1&&/upperarm/.test(dom)&&ax>.25&&ax<.31)r=6;                          // armband (team accent)
   if(r===1&&/lowerarm/.test(dom)&&ax>.62)r=4;                                  // glove cuffs
   col.set([r/255,sh,/hand/.test(dom)?1:0,1],i*4)}                              // .b = hand flag (for the simplifier; cleared after)
- prim.setAttribute('JOINTS_0',doc.createAccessor().setType('VEC4').setArray(nj));
- prim.setAttribute('WEIGHTS_0',doc.createAccessor().setType('VEC4').setArray(nw));
- prim.setAttribute('COLOR_0',doc.createAccessor().setType('VEC4').setArray(col));
+ // OUTFIT (2.9): real clothes fitted by tools/fit_outfit.py. Body triangles the clothes fully cover are deleted (they can
+ // never poke through), and each garment is appended to this same skinned mesh: one draw call, one outline, the same
+ // skeleton. Garment colour = its palette region (.r) + baked texture shade (.g); .b = .5 marks "already decimated".
+ const INNER=new Set();let PA=POS.getArray(),NA=prim.getAttribute('NORMAL').getArray(),IX=prim.getIndices().getArray(),NJ=nj,NW=nw,CO=col;
+ const ofile=process.env.OUTFIT&&`${process.env.OUTFIT}/outfit_${tag[0]}.json`;
+ if(ofile&&fs.existsSync(ofile)){const O=JSON.parse(fs.readFileSync(ofile,'utf8')),cov=new Uint8Array(n);for(const i of O.cover)cov[i]=1;
+  const hard=new Uint8Array(n);for(const i of O.cover_hard||[])hard[i]=1;
+  // a body triangle goes when all 3 corners are covered by clothes, or any corner is inside the helmet
+  const keepT=[];for(let t=0;t<IX.length;t+=3){const a=IX[t],b=IX[t+1],c=IX[t+2];if(cov[a]+cov[b]+cov[c]==3||hard[a]|hard[b]|hard[c])continue;keepT.push(a,b,c)}
+  const bodyKept=keepT.length;let gv=0;for(const g of O.garments)gv+=g.pos.length/3;
+  const P2=new Float32Array((n+gv)*3),N2=new Float32Array((n+gv)*3),J2=new Uint16Array((n+gv)*4),W2=new Float32Array((n+gv)*4),C2=new Float32Array((n+gv)*4);
+  P2.set(PA);N2.set(NA);J2.set(NJ);W2.set(NW);C2.set(CO);let o=n;
+  for(const g of O.garments){const m=g.pos.length/3;P2.set(g.pos,o*3);N2.set(g.nor,o*3);
+   for(let i=0;i<m;i++){const acc=new Map();for(let k=0;k<4;k++){const w=g.weights[i*4+k];if(w<=0)continue;const r=remap[g.joints[i*4+k]];acc.set(r,(acc.get(r)||0)+w)}
+    const ent=[...acc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4),sm=ent.reduce((a,e)=>a+e[1],0)||1;
+    for(let k=0;k<4;k++){J2[(o+i)*4+k]=ent[k]?ent[k][0]:0;W2[(o+i)*4+k]=ent[k]?ent[k][1]/sm:0}
+    C2.set([g.region/255,g.shade[i],.5,1],(o+i)*4)}
+   if(g.inner)for(const v of g.inner)INNER.add(o+v);
+   for(const v of g.idx)keepT.push(v+o);o+=m;console.log(tag,'outfit',g.name,g.idx.length/3,'tris')}
+  console.log(tag,'body tris hidden by clothes',(IX.length-bodyKept)/3);
+  for(const v of INNER)C2[v*4+3]=0;                                          // alpha 0 = inner surface: no outline there
+  PA=P2;NA=N2;NJ=J2;NW=W2;CO=C2;IX=new Uint32Array(keepT);
+  prim.setAttribute('POSITION',doc.createAccessor().setType('VEC3').setArray(PA));prim.setAttribute('NORMAL',doc.createAccessor().setType('VEC3').setArray(NA));
+  prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(IX))}
+ prim.setAttribute('JOINTS_0',doc.createAccessor().setType('VEC4').setArray(NJ));
+ prim.setAttribute('WEIGHTS_0',doc.createAccessor().setType('VEC4').setArray(NW));
+ prim.setAttribute('COLOR_0',doc.createAccessor().setType('VEC4').setArray(CO));
  for(const s of prim.listSemantics())if(/TEXCOORD|COLOR_1/.test(s))prim.setAttribute(s,null);
  // new skin with only the kept joints; remove finger nodes
  for(const j of joints)if(!keep.includes(j))skin.removeJoint(j);
@@ -124,10 +149,11 @@ async function prep(path,tag){
  // simplifier wrecks (fingers fuse into paddles). The hero's hands keep 60%; the rest of the body gets the usual ratio.
  // Two passes with the seam between hand and arm locked, so the two halves still meet without cracks.
  {await MeshoptSimplifier.ready;const pr=root.listMeshes()[0].listPrimitives()[0],ix=pr.getIndices().getArray(),pos=pr.getAttribute('POSITION').getArray(),C=pr.getAttribute('COLOR_0');
-  const ratio=+process.env.RATIO||.28,hr=process.env.RATIO?ratio:.6,isH=v=>C.getElement(v,[])[2]>.5,bd=[],hd=[];
-  for(let t=0;t<ix.length;t+=3){const h=(isH(ix[t])?1:0)+(isH(ix[t+1])?1:0)+(isH(ix[t+2])?1:0);(h>=2?hd:bd).push(ix[t],ix[t+1],ix[t+2])}
+  const ratio=+process.env.RATIO||.28,hr=process.env.RATIO?ratio:.6,fl=v=>C.getElement(v,[])[2],isH=v=>fl(v)>.75,bd=[],hd=[],gd=[];
+  for(let t=0;t<ix.length;t+=3){if(Math.abs(fl(ix[t])-.5)<.1){gd.push(ix[t],ix[t+1],ix[t+2]);continue}     // clothes: decimated already
+   const h=(isH(ix[t])?1:0)+(isH(ix[t+1])?1:0)+(isH(ix[t+2])?1:0);(h>=2?hd:bd).push(ix[t],ix[t+1],ix[t+2])}
   const run=(a,r,e)=>MeshoptSimplifier.simplify(new Uint32Array(a),pos,3,Math.floor(a.length*r/3)*3,e,['LockBorder'])[0];
-  const A=run(bd,ratio,.004),B=run(hd,hr,.0015),out=new Uint32Array(A.length+B.length);out.set(A);out.set(B,A.length);
+  const A=run(bd,ratio,.004),B=run(hd,hr,.0015),out=new Uint32Array(A.length+B.length+gd.length);out.set(A);out.set(B,A.length);out.set(gd,A.length+B.length);
   pr.setIndices(doc.createAccessor().setType('SCALAR').setArray(out));compactPrimitive(pr);
   const C2=pr.getAttribute('COLOR_0'),e=[];for(let i=0;i<C2.getCount();i++){C2.getElement(i,e);e[2]=0;C2.setElement(i,e)}}
  await doc.transform(prune(),dedup());

@@ -4,6 +4,8 @@
 |---|---|---|
 | char_m.glb, char_f.glb, char_lo_m.glb, char_lo_f.glb | Quaternius, "Universal Base Characters" (Standard), quaternius.com | CC0 1.0 |
 | anims.glb | Quaternius, "Universal Animation Library" (Standard), quaternius.com | CC0 1.0 |
+| char_m.glb, char_f.glb: the outfit (2.9) | MakeHuman community clothes, fitted to our operators by tools/fit_outfit.py: "MC SkinSuit 2022" by MatCreator, "Cargo pants" by Cortu, "Hero/heroine hood 1" by CulturaLibre (all CC0 1.0); "Tactical vest male/female", "Biker boots male/female", "Helmet KZ45" by **Mindfront (Sweden)** | CC0 1.0 / **CC BY 4.0** (Mindfront: credit required) |
+| (fitting reference) | MakeHuman base mesh, default skeleton and weights, makehumancommunity.org | CC0 1.0 |
 | teki-diamond.png | Teki Solves logo | Teki Solves |
 | world.glb, leaves.png | Quaternius: "Downtown City MegaKit", "Stylized Nature MegaKit", "Modular SciFi MegaKit" (Standard) and the "Cyberpunk Game Kit" (street lights, antennas, roof units, fences), quaternius.com | CC0 1.0 |
 | stars.jpg | "Clarens Night 01" HDRI by Poly Haven (polyhaven.com), tone-mapped and cut down | CC0 1.0 |
@@ -13,4 +15,5 @@
 | ../vendor/GLTFLoader.js, SkeletonUtils.js | three.js r128 examples | MIT |
 
 The game files are rebuilt from the original packs with `tools/build_char.mjs`, `tools/build_anims.mjs` and `tools/build_world.mjs`
-(see tools/README.md). CC0 needs no credit; it's listed here so anyone can trace where things came from.
+(see tools/README.md). CC0 needs no credit; it's listed here so anyone can trace where things came from. The Mindfront pieces are CC BY 4.0:
+the credit above is that attribution (https://creativecommons.org/licenses/by/4.0/). They were refitted, decimated and recoloured.
