@@ -3,9 +3,11 @@
 // Keyboard + mouse (pointer lock), touch (left half = move stick, right half = look, FIRE + JUMP buttons),
 // and gamepads (Xbox / PlayStation: left stick move, right stick look, RT fire, A / Cross jump, L3 sprint).
 export function makeInput(canvas, hud) {
-  const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false };
+  const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false };
+  const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('keydown', e => { if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; }
+    keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
   const SENS = .0022;
@@ -28,6 +30,8 @@ export function makeInput(canvas, hud) {
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch');
     fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
+    for (const [l, c, a] of [['RELOAD', 'reload', 'reload'], ['CROUCH', 'crouch', 'crouch'], ['ROLL', 'roll', 'roll']]) { const b = btn(l, c);
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tap[a] = 1; }, { passive: false }); }
     knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
     for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {
       b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; if (k === 'tfire') I.pending = true; b.classList.add('on'); }, { passive: false });
@@ -60,10 +64,14 @@ export function makeInput(canvas, hud) {
       const dz = v => Math.abs(v) < .15 ? 0 : (v - Math.sign(v) * .15) / .85;            // dead zone
       if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
+      const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
+      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll');                // X/Square reload, B/Circle crouch, RB/R1 roll
       const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; jump = jump || (g.buttons[0] && g.buttons[0].pressed); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump; I.sprint = sprint && y > .3;
+    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; tap.crouch = tap.roll = tap.reload = 0;
+    if (I.sprint || I.roll) I.crouch = false;
   };
   I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
   return I;

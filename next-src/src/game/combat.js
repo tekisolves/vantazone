@@ -12,7 +12,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import '@babylonjs/core/Culling/ray';
 
-const RATE = .14, DMG = 25, RANGE = 120;
+const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
 export function makeCombat(scene, world, kit, player, input, hud) {
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
   const flash = CreateSphere('flash', { diameter: .22, segments: 4 }, scene); flash.material = glow(new Color3(1, .82, .45)); flash.isPickable = false; flash.setEnabled(false);
@@ -24,17 +24,18 @@ export function makeCombat(scene, world, kit, player, input, hud) {
   const foes = [];
   function spawn(f, z) {
     f.hp = 100; f.dead = 0; f.z = z; f.dir = Math.random() < .5 ? 1 : -1;
-    f.ch.root.position.set(f.x, 0, z); f.ch.play('Walk_Loop', true); f.body.isPickable = f.head.isPickable = true;
+    f.ch.root.position.set(f.x, 0, z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
   }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) {
-    const ch = kit.make('HALCYON', { idle: 'Walk_Loop' });
+    const ch = kit.make('HALCYON', { lower: 'Walk_Loop', upper: 'Walk_Loop', npc: true });
     const body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, scene), head = CreateSphere('hitH', { diameter: .34, segments: 6 }, scene);
     for (const h of [body, head]) { h.isVisible = false; h.material = hitMat; }
     const f = { ch, body, head, x }; body.metadata = { foe: f, part: 'body' }; head.metadata = { foe: f, part: 'head' };
     spawn(f, z); foes.push(f);
   }
 
-  let cd = 0, kills = 0, fxT = 0, markT = 0;
+  let cd = 0, kills = 0, fxT = 0, markT = 0, ammo = MAG, rel = 0;
+  const ammoEl = hud.querySelector('#ammo'), showAmmo = () => ammoEl && (ammoEl.textContent = rel > 0 ? 'RELOADING' : ammo + ' / ' + MAG);
   const kc = hud.querySelector('#kills'), mark = hud.querySelector('#mark');
   function shoot() {
     const cam = player.cam, ray = cam.getForwardRay(RANGE);
@@ -51,20 +52,25 @@ export function makeCombat(scene, world, kit, player, input, hud) {
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
       const fo = md.foe; fo.hp -= md.part === 'head' ? 100 : DMG; markT = .12; mark.className = md.part === 'head' ? 'head' : 'on';
-      if (fo.hp <= 0) { fo.dead = 2.6; fo.ch.play('Death01', true); fo.body.isPickable = fo.head.isPickable = false; kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); }
-      else fo.ch.play('Hit_Chest', true), fo.hitT = .35;
+      if (fo.hp <= 0) { fo.dead = 2.6; fo.ch.full('Death01'); fo.body.isPickable = fo.head.isPickable = false; kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); }
+      else fo.ch.full(md.part === 'head' ? 'Hit_Head' : 'Hit_Chest'), fo.hitT = .5;   // (where you hit them shows)
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
     foes,
     update(dt) {
-      cd -= dt; if ((input.fire || input.pending) && cd <= 0) { cd = RATE; input.pending = false; shoot(); }   // (pending = a click shorter than a frame)
+      // reload: R / X button / RELOAD, or automatically when the magazine is empty
+      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; player.ch.upper('Pistol_Reload'); showAmmo(); }
+      if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; showAmmo(); }
+      cd -= dt;
+      if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
+        cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
       if ((markT -= dt) <= 0) mark.className = '';
       for (const f of foes) {
         if (f.dead) { if ((f.dead -= dt) <= 0) spawn(f, 44 + Math.random() * 6); f.ch.update(dt); continue; }
-        if (f.hitT > 0) { f.hitT -= dt; if (f.hitT <= 0) f.ch.play('Walk_Loop'); }
+        if (f.hitT > 0) { f.hitT -= dt; if (f.hitT <= 0) f.ch.clearFull(); }
         else { f.z += f.dir * 1.3 * dt; if (f.z > 46 || f.z < -6) f.dir *= -1; }
         f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
         f.body.position.set(f.x, .78, f.z); f.head.position.set(f.x, 1.62, f.z);

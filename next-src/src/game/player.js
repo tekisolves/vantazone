@@ -8,7 +8,7 @@ const R = .35, STEP = .45, G = 22, JUMP = 7.2, JOG = 4.4, SPRINT = 6.8, ACC = 14
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
 export function makePlayer(scene, world, ch, input) {
-  const P = { pos: new Vector3(-1.5, 0, -14), vy: 0, yaw: 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0 };
+  const P = { pos: new Vector3(-1.5, 0, -14), vy: 0, yaw: 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
@@ -36,30 +36,53 @@ export function makePlayer(scene, world, ch, input) {
     const lk = input.consumeLook();
     P.yaw += lk.dx; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-    const sp = input.sprint ? SPRINT : JOG, tx = (fwd.x * input.move.y + right.x * input.move.x) * sp, tz = (fwd.z * input.move.y + right.z * input.move.x) * sp;
+    const sp = (input.sprint ? SPRINT : JOG) * (input.crouch ? .5 : 1), tx = (fwd.x * input.move.y + right.x * input.move.x) * sp, tz = (fwd.z * input.move.y + right.z * input.move.x) * sp;
     const k = Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air
     P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
     P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; collide();
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
-    if (P.ground && input.jump) { P.vy = JUMP; P.ground = false; }
+    if (P.ground && input.jump && P.rollT <= 0) { P.vy = JUMP; P.ground = false; P.jumped = true; input.crouch = false; }
     P.vy -= G * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.pos.y > fl + .05) P.ground = false;
 
-    // body: position, face the aim, pick the animation
-    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.yaw + FACE;
-    const speed = Math.hypot(P.vx, P.vz);
-    ch.play(!P.ground ? 'Jump_Loop' : speed > 5.4 ? 'Sprint_Loop' : speed > .6 ? 'Jog_Fwd_Loop' : 'Pistol_Idle_Loop');
+    // ROLL: a quick dodge in the direction you're moving (or forward), with the full-body roll clip
+    if (input.roll && P.ground && P.rollT <= 0) { P.rollT = .75; ch.full('Roll'); const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
+      P.rollV = { x: (fwd.x * my + right.x * mx) / l * 7.5, z: (fwd.z * my + right.z * mx) / l * 7.5 }; }
+    if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z; if (P.rollT <= 0) ch.clearFull(); }
+
+    // BODY: legs point where you move (up to 75 degrees off your aim), the torso twists back to the aim.
+    // Moving backwards = the legs face forward and the run plays in reverse (a backpedal).
+    const speed = Math.hypot(P.vx, P.vz), st = ch.state;
+    let legOff = 0, dir = 1;
+    if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
+      if (Math.abs(a) > 1.85) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
+    P.legOff += (legOff - P.legOff) * Math.min(1, dt * 10);
+    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.yaw + P.legOff + FACE;
+    st.twist = -P.legOff; st.pitch = P.pitch / 1.1;                // (pitch -> aim-up / aim-down pose blend)
+    const crouch = input.crouch && P.ground;
+    if (!P.ground) { if (st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
+    else {
+      if (P.air > .35) ch.lower('Jump_Land'); P.air = 0;
+      const loco = crouch ? (speed > .4 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : speed > 5.4 ? 'Sprint_Loop' : speed > 2.2 ? 'Jog_Fwd_Loop' : speed > .4 ? 'Walk_Loop' : 'Idle_Loop';
+      st.fallL = loco; if (st.L !== 'Jump_Land' || speed > 1.5) ch.lower(loco, loco === 'Sprint_Loop' ? 1 : dir * Math.max(.7, Math.min(1.3, speed / (crouch ? 2 : 4.4))));
+    }
+    if (P.jumped) { ch.lower('Jump_Start'); P.jumped = false; }
+    // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
+    st.fallU = speed > 5.4 && P.ground ? 'Sprint_Loop' : 'aim';
+    if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload')) ch.upper(st.fallU);
+    P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);
 
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12);
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    const pivot = new Vector3(P.pos.x, P.pos.y + 1.6, P.pos.z).addInPlace(right.scale(.8));
+    P.eye = (P.eye ?? 1.6) + ((P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
+    const pivot = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z).addInPlace(right.scale(.8));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(2.9)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4);
     cam.setTarget(pivot.add(look.scale(10)));
   };
-  P.cam = cam;
+  P.cam = cam; P.ch = ch;
   return P;
 }

@@ -14,7 +14,7 @@ npm run dev        # live preview while editing
 npm run build      # writes ../next; commit both folders
 ```
 Tests (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (laptop + phone profile) and
-`python3 next-src/tests/play.py` (walk, jump, aim, shoot until a trooper drops). No errors allowed.
+`python3 next-src/tests/play.py` (walk, jump, aim, shoot until a trooper drops), `fire.py` (real quick clicks), `anim.py` (every move, side view). No errors allowed.
 
 ## Layout
 - `src/main.js` engine, frame loop, HUD.
@@ -28,5 +28,6 @@ Tests (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (lap
 1. Setup: done (0.1.0).
 2. Art bible + look test: done (0.2.0).
 3. First slice: done (0.3.0). Walk, sprint, jump, shoot HALCYON troopers; keyboard+mouse, touch, controller.
+3b. Animation layers: done (0.4.0). Legs + upper body separate, aim up/down, directional legs + torso twist, backpedal, crouch, roll, jump start/land, reload, hit reactions.
 4. Port the rest: controls, weapons, bots, parkour, IRIS, loadout, modes, Explore.
 5. Swap over when it beats the old game.
