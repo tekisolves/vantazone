@@ -17,6 +17,7 @@ Live look test: https://tekisolves.github.io/vantazone/next/ (`?q=low|mid|high` 
 - The edge between tones is broken up with stretched noise, so it reads like brush strokes. Characters get calmer strokes.
 - **Rim light** on silhouettes, warm, on the lit side only.
 - **Key light:** late-afternoon sun, low and warm, so shadows are long. The sky fill is cool. One shadow map.
+- **One light source of truth (0.8.1):** the sky colours in `world/sky.js` (`SKY`) drive the sky dome, the sky light map for PBR kits (`style/light.js`), the fill light colours and the fog. Change the sky and everything follows. One colour grade over everything (cool shadows, warm highlights, `style/post.js`).
 
 ## 3. Lines
 - **Characters and key props get an inked outline** (the inverted-hull method used in Guilty Gear). It's thin and dark warm-violet, not pure black.

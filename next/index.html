@@ -8,7 +8,7 @@
 <title>VANTA ZONE · NEXT</title>
 <link rel="icon" href="./assets/icon-192-CyGswaHs.png">
 <style>html,body{touch-action:none;color:#e9ecef;background:#0b0f16;height:100%;margin:0;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;overflow:hidden}canvas{outline:none;width:100%;height:100%;display:block}#hud{letter-spacing:.04em;opacity:.8;pointer-events:none;text-shadow:0 1px 2px #000;font:600 12px/1.4 ui-monospace,monospace;position:fixed;top:8px;left:10px}#load{letter-spacing:.3em;background:#0b0f16;place-items:center;font:700 14px/1 ui-sans-serif,sans-serif;transition:opacity .4s;display:grid;position:fixed;top:0;bottom:0;left:0;right:0}#hud2{pointer-events:none;letter-spacing:.12em;font:700 13px/1 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;position:fixed;top:0;bottom:0;left:0;right:0}#xh{width:18px;height:18px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}#xh i{background:#f2f0ea;position:absolute;box-shadow:0 0 1px #000}#xh i:first-child{width:2px;height:5px;top:0;left:8px}#xh i:nth-child(2){width:2px;height:5px;bottom:0;left:8px}#xh i:nth-child(3){width:5px;height:2px;top:8px;left:0}#xh i:nth-child(4){width:5px;height:2px;top:8px;right:0}#mark{opacity:0;width:26px;height:26px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)rotate(45deg)}#mark.on,#mark.head{opacity:1}#mark:before,#mark:after{content:"";clip-path:polygon(0 0,100% 0,100% 30%,0 30%,0 70%,100% 70%,100% 100%,0 100%);background:#fff;width:2px;height:26px;position:absolute;top:0;left:12px}#mark:after{transform:rotate(90deg)}#mark.head:before,#mark.head:after{background:#ffd36a}#kills{background:#0a0e1473;border-radius:6px;padding:6px 10px;position:absolute;top:10px;right:14px}#ammo{letter-spacing:.06em;text-shadow:0 1px 3px #000;font:700 20px/1 ui-sans-serif;position:absolute;bottom:12px;right:14px}.touch #ammo{font-size:15px;top:46px;bottom:auto}.tbtn.reload{width:54px;height:54px;font-size:9px;bottom:calc(16% + 100px);right:calc(5% + 6px)}.tbtn.crouch{width:54px;height:54px;font-size:9px;bottom:7%;right:calc(5% + 175px)}.tbtn.roll{width:54px;height:54px;font-size:9px;bottom:calc(7% + 74px);right:calc(5% + 108px)}#help{opacity:.7;letter-spacing:.06em;text-align:center;font:600 11px/1.3 ui-sans-serif;position:absolute;bottom:10px;left:50%;transform:translate(-50%)}.touch #help{display:none}.tbtn{pointer-events:auto;color:#f2f0ea;-webkit-user-select:none;user-select:none;background:#0a0e1461;border:1.5px solid #f2f0ea8c;border-radius:50%;place-items:center;font-size:11px;display:grid;position:absolute}.tbtn.on{background:#f2f0ea4d}.tbtn.fire{width:84px;height:84px;bottom:16%;right:5%}.tbtn.jump{width:60px;height:60px;bottom:7%;right:calc(5% + 100px)}.knob{border:1.5px solid #f2f0ea66;border-radius:50%;width:110px;height:110px;margin:-55px 0 0 -55px;display:none;position:absolute}</style>
-  <script type="module" crossorigin src="./assets/index-BBuPB0Un.js"></script>
+  <script type="module" crossorigin src="./assets/index-DbRNhs2S.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/observable.pure-B5E8yEYx.js">
   <link rel="modulepreload" crossorigin href="./assets/logger-CuBYPcDK.js">
   <link rel="modulepreload" crossorigin href="./assets/shaderStore-D-XQlhUT.js">
@@ -23,65 +23,66 @@
   <link rel="modulepreload" crossorigin href="./assets/halfFloat-hzCkQMvK.js">
   <link rel="modulepreload" crossorigin href="./assets/bufferUtils-CVRezHdd.js">
   <link rel="modulepreload" crossorigin href="./assets/buffer.pure-Bxo2nHHQ.js">
-  <link rel="modulepreload" crossorigin href="./assets/math.scalar.functions-BtbK1PS_.js">
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-P3Pd_6ND.js">
+  <link rel="modulepreload" crossorigin href="./assets/math.scalar.functions-CupyzlJk.js">
   <link rel="modulepreload" crossorigin href="./assets/typeStore-Cu_sj2zM.js">
-  <link rel="modulepreload" crossorigin href="./assets/math.vector.pure-Cx-3bpRz.js">
-  <link rel="modulepreload" crossorigin href="./assets/sphericalPolynomial.pure-B29cd_Lk.js">
+  <link rel="modulepreload" crossorigin href="./assets/math.vector.pure-BsNuQr7F.js">
+  <link rel="modulepreload" crossorigin href="./assets/math.color.pure-ChyVYgxh.js">
+  <link rel="modulepreload" crossorigin href="./assets/cubemapToSphericalPolynomial-CvLfR26T.js">
   <link rel="modulepreload" crossorigin href="./assets/decorators-14WLsVwS.js">
   <link rel="modulepreload" crossorigin href="./assets/guid-BXdVC_j_.js">
   <link rel="modulepreload" crossorigin href="./assets/math.size-B-uOnlAH.js">
-  <link rel="modulepreload" crossorigin href="./assets/math.color.pure-Bg9tFmAW.js">
-  <link rel="modulepreload" crossorigin href="./assets/decorators.serialization-Bm0rQaeo.js">
-  <link rel="modulepreload" crossorigin href="./assets/baseTexture.pure-BrChZYQQ.js">
+  <link rel="modulepreload" crossorigin href="./assets/decorators.serialization-CDcdETN7.js">
+  <link rel="modulepreload" crossorigin href="./assets/baseTexture.pure-jL0wPg2K.js">
   <link rel="modulepreload" crossorigin href="./assets/preload-helper-DUTjbZNf.js">
   <link rel="modulepreload" crossorigin href="./assets/webRequest-DT-yZSxR.js">
   <link rel="modulepreload" crossorigin href="./assets/tools.pure-Bs-wUP5U.js">
-  <link rel="modulepreload" crossorigin href="./assets/math.plane-DKYyzEf2.js">
-  <link rel="modulepreload" crossorigin href="./assets/texture.pure-A49ueUSK.js">
+  <link rel="modulepreload" crossorigin href="./assets/math.plane-gge2bcKt.js">
+  <link rel="modulepreload" crossorigin href="./assets/texture.pure-BkUxjvgS.js">
   <link rel="modulepreload" crossorigin href="./assets/smartArray-CpKUpzzT.js">
   <link rel="modulepreload" crossorigin href="./assets/lightConstants-BMuO0UHh.js">
-  <link rel="modulepreload" crossorigin href="./assets/boundingInfo-ggN3tL6S.js">
-  <link rel="modulepreload" crossorigin href="./assets/renderTargetTexture.pure-IEd3qVQy.js">
-  <link rel="modulepreload" crossorigin href="./assets/pointerEvents-BANG_u21.js">
+  <link rel="modulepreload" crossorigin href="./assets/boundingInfo-DcEvU-uJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/renderTargetTexture.pure-98IqzSrC.js">
+  <link rel="modulepreload" crossorigin href="./assets/pointerEvents-BC46RIPb.js">
   <link rel="modulepreload" crossorigin href="./assets/keyboardEvents-CGYiptFb.js">
-  <link rel="modulepreload" crossorigin href="./assets/scene.pure-DUIqzwcz.js">
-  <link rel="modulepreload" crossorigin href="./assets/math.color-DAtQgOBL.js">
-  <link rel="modulepreload" crossorigin href="./assets/node-DxvZY4Jf.js">
+  <link rel="modulepreload" crossorigin href="./assets/scene.pure-BKmfZGQw.js">
+  <link rel="modulepreload" crossorigin href="./assets/math.color-ClM58FPY.js">
+  <link rel="modulepreload" crossorigin href="./assets/node-BSP80Zqc.js">
   <link rel="modulepreload" crossorigin href="./assets/drawWrapper-D2xExKaF.js">
   <link rel="modulepreload" crossorigin href="./assets/effectRenderer.pure-BbRD4CuE.js">
-  <link rel="modulepreload" crossorigin href="./assets/material.pure-D0k06Tkt.js">
-  <link rel="modulepreload" crossorigin href="./assets/animation.pure-CSg_ivbk.js">
+  <link rel="modulepreload" crossorigin href="./assets/material.pure-BooQHN6u.js">
+  <link rel="modulepreload" crossorigin href="./assets/animation.pure-DOV-I5kw.js">
   <link rel="modulepreload" crossorigin href="./assets/constants-S2bOJvOr.js">
   <link rel="modulepreload" crossorigin href="./assets/flowGraphInteger.pure-BKfG1Hxi.js">
-  <link rel="modulepreload" crossorigin href="./assets/glTFLoaderAnimation.pure-mZjMz4IK.js">
-  <link rel="modulepreload" crossorigin href="./assets/imageProcessing-C8mNPBlk.js">
+  <link rel="modulepreload" crossorigin href="./assets/glTFLoaderAnimation.pure-C03OBgjb.js">
+  <link rel="modulepreload" crossorigin href="./assets/imageProcessing-DfKl3_KR.js">
   <link rel="modulepreload" crossorigin href="./assets/easing-Dqp0gXVn.js">
-  <link rel="modulepreload" crossorigin href="./assets/postProcess.pure-nnNLul7P.js">
-  <link rel="modulepreload" crossorigin href="./assets/material.detailMapConfiguration-C2UHkpbz.js">
-  <link rel="modulepreload" crossorigin href="./assets/bone.pure-X7j8-aaL.js">
-  <link rel="modulepreload" crossorigin href="./assets/environmentTextureTools.pure-C4uqaG8t.js">
+  <link rel="modulepreload" crossorigin href="./assets/postProcess.pure-DQAgrnLk.js">
+  <link rel="modulepreload" crossorigin href="./assets/material.detailMapConfiguration-BoFYxoxF.js">
+  <link rel="modulepreload" crossorigin href="./assets/bone.pure-CypAb3Lo.js">
+  <link rel="modulepreload" crossorigin href="./assets/baseTexture.polynomial.pure-CxOZYtBt.js">
   <link rel="modulepreload" crossorigin href="./assets/workerPool-DRBR1yiO.js">
-  <link rel="modulepreload" crossorigin href="./assets/geometryBufferRenderer.pure-BugSlIu7.js">
-  <link rel="modulepreload" crossorigin href="./assets/KHR_animation_pointer.data.pure-Cnc_Jtdq.js">
+  <link rel="modulepreload" crossorigin href="./assets/geometryBufferRenderer.pure-fYFAN2P4.js">
+  <link rel="modulepreload" crossorigin href="./assets/KHR_animation_pointer.data.pure-BHkDz-xQ.js">
   <link rel="modulepreload" crossorigin href="./assets/webAudioParameterComponent-D24obbbX.js">
   <link rel="modulepreload" crossorigin href="./assets/webAudioBaseSubGraph-Da-brTWY.js">
-  <link rel="modulepreload" crossorigin href="./assets/spatialWebAudioUpdaterComponent-CV9MZNQm.js">
-  <link rel="modulepreload" crossorigin href="./assets/spatialWebAudio-B-3SpWhS.js">
+  <link rel="modulepreload" crossorigin href="./assets/spatialWebAudioUpdaterComponent-BfLHAjln.js">
+  <link rel="modulepreload" crossorigin href="./assets/spatialWebAudio-BjRfAgZr.js">
   <link rel="modulepreload" crossorigin href="./assets/abstractSoundSource-6Cbvyi6_.js">
-  <link rel="modulepreload" crossorigin href="./assets/webAudioSoundSource-CUPtuKd6.js">
+  <link rel="modulepreload" crossorigin href="./assets/webAudioSoundSource-DVKX9HOZ.js">
   <link rel="modulepreload" crossorigin href="./assets/abstractSoundInstance-B4eTzjIy.js">
-  <link rel="modulepreload" crossorigin href="./assets/webAudioStaticSound-Wpt7urJr.js">
-  <link rel="modulepreload" crossorigin href="./assets/webAudioStreamingSound-cNaokTfu.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphBlock-Dk4bpLWk.js">
+  <link rel="modulepreload" crossorigin href="./assets/webAudioStaticSound-DeR80bw3.js">
+  <link rel="modulepreload" crossorigin href="./assets/webAudioStreamingSound-D0ojmJhF.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphBlock-CQ7kfLWv.js">
   <link rel="modulepreload" crossorigin href="./assets/flowGraphAssetsContext-CSrd-8QC.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphExecutionBlock-CUTPnCRs.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphExecutionBlockWithOutSignal-gsFT6DVG.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphAsyncExecutionBlock-BqsWBckA.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphExecutionBlock-BTm6y8Vc.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphExecutionBlockWithOutSignal-BqOxl-Hr.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphAsyncExecutionBlock-CUdNGpMD.js">
   <link rel="modulepreload" crossorigin href="./assets/utils-CLq_UU0_.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphEventBlock-CzeC-2-G.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphCoordinator-BtnKbC8a.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphRichTypes.pure-BvJC5XRQ.js">
-  <link rel="modulepreload" crossorigin href="./assets/flowGraphRichTypes-B0HY2QyG.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphEventBlock-D8r66AqG.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphCoordinator-CWLJ9MFE.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphRichTypes.pure-BNByPZD-.js">
+  <link rel="modulepreload" crossorigin href="./assets/flowGraphRichTypes-BLx7NKUb.js">
   <link rel="modulepreload" crossorigin href="./assets/interactivityReferences-D91mjOy-.js">
   <link rel="modulepreload" crossorigin href="./assets/flowGraphDelayRegistry-Dd3murvx.js">
   <link rel="modulepreload" crossorigin href="./assets/vertexColorMixing-Dr2MLCTE.js">

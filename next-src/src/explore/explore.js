@@ -15,6 +15,7 @@ import { makeInput } from '../game/input.js';
 import { makePlayer } from '../game/player.js';
 import { makeCombat } from '../game/combat.js';
 import { setupPost } from '../style/post.js';
+import { makeWorldLight } from '../style/light.js';
 import { buildTerrain } from './terrain.js';
 import { buildNature } from './nature.js';
 import { buildGrass } from './grass.js';
@@ -28,10 +29,9 @@ import { T, SPAWN, heightM, EXW, WATER } from './land.js';
 const ASSETS = '../assets/';
 export async function explore(engine, tier) {
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(.86, .78, .70, 1);
-  scene.fogMode = Scene.FOGMODE_LINEAR; scene.fogColor = new Color3(.80, .76, .74);
-  scene.fogColor = new Color3(.82, .80, .80);
-  scene.fogStart = tier.name === 'LOW' ? 50 : tier.name === 'MID' ? 80 : 70; scene.fogEnd = tier.name === 'LOW' ? 170 : tier.name === 'MID' ? 290 : 340;   // the haze hides the draw distance (and gives depth: far = paler)
+  scene.clearColor = new Color4(.86, .78, .70, 1);   // (fog + clear colour are set from the sky's horizon by makeWorldLight below)
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogStart = tier.name === 'LOW' ? 55 : tier.name === 'MID' ? 95 : 110; scene.fogEnd = tier.name === 'LOW' ? 180 : tier.name === 'MID' ? 300 : 360;   // (0.8.1: starts further out: the brighter sky-coloured haze was washing out the town)   // the haze hides the draw distance (and gives depth: far = paler)
   scene.skipPointerMovePicking = true;
   const hud = document.getElementById('hud2');
 
@@ -58,6 +58,7 @@ export async function explore(engine, tier) {
   const grass = buildGrass(scene, tier);   // (0.8: real grass blades around you)
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
   makeSky(scene, sun);
+  makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('STREET', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)

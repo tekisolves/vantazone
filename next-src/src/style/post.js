@@ -29,8 +29,17 @@ export function setupPost(scene, camera, tier) {
     p.sharpenEnabled = true; p.sharpen.edgeAmount = hi ? .25 : .35; p.sharpen.colorAmount = 1;
     p.bloomEnabled = true; p.bloomThreshold = 1.9; p.bloomWeight = .12; p.bloomKernel = 40; p.bloomScale = .5;   // (HDR values: only the sun, sky glow, beacons and lit windows pass 1.9)
     ip.vignetteEnabled = true; ip.vignetteWeight = 1.3; ip.vignetteStretch = .5; ip.vignetteColor.set(.06, .05, .1, 0);
-    ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = 14;
   }
+  // 0.8.1 COLOUR GRADE, every tier (it's a few multiplies inside the final pass): ONE grade over everything, so the
+  // painted terrain, the textured kits and the hero look like one world. A painter's split-tone: shadows lean
+  // cool blue, highlights lean warm gold, mids get a little richer. (Babylon ColorCurves: hue in degrees,
+  // density = how strong the tint, -100..100.)
+  // Docs: https://doc.babylonjs.com/features/featuresDeepDive/materials/using/imageProcessing
+  ip.colorCurvesEnabled = true; const cc = ip.colorCurves;
+  cc.globalSaturation = lo ? 6 : 10;
+  cc.shadowsHue = 225; cc.shadowsDensity = 20; cc.shadowsSaturation = 12;
+  cc.midtonesHue = 35; cc.midtonesDensity = 6;
+  cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = -10;
   let ssao = null;
   if (hi) {
     ssao = new SSAO2RenderingPipeline('ao', scene, { ssaoRatio: .5, blurRatio: .5 }, [camera], true);

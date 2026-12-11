@@ -53,15 +53,19 @@ export async function buildNature(scene, tier, world) {
   // far trees (first build's models): colour alpha 0 = a leaf card, cut out with the leaf atlas; anything else = plain colour
   let fm = null;
   function farMat() { if (fm) return fm; fm = painterly(scene, 'farNature', null, { stroke: .1 });
-    fm.diffuseTexture = new Texture('../assets/leaves.png', scene); fm.backFaceCulling = false;
-    fm.Fragment_Custom_Alpha('if(vColor.a>.1){baseColor=vec4(1.);}else{if(baseColor.a<.5)discard;}');
+    fm.diffuseTexture = new Texture('../assets/leaves.png', scene, false, false); fm.backFaceCulling = false;   // (0.8.1: invertY = false. These models use glTF UVs (top-left origin); Babylon flips images by default, so every leaf card sampled the wrong part of the atlas, mostly empty, and far trees were floating scraps)
+    // (0.8.1, from the first build: far away the texture's blurred mip levels thin the leaf alpha, so most of each card
+    //  was cut away and far trees looked like floating scraps. Boost the alpha with distance so they keep their body.)
+    fm.Fragment_Custom_Alpha('if(vColor.a>.1){baseColor=vec4(1.);}else{float fd=clamp(distance(vPositionW,vEyePosition.xyz)/45.,0.,1.);if(baseColor.a*(1.+fd*.9)<.5)discard;}');
+    fm.transparencyMode = 0;                         // OPAQUE: cut-out leaves, never alpha-blended (no sorting, no extra cost)
+    fm.Fragment_Before_FragColor('color.a=1.;');     // (the leaf flag in the vertex alpha must not reach the screen)
     return fm; }
   function prep(cont, name, target, isFar) {
     const id = (isFar ? 'F:' : 'N:') + name; if (prepared.has(id)) return prepared.get(id);
     const ps = parts(cont, name); if (!ps.length) { prepared.set(id, null); return null; }
     let lo = 1e9, hi = -1e9; for (const p of ps) { const P = p.getVerticesData(VertexBuffer.PositionKind); for (let i = 1; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } }
     for (const p of ps) { p.setParent(null); p.position.setAll(0); p.rotationQuaternion = null; p.rotation.setAll(0); p.scaling.setAll(1); p.isPickable = false; p.alwaysSelectAsActiveMesh = true;
-      if (isFar) { p.useVertexColors = true; p.hasVertexAlpha = false; const C = p.getVerticesData(VertexBuffer.ColorKind);
+      if (isFar) { p.useVertexColors = true; p.hasVertexAlpha = true;   /* (0.8.1: alpha MUST stay on: it marks the leaf cards (a<.1). Off, Babylon forced it to 1 and every card drew as a solid green quad: the 'floating shards'. The material is opaque, so no blending cost.) */ const C = p.getVerticesData(VertexBuffer.ColorKind);
         if (C) { for (let v = 0; v < C.length; v += 4) if (C[v + 3] < .1) { C[v] = .36; C[v + 1] = .56; C[v + 2] = .26; } p.setVerticesData(VertexBuffer.ColorKind, C, false, 4); }   // leaves: the kit's green
         p.material = farMat(); }
       else { p.useVertexColors = false; if (p.material) { p.material.metallic = 0; p.material.backFaceCulling = false; } }

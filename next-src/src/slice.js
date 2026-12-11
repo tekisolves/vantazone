@@ -10,6 +10,7 @@ import { makeInput } from './game/input.js';
 import { makePlayer } from './game/player.js';
 import { makeCombat } from './game/combat.js';
 import { setupPost } from './style/post.js';
+import { makeWorldLight } from './style/light.js';
 
 const ASSETS = '../assets/';
 export async function slice(engine, tier) {
@@ -22,6 +23,7 @@ export async function slice(engine, tier) {
   // 0.5: the textured Downtown City kit street (?flat = 0.4's flat-colour street)
   const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
   makeSky(scene, world.sun);
+  makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('STREET', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
   for (const m of hero.meshes) world.cast(m);

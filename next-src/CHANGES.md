@@ -1,5 +1,23 @@
 # VANTA ZONE NEXT: changes
 
+## 0.8.1 (11 Dec 2026): graphics pass, part 2: one light for the whole world
+Khaya: "we can still improve the character and the environment". Research report first, then piece 1 of 5: sky light and one colour grade.
+- **Sky light (image-based lighting), new `src/style/light.js`:**
+  - The city and near-tree kits use PBR materials, which expect an environment map ([docs](https://doc.babylonjs.com/features/featuresDeepDive/materials/using/HDREnvironment)). We had none, so they looked flat and plastic, and their shade sides went near black.
+  - At load, a small cube map (6 × 32 × 32) is painted from our own sky colours. Babylon's spherical-harmonics tool turns it into soft all-round light. No download, no per-frame cost, plain 8-bit so phones and WebGL1 are fine.
+  - PBR materials get the sky light, and the flat fill light is switched off for them so it isn't counted twice.
+  - The fill light used by the painted materials (terrain, hero, landmarks) takes the same sky colours from above and below.
+  - PBR sun strength is matched to the painted shader (`directIntensity .6`). At full strength the kit came out about twice as bright in sun; the plaza looked washed out.
+  - The water reflects the sky (fresnel: strong at low angles).
+- **Sky, haze and fog are one palette.** The sky colours now live in `SKY` in `world/sky.js`, shared by the dome, the light map and the fog. The fog is the horizon colour averaged all the way round, and the bottom of the sky blends into it, so far land fades into the sky with no line. Haze starts further out (HIGH 110 m, MID 95 m, LOW 55 m).
+- **Colour grade, every tier:** a painter's split-tone with Babylon ColorCurves ([docs](https://doc.babylonjs.com/features/featuresDeepDive/materials/using/imageProcessing)): cool shadows, warm highlights, a little richer mids. Saturation lift reduced (it made the grass neon).
+- **Ground greens** pulled toward sage and olive so they sit with the kit's deep tree greens.
+- **Bug fixed: far trees were floating scraps.** Two causes:
+  - The far tree models mark their leaf cards in the vertex alpha. The mesh had vertex alpha switched off, and Babylon then forces it to 1, so no card was treated as a leaf. Every card drew as a solid green quad with gaps. Alpha is on again; the material is forced opaque, so there's no blending cost.
+  - Far away, blurred mip levels thin the leaf alpha. It's now boosted with distance (the first build's fix).
+- **Known, next:** the far *pine* model (first build's low-detail pine) still looks thin, most on LOW where it's used up close. That goes with the trees and wind piece.
+- Tests: smoke, play, fire, explore, trav, anim, hero all PASS; look shots at HIGH, MID and LOW with no errors.
+
 ## 0.8.0 (11 Dec 2026): graphics pass, part 1
 Khaya: "the graphics are trash". These were the causes, and the fixes.
 - **The blur filter is gone.** HIGH had a Kuwahara "painterly" filter that smeared detail into blobs.
