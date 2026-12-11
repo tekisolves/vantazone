@@ -23,7 +23,7 @@ export async function slice(engine, tier) {
   const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
   makeSky(scene, world.sun);
   const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('VANGUARD', { idle: 'Pistol_Idle_Loop' });
+  const hero = kit.make('STREET', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
   for (const m of hero.meshes) world.cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const player = makePlayer(scene, world, hero, input);

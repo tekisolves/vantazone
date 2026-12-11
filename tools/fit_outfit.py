@@ -344,6 +344,8 @@ OUTFITS = {  # name, region, gap to what's under it, triangle budget, rigid bone
     ('punkduck_comfortable_sneakers', 'boot', .004, 1400, None, dict(inflate=.006)),
     ('mindfront_tactical_vest_' + ('male' if M else 'female'), 'vest', .012, 1900, None, dict(thick=.016, plate=.014)),
     ('culturalibre_hero-heroine_hood_1', 'skin', .003, 1000, None, {})]}
+# NEXT (Babylon) hero: the street outfit with the FACE showing (no balaclava), so skin tone, eyes, brows and hair read
+OUTFITS['street_face'] = [g for g in OUTFITS['street'] if 'hood' not in g[0]]
 OUTFIT = OUTFITS[os.environ.get('OUTSET', 'tactical')]
 SMOOTH = dict(shirt=12, pants=6, skin=6, vest=2, boot=1)    # soft cloth gets ironed more than hard kit
 colliders = [QMESH]; parts = []

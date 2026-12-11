@@ -133,6 +133,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(2.9)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
     cam.setTarget(pivot.add(look.scale(10)));
+    if (P.photo) {   // (tests / screenshots: a camera in front of the hero, looking back at him; P.photo = {d, h, a})
+      const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
+      cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
   P.cam = cam; P.ch = ch;
   return P;

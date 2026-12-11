@@ -42,8 +42,9 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   const m = new CustomMaterial(name, scene);
   m.diffuseColor = albedo || new Color3(1, 1, 1);
   m.specularColor = new Color3(0, 0, 0);
-  m.AddUniform('pShadow', 'vec3', TONES.shadow); m.AddUniform('pMid', 'vec3', TONES.mid);
-  m.AddUniform('pLight', 'vec3', TONES.light); m.AddUniform('pRim', 'vec3', TONES.rim);
+  // (opts.shadow / mid / light / rim override the world tones: characters get a lifted shadow and a stronger rim, see chars.js)
+  m.AddUniform('pShadow', 'vec3', opts.shadow || TONES.shadow); m.AddUniform('pMid', 'vec3', opts.mid || TONES.mid);
+  m.AddUniform('pLight', 'vec3', opts.light || TONES.light); m.AddUniform('pRim', 'vec3', opts.rim || TONES.rim);
   m.AddUniform('pStroke', 'float', opts.stroke ?? .22);
   m.Fragment_Definitions(DEFS);
   m.Fragment_Before_Fog(REPAINT);

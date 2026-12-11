@@ -14,9 +14,18 @@ const TWIST_SIGN = 1;                                           // (flip if the 
 
 const hex = h => Color3.FromHexString(h);
 // schemes (art bible §4). Index = body region: 0 mask, 1 top, 2 trousers, 3 carrier, 4 gloves, 5 shoes, 6 accent, 7 gear, 8 helmet
+// HERO READABILITY (Khaya: "the main character reads as black"). Three causes, three fixes:
+//  1. the old game's colours were stored dark (it lifted them 1.6x in its own lighting); here they're used as they look
+//  2. characters get their OWN painted tones: a lifted shadow (never below ~55% of the colour) and a stronger warm rim,
+//     the Valorant clarity rule: a character's darkest value still separates from a dark wall
+//  3. the hero shows a FACE: skin, eyes, brows and hair (hero_m.glb, tools/build_char.mjs FACE=1), and bare hands
+// Regions 13-16 (hero only): hair / brows, eye white, iris, pupil.
+export const SKINS = { light: '#e9bd96', dark: '#6b4430' };
+export const HAIR = { light: '#3a2a1f', dark: '#141011' };
+const FACE = ['#141011', '#c9c0b4', '#2e1d12', '#070708'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
 export const SCHEMES = {
   VANGUARD: ['#12151b', '#2b3850', '#17191d', '#bfb39a', '#16181c', '#e2dfd8', '#5b84b8', '#2a2c30', '#2b3850'],
-  STREET:   ['#141619', '#6a6e73', '#1c1e22', '#2c2e31', '#18191b', '#d8d4cb', '#4f8f86', '#26282c', '#3a3d40'],
+  STREET:   ['#141619', '#9a9ea4', '#2f3237', '#3f4246', '#18191b', '#e6e2d9', '#4f8f86', '#3a3d42', '#3a3d40'],   // (values lifted for the hero: grey sweater, charcoal cargos and carrier, off-white sneakers)
   HALCYON:  ['#1b1e23', '#3a414d', '#2e343e', '#23272e', '#1e2228', '#2a2622', '#e2552f', '#1e2228', '#4a525e'],
 };
 // ANIMATION LAYERS (the way shooters do it): the LOWER body (legs, hips) runs the locomotion, the UPPER body (spine up,
@@ -30,18 +39,24 @@ const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', '
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets) {
-  const body = await LoadAssetContainerAsync(assets + 'char_m.glb', scene);
+  const body = await LoadAssetContainerAsync(assets + 'char_m.glb', scene);     // troopers: masked (balaclava)
+  const heroBody = await LoadAssetContainerAsync('./hero_m.glb', scene);          // the hero: face, hair, bare hands
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   for (const g of anims.animationGroups) g.stop();
   const mat = painterly(scene, 'char', null, { stroke: .06 });
+  // the hero's own tones: shadow lifted from cool .36-.62 to a soft violet ~.58-.72, mid a touch brighter, rim stronger and warmer
+  const heroMat = painterly(scene, 'hero', null, { stroke: .05, shadow: new Color3(.58, .60, .74), mid: new Color3(.95, .94, .96), light: new Color3(1.28, 1.16, 1.0), rim: new Color3(1.25, 1.08, .86) });
   let n = 0;
   function make(scheme, opts = {}) {
     const tag = 'c' + (n++);
-    const inst = body.instantiateModelsToScene(x => x + '_' + tag, false, { doNotInstantiate: true });
+    const src = opts.npc ? body : heroBody;
+    const inst = src.instantiateModelsToScene(x => x + '_' + tag, false, { doNotInstantiate: true });
     // glTF -> Babylon flips the model with its root node (a turn + a mirror): keep that intact and move/turn a holder above it
     const gl = inst.rootNodes[0], root = new TransformNode('char_' + tag, scene); gl.parent = root;
     const meshes = gl.getChildMeshes();
     const pal = SCHEMES[scheme].map(hex);
+    if (!opts.npc) { const sk = opts.skin || 'light'; pal[0] = hex(SKINS[sk]); pal[4] = hex(SKINS[sk]);   // face + bare hands
+      for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = hex(opts.hair || HAIR[sk]); }
     for (const m of meshes) {
       m.makeGeometryUnique?.();
       const C = m.getVerticesData(VertexBuffer.ColorKind); if (!C) continue;
@@ -49,7 +64,7 @@ export async function loadCharKit(scene, assets) {
       const out = new Float32Array(C.length);
       for (let v = 0; v < C.length; v += 4) { const c = pal[Math.round(C[v] * 255)] || pal[1], s = Math.min(1.15, C[v + 1]); out[v] = c.r * s; out[v + 1] = c.g * s; out[v + 2] = c.b * s; out[v + 3] = 1; }
       m.setVerticesData(VertexBuffer.ColorKind, out, false, 4);
-      m.material = mat; m.renderOutline = true; m.outlineWidth = .007; m.outlineColor = hex('#14121a');
+      m.material = opts.npc ? mat : heroMat; m.renderOutline = true; m.outlineWidth = opts.npc ? .007 : .005; m.outlineColor = hex('#14121a');
       m.isPickable = false; m.receiveShadows = true;
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
@@ -91,7 +106,8 @@ export async function loadCharKit(scene, assets) {
           else if (L === 'F') w = 0;
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * Math.min(1, dt * (state.F ? 16 : 12));   // full-body clips blend in fast but not instantly (no pops) c.g.weight = c.w < .002 ? 0 : c.w;
+          c.w += (w - c.w) * Math.min(1, dt * (state.F ? 16 : 12));   // full-body clips blend in fast but not instantly (no pops)
+          c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }

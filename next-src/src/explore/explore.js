@@ -52,7 +52,7 @@ export async function explore(engine, tier) {
   makeSky(scene, sun);
 
   const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('VANGUARD', { idle: 'Pistol_Idle_Loop' });
+  const hero = kit.make('STREET', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const sx = SPAWN.x * T, sz = SPAWN.y * T;

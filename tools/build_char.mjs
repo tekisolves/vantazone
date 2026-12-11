@@ -80,6 +80,13 @@ function gripPose(joints,prim,J,W,POS,body){const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0
  const G=info.r.G;return{xc:+G.xc.toFixed(4),yc:+G.yc.toFixed(4),z0:+G.z0.toFixed(4),a:GA,b:GB,rake:18,trig:G.trig.map(x=>+x.toFixed(4))}}
 async function prep(path,tag){
  const doc=await io.read(path),root=doc.getRoot();
+ // FACE (NEXT hero, env FACE=1): keep the eyes and eyebrows that ship with the body, and add hairstyles (env HAIR = glTF
+ // paths, comma-separated, from UBC "Hairstyles/Origin at 0"). All ride the Head bone rigidly and are appended to the one
+ // skinned mesh like garments. Regions: 13 hair/brows, 14 eye white, 15 iris, 16 pupil (the game colours them).
+ const FACEP=[];
+ if(process.env.FACE==='1'){const grab=(prim,region,kind)=>{const P=prim.getAttribute('POSITION').getArray(),N=prim.getAttribute('NORMAL').getArray(),I=prim.getIndices().getArray();FACEP.push({P:Float32Array.from(P),N:Float32Array.from(N),I:Uint32Array.from(I),region,kind})};
+  for(const m of root.listMeshes())for(const pr of m.listPrimitives()){const mn=pr.getMaterial()?.getName()||'';if(/Eyes/i.test(mn))grab(pr,14,'eyes');else if(/Hair/i.test(mn))grab(pr,13,'hair')}
+  for(const f of(process.env.HAIR||'').split(',').filter(Boolean)){const hd=await io.read(f);for(const m of hd.getRoot().listMeshes())for(const pr of m.listPrimitives())grab(pr,13,'hair')}}
  // keep only the body mesh
  for(const n of root.listNodes()){const m=n.getMesh();if(m&&!/Superhero|Retopology/i.test(m.getName()))n.dispose()}
  for(const m of root.listMeshes())if(!/Superhero|Retopology/i.test(m.getName()))m.dispose();
@@ -117,6 +124,16 @@ async function prep(path,tag){
  const INNER=new Set();let PA=POS.getArray(),NA=prim.getAttribute('NORMAL').getArray(),IX=prim.getIndices().getArray(),NJ=nj,NW=nw,CO=col;
  const ofile=process.env.OUTFIT&&`${process.env.OUTFIT}/outfit_${tag[0]}.json`;
  if(ofile&&fs.existsSync(ofile)){const O=JSON.parse(fs.readFileSync(ofile,'utf8')),cov=new Uint8Array(n);for(const i of O.cover)cov[i]=1;
+  const head=names.indexOf('Head');
+  for(const f of FACEP){const nv=f.P.length/3,reg=new Array(nv).fill(f.region),sh=new Array(nv).fill(1);
+   if(f.kind==='eyes')for(const side of[-1,1]){   // per eye: centre of its vertices; iris / pupil = the part facing forward (+z)
+    const ids=[...Array(nv).keys()].filter(i=>Math.sign(f.P[i*3])===side),c=[0,1,2].map(d=>ids.reduce((a,i)=>a+f.P[i*3+d],0)/ids.length);
+    for(const i of ids){const v=[0,1,2].map(d=>f.P[i*3+d]-c[d]),l=Math.hypot(...v)||1,fw=v[2]/l;reg[i]=fw>.8?16:fw>.4?15:14;
+     // seat the eyeball a little deeper (scaled 0.9 about its centre, 2.5 mm back): its rim then sits under the lids, so the
+     // inked outline doesn't draw a black ring round each eye
+     for(let d=0;d<3;d++)f.P[i*3+d]=c[d]+v[d]*.9-(d===2?.0025:0)}}
+   const col=[];for(let i=0;i<nv;i++)col.push(reg[i]);
+   O.garments.push({name:'face_'+f.kind,pos:[...f.P],nor:[...f.N],idx:[...f.I],joints:new Array(nv*4).fill(0).map((_,k)=>k%4===0?head:0),weights:new Array(nv*4).fill(0).map((_,k)=>k%4===0?1:0),region:f.region,regions:col,shade:sh})}
   const hard=new Uint8Array(n);for(const i of O.cover_hard||[])hard[i]=1;
   // a body triangle goes when all 3 corners are covered by clothes, or any corner is inside the helmet
   const keepT=[];for(let t=0;t<IX.length;t+=3){const a=IX[t],b=IX[t+1],c=IX[t+2];if(cov[a]+cov[b]+cov[c]==3||hard[a]|hard[b]|hard[c])continue;keepT.push(a,b,c)}
@@ -127,7 +144,7 @@ async function prep(path,tag){
    for(let i=0;i<m;i++){const acc=new Map();for(let k=0;k<4;k++){const w=g.weights[i*4+k];if(w<=0)continue;const r=remap[g.joints[i*4+k]];acc.set(r,(acc.get(r)||0)+w)}
     const ent=[...acc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4),sm=ent.reduce((a,e)=>a+e[1],0)||1;
     for(let k=0;k<4;k++){J2[(o+i)*4+k]=ent[k]?ent[k][0]:0;W2[(o+i)*4+k]=ent[k]?ent[k][1]/sm:0}
-    C2.set([g.region/255,g.shade[i],.5,1],(o+i)*4)}
+    C2.set([(g.regions?g.regions[i]:g.region)/255,g.shade[i],.5,1],(o+i)*4)}
    if(g.inner)for(const v of g.inner)INNER.add(o+v);
    for(const v of g.idx)keepT.push(v+o);o+=m;console.log(tag,'outfit',g.name,g.idx.length/3,'tris')}
   console.log(tag,'body tris hidden by clothes',(IX.length-bodyKept)/3);
