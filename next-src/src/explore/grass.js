@@ -1,0 +1,83 @@
+// GRASS (0.8 graphics pass): a field of real blades around you, the single biggest fix for "the ground looks flat".
+// How it stays cheap (the standard trick in Ghost of Tsushima, Fortnite and most open-world games, scaled down):
+//  - ONE small clump mesh (7 tapered blades = 7 triangles) drawn thousands of times as THIN INSTANCES: one draw call
+//  - only around you (HIGH 30 m, MID 22 m, LOW 14 m), re-laid when you've moved 6 m; blades shrink to nothing at the edge
+//    of the circle, so there is no visible ring
+//  - each clump takes the ground colour under it (same rules as the terrain paint), so grass and ground are one surface
+//  - WIND is done on the GPU: the tip of each blade sways with a travelling gust wave; the base stays put
+//  - none on roads, water, the town, the farm or solar fields, steep rock or snow
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { painterly } from '../style/painterly.js';
+import { T, EXW, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TH } from './land.js';
+
+function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (vertex colour)
+  const pos = [], col = [], idx = [], nor = [];
+  for (let b = 0; b < 7; b++) {
+    const a = b * 2.4 + .3, r = .04 + (b % 3) * .05, x = Math.cos(a) * r, z = Math.sin(a) * r, h = .2 + ((b * 37) % 11) / 11 * .22, w = .032;
+    const lean = .08 + (b % 2) * .06, tx = x + Math.cos(a) * lean, tz = z + Math.sin(a) * lean, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    const o = pos.length / 3;
+    pos.push(x - px, 0, z - pz, x + px, 0, z + pz, tx, h, tz);
+    col.push(.7, .7, .7, 1, .7, .7, .7, 1, 1.1, 1.1, 1.0, 1);
+    for (let k = 0; k < 3; k++) nor.push(0, 1, 0);   // (normals point up: blades light like the ground they grow from)
+    idx.push(o, o + 1, o + 2);
+  }
+  const vd = new VertexData(); vd.positions = pos; vd.colors = col; vd.indices = idx; vd.normals = nor; return vd;
+}
+// can grass grow here? (tile units; same rules the first build used)
+function grassy(x, y) {
+  if (x < 2 || y < 2 || x > EXW - 2 || y > EXW - 2) return 0;
+  const h = TH[Math.round(y) * (EXW + 1) + Math.round(x)];
+  if (h < -.15 || h > 8.5 || roadD(x, y) < 1.7 || polyD(x, y, RIVER) < 4.2 || rectD(x, y, CITY) < 1.5 || inRect(x, y, FARM, 1) || inRect(x, y, SOLAR, 1)) return 0;
+  const s = Math.abs(TH[Math.round(y) * (EXW + 1) + Math.round(x) + 1] - h) + Math.abs(TH[(Math.round(y) + 1) * (EXW + 1) + Math.round(x)] - h);
+  return s > .8 ? 0 : 1;
+}
+
+export function buildGrass(scene, tier) {
+  const R = tier.name === 'HIGH' ? 30 : tier.name === 'MID' ? 22 : 14, SP = tier.name === 'HIGH' ? .55 : tier.name === 'MID' ? .68 : 1.0;   // radius, spacing (m)
+  const mesh = new Mesh('grass', scene); clump().applyToMesh(mesh);
+  const mat = painterly(scene, 'grass', null, { stroke: .1, real: .55 }); mat.backFaceCulling = false;
+  // wind: the higher up the blade (position.y), the more it moves; a slow gust band rolls across the field
+  mat.AddUniform('gTime', 'float', 0);
+  mat.Vertex_After_WorldPosComputed(`
+    float gh=clamp(position.y*2.4,0.,1.);
+    float gust=pow(.5+.5*sin(dot(worldPos.xz,vec2(.21,.09))-gTime*1.3),3.);
+    worldPos.x+=(sin(gTime*2.1+worldPos.x*.7+worldPos.z*.4)*.05+gust*.12)*gh;
+    worldPos.z+=(cos(gTime*1.7+worldPos.z*.6)*.04+gust*.05)*gh;`);
+  let t = 0; mat.onBindObservable.add(() => { mat.getEffect()?.setFloat('gTime', t); });
+  scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
+  mesh.material = mat; mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
+  mesh.hasVertexAlpha = false;
+
+  const max = Math.ceil(Math.PI * R * R / (SP * SP)) + 64;
+  let mats = new Float32Array(max * 16), cols = new Float32Array(max * 4);
+  mesh.thinInstanceSetBuffer('matrix', mats, 16, false); mesh.thinInstanceSetBuffer('color', cols, 4, false);
+  const m = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3();
+  const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  let cx = 1e9, cz = 1e9;
+  function lay(px, pz) {   // every cell of a world-aligned grid within R of you (fixed per cell, so grass doesn't shuffle as you walk)
+    cx = px; cz = pz; let n = 0;
+    const i0 = Math.floor((px - R) / SP), i1 = Math.ceil((px + R) / SP), j0 = Math.floor((pz - R) / SP), j1 = Math.ceil((pz + R) / SP);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const r1 = hash(i, j), r2 = hash(j, i + 7), x = (i + r1) * SP, z = (j + r2) * SP, d = Math.hypot(x - px, z - pz);
+      if (d > R) continue;
+      const tx = x / T, ty = z / T; if (!grassy(tx, ty)) continue;
+      if (hash(i + 3, j - 5) < .08) continue;                                      // little gaps: grass is never a carpet
+      const edge = Math.min(1, (R - d) / (R * .3));                                // shrink toward the edge of the circle
+      const s = (.75 + hash(i - 9, j + 2) * .7) * edge;
+      Quaternion.FromEulerAnglesToRef(0, r1 * 6.28, 0, q); sc.set(s, s * (.8 + r2 * .5), s); tr.set(x, heightM(x, z) - .03, z);
+      Matrix.ComposeToRef(sc, q, tr, m); m.copyToArray(mats, n * 16);
+      const h = TH[Math.round(ty) * (EXW + 1) + Math.round(tx)], c = groundCol(tx, ty, h, 0), v = .9 + hash(i, j + 11) * .22;
+      cols[n * 4] = c[0] * v; cols[n * 4 + 1] = c[1] * v * 1.04; cols[n * 4 + 2] = c[2] * v; cols[n * 4 + 3] = 1;
+      if (++n >= max) break;
+    }
+    mesh.thinInstanceBufferUpdated('matrix'); mesh.thinInstanceBufferUpdated('color'); mesh.thinInstanceCount = n;
+    mesh.setEnabled(n > 0);   // (no grass here, e.g. snow or town: switch the mesh off; with 0 instances Babylon built a shader without the instance-colour input and it failed)
+  }
+  return {
+    mesh,
+    get count() { return mesh.thinInstanceCount; },
+    update(pos) { if (Math.hypot(pos.x - cx, pos.z - cz) > 6) lay(pos.x, pos.z); },
+  };
+}

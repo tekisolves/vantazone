@@ -43,9 +43,9 @@ export async function loadCharKit(scene, assets) {
   const heroBody = await LoadAssetContainerAsync('./hero_m.glb', scene);          // the hero: face, hair, bare hands
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   for (const g of anims.animationGroups) g.stop();
-  const mat = painterly(scene, 'char', null, { stroke: .06 });
+  const mat = painterly(scene, 'char', null, { stroke: .06, real: .3 });
   // the hero's own tones: shadow lifted from cool .36-.62 to a soft violet ~.58-.72, mid a touch brighter, rim stronger and warmer
-  const heroMat = painterly(scene, 'hero', null, { stroke: .05, shadow: new Color3(.58, .60, .74), mid: new Color3(.95, .94, .96), light: new Color3(1.28, 1.16, 1.0), rim: new Color3(1.25, 1.08, .86) });
+  const heroMat = painterly(scene, 'hero', null, { stroke: .05, real: .3, shadow: new Color3(.58, .60, .74), mid: new Color3(.95, .94, .96), light: new Color3(1.28, 1.16, 1.0), rim: new Color3(1.25, 1.08, .86) });
   let n = 0;
   function make(scheme, opts = {}) {
     const tag = 'c' + (n++);

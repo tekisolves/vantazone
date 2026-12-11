@@ -15,7 +15,7 @@ import { T, EXW, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR
 
 function seeded(s) { return () => (s = s * 16807 % 2147483647) / 2147483647; }
 const NEAR_KINDS = { leaf: ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5'], pine: ['Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5'],
-  twisted: ['TwistedTree_1', 'TwistedTree_2', 'TwistedTree_3'], dead: ['DeadTree_1', 'DeadTree_2'], bush: ['Bush_Common', 'Bush_Common_Flowers'],
+  twisted: ['TwistedTree_1', 'TwistedTree_2', 'TwistedTree_3'], dead: ['DeadTree_1', 'DeadTree_2'], bush: ['Bush_Common_Flowers'],   // (0.8: 'Bush_Common' uses the twisted grove's RED leaf texture and read as a big red blob; this one is green with flowers)
   rock: ['Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3'], fern: ['Fern_1', 'Plant_1'], flowers: ['Flower_3_Group', 'Flower_4_Group'], grass: ['Grass_Common_Tall', 'Grass_Wispy_Short'] };
 const FAR_KIND = { leaf: 'tree3_lo', pine: 'pine3_lo', twisted: 'twisted_lo', dead: 'dead', rock: 'rock2', bush: 'bush' };
 const HEIGHT = { leaf: 9, pine: 11, twisted: 16, dead: 8, bush: 1.4, rock: 1.6, fern: .8, flowers: .5, grass: .5 };   // target heights (m)

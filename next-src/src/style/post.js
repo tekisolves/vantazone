@@ -1,31 +1,41 @@
-// THE LOOK, screen side (art bible §3).
-// MID + HIGH: Babylon's built-in image processing (one cheap pass): a filmic tone curve, a little more contrast and
-//   saturation, a soft vignette. This is what makes flat colours feel "graded" like a film frame.
-// HIGH only: a light KUWAHARA filter (the classic painterly filter: each pixel takes the average of the calmest of
-//   4 neighbouring squares, so flat areas turn into brush-like patches while edges stay sharp). Radius 2 = 36 taps.
-import { Effect } from '@babylonjs/core/Materials/effect';
-import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
+// THE LOOK, screen side (0.8.0 graphics pass). Babylon's own DefaultRenderingPipeline does it in one chain:
+//  - ALL tiers: ACES filmic tone curve + a little contrast, and FXAA (cheap edge smoothing: one pass, a few taps per
+//    pixel). Jagged edges were the biggest "cheap game" tell; FXAA costs almost nothing even on the Motorola.
+//  - MID + HIGH: a soft SHARPEN (adaptive resolution renders fewer pixels when the frame rate dips; sharpening keeps
+//    edges crisp when that happens), gentle BLOOM on the brightest things only (sun, sky, lit windows, beacons),
+//    a faint vignette and a saturation lift (painted colour is richer than photo colour).
+//  - HIGH: MSAA x4 on top (real multi-sample edges, WebGL2) and SSAO: screen-space ambient occlusion, the soft
+//    darkening where things meet (tree on ground, wall on pavement, hero on road). Without it everything floats.
+// (0.7: HIGH had a Kuwahara "painterly" filter. It smeared detail into blobs and made laptops look worse: removed.)
+// Docs: https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/defaultRenderingPipeline
+//       https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/SSAO2
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
-
-Effect.ShadersStore.kuwaharaFragmentShader = `
-precision mediump float;varying vec2 vUV;uniform sampler2D textureSampler;uniform vec2 texel;
-void sector(vec2 o,inout vec3 bestM,inout float bestV){vec3 m=vec3(0.),s=vec3(0.);
- for(int j=0;j<3;j++)for(int i=0;i<3;i++){vec3 c=texture2D(textureSampler,vUV+(o+vec2(float(i),float(j)))*texel).rgb;m+=c;s+=c*c;}
- m/=9.;s=abs(s/9.-m*m);float v=s.r+s.g+s.b;if(v<bestV){bestV=v;bestM=m;}}
-void main(){vec3 bm=vec3(0.);float bv=1e9;
- sector(vec2(-2.,-2.),bm,bv);sector(vec2(0.,-2.),bm,bv);sector(vec2(-2.,0.),bm,bv);sector(vec2(0.,0.),bm,bv);
- gl_FragColor=vec4(bm,1.);}`;
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
+import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
+import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent';
+import '@babylonjs/core/Rendering/prePassRendererSceneComponent';
 
 export function setupPost(scene, camera, tier) {
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true; ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  ip.exposure = 1.05; ip.contrast = 1.12;
-  if (!tier.post) return;
-  ip.vignetteEnabled = true; ip.vignetteWeight = 1.6; ip.vignetteStretch = .4;
-  ip.vignetteColor.set(.08, .06, .12, 0);                             // a cool, faint frame
-  ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = 18;  // painted colour is richer than photo colour
-  if (tier.name === 'HIGH') {
-    const k = new PostProcess('kuwahara', 'kuwahara', ['texel'], null, 1, camera);
-    k.onApply = e => e.setFloat2('texel', 1 / k.width, 1 / k.height);
+  ip.exposure = 1.0; ip.contrast = 1.15;
+  const hi = tier.name === 'HIGH', lo = tier.name === 'LOW';
+  const p = new DefaultRenderingPipeline('look', !lo, scene, [camera]);   // (HDR buffer on MID/HIGH: bloom and tone mapping work on real light values; LOW: 8-bit, cheaper)
+  p.fxaaEnabled = true;
+  p.samples = hi && scene.getEngine().webGLVersion > 1 ? 4 : 1;
+  p.imageProcessingEnabled = true;
+  if (!lo) {
+    p.sharpenEnabled = true; p.sharpen.edgeAmount = hi ? .25 : .35; p.sharpen.colorAmount = 1;
+    p.bloomEnabled = true; p.bloomThreshold = 1.9; p.bloomWeight = .12; p.bloomKernel = 40; p.bloomScale = .5;   // (HDR values: only the sun, sky glow, beacons and lit windows pass 1.9)
+    ip.vignetteEnabled = true; ip.vignetteWeight = 1.3; ip.vignetteStretch = .5; ip.vignetteColor.set(.06, .05, .1, 0);
+    ip.colorCurvesEnabled = true; ip.colorCurves.globalSaturation = 14;
   }
+  let ssao = null;
+  if (hi) {
+    ssao = new SSAO2RenderingPipeline('ao', scene, { ssaoRatio: .5, blurRatio: .5 }, [camera], true);
+    ssao.radius = 1.6; ssao.totalStrength = 1.15; ssao.base = .12; ssao.samples = 12; ssao.maxZ = 120; ssao.minZAspect = .3;
+    ssao.expensiveBlur = false; ssao.bilateralSamples = 8;
+  }
+  return { pipeline: p, ssao };
 }

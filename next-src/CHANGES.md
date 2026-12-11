@@ -1,5 +1,31 @@
 # VANTA ZONE NEXT: changes
 
+## 0.8.0 (11 Dec 2026): graphics pass, part 1
+Khaya: "the graphics are trash". These were the causes, and the fixes.
+- **The blur filter is gone.** HIGH had a Kuwahara "painterly" filter that smeared detail into blobs.
+- **Sharp image:**
+  - Laptops start at full resolution.
+  - Adaptive resolution ignores background or hidden tabs. A hidden tab runs at about 2 FPS on purpose, and that used to drop the resolution for good, which is why the HUD showed "67% RES".
+  - Resolution recovers faster once the frame rate is back.
+- **Post-processing:** Babylon's own DefaultRenderingPipeline ([docs](https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/defaultRenderingPipeline)):
+  - **All tiers:** FXAA edge smoothing and ACES tone mapping.
+  - **MID and HIGH:** sharpen, gentle HDR bloom (only things brighter than 1.9: sun, sky glow, beacons), vignette and a saturation lift.
+  - **HIGH:** MSAA x4 and SSAO, the soft contact shadows where things meet ([docs](https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/SSAO2)).
+- **Light:**
+  - The painted shader no longer forces everything into 3 flat tones. Soft tones are mixed with the real light, so texture detail and shadow shapes show.
+  - Light is normalised so full sun is about 1.3 and shade about 0.35. Babylon's raw sum is about 3.9, which washed everything out.
+  - Less flat sky fill, so the sun shapes things.
+- **Shadows:** HIGH gets cascaded shadows (3 maps, out to 180 m). Before, one 70 m box ended in a hard line. MID keeps the single box.
+- **Ground:**
+  - Real **grass**: thousands of 7-blade clumps drawn as one mesh, around you (HIGH 30 m, MID 22 m, LOW 14 m). Each clump takes the ground colour under it, sways in wind with a travelling gust, and shrinks at the edge so there's no ring. No grass on roads, water, the town, fields or snow.
+  - Layered ground noise: big lush and dry patches, clumps and fine grain.
+  - Cavity shading: hollows darker, crests lighter.
+- **Sky:** drifting fbm clouds, lit warm on the sun side, plus a stronger sun glow. Fog is retuned so distance reads paler.
+- **Bushes:** the red blobs were `Bush_Common`, which uses the twisted grove's red leaf texture. They're now the green flowering bush.
+- **Bug fixed:** with 0 grass instances (snow, town), Babylon compiled the grass shader without its instance-colour input, and it failed on LOW. The grass mesh now switches off when it's empty.
+- **New `tests/look.py <tag> [q]`:** 5 fixed camera spots for before/after shots. `trav.py` now runs on LOW, because it checks logic and the software renderer is slow.
+- All tests PASS: smoke, play, fire, explore, trav, anim, hero. LOW, MID and HIGH all load with no errors.
+
 ## 0.7.1 (11 Dec 2026): piece 1, the hero reads properly
 - **The real cause of the T-pose and "glitchy" animation:** in the 0.7.0 blending code, the line that applies each clip's weight had slipped into a comment. Every clip ran at weight 0, so the hero stood in a T-pose. It's fixed and every animation plays again.
 - **The hero is no longer a black shape:**

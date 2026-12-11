@@ -11,7 +11,7 @@ import { T, EXW, WATER, TH, groundCol, tileToM, CITY } from './land.js';
 
 export function buildTerrain(scene, tier) {
   const W = EXW + 1, step = tier.name === 'LOW' ? 2 : 1, CH = 32;   // chunk = 32 x 32 tiles (86 m)
-  const mat = painterly(scene, 'land', null, { stroke: .2 }); mat.backFaceCulling = true;
+  const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55 });   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
   const chunks = [];
   for (let cy = 0; cy < EXW; cy += CH) for (let cx = 0; cx < EXW; cx += CH) {
     const n = CH / step + 1, pos = [], col = [], idx = [];
@@ -21,7 +21,10 @@ export function buildTerrain(scene, tier) {
       const slope = Math.hypot(hr - hl, hd - hu) / 2;
       const inCity = x > CITY.x0 && x < CITY.x1 && y > CITY.y0 && y < CITY.y1;   // the town kit sits on the plateau: sink the ground under it
       pos.push(tileToM(x), h * T - (inCity ? .4 : 0), tileToM(y));
-      const c = groundCol(x, y, h, slope); col.push(c[0], c[1], c[2], 1);
+      // CAVITY light (0.8, free): hollows a touch darker, crests a touch lighter, so the land shows its shape even
+      // where the sun is flat. (avg of the 4 neighbours minus this height = how much of a hollow this point sits in)
+      const cav = Math.max(-1, Math.min(1, ((hl + hr + hu + hd) / 4 - h) * 1.6));
+      const c = groundCol(x, y, h, slope), k = 1 - cav * .14 - Math.min(.12, slope * .1); col.push(c[0] * k, c[1] * k, c[2] * k, 1);
     }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }   // (winding: front faces point up in Babylon's left-handed space) }
     const vd = new VertexData(); vd.positions = pos; vd.indices = idx; vd.colors = col;

@@ -20,16 +20,30 @@ float pNoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 // (the albedo), normalW, viewDirectionW, vPositionW, and color (its own result, which we replace)
 const REPAINT = `
 {vec3 alb=baseColor.rgb*diffuseColor;
- float L=clamp(dot(diffuseBase,vec3(.299,.587,.114)),0.,1.4);
+ if(pGround>0.){                                               // GROUND detail (0.8): no textures, just layered world-space noise
+  vec3 w=vPositionW;
+  float macro=pNoise(w*vec3(.035,0.,.035))*.6+pNoise(w*vec3(.11,0.,.11))*.4;      // big patches: lusher / drier ground
+  float mid=pNoise(w*vec3(.6,0.,.6));                                              // clumps
+  float blade=pNoise(w*vec3(5.5,0.,1.4))*.5+pNoise(w*vec3(1.4,0.,5.5))*.5;         // criss-cross grain, like grass blades
+  alb*=(.70+.60*macro)*(.90+.20*mid)*(.92+.16*blade)*pGround+(1.-pGround);
+  alb=mix(alb,alb*vec3(1.06,1.02,.86),smoothstep(.55,.8,macro)*pGround);        // dry patches turn warmer
+ }
+ // light is normalised so full sun + sky = about 1.3 and sky-only shade = about 0.35 (Babylon's light sum is ~3.9 in full sun)
+ vec3 db=diffuseBase*pLScale;
+ float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);
  // brush strokes: stretched noise (long along the surface, short across) so the light edge looks painted, not computed
  vec3 sp=vPositionW*vec3(2.2,5.5,2.2);
  float n=pNoise(sp)*.65+pNoise(sp*3.7)*.35;
  float e=L+(n-.5)*pStroke;
- vec3 tone=mix(pShadow,pMid,smoothstep(.30,.40,e));          // shadow -> mid
- tone=mix(tone,pLight,smoothstep(.78,.88,e));                 // mid -> light
+ // 0.8: SOFT tones (wide bands) mixed with the REAL light, so texture detail, shadow shapes and the sky fill survive.
+ // (0.7 forced everything into 3 flat tones, which threw away the detail of the textured kits and looked cheap.)
+ vec3 tone=mix(pShadow,pMid,smoothstep(.16,.58,e));
+ tone=mix(tone,pLight,smoothstep(.72,1.2,e));
+ vec3 real=db*vec3(.97,.97,1.)+pShadow*.1;
+ vec3 lit=mix(tone,real,pReal);
  float rim=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),3.)*smoothstep(.2,.6,L);
- color.rgb=alb*tone+pRim*rim*alb*1.6;
- color.rgb*=1.+(pNoise(vPositionW*26.)-.5)*.07;}               // paint grain (fades out with fog anyway)
+ color.rgb=alb*lit+pRim*rim*alb*1.4;
+ color.rgb*=1.+(pNoise(vPositionW*26.)-.5)*.05;}               // paint grain (fades out with fog anyway)
 `;
 export const TONES = {
   shadow: new Color3(.36, .40, .62),   // cool blue-violet, never black
@@ -46,6 +60,9 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pShadow', 'vec3', opts.shadow || TONES.shadow); m.AddUniform('pMid', 'vec3', opts.mid || TONES.mid);
   m.AddUniform('pLight', 'vec3', opts.light || TONES.light); m.AddUniform('pRim', 'vec3', opts.rim || TONES.rim);
   m.AddUniform('pStroke', 'float', opts.stroke ?? .22);
+  m.AddUniform('pReal', 'float', opts.real ?? .5);       // how much of the real (computed) light shows through the painted tones
+  m.AddUniform('pGround', 'float', opts.ground ?? 0);
+  m.AddUniform('pLScale', 'float', opts.lscale ?? .34);  // light normaliser (see REPAINT)    // 1 = ground detail noise (terrain)
   m.Fragment_Definitions(DEFS);
   m.Fragment_Before_Fog(REPAINT);
   return m;

@@ -29,7 +29,7 @@ Live look test: https://tekisolves.github.io/vantazone/next/ (`?q=low|mid|high` 
 - **The hero:** the schemes from the current game (STREET, VANGUARD, ARCTIC, DUNE, URBAN, FOREST), unchanged.
 - **Value rule:** a character's brightest part must contrast with the wall behind it. Test every scheme in the look test.
 
-## 5. Screen
+## 5. Screen (updated 0.8.0: Kuwahara removed, see CHANGES.md; FXAA all tiers, + sharpen/bloom MID+, + MSAA/SSAO HIGH)
 - **All tiers:** ACES tone mapping, slight extra contrast.
 - **MID and HIGH:** a saturation lift and a soft cool vignette.
 - **HIGH only:** a light Kuwahara filter, the classic painterly filter. Flat areas become brush patches while edges stay sharp.

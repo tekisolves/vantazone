@@ -1,0 +1,1 @@
+export{t as defaultVertexShader}from"./default.vertex-BZkq8wBV.js";
