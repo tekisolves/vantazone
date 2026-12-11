@@ -1,3 +1,33 @@
+# VANTA ZONE 2.9.1: calmer UI, soft edges, wind and mountains
+
+**UI: less colour, more finish**
+- The HUD and menus are now near-monochrome: off-white type and lines on dark glass. One muted teal accent stays. Sand and a muted red appear only where they mean something (armour, damage).
+- The bright mint→amber gradients are gone from the title, HP bar and XP bar. The HP bar is off-white and the armour plates are steel blue.
+- **Crosshair:** four thin (1.5 px) white ticks around a gap, with a 1 px dark halo so it reads on bright sky and snow. It was mint and 2 px thick.
+- The hit marker is thinner, and headshots flash pale gold instead of orange. The minimap arrow is white. The damage vignette is a deeper, quieter red.
+
+**Soft edges, no extra triangles**
+- Every solid box-shaped piece of scenery (buildings, cover, crates, kerbs) bends its vertex normals toward its corners. The baked light then rolls smoothly into each edge, the way a slightly rounded block catches light: the soft "bubble" depth of stylised shooters, kept realistic.
+- Big blocks get a subtler roll so their faces don't shade like pillows. Flat things (windows, decals, lines) are left crisp.
+- Cost: none per frame. It is done once while the map is built.
+
+**Wind you can see** (after Ghost of Tsushima)
+- Gold, rust, crimson and olive leaves drift across the outdoor maps. There are 150 on phones and 420 on laptops, all in one draw call with no CPU work per leaf. The vertex shader works out each leaf's fall, drift and flutter from the time, the same way the rain does.
+- **Gusts:** a slow wave travels across the map in the wind direction. Leaves inside a gust speed up and lift.
+- Each leaf is cut into a pointed oval in the fragment shader. Its width follows its spin, so it seems to tumble in 3D.
+- Explore's trees and grass now sway with the same gust wave, so foliage and leaves move together.
+- There are fewer leaves in heavy rain and on the Range, and none in the Lab.
+
+**Mountains instead of cones**
+- The arena's ring of 5-sided white cones is now a range of soft massifs. Each is a subdivided sphere pushed out by layered ridge noise. Its normals come from the same function, so the slopes shade smoothly and the skyline is craggy but never jagged.
+- Snow sits on the peaks (blended by height). The slopes are slate, darker toward the base.
+- **Aerial perspective:** far scenery keeps a hazy silhouette instead of vanishing into the fog.
+
+**First-person sleeve**
+- The close-up arms are square to the sun and sky and filled the frame, so the sleeve read nearly white in daylight. Their cloth albedo is now halved in first person, and the sleeve reads as the scheme colour from every direction.
+
+**Tests:** func, lodup, move29, ui19, lab and ex20 (phone) PASS. City connectivity is unchanged. Perf on the phone profile (perf3, back to back): old 13.0/15.1 FPS vs new 14.5/15.0, which is parity.
+
 # VANTA ZONE 2.9: a real outfit, nothing blends, light superpowers
 
 **Loadout bug fixed: the character duplicated.** Changing operator built a new character but removed the old one only from the arena scene, while it was standing in the loadout's stage scene. Every change added another body (measured: 1, 2, 3, 4… up to 6 after a few changes). Now it is removed from whichever scene holds it. `tests/lodup.py` checks the count stays at 1 through operator, scheme, gun and keyboard changes, and fails on 2.8.

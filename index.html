@@ -3,7 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>VANTA ZONE</title>
 <style>
-:root{--storm:#a879ff;color-scheme:dark;--ink:#0a0f18;--glass:rgba(10,15,24,.58);--mint:#35f2cf;--amber:#ffb84d;--coral:#ff5470;--txt:#e8f0ff}
+/* 2.9.1 UI palette: near-monochrome. Off-white type and lines on dark glass; one muted teal accent; sand and a muted red only where they
+   carry meaning (armour, damage). Saturated colour on a HUD fights the game world for attention and reads as "for kids". */
+:root{--storm:#b9b3cc;color-scheme:dark;--ink:#0a0f18;--glass:rgba(10,15,24,.52);--mint:#a9d8d0;--amber:#cdb88f;--coral:#d8656e;--txt:#e8eef6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:none;font-family:ui-sans-serif,Roboto,"Segoe UI",sans-serif;color:var(--txt)}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -22,17 +24,18 @@ html,body{margin:0;height:100%;background:#0a0f18;overflow:hidden;touch-action:n
 #storm{position:absolute;top:10px;right:12px;color:var(--storm)}
 #feed{position:absolute;top:44px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;font-weight:700}
 #feed div{background:rgba(8,12,20,.5);padding:3px 9px;border-right:2px solid var(--coral);border-radius:4px;font-weight:600}
-#xh{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);
- background:linear-gradient(var(--mint),var(--mint)) top/2px 7px no-repeat,linear-gradient(var(--mint),var(--mint)) bottom/2px 7px no-repeat,linear-gradient(var(--mint),var(--mint)) left/7px 2px no-repeat,linear-gradient(var(--mint),var(--mint)) right/7px 2px no-repeat;filter:drop-shadow(0 0 2px #000)}
-#hm{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #fff;opacity:0;transition:opacity .25s}
+/* crosshair: four thin white ticks around a gap, a 1 px dark halo for contrast on bright sky or snow (the standard in modern shooters) */
+#xh{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);--xc:rgba(245,248,252,.92);
+ background:linear-gradient(var(--xc),var(--xc)) top/1.5px 6px no-repeat,linear-gradient(var(--xc),var(--xc)) bottom/1.5px 6px no-repeat,linear-gradient(var(--xc),var(--xc)) left/6px 1.5px no-repeat,linear-gradient(var(--xc),var(--xc)) right/6px 1.5px no-repeat;filter:drop-shadow(0 0 1px rgba(0,0,0,.9))}
+#hm{position:absolute;left:50%;top:50%;width:20px;height:20px;transform:translate(-50%,-50%) rotate(45deg);border:1.5px solid #fff;opacity:0;transition:opacity .25s}
 #hm.on{opacity:1;transition:none}
-#vig{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px rgba(255,40,70,.75);opacity:0;transition:opacity .4s}
+#vig{position:absolute;inset:0;box-shadow:inset 0 0 110px 26px rgba(150,20,35,.6);opacity:0;transition:opacity .4s}
 #stat{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end}
 #hp{width:150px}
 #hp .bar,.plates span{height:6px;background:rgba(255,255,255,.12);display:block;border-radius:3px;overflow:hidden}.plates span{height:4px}
 #hp .bar i,.plates span i{display:block;height:100%}
-#hpf{background:linear-gradient(90deg,#27d9a8,#35f2cf)}
-.plates{display:flex;gap:3px;margin-top:4px}.plates span{flex:1}.plates i{background:var(--amber)}
+#hpf{background:#e9eef4}
+.plates{display:flex;gap:3px;margin-top:4px}.plates span{flex:1}.plates i{background:#9fb3c8}
 #hpn{font-size:11px;font-weight:800;letter-spacing:.1em;margin-bottom:3px}
 #ammo{text-align:right}#ammo b{font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#ammo small{display:block;font-size:10px;letter-spacing:.15em;color:var(--mint);font-weight:800}
 #touch{touch-action:none}
@@ -68,7 +71,7 @@ body.pad .btn:not(#bp),body.pad #jb,body.pad #jk,body.pad #rb,body.pad #rk{displ
 #jb,#rb{width:100px;height:100px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.05)}
 #jk,#rk{width:44px;height:44px;background:rgba(53,242,207,.55)}#rk{background:rgba(255,184,77,.55)}
 .screen{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 35%,rgba(20,30,52,.35),rgba(8,11,20,.88) 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:16px}
-.screen h1{margin:0;font-size:46px;font-style:italic;letter-spacing:.12em;background:linear-gradient(90deg,var(--mint),var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+.screen h1{margin:0;font-size:46px;font-style:italic;letter-spacing:.12em;color:#f2f5f9}
 .screen p{margin:0;font-size:13px;opacity:.8;max-width:420px;line-height:1.4}
 .go{padding:12px 34px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--mint),#7affdf);color:#04231d;font-weight:900;font-size:16px;letter-spacing:.15em;font-style:italic}
 .screen{overflow:auto}#opts .go{padding:8px 12px;letter-spacing:.06em;font-size:11px!important}
@@ -100,9 +103,9 @@ body.desk .btn,body.desk #jb,body.desk #jk,body.desk #rb,body.desk #rk{display:n
 .card .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:11px;font-weight:800;letter-spacing:.12em}
 .card .top b{font-size:15px;font-style:italic;color:var(--mint)}
 .xpbar{height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden;margin-top:5px}
-.xpbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--amber));transition:width 1.2s ease-out}
+.xpbar i{display:block;height:100%;width:0;background:#e9eef4;transition:width 1.2s ease-out}
 #daily,#recs{font-size:11px;letter-spacing:.04em;opacity:.85;max-width:460px}
-#daily b{color:var(--amber)}#daily.done b{color:#4be08a}
+#daily b{color:var(--amber)}#daily.done b{color:#b9d9c8}
 #xpl{font-size:12px;line-height:1.5;opacity:.9}#xpl b{color:var(--amber)}
 #unl{font-size:13px;font-weight:800;color:var(--amber);letter-spacing:.06em}
 #endb{display:flex;gap:8px}
@@ -178,7 +181,7 @@ html,body{font-family:var(--body)}
 .mfoot{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .mfoot .info{display:flex;flex-direction:column;gap:3px;max-width:60%}
 #deploy{padding:14px 44px;font-size:18px;letter-spacing:.24em;box-shadow:0 0 0 1px rgba(53,242,207,.4),0 8px 30px rgba(53,242,207,.18)}
-#daily{font-family:var(--disp);font-size:12px;opacity:.9}#daily b{color:var(--gold)}#daily.done b{color:#4be08a}
+#daily{font-family:var(--disp);font-size:12px;opacity:.9}#daily b{color:var(--gold)}#daily.done b{color:#b9d9c8}
 #recs{font-family:var(--mono);font-size:10px;letter-spacing:.06em;opacity:.6}
 #hint{font-family:var(--disp);font-size:11px;opacity:.6}
 .teki{position:absolute;right:26px;top:18px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:rgba(232,240,255,.7);text-decoration:none;text-transform:uppercase}
@@ -623,7 +626,8 @@ void main(){vec3 t=texture2D(g,vU).rgb;
  else if(vG<-.5)c=vC*(tint+em*.9+.25);
  // FOG lit by the sun (Inigo Quilez): looking toward the sun the haze turns warm, away from it it stays cool
  vec3 f=fc+sfc*pow(max(dot(normalize(vW-cp),sd),0.),6.);
- gl_FragColor=vec4(tmap(mix(c,f,smoothstep(fn,ff,vD))),1.);}`});
+ float fd=vD>ff*.45?ff*.45+(vD-ff*.45)*.22:vD;                  // aerial perspective: far ridges keep a hazy silhouette instead of vanishing
+ gl_FragColor=vec4(tmap(mix(c,f,smoothstep(fn,ff,fd))),1.);}`});
 
 // ============================== 3c. ENV: SKY, TIME OF DAY, WEATHER (2.0) ==============================
 // One sky dome (a shader, follows the camera) draws the gradient, the sun, the moon and the stars. The stars are a real
@@ -683,6 +687,38 @@ const RAIN=(()=>{const n=[260,520,1000][DESK?2:0],p=new Float32Array(n*6),e=new 
  for(let i=0;i<n;i++){const x=Math.random(),y=Math.random(),z=Math.random();p.set([x,y,z,x,y,z],i*6);e[i*2+1]=1}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('e',new THREE.BufferAttribute(e,1));
  const m=new THREE.LineSegments(g,RAINM);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
+// WIND-BLOWN LEAVES (2.9.1, after Ghost of Tsushima): a few hundred leaves drifting on the wind, ONE draw call, zero CPU work
+// per leaf. Same trick as the rain: each leaf has a fixed random seed, and the vertex shader works out where it is from the
+// time (fall + drift + flutter) and wraps it round a box that follows the camera. Gusts are a slow wave travelling across the
+// map in the wind direction: leaves inside a gust band speed up and lift, so the wind is something you can SEE move.
+// Each leaf is a point sprite cut into a leaf shape in the fragment shader; its width follows cos(spin) so it seems to tumble
+// in 3D. Alpha-tested (no blending), so there's no sorting and no overdraw cost from transparency.
+const LEAFM=new THREE.ShaderMaterial({fog:false,
+ uniforms:{t:{value:0},cam:{value:new THREE.Vector3()},wind:{value:new THREE.Vector2(.8,.35)},amb:{value:new THREE.Color(1,1,1)},h:{value:600},k:{value:1}},
+ vertexShader:`attribute float s;uniform float t,h,k;uniform vec3 cam;uniform vec2 wind;varying float vS,vA,vF;varying vec3 vC;
+void main(){vec3 b=position;const vec3 S=vec3(30.,9.,30.);
+ float w=length(wind)+.001;vec2 wd=wind/w;
+ float spd=.35+.35*s;                                                   // heavier leaves fall faster
+ vec3 p=vec3(b.x*S.x+wind.x*t*(.8+s),b.y*S.y-t*spd,b.z*S.z+wind.y*t*(.8+s));
+ float gust=pow(.5+.5*sin(dot(p.xz,wd)*.11-t*1.1),4.);                  // a travelling gust band
+ p.xz+=wd*gust*2.2*w;p.y+=gust*.8;
+ p.xz+=vec2(sin(t*1.9+s*40.),cos(t*1.5+s*31.))*.35;                     // side-to-side flutter as it falls
+ p.x=mod(p.x-cam.x,S.x)-S.x*.5;p.z=mod(p.z-cam.z,S.z)-S.z*.5;p.y=mod(p.y-cam.y,S.y)-S.y*.3;
+ float ang=t*(1.2+s*2.5)*(1.+gust)+s*20.;vS=ang;vF=cos(t*(2.+s*3.)+s*9.);
+ vec4 mv=viewMatrix*vec4(p+cam,1.);float d=-mv.z;
+ vA=step(fract(s*97.3),k)*smoothstep(15.,10.,length(p.xz))*smoothstep(.6,1.4,d);   // density, fade at the box edge and right at the lens
+ gl_PointSize=clamp(h*.11/max(d,.1),0.,64.);
+ float c=fract(s*13.7);vC=c<.35?vec3(.80,.60,.24):c<.62?vec3(.66,.30,.17):c<.82?vec3(.52,.19,.16):vec3(.45,.50,.24);   // gold, rust, crimson, olive
+ gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`uniform vec3 amb;varying float vS,vA,vF;varying vec3 vC;
+void main(){if(vA<.5)discard;vec2 q=gl_PointCoord-.5;float c=cos(vS),sn=sin(vS);q=vec2(c*q.x-sn*q.y,sn*q.x+c*q.y);
+ float wd=.04+.16*abs(vF);float e=length(vec2(q.x/wd,q.y/.42))+abs(q.y)*.6;   // pointed oval: a leaf
+ if(e>1.)discard;float rib=smoothstep(.02,0.,abs(q.x))*.18;
+ vec3 col=vC*(vF>0.?1.:.72)*(1.-rib)*amb;gl_FragColor=vec4(col,1.);}`});
+const LEAVES=(()=>{const n=[150,260,420][DESK?2:0],p=new Float32Array(n*3),sd=new Float32Array(n);
+ for(let i=0;i<n;i++){p.set([Math.random(),Math.random(),Math.random()],i*3);sd[i]=Math.random()}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('s',new THREE.BufferAttribute(sd,1));
+ const m=new THREE.Points(g,LEAFM);m.frustumCulled=false;m.renderOrder=1;scene.add(m);return m})();
 const lerpC=(a,b,k,o)=>o.copy(a).lerp(b,k);
 // set the hour and work out every colour. Called every frame in Explore (cheap) and once per match.
 function envApply(){const h=ENV.h,W0=WX[ENV.w],W1=WX[ENV.wn],k=ENV.wk,mix=(a,b)=>a+(b-a)*k;
@@ -720,6 +756,8 @@ function envStep(dt){if(EX){CLOUDS.position.x=cam.position.x;CLOUDS.position.z=c
  if(ENV.rain>.85&&ENV.cover>.95){ENV.fT-=dt;if(ENV.fT<0){ENV.fT=6+Math.random()*14;ENV.flash=1;const d=.4+Math.random()*2.6;setTimeout(()=>snd('thunder',Math.max(.3,1-d/3)),d*1000);if(Math.random()<.4)setTimeout(()=>ENV.flash=.8,180)}}
  ENV.flash=Math.max(0,ENV.flash-dt*4);
  RAINM.uniforms.t.value+=dt;RAINM.uniforms.cam.value.copy(cam.position);RAINM.uniforms.wind.value.set(ENV.wind*1.4,ENV.wind*.6);
+ {const U=LEAFM.uniforms;U.t.value+=dt;U.cam.value.copy(cam.position);U.wind.value.set(.5+ENV.wind*1.6,.2+ENV.wind*.7);U.amb.value.copy(ENV.amb);
+  U.h.value=R.domElement.height;U.k.value=LAB()?0:RANGE()?.35:ENV.rain>.5?.6:1;LEAVES.visible=U.k.value>0}
  SKY.position.copy(cam.position);WORLDM.uniforms.cp.value.copy(cam.position);SKYM.uniforms.rot.value+=dt*.0006;SKYM.uniforms.ct.value+=dt*.004*(.4+ENV.wind);rainSnd(ENV.rain);envApply()}
 // pick a time + weather for a match (Settings → GAME → TIME & WEATHER: 0 golden hour always, 1 varied)
 function envMatch(){ENV.run=false;ENV.flash=0;ENV.wk=1;
@@ -747,6 +785,7 @@ const CONE=new THREE.ConeGeometry(1,1,7),TRUNK=cyl(.6,1,1,5),ROCK=new THREE.Dode
 // add(shape, colour, {p:[x,y,z], r:[rx,ry,rz] or q:quaternion, s:scale or [sx,sy,sz], k:brightness,
 //                     shadow:true, smooth:true (organic shapes), ao:fn(x,y,z) -> darkening 0..1,
 //                     gr: how much GRIT shows on it (default 1, 0 = clean paint/lights, up to 1.4 = filthy)})
+const _rc=new THREE.Vector3(),_re=new THREE.Vector3(),_rn=new THREE.Vector3();
 class Merger{
  constructor(){this.pos=[];this.nor=[];this.col=[];this.gr=[]}
  add(geo,hex,o={}){
@@ -756,6 +795,15 @@ class Merger{
   _mx.compose(_p.set(...(o.p||[0,0,0])),_q,typeof s=='number'?_s.set(s,s,s):_s.set(...s));
   g.applyMatrix4(_mx);
   if(!o.smooth)g.computeVertexNormals();                         // hard surface: each triangle gets its own normal (crisp facets)
+  // SOFT EDGES WITHOUT GEOMETRY (2.9.1): on solid box-like shapes each vertex normal is bent toward the corner it sits on
+  // (normal + k * position-from-centre / half-size). The baked light then rolls off smoothly into every edge, the way a
+  // bevelled, slightly rounded block catches light (the stylised "pillowy" read), with zero extra triangles.
+  // Flat things (panes, decals, lines: one side thinner than 8 cm) and anything with many vertices keep their normals.
+  if(!o.smooth&&o.round!==0&&g.attributes.position.count<=36){g.computeBoundingBox();const bb=g.boundingBox,c=bb.getCenter(_rc),e=bb.getSize(_re).multiplyScalar(.5);
+   if(Math.min(e.x,e.y,e.z)>.04){const k=o.round||.42*Math.max(.3,Math.min(1,.3/Math.max(e.x,e.y,e.z))),   // big blocks: subtler, so the face doesn't shade like a pillow
+    Pp=g.attributes.position,Nn=g.attributes.normal;
+    for(let i=0;i<Pp.count;i++){_rn.set((Pp.getX(i)-c.x)/e.x,(Pp.getY(i)-c.y)/e.y,(Pp.getZ(i)-c.z)/e.z).multiplyScalar(k);
+     _rn.x+=Nn.getX(i);_rn.y+=Nn.getY(i);_rn.z+=Nn.getZ(i);_rn.normalize();Nn.setXYZ(i,_rn.x,_rn.y,_rn.z)}}}
   const P=g.attributes.position,N=g.attributes.normal,gr=o.gr===undefined?1:o.gr;_col.setHex(hex);if(o.k)_col.multiplyScalar(o.k);
   if(o.cf)_c2.setHex(o.c2);                                      // cf(x,y,z) -> 0..1 blends toward colour c2 per vertex (ground: grass -> dirt)
   for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),a=o.ao?o.ao(x,y,z):1;
@@ -853,10 +901,27 @@ for(let i=0;i<34;i++){const a=i/34*6.283+rr(-.05,.05),r=rr(33,46),x=MC+Math.cos(
  world.add(cyl(1.8,1.8,2.6,12),0x8a8378,{p:[x,7.3,z],shadow:true,smooth:true,gr:1.4});world.add(new THREE.ConeGeometry(1.9,1,12),0x6d6559,{p:[x,9.1,z],gr:1.3})}  // water tower
 for(let i=0;i<24;i++){const a=i/24*6.283+rr(-.1,.1),r=rr(60,76);                          // rolling hills fill the horizon
  world.add(ico(1,1),GRASS,{p:[MC+Math.cos(a)*r,-1.2,MC+Math.sin(a)*r],s:[rr(10,17),rr(3,6),rr(10,17)],r:[0,rnd()*6,0],k:rr(.78,.92),smooth:true,gr:.8,key:'far'})}
+// MOUNTAINS (2.9.1): soft massifs instead of 5-sided cones. A subdivided sphere pushed out by a few layered ridged-sine
+// "noise" octaves, flattened below the horizon. Normals come from the SAME function (finite differences on the sphere),
+// so the shading is smooth with no visible facets, and the silhouette is craggy but never jagged. Snow is a colour
+// blend by height and slope (cf), so caps sit on the peaks and thin out on steep faces. ~5k triangles for the whole ring.
+function massif(seed){const g=new THREE.IcosahedronGeometry(1,3),P=g.attributes.position,N=g.attributes.normal,v=new V3(),a=new V3(),b=new V3(),q=new V3();
+ const f=d=>{const x=d.x+seed,z=d.z-seed*.7,y=d.y;                                     // radius in direction d (unit vector)
+  let r=1+.32*(1-Math.abs(Math.sin(x*3.1+z*1.7)))+.16*(1-Math.abs(Math.sin(x*6.3-z*5.1+y*2)))+.09*(1-Math.abs(Math.sin(x*11.7+z*9.3-y*3)))+.04*Math.sin(x*23+z*19);
+  return r*(.42+.58*Math.pow(Math.max(0,y),1.4))};                                                    // taller at the top: a peak, not a ball
+ for(let i=0;i<P.count;i++){v.set(P.getX(i),P.getY(i),P.getZ(i)).normalize();
+  const t1=Math.abs(v.y)<.9?a.set(0,1,0).cross(v).normalize():a.set(1,0,0).cross(v).normalize(),t2=b.copy(v).cross(t1);
+  const p0=new V3().copy(v).multiplyScalar(f(v)),e=.02;
+  const p1=q.copy(v).addScaledVector(t1,e).normalize(),r1=f(p1),p1v=p1.clone().multiplyScalar(r1);
+  const p2=new V3().copy(v).addScaledVector(t2,e).normalize(),p2v=p2.clone().multiplyScalar(f(p2));
+  const n=p1v.sub(p0).cross(p2v.sub(p0)).normalize();if(n.dot(v)<0)n.negate();
+  if(p0.y<0){p0.y*=.05;n.lerp(UPV,.6).normalize()}                                    // the buried half: flat, out of sight
+  P.setXYZ(i,p0.x,p0.y,p0.z);N.setXYZ(i,n.x,n.y,n.z)}
+ return g}
 for(let i=0;i<14;i++){ // ring of mountains, half lost in the haze
- const a=i/14*6.283,r=98+(i%3)*8,h=30+(i*7%13),w=14+(i%4)*2,mx=MC+Math.cos(a)*r,mz=MC+Math.sin(a)*r;
- world.add(new THREE.ConeGeometry(w,h,5),MTN[i%2],{p:[mx,h/2-1,mz],r:[0,i,0],gr:.5,key:'far'});
- world.add(new THREE.ConeGeometry(w*.32,h*.28,5),0xf4f6ff,{p:[mx,h-1-h*.14,mz],r:[0,i,0],gr:0,key:'far'})}
+ const a=i/14*6.283,r=98+(i%3)*8,h=26+(i*7%13),w=16+(i%4)*2.5,mx=MC+Math.cos(a)*r,mz=MC+Math.sin(a)*r,top=h*.9;
+ world.add(massif(i*1.37),[0x4d5866,0x56606b][i%2],{p:[mx,-1,mz],s:[w*1.5,h,w*.75],r:[0,a+1.57+rr(-.4,.4),0],smooth:true,gr:.5,key:'far',c2:0xe8ecf4,ao:(x,y,z)=>.62+.38*sstep(-1,h*.8,y),
+  cf:(x,y,z)=>sstep(top,top+h*.12,y+Math.sin(x*.7+z*.5)*1.2)})}
 const STATIC=world.finish(),STATIC_VERTS=STATIC.verts();
 
 // ---- CITY (rebuilt per match) ----
@@ -1130,7 +1195,8 @@ attribute vec3 position,normal;attribute vec4 color;attribute vec2 uv;attribute 
 varying vec3 vC,vR,vW;varying vec2 vU;varying float vA,vD,vH,vI;
 void main(){vec4 wp=instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(instanceMatrix)*normal);float leaf=1.-step(.1,color.a);
  n=normalize(mix(n,vec3(0.,1.,0.),leaf*.5));
- float h=max(position.y,0.);wp.xz+=vec2(sin(t*1.6+wp.x*.4+wp.z*.23),cos(t*1.25+wp.z*.37))*wind*.03*h*(.25+leaf);   // wind sway, more higher up
+ float h=max(position.y,0.),gust=pow(.5+.5*sin(dot(wp.xz,vec2(.92,.4))*.11-t*1.1),4.);   // the same travelling gust band as the leaves
+ wp.xz+=(vec2(sin(t*1.6+wp.x*.4+wp.z*.23),cos(t*1.25+wp.z*.37))*(1.+gust)+vec2(.92,.4)*gust*1.5)*wind*.03*h*(.25+leaf);   // wind sway, more higher up; gusts bend it downwind
  float w=dot(n,L)*.5+.5;vec3 li=mix(gndC,skyC,.5*n.y+.5)*.46+sunC*w*w;
  vR=mix(color.rgb,instanceColor,leaf);vC=vR*li;vA=color.a;vU=uv;vW=wp.xyz;vH=fract(sin(dot(floor(wp.xyz*1.5),vec3(12.9,78.2,37.7)))*43758.);
  vI=distance(instanceMatrix[3].xz,cp.xz);                          // this copy's distance from you (the same for every pixel of it)
@@ -1860,7 +1926,7 @@ function fpvStep(dt){if(!CH.ok||!CH.body)return;const w=SL().w,sig=body+','+w+',
   if(nb){if(FPV)VM.remove(FPV.G);FPV=makeCharObj(body,'v'+w,-1);FPV.w=w;if(ql==0&&FPV.ol){FPV.ol.parent.remove(FPV.ol);FPV.ol=null}   // LOW: no outline pass on the big close-up arms
   FPV.G.matrixAutoUpdate=false;VM.add(FPV.G);pose(FPV,'Pistol_Idle_Loop','Idle_Loop',0)}
   else if(FPV.w!==w){const g=bakeChar(body,'v'+w);FPV.sm.geometry=g;if(FPV.ol)FPV.ol.geometry=g;FPV.w=w}
-  const p=palette(-1);FPV.pal.forEach((c,i)=>c.setHex(p[i]));fpSig=sig;
+  const p=palette(-1);FPV.pal.forEach((c,i)=>{c.setHex(p[i]);if(i<9)c.multiplyScalar(.5)});fpSig=sig;   // 2.9.1: the close-up arms fill the frame square to sun and sky and read about 2x brighter than the same cloth at 3 m; halve the cloth albedo here so the sleeve reads as the scheme colour
   WPN.forEach((W,i)=>W.mz=fpMuz(i)[2])}                 // tracers start at the new muzzles
  for(const m of GUNS)m.visible=false;
  modRestore(FPV);FPV.mixer.update(dt);modSave(FPV);FPV.G.matrix.identity();longGunIK(FPV,true,dt);   // the same shouldered hold as third person
@@ -2566,7 +2632,7 @@ function fire(){
   walk(b,Math.cos(P.a)*(head?.06:.04),Math.sin(P.a)*(head?.06:.04));                                        // ...and knocks him back a little
   b.stg=Math.max(b.stg,(head?.45:.18)*(b.ty==2?.4:1)*(dmg>60?1.5:1));b.cd=Math.max(b.cd,head?.8:.35);           // hit = stagger
   if(b.ch&&b.hp>dmg)hitChar(b,head);                                                // the rigged body flinches (head or chest)
-  if(!shown){snd(head?'head':'hit');P.hm=.15;h.style.borderColor=head?'#ffb84d':'#fff';h.classList.add('on');shown=true}
+  if(!shown){snd(head?'head':'hit');P.hm=.15;h.style.borderColor=head?'#e6cf9a':'#fff';h.classList.add('on');shown=true}
   if(b.hp<=0){h.style.borderColor='#ff3050';P.hm=.35;kill(b,head,true)}}       // red marker = confirmed kill
 }
 
@@ -3080,7 +3146,7 @@ function minimap(){const Z=2,D=208,C=D/2,RR=C-3,S=WC.width/MW*(EX?1.1:1.15)*Z/1.
  m.save();m.beginPath();m.arc(C,C,RR,0,7);m.clip();
  if(!EX&&lvl<3){const[sx,sy]=toR(ST.x,ST.y);m.strokeStyle='rgba(168,121,255,.9)';m.lineWidth=3;m.beginPath();m.arc(sx,sy,stormR()*S,0,7);m.stroke()}
  for(const it of items)if(it.t>2){const[x,y]=toR(it.x,it.y);m.fillStyle='#5ab8ff';m.fillRect(x-4,y-4,8,8)}
- for(const b of bots)if(b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<9){const[x,y]=toR(b.x,b.y);m.fillStyle='#ff5470';m.beginPath();m.arc(x,y,4.5,0,7);m.fill()}
+ for(const b of bots)if(b.hp>0&&Math.hypot(b.x-P.x,b.y-P.y)<9){const[x,y]=toR(b.x,b.y);m.fillStyle='#d8656e';m.beginPath();m.arc(x,y,4,0,7);m.fill()}
  m.restore();
  // beacons (Explore): diamonds; out of range ones sit on the rim as pins
  if(EX)BEACONS.forEach((b,i)=>{let[x,y]=toR(b.x,b.y);const dx=x-C,dy=y-C,dd=Math.hypot(dx,dy),got=EX.found.includes(i);if(dd>RR-9){x=C+dx/dd*(RR-9);y=C+dy/dd*(RR-9)}
@@ -3089,7 +3155,7 @@ function minimap(){const Z=2,D=208,C=D/2,RR=C-3,S=WC.width/MW*(EX?1.1:1.15)*Z/1.
  m.strokeStyle='rgba(232,240,255,.25)';m.lineWidth=2;for(let k=0;k<12;k++){const a=k/12*6.283-P.a-Math.PI/2-Math.PI/2,r1=RR-(k%3?4:8);m.beginPath();m.moveTo(C+Math.cos(a)*r1,C+Math.sin(a)*r1);m.lineTo(C+Math.cos(a)*RR,C+Math.sin(a)*RR);m.stroke()}
  {const a=-P.a-Math.PI;m.font='700 17px "Barlow Condensed",sans-serif';m.textAlign='center';m.textBaseline='middle';m.fillStyle='#DAA520';m.fillText('N',C+Math.cos(a)*(RR-17),C+Math.sin(a)*(RR-17))}
  m.fillStyle='rgba(53,242,207,.18)';m.beginPath();m.moveTo(C,C);m.arc(C,C,RR*.62,-Math.PI/2-.55,-Math.PI/2+.55);m.fill();   // your view cone
- m.fillStyle='#35f2cf';m.beginPath();m.moveTo(C,C-11);m.lineTo(C+8,C+9);m.lineTo(C,C+5);m.lineTo(C-8,C+9);m.fill()}
+ m.fillStyle='#f2f5f9';m.beginPath();m.moveTo(C,C-11);m.lineTo(C+8,C+9);m.lineTo(C,C+5);m.lineTo(C-8,C+9);m.fill()}
 // FULL MAP (M / controller Back / tap the radar): north up, your position and heading, beacons with names, a legend
 function toggleMap(){const el=$('bigmap'),on=!el.classList.contains('on');if(on&&!playing())return;el.classList.toggle('on',on);if(on)drawBig()}
 function drawBig(){const cv=$('bmc'),SZ=Math.min(1024,Math.round(Math.min(innerWidth*.92,innerHeight*.84)*(window.devicePixelRatio||1)));cv.width=cv.height=SZ;const g=cv.getContext('2d'),k=SZ/MW;
@@ -3097,7 +3163,7 @@ function drawBig(){const cv=$('bmc'),SZ=Math.min(1024,Math.round(Math.min(innerW
  if(EX){g.font=`600 ${Math.round(SZ/52)}px "Barlow Condensed",sans-serif`;BEACONS.forEach((b,i)=>{const got=EX.found.includes(i),x=b.x*k,y=b.y*k;g.fillStyle=got?'rgba(159,180,200,.7)':'#7ff0e0';
    g.beginPath();g.moveTo(x,y-9);g.lineTo(x+7,y);g.lineTo(x,y+9);g.lineTo(x-7,y);g.fill();g.fillStyle='rgba(240,244,250,'+(got?.55:.95)+')';g.fillText(b.n+(got?' ✓':''),x,y-SZ/40)})}
  else if(lvl<3){g.strokeStyle='rgba(168,121,255,.9)';g.lineWidth=3;g.beginPath();g.arc(ST.x*k,ST.y*k,stormR()*k,0,7);g.stroke()}
- const x=P.x*k,y=P.y*k;g.save();g.translate(x,y);g.rotate(P.a+Math.PI/2);g.fillStyle='#35f2cf';g.strokeStyle='#04231d';g.lineWidth=2;g.beginPath();g.moveTo(0,-14);g.lineTo(10,11);g.lineTo(0,6);g.lineTo(-10,11);g.closePath();g.fill();g.stroke();g.restore();
+ const x=P.x*k,y=P.y*k;g.save();g.translate(x,y);g.rotate(P.a+Math.PI/2);g.fillStyle='#f2f5f9';g.strokeStyle='#0a0f18';g.lineWidth=2;g.beginPath();g.moveTo(0,-14);g.lineTo(10,11);g.lineTo(0,6);g.lineTo(-10,11);g.closePath();g.fill();g.stroke();g.restore();
  g.font=`700 ${Math.round(SZ/30)}px "Barlow Condensed",sans-serif`;g.fillStyle='#DAA520';g.fillText('N',SZ/2,SZ/26);
  sT($('bml'),EX?(EXZN[exRegion(P.x,P.y)]+' · Signals '+EX.found.length+'/'+BEACONS.length+' · M or Back to close'):'M or Back to close')}
 
@@ -3236,7 +3302,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.9.0';$('ver').textContent='v'+VER;
+const VER='2.9.1';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
