@@ -9,8 +9,11 @@ export function makeInput(canvas, hud) {
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
   const SENS = .0022;
-  canvas.addEventListener('mousedown', e => { if (I.touch) return; if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); else if (e.button === 0) I.mfire = true; });
-  addEventListener('mouseup', e => { if (e.button === 0) I.mfire = false; });
+  // (pointer events, not mouse events: Babylon cancels pointerdown on the canvas, which silently kills 'mousedown'.
+  //  That was the 0.3.0 "firing doesn't work" bug.) The first click locks the mouse AND fires, so it never feels dead.
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); if (e.button === 0) I.mfire = true; });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.mfire = false; });
+  addEventListener('blur', () => { I.mfire = false; keys.clear(); });
   addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { I.look.dx += e.movementX * SENS; I.look.dy += e.movementY * SENS; } });
 
   // touch: the first finger on the left half is the move stick (it starts where you touch), right half = look

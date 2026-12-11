@@ -6,7 +6,7 @@ import { testScene } from './testScene.js';
 import { lookScene } from './lookScene.js';
 import { slice } from './slice.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
