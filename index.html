@@ -901,6 +901,14 @@ for(let i=0;i<34;i++){const a=i/34*6.283+rr(-.05,.05),r=rr(33,46),x=MC+Math.cos(
  world.add(cyl(1.8,1.8,2.6,12),0x8a8378,{p:[x,7.3,z],shadow:true,smooth:true,gr:1.4});world.add(new THREE.ConeGeometry(1.9,1,12),0x6d6559,{p:[x,9.1,z],gr:1.3})}  // water tower
 for(let i=0;i<24;i++){const a=i/24*6.283+rr(-.1,.1),r=rr(60,76);                          // rolling hills fill the horizon
  world.add(ico(1,1),GRASS,{p:[MC+Math.cos(a)*r,-1.2,MC+Math.sin(a)*r],s:[rr(10,17),rr(3,6),rr(10,17)],r:[0,rnd()*6,0],k:rr(.78,.92),smooth:true,gr:.8,key:'far'})}
+// THE STONE CIRCLE (2.9.3, old magic): seven standing stones in a ring out in the field, each cut with a thin rune line
+// that glows faintly (a 'tech light' surface, so it glows more at night). One cluster, a few hundred triangles.
+{const sx=MC+19,sz=MC+20;for(let i=0;i<7;i++){const a=i/7*6.283,x=sx+Math.cos(a)*1.6,z=sz+Math.sin(a)*1.6,h=rr(.7,1.05),ry=-a+Math.PI/2;
+  world.add(cbox(.26,h,.12,.03),0x7d7a72,{p:[x,h/2-.03,z],r:[rr(-.05,.05),ry,rr(-.06,.06)],shadow:true,gr:1.5,ao:AO_BASE,key:'far'});
+  const ix=sx+Math.cos(a)*1.535,iz=sz+Math.sin(a)*1.535;
+  world.add(new THREE.PlaneGeometry(.018,h*.55),0x9fd2e6,{p:[ix,h*.5,iz],r:[0,ry+Math.PI,0],gr:-1,key:'far'});
+  world.add(new THREE.PlaneGeometry(.09,.016),0x9fd2e6,{p:[ix,h*.62,iz],r:[0,ry+Math.PI,(i%2?.6:-.6)],gr:-1,key:'far'})}
+ world.add(cyl(.32,.36,.1,9),0x6f6c65,{p:[sx,.05,sz],gr:1.4,key:'far',shadow:true})}                     // the altar stone in the middle
 // MOUNTAINS (2.9.1): soft massifs instead of 5-sided cones. A subdivided sphere pushed out by a few layered ridged-sine
 // "noise" octaves, flattened below the horizon. Normals come from the SAME function (finite differences on the sphere),
 // so the shading is smooth with no visible facets, and the silhouette is craggy but never jagged. Snow is a colour
@@ -979,7 +987,26 @@ function building(x,y){const g=GROUP[y*MW+x],h=BH[g],c=cellColor(x,y),cx=x+.5,cz
  if(ruin){for(let i=0;i<3;i++)world.add(CHUNK,c,{p:[cx+rr(-.35,.35),h+rr(-.05,.08),cz+rr(-.35,.35)],s:[rr(.1,.2),rr(.08,.18),rr(.1,.2)],r:[rnd()*6,rnd()*6,0],k:rr(.8,1),shadow:true});return} // broken top
  world.add(new THREE.BoxGeometry(1.03,.09,1.03),lit,{p:[cx,h+.02,cz],k:.9});                         // parapet cap
  if(rnd()<.12)world.add(cbox(.34,.2,.26,.02),0x8b8e93,{p:[cx+rr(-.2,.2),h+.17,cz+rr(-.2,.2)],r:[0,rnd()*2,0],shadow:true}); // AC unit on the roof
-}
+ dress(x,y,cx,cz,h,g)}
+// STYLE DRESSING (2.9.3): the world's three moods, kept quiet so it still reads as a real place.
+//  SOLARPUNK: solar arrays and roof gardens on the flat roofs (now that you can climb up there), ivy trailing off parapets.
+//  CYBERPUNK: in Old Town, a few slim light strips and small lit signs at street level, in muted teal and sodium amber.
+//  OLD MAGIC: beyond the walls, a stone circle whose runes glow faintly (built once, below). Seen best from the roofs.
+const IVY=[0x4f6b3c,0x5d7a45,0x445f36];
+function dress(x,y,cx,cz,h,g){const d=district(x,y),r=rnd();
+ if(r<.2&&h>1.5){for(let k=0;k<2;k++){const oz=cz-.18+k*.3;                                       // solar array, tilted to the sun
+   world.add(new THREE.BoxGeometry(.62,.012,.24),0x1d2836,{p:[cx,h+.16,oz],r:[-.42,0,0],gr:.2,round:0});
+   world.add(new THREE.BoxGeometry(.64,.02,.02),0x9aa3ad,{p:[cx,h+.11,oz+.11],gr:.4,round:0});
+   world.seg([cx-.28,h+.07,oz+.09],[cx-.28,h+.2,oz-.04],.008,0x8a9099,{n:4});world.seg([cx+.28,h+.07,oz+.09],[cx+.28,h+.2,oz-.04],.008,0x8a9099,{n:4})}}
+ else if(r<.38){const a=rnd()*1.57;world.add(cbox(.56,.09,.2,.015),0x6e5d4b,{p:[cx,h+.11,cz],r:[0,a,0],shadow:true,gr:1.2}); // roof garden: a planter and its shrubs
+  for(let k=0;k<3;k++){const t=(k-1)*.18;world.add(ico(1,1),IVY[k%3],{p:[cx+Math.cos(a)*t,h+.2+rr(0,.03),cz-Math.sin(a)*t],s:[rr(.07,.1),rr(.07,.11),rr(.07,.09)],r:[0,rnd()*6,0],smooth:true,k:rr(.9,1.1),gr:.5})}}
+ for(const[nx,nz]of N4){if(isWall(x+nx,y+nz))continue;
+  if(rnd()<.14){const t=rr(-.32,.32),fx=cx+nx*.53+(nz?t:0),fz=cz+nz*.53+(nx?t:0);                // ivy trailing down from the parapet
+   for(let j=0;j<4;j++)world.add(ico(1,0),IVY[j%3],{p:[fx+rr(-.03,.03),h-.02-j*.13,fz+rr(-.03,.03)],s:[.07-j*.011,.09-j*.012,.07-j*.011],r:[rnd()*6,rnd()*6,0],smooth:true,k:rr(.85,1.05),gr:.4})}
+  if(d==1&&rnd()<.11){const ry=nx?nx*Math.PI/2:(nz>0?0:Math.PI),side=rnd()<.5?-1:1,col=rnd()<.5?0x7fcfc4:0xd9a46a,
+    px=cx+nx*.515+(nz?side*.4:0),pz=cz+nz*.515+(nx?side*.4:0);
+   world.add(new THREE.BoxGeometry(.016,.62,.016),col,{p:[px,.42,pz],gr:-1,round:0});                // a slim light strip by a door
+   world.add(new THREE.PlaneGeometry(.2,.07),col,{p:[cx+nx*.512+(nz?side*.22:0),.82,cz+nz*.512+(nx?side*.22:0)],r:[0,ry,0],k:.75,gr:-1})}}}   // a small lit sign above it
 const DASH=new THREE.BoxGeometry(.5,.006,.05),EDGE=new THREE.BoxGeometry(1,.006,.04),CRACK=new THREE.BoxGeometry(.45,.005,.014),LINE=PLINE;
 const CHUNK=new THREE.OctahedronGeometry(1,0),SPOT=new THREE.CircleGeometry(1,7).rotateX(-Math.PI/2);   // rubble chunk (8 triangles) and flat stain (7)
 // OUTER WALL: four long barriers (same profile as the cover barriers) instead of 152 separate segments: ~40x fewer triangles.
@@ -3385,7 +3412,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.9.2';$('ver').textContent='v'+VER;
+const VER='2.9.3';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key

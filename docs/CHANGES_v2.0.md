@@ -1,3 +1,12 @@
+# VANTA ZONE 2.9.3: the world's three moods
+
+The overall style is cyberpunk, solarpunk and a touch of old magic. It is kept quiet, so the arena still reads as a real place:
+- **Solarpunk:** flat roofs (now climbable) carry solar arrays tilted to the sun, and roof gardens with planters and shrubs. Ivy trails down from parapets on the street sides.
+- **Cyberpunk:** in Old Town, a few slim light strips and small lit signs sit by the doors at street level, in muted teal and sodium amber. They glow more at night.
+- **Old magic:** out in the field beyond the walls stands a stone circle. Seven standing stones are each cut with a thin rune line that glows faintly, around an altar stone. It is best seen from the roofs.
+- Cost: a few thousand triangles, merged into the existing scenery chunks, with no new draw calls. Perf on the phone profile (perf3, back to back): old 12.1/11.3 FPS vs new 11.0/12.5, which is parity.
+- **Tests:** func, climb, botpark, ui19 and city connectivity PASS, with no errors.
+
 # VANTA ZONE 2.9.2: climb any building, smoother animation, cloth designs
 
 **Every building can be climbed** (they still look like normal buildings)
