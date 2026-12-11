@@ -24,6 +24,11 @@ Tests (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (lap
 - `src/style/painterly.js` the painted-light shader. `src/style/post.js` grade, vignette, painterly filter.
 - `ART_BIBLE.md` the style rules and the phone budget.
 
+## Feedback to handle (Khaya, 11 Dec 2026)
+- Add SLIDING (sprint + crouch -> slide).
+- Animations are better but GLITCHY: polish blends (direction flips, one-shot restarts, landing).
+- The main character reads as BLACK: lift the hero's values / scheme and rim light so he reads on screen.
+
 ## Plan (Khaya reviews each step)
 1. Setup: done (0.1.0).
 2. Art bible + look test: done (0.2.0).
