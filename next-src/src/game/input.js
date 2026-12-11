@@ -1,0 +1,62 @@
+// INPUT: one set of numbers for every device, read by the player each frame.
+//   move (x right, y forward, -1..1), look (dx, dy in radians this frame), fire / jump / sprint (held).
+// Keyboard + mouse (pointer lock), touch (left half = move stick, right half = look, FIRE + JUMP buttons),
+// and gamepads (Xbox / PlayStation: left stick move, right stick look, RT fire, A / Cross jump, L3 sprint).
+export function makeInput(canvas, hud) {
+  const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false };
+  const keys = new Set();
+  addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+  addEventListener('keyup', e => keys.delete(e.code));
+  // mouse: click locks the pointer (then mouse = look, button = fire)
+  const SENS = .0022;
+  canvas.addEventListener('mousedown', e => { if (I.touch) return; if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); else if (e.button === 0) I.mfire = true; });
+  addEventListener('mouseup', e => { if (e.button === 0) I.mfire = false; });
+  addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { I.look.dx += e.movementX * SENS; I.look.dy += e.movementY * SENS; } });
+
+  // touch: the first finger on the left half is the move stick (it starts where you touch), right half = look
+  const stick = { id: null, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, TS = .0055;
+  const btn = (label, cls) => { const b = document.createElement('div'); b.className = 'tbtn ' + cls; b.textContent = label; hud.appendChild(b); return b; };
+  let fireB, jumpB, knob;
+  function touchUI() {
+    if (I.touch) return; I.touch = true; document.body.classList.add('touch');
+    fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
+    knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
+    for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; b.classList.add('on'); }, { passive: false });
+      b.addEventListener('touchend', e => { e.preventDefault(); I[k] = false; b.classList.remove('on'); }, { passive: false });
+    }
+  }
+  canvas.addEventListener('touchstart', e => { touchUI(); e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.clientX < innerWidth * .45 && stick.id === null) { stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; knob.style.display = 'block'; knob.style.left = t.clientX + 'px'; knob.style.top = t.clientY + 'px'; }
+      else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
+    } }, { passive: false });
+  canvas.addEventListener('touchmove', e => { e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === stick.id) { const R = 55, dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, l = Math.hypot(dx, dy), k = Math.min(1, l / R) / (l || 1);
+        I.tmove = { x: dx * k, y: -dy * k }; if (l > R * 1.6) { stick.ox += dx * (1 - R * 1.6 / l); stick.oy += dy * (1 - R * 1.6 / l); }   // the stick follows your thumb
+        I.tsprint = l > R * 1.3; knob.style.left = stick.ox + 'px'; knob.style.top = stick.oy + 'px'; }
+      if (t.identifier === look.id) { I.look.dx += (t.clientX - look.x) * TS; I.look.dy += (t.clientY - look.y) * TS; look.x = t.clientX; look.y = t.clientY; }
+    } }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.id = null; I.tmove = null; I.tsprint = false; knob.style.display = 'none'; } if (t.identifier === look.id) look.id = null; } };
+  canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
+
+  // called once per frame: combine everything into I.move / fire / jump / sprint
+  I.poll = function (dt) {
+    let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    let y = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || !!I.tsprint;
+    if (I.tmove) { x = I.tmove.x; y = I.tmove.y; }
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const g of pads) { if (!g) continue;
+      const dz = v => Math.abs(v) < .15 ? 0 : (v - Math.sign(v) * .15) / .85;            // dead zone
+      if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
+      const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
+      fire = fire || (g.buttons[7] && g.buttons[7].value > .4); jump = jump || (g.buttons[0] && g.buttons[0].pressed); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
+    }
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump; I.sprint = sprint && y > .3;
+  };
+  I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
+  return I;
+}
