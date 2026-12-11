@@ -1,0 +1,1 @@
+import{r as e}from"./math.color.pure-Bg9tFmAW.js";e();

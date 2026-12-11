@@ -1,0 +1,56 @@
+# VANTA ZONE: art bible (v0.2, step 2 of the rebuild)
+
+**One line:** a painted city you can fight in. Fortnite's bold, readable shapes, CoD's real-world scale and weight,
+and Arcane's painted light, kept light enough for a low-end phone.
+
+Live look test: https://tekisolves.github.io/vantazone/next/ (`?q=low|mid|high` to compare quality tiers).
+
+## 1. Pillars
+1. **Painted, not computed.** Arcane paints light and shadow onto its 3D models by hand. We repaint Babylon's light
+   in the shader (`src/style/painterly.js`): three tones, brush-broken edges, paint grain. No textures needed.
+2. **Readable first** (Valorant / Fortnite rule). An enemy must read at a glance: silhouette, value contrast against
+   the background, one hostile accent colour. Style never hides gameplay.
+3. **Grounded scale** (CoD). Everything is in real metres: 1.8 m people, 15 cm kerbs, 3 m storeys, 10 m roads.
+
+## 2. Light and shading
+- **Three tones:** cool shadow (blue-violet, never black), a neutral mid tone, and warm light. Painters use the same rule.
+- The edge between tones is broken up with stretched noise, so it reads like brush strokes. Characters get calmer strokes.
+- **Rim light** on silhouettes, warm, on the lit side only.
+- **Key light:** late-afternoon sun, low and warm, so shadows are long. The sky fill is cool. One shadow map.
+
+## 3. Lines
+- **Characters and key props get an inked outline** (the inverted-hull method used in Guilty Gear). It's thin and dark warm-violet, not pure black.
+- **Buildings and ground get no outline.** Shading alone gives their shape, which keeps the city calm behind the action.
+
+## 4. Colour
+- **World:** warm and muted (brick, sandstone, asphalt, greenery). Saturation is lifted slightly in the grade.
+- **HALCYON (the enemy):** cold slate uniforms, plus one red-orange accent (armband or visor) and amber goggles.
+- **The Green Line (the resistance, with IRIS):** mint and teal tags, plus solar amber.
+- **The hero:** the schemes from the current game (STREET, VANGUARD, ARCTIC, DUNE, URBAN, FOREST), unchanged.
+- **Value rule:** a character's brightest part must contrast with the wall behind it. Test every scheme in the look test.
+
+## 5. Screen
+- **All tiers:** ACES tone mapping, slight extra contrast.
+- **MID and HIGH:** a saturation lift and a soft cool vignette.
+- **HIGH only:** a light Kuwahara filter, the classic painterly filter. Flat areas become brush patches while edges stay sharp.
+
+## 6. Shapes and detail
+- **Low poly with chunky, simple silhouettes.** Detail comes from shading and colour, not polygons.
+- **Assets we own (CC0, Quaternius):** Downtown City, Modular Sci-Fi, Sci-Fi Essentials, Stylized Nature, Universal Base Characters and the Universal Animation Library, plus the Kenney kits. The look test uses only these.
+- **The honest gap:** there is no good free hand-painted modern-city kit. Our shader does the painting for now. Later, key assets (hero, HALCYON troopers, landmarks) can be hand-painted in Blender (free) and layered on top.
+
+## 7. Phone budget (Motorola, LOW tier)
+| Item | Budget |
+|---|---|
+| Draw calls on screen | 60 or fewer (look test: 58) |
+| Triangles on screen | 150k or fewer |
+| Hero / enemy triangles | 12k or fewer / 4k or fewer |
+| Shadows | off on LOW, one 1024 map on MID, one 2048 map on HIGH |
+| Resolution | adaptive, 50–100%, aiming for 60 FPS |
+| Textures (later) | 1024 px or smaller, compressed (KTX2) |
+| Post | LOW: tone map only. MID: + grade and vignette. HIGH: + painterly filter |
+
+## 8. Known issues (fixed in step 3)
+- The old character files have stacked cloth layers, which show as streaks on the carrier. They need a clean export.
+- The first floors of the kit buildings are plain. Shopfronts, signs and story (HALCYON vs the Green Line) come with district dressing.
+- No sky gradient yet. That and a day-time tint come with step 3.

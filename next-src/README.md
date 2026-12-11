@@ -18,11 +18,13 @@ Test (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (lapt
 ## Layout
 - `src/main.js` engine, frame loop, HUD.
 - `src/quality.js` quality tiers + adaptive resolution (keeps the low-end phone smooth). `?q=low|mid|high` forces a tier.
-- `src/testScene.js` step 1 test scene (replaced by the first slice in step 3).
+- `src/lookScene.js` step 2 look test: one street in the new style (default). `?test` shows step 1's plain scene.
+- `src/style/painterly.js` the painted-light shader. `src/style/post.js` grade, vignette, painterly filter.
+- `ART_BIBLE.md` the style rules and the phone budget.
 
 ## Plan (Khaya reviews each step)
 1. Setup: done (0.1.0).
-2. Art bible: style guide, free hand-painted assets, phone budget.
+2. Art bible + look test: done (0.2.0).
 3. First slice: one street, hero + one HALCYON enemy, walk + shoot.
 4. Port the rest: controls, weapons, bots, parkour, IRIS, loadout, modes, Explore.
 5. Swap over when it beats the old game.

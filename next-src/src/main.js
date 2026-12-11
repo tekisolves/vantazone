@@ -3,13 +3,15 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { pickTier, adaptiveResolution } from './quality.js';
 import { testScene } from './testScene.js';
+import { lookScene } from './lookScene.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
 const res = adaptiveResolution(engine, tier);
-const scene = testScene(engine, tier);
+// step 2: the look test street (?test shows step 1's plain test scene)
+const scene = new URLSearchParams(location.search).has('test') ? testScene(engine, tier) : await lookScene(engine, tier);
 const hud = document.getElementById('hud');
 window.VZN = { engine, scene, tier, VERSION };                        // handle for tests and debugging
 
@@ -24,4 +26,4 @@ engine.runRenderLoop(() => {
   }
 });
 addEventListener('resize', () => engine.resize());
-scene.executeWhenReady(() => { const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 450); });
+scene.executeWhenReady(() => { VZN.ready = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 450); });
