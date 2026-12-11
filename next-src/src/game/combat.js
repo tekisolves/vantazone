@@ -13,7 +13,8 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import '@babylonjs/core/Culling/ray';
 
 const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
-export function makeCombat(scene, world, kit, player, input, hud) {
+export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
+  const OX = opt.origin ? opt.origin.x : 0, OZ = opt.origin ? opt.origin.z : 0;   // where the patrol lanes are (Explore puts them on the map)
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
   const flash = CreateSphere('flash', { diameter: .22, segments: 4 }, scene); flash.material = glow(new Color3(1, .82, .45)); flash.isPickable = false; flash.setEnabled(false);
   const tracer = CreateBox('tracer', { width: .025, height: .025, depth: 1 }, scene); tracer.material = glow(new Color3(1, .9, .65)); tracer.isPickable = false; tracer.setEnabled(false);
@@ -24,13 +25,13 @@ export function makeCombat(scene, world, kit, player, input, hud) {
   const foes = [];
   function spawn(f, z) {
     f.hp = 100; f.dead = 0; f.z = z; f.dir = Math.random() < .5 ? 1 : -1;
-    f.ch.root.position.set(f.x, world.groundAt(f.x, z), z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
+    f.ch.root.position.set(f.x, world.groundAt(f.x, OZ + z), OZ + z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
   }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) {
     const ch = kit.make('HALCYON', { lower: 'Walk_Loop', upper: 'Walk_Loop', npc: true });
     const body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, scene), head = CreateSphere('hitH', { diameter: .34, segments: 6 }, scene);
     for (const h of [body, head]) { h.isVisible = false; h.material = hitMat; }
-    const f = { ch, body, head, x }; body.metadata = { foe: f, part: 'body' }; head.metadata = { foe: f, part: 'head' };
+    const f = { ch, body, head, x: x + OX }; body.metadata = { foe: f, part: 'body' }; head.metadata = { foe: f, part: 'head' };
     spawn(f, z); foes.push(f);
   }
 
@@ -72,8 +73,8 @@ export function makeCombat(scene, world, kit, player, input, hud) {
         if (f.dead) { if ((f.dead -= dt) <= 0) spawn(f, 44 + Math.random() * 6); f.ch.update(dt); continue; }
         if (f.hitT > 0) { f.hitT -= dt; if (f.hitT <= 0) f.ch.clearFull(); }
         else { f.z += f.dir * 1.3 * dt; if (f.z > 46 || f.z < -6) f.dir *= -1; }
-        const gy = world.groundAt(f.x, f.z); f.ch.root.position.set(f.x, gy, f.z); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
-        f.body.position.set(f.x, gy + .78, f.z); f.head.position.set(f.x, gy + 1.62, f.z);
+        const az = OZ + f.z, gy = world.groundAt(f.x, az); f.ch.root.position.set(f.x, gy, az); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
+        f.body.position.set(f.x, gy + .78, az); f.head.position.set(f.x, gy + 1.62, az);
         f.ch.update(dt);
       }
     } };

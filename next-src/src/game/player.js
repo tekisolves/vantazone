@@ -7,8 +7,9 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, JOG = 4.4, SPRINT = 6.8, ACC = 14;
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
-export function makePlayer(scene, world, ch, input) {
-  const P = { pos: new Vector3(-1.5, 0, -14), vy: 0, yaw: 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
+export function makePlayer(scene, world, ch, input, opt = {}) {
+  const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
+  const P = { pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, slideT: 0, wasCrouch: false, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
@@ -24,6 +25,11 @@ export function makePlayer(scene, world, ch, input) {
           if (i === 0) P.pos.x = c.x0 - R; else if (i === 1) P.pos.x = c.x1 + R; else if (i === 2) P.pos.z = c.z0 - R; else P.pos.z = c.z1 + R; }
       }
     }
+    if (world.circlesNear) for (const c of world.circlesNear(P.pos.x, P.pos.z)) {   // Explore: tree trunks and rocks are circles
+      if (c.top <= P.pos.y + STEP) continue;
+      const dx = P.pos.x - c.cx, dz = P.pos.z - c.cz, d = Math.hypot(dx, dz), m = R + c.r;
+      if (d < m && d > 1e-5) { P.pos.x = c.cx + dx / d * m; P.pos.z = c.cz + dz / d * m; }
+    }
   }
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
     let h = world.groundAt(x, z);
@@ -36,14 +42,30 @@ export function makePlayer(scene, world, ch, input) {
     const lk = input.consumeLook();
     P.yaw += lk.dx; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+    // SLIDE (CoD / Apex style): crouch while sprinting = a fast low slide that bleeds speed; downhill keeps it going
+    const crouchPressed = input.crouchTap;
+    if (crouchPressed && P.ground && Math.hypot(P.vx, P.vz) > 5 && P.slideT <= 0 && P.rollT <= 0) {
+      const l = Math.hypot(P.vx, P.vz); P.slideT = 1.0; P.slideV = { x: P.vx / l * 9.5, z: P.vz / l * 9.5 }; }
+    if (P.slideT > 0) {
+      P.slideT -= dt;
+      const gx = (world.groundAt(P.pos.x + .5, P.pos.z) - world.groundAt(P.pos.x - .5, P.pos.z)), gz = (world.groundAt(P.pos.x, P.pos.z + .5) - world.groundAt(P.pos.x, P.pos.z - .5));
+      const drop = -(gx * P.slideV.x + gz * P.slideV.z) / 9.5;          // >0 when sliding downhill
+      if (drop > .08) P.slideT = Math.max(P.slideT, .25);                // keeps going down a slope
+      const f = Math.max(0, 1 - dt * (drop > .08 ? .1 : 1.6)); P.slideV.x *= f; P.slideV.z *= f;
+      P.slideV.x -= gx * 8 * dt; P.slideV.z -= gz * 8 * dt;
+      P.vx = P.slideV.x; P.vz = P.slideV.z;
+      if (input.jump && P.ground) { P.slideT = 0; input.crouch = false; }   // slide-jump keeps the speed
+      if (P.slideT <= 0 || Math.hypot(P.vx, P.vz) < 3) { P.slideT = 0; if (input.sprint) input.crouch = false; }
+    }
     const sp = (input.sprint ? SPRINT : JOG) * (input.crouch ? .5 : 1), tx = (fwd.x * input.move.y + right.x * input.move.x) * sp, tz = (fwd.z * input.move.y + right.z * input.move.x) * sp;
-    const k = Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air
+    const k = P.slideT > 0 ? 0 : Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air, none mid-slide
     P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
     P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; collide();
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     if (P.ground && input.jump && P.rollT <= 0) { P.vy = JUMP; P.ground = false; P.jumped = true; input.crouch = false; }
     P.vy -= G * dt; P.pos.y += P.vy * dt;
     if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { P.pos.y = fl; P.vy = 0; P.ground = true; } }
+    else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
     else if (P.pos.y > fl + .05) P.ground = false;
 
     // ROLL: a quick dodge in the direction you're moving (or forward), with the full-body roll clip
@@ -60,11 +82,11 @@ export function makePlayer(scene, world, ch, input) {
     P.legOff += (legOff - P.legOff) * Math.min(1, dt * 10);
     ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.yaw + P.legOff + FACE;
     st.twist = -P.legOff; st.pitch = P.pitch / 1.1;                // (pitch -> aim-up / aim-down pose blend)
-    const crouch = input.crouch && P.ground;
+    const crouch = (input.crouch || P.slideT > 0) && P.ground;
     if (!P.ground) { if (st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
     else {
       if (P.air > .35) ch.lower('Jump_Land'); P.air = 0;
-      const loco = crouch ? (speed > .4 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : speed > 5.4 ? 'Sprint_Loop' : speed > 2.2 ? 'Jog_Fwd_Loop' : speed > .4 ? 'Walk_Loop' : 'Idle_Loop';
+      const loco = P.slideT > 0 ? 'Crouch_Idle_Loop' : crouch ? (speed > .4 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : speed > 5.4 ? 'Sprint_Loop' : speed > 2.2 ? 'Jog_Fwd_Loop' : speed > .4 ? 'Walk_Loop' : 'Idle_Loop';
       st.fallL = loco; if (st.L !== 'Jump_Land' || speed > 1.5) ch.lower(loco, loco === 'Sprint_Loop' ? 1 : dir * Math.max(.7, Math.min(1.3, speed / (crouch ? 2 : 4.4))));
     }
     if (P.jumped) { ch.lower('Jump_Start'); P.jumped = false; }
@@ -77,10 +99,11 @@ export function makePlayer(scene, world, ch, input) {
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12);
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    P.eye = (P.eye ?? 1.6) + ((P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
+    cam.fov += ((P.slideT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) - cam.fov) * Math.min(1, dt * 6);   // speed feel: FOV opens when sprinting / sliding
+    P.eye = (P.eye ?? 1.6) + ((P.slideT > 0 ? .95 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     const pivot = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z).addInPlace(right.scale(.8));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    cam.position.copyFrom(pivot).subtractInPlace(look.scale(2.9)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4);
+    cam.position.copyFrom(pivot).subtractInPlace(look.scale(2.9)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
     cam.setTarget(pivot.add(look.scale(10)));
   };
   P.cam = cam; P.ch = ch;

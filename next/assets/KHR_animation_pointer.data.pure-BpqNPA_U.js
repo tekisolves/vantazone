@@ -1,1 +1,0 @@
-export{t as _RegisterKHRAnimationPointerData}from"./KHR_animation_pointer.data.pure-CvLBpr4Y.js";

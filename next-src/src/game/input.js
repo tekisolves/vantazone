@@ -70,6 +70,7 @@ export function makeInput(canvas, hud) {
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump; I.sprint = sprint && y > .3;
+    I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; tap.crouch = tap.roll = tap.reload = 0;
     if (I.sprint || I.roll) I.crouch = false;
   };

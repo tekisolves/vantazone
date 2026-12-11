@@ -1,0 +1,65 @@
+// EXPLORE LAND: the same 518 m world as the first build (same hills, river, city plateau, ridge, farm, beacons), ported
+// from index.html section 5b. The layout below is in the old TILE units (1 tile = 2.7 m, y grows south); everything
+// that leaves this file is in metres (x, z). Heights are computed once into a grid, then read with bilinear filtering.
+export const T = 2.7;                                             // metres per old tile
+export const EXW = 192;                                           // world size in tiles (518 m)
+export const WATER = -.2 * T;                                     // river surface (m)
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function vnoise(x, y) { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hsh(ix, iy), b = hsh(ix + 1, iy), c = hsh(ix, iy + 1), d = hsh(ix + 1, iy + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; }
+const fbm = (x, y) => vnoise(x / 38, y / 38) * 2.4 + vnoise(x / 15 + 7, y / 15) * 1.1 + vnoise(x / 6, y / 6 + 3) * .35;
+
+// ---- the layout (tiles)
+export const CITY = { x0: 120, y0: 22, x1: 176, y1: 78, h: 1.2 };
+export const RIVER = [[70, -6], [66, 30], [78, 60], [102, 86], [99, 118], [80, 146], [86, 176], [94, 198]];
+export const ROADS = [[[120, 50], [96, 52], [74, 50], [52, 58], [30, 62]], [[148, 78], [146, 100], [140, 126], [150, 160]],
+  [[74, 50], [64, 90], [52, 120], [40, 150]], [[30, 62], [34, 44], [40, 34]]];
+export const BRIDGE = { x: 74, y: 50 };
+export const RELAY = { x: 40, y: 30 }, GROVE = { x: 30, y: 86 }, SOLAR = { x0: 118, y0: 98, x1: 146, y1: 116 }, FARM = { x0: 18, y0: 112, x1: 66, y1: 172 };
+export const TURBINES = [[150, 136], [160, 144], [170, 152], [156, 162], [166, 170], [142, 150]];
+export const BEACONS = [{ x: 40.5, y: 27.5, n: 'RELAY HILL' }, { x: 29.5, y: 86.5, n: 'TWISTED GROVE' }, { x: 148.5, y: 50.5, n: 'CITY PLAZA' }, { x: 74.5, y: 47.5, n: 'RIVER BRIDGE' },
+  { x: 132.5, y: 107.5, n: 'SOLAR FIELD' }, { x: 158.5, y: 150.5, n: 'TURBINE RIDGE' }, { x: 44.5, y: 150.5, n: 'FARMSTEAD' }, { x: 96.5, y: 128.5, n: 'RIVER BEND' }];
+export const SPAWN = { x: 112.5, y: 52.5, a: Math.PI };            // on the main road, just outside the city's west gate
+
+export function polyD(x, y, pl) { let best = 1e9; for (let i = 0; i < pl.length - 1; i++) { const [ax, ay] = pl[i], [bx, by] = pl[i + 1], dx = bx - ax, dy = by - ay,
+  t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t)); } return best; }
+export const inRect = (x, y, r, m = 0) => x >= r.x0 - m && x <= r.x1 + m && y >= r.y0 - m && y <= r.y1 + m;
+export const rectD = (x, y, r) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
+export const roadD = (x, y) => Math.min(...ROADS.map(r => polyD(x, y, r)));
+
+// HEIGHT (tiles), exactly the first build's formula: rolling hills, a mountain wall round the edge, the relay hill,
+// the turbine ridge, gentle farmland, the flat city plateau, the carved river valley, roads easing the ground.
+function heightAt(x, y) { let h = fbm(x, y) * 1.25 - 1.1;
+  const e = Math.min(x, y, EXW - x, EXW - y); h += Math.pow(sstep(20, 1, e), 1.6) * 16 + sstep(20, 1, e) * vnoise(x / 5, y / 5) * 3;
+  h += 6.5 * Math.exp(-((x - RELAY.x) ** 2 + (y - RELAY.y) ** 2) / 300);
+  h += 4 * Math.exp(-((x - 158) ** 2 + (y - 152) ** 2) / 500);
+  if (inRect(x, y, FARM, 8)) h = h * .45 + .1;
+  const dc = rectD(x, y, CITY); h += (CITY.h - h) * (1 - sstep(0, 9, dc));
+  const dr = polyD(x, y, RIVER); h += (-.55 - h) * (1 - sstep(2.2, 7, dr));
+  const rd = roadD(x, y); if (rd < 4) { const k = 1 - sstep(1.5, 4, rd); h += (Math.max(h, dr < 9 ? .25 : h) - h) * k * .6; }
+  return h; }
+
+const W = EXW + 1; export const TH = new Float32Array(W * W);     // heights (tiles) at every grid corner, computed once
+for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) TH[y * W + x] = heightAt(x, y);
+function thTiles(x, y) { x = Math.max(0, Math.min(EXW - .001, x)); y = Math.max(0, Math.min(EXW - .001, y)); const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy,
+  a = TH[iy * W + ix], b = TH[iy * W + ix + 1], c = TH[(iy + 1) * W + ix], d = TH[(iy + 1) * W + ix + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
+// metres in, metres out
+export const heightM = (xm, zm) => thTiles(xm / T, zm / T) * T;
+export const tileToM = v => v * T;
+
+// GROUND COLOUR: grass that varies, rock on steep slopes, earth and sand by the river, roads, city paving, field patchwork, snow
+const C = { grass: [.44, .54, .29], dry: [.61, .60, .37], lush: [.35, .48, .24], rock: [.55, .53, .49], earth: [.48, .40, .31], sand: [.73, .66, .54],
+  road: [.33, .32, .31], pave: [.62, .59, .55], wheat: [.77, .66, .36], crop: [.42, .54, .24], plough: [.46, .35, .25], snow: [.93, .95, .96] };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 = vnoise(x / 3.2, y / 3.2);
+  let c = mix(C.grass, n > .55 ? C.dry : C.lush, Math.abs(n - .5) * 1.4); c = c.map(v => v * (.92 + n2 * .16));
+  if (inRect(x, y, FARM)) { const fi = hsh(Math.floor((x - FARM.x0) / 8), Math.floor((y - FARM.y0) / 7)) * 3 | 0; c = [C.wheat, C.crop, C.plough][fi];
+    if ((fi == 2 && Math.floor(x * 2) % 2) || (fi != 2 && Math.floor(y * 1.5) % 2)) c = c.map(v => v * .92); }
+  const dr = polyD(x, y, RIVER); if (dr < 6) c = mix(c, dr < 3.6 ? C.sand : C.earth, 1 - sstep(2.6, 6, dr));
+  if (slope > .55) c = mix(c, C.rock, sstep(.55, 1, slope));
+  if (h > 9) c = mix(c, C.snow, sstep(9, 13, h) * .85);
+  if (rectD(x, y, CITY) < .5) c = C.pave.map(v => v * (.95 + n2 * .08));
+  const rd = roadD(x, y); if (rd < 1.25) c = C.road.map(v => v * (.95 + n2 * .1)); else if (rd < 1.6) c = mix(c, C.earth, .6);
+  return c; }
+export const TILE_TH = (x, y) => TH[y * W + x];
