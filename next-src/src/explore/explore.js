@@ -17,7 +17,11 @@ import { setupPost } from '../style/post.js';
 import { buildTerrain } from './terrain.js';
 import { buildNature } from './nature.js';
 import { buildTown } from './town.js';
-import { T, SPAWN, heightM, EXW } from './land.js';
+import { buildLandmarks } from './landmarks.js';
+import { makeExploreHud } from './hud.js';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { painterly } from '../style/painterly.js';
+import { T, SPAWN, heightM, EXW, WATER } from './land.js';
 
 const ASSETS = '../assets/';
 export async function explore(engine, tier) {
@@ -43,6 +47,7 @@ export async function explore(engine, tier) {
   const world = { sun, sg, cols: [], groundAt: heightM, cast };
   const town = await buildTown(scene, world);
   const nature = await buildNature(scene, tier, world);
+  const marks = buildLandmarks(scene, world);
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
   makeSky(scene, sun);
 
@@ -51,22 +56,26 @@ export async function explore(engine, tier) {
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
-  const player = makePlayer(scene, world, hero, input, { start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2 });   // facing west, down the road
+  const player = makePlayer(scene, world, hero, input, { start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, inWater: (x, z) => world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
   player.cam.maxZ = 700;
   // a HALCYON patrol on the road west of the gate (proper outposts come later in M1)
   const combat = makeCombat(scene, world, kit, player, input, hud, { origin: { x: 96 * T, z: 52 * T - 20 } });
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   setupPost(scene, player.cam, tier);
+  // the glider: a painted canopy over the hero, shown while gliding
+  const glider = CreateBox('glider', { width: 3.4, height: .08, depth: 1.3 }, scene); glider.material = painterly(scene, 'glider', Color3.FromHexString('#e8743b'));
+  glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
+  const hud2 = makeExploreHud(marks.beacons, player);
 
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
     player.update(dt); combat.update(dt);
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
-    nature.update(dt, player.pos, player.yaw);
+    nature.update(dt, player.pos, player.yaw); marks.update(dt); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     sun.position.set(player.pos.x - 55, player.pos.y + 70, player.pos.z - 35);   // the shadow box follows you
     sun.setDirectionToTarget(player.pos);
     sun.direction.set(.55, -.7, .35);
   });
-  return Object.assign(scene, { player, combat, input, nature, land, town });
+  return Object.assign(scene, { player, combat, input, nature, land, town, marks, hud: hud2 });
 }

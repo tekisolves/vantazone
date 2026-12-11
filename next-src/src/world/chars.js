@@ -26,7 +26,7 @@ const UPPER = ['spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperar
 const LOWER = ['root', 'pelvis', 'spine_01', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land'];
 const UPPER_CLIPS = ['Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload', 'Pistol_Idle_Loop', 'Sprint_Loop', 'Walk_Loop', 'Idle_Loop', 'Crouch_Idle_Loop'];
-const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll'];
+const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', 'Jump_Loop'];   // (sprint = climbing arms, jump loop = gliding)
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets) {
@@ -73,7 +73,7 @@ export async function loadCharKit(scene, assets) {
       lower(name, speed = 1) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c); state.L = name; c.g.speedRatio = speed; },
       // upper body: 'aim' (aim pose blend by pitch) or a clip; one-shot clips (shoot, reload) fall back to aim afterwards
       upper(name) { const c = layers.U[name]; if (name !== 'aim' && !c) return; if (c && ONCE.test(name)) restart(c); state.U = name; },
-      full(name) { const c = layers.F[name]; if (!c) return; restart(c); state.F = name; },        // death / hit / roll
+      full(name, speed = 1) { const c = layers.F[name]; if (!c) return; if (state.F !== name || ONCE.test(name)) restart(c); c.g.speedRatio = speed; state.F = name; },        // death / hit / roll
       clearFull() { state.F = null; },
       busy(name) { return state.U === name || state.F === name; },
       update(dt) {
@@ -91,7 +91,7 @@ export async function loadCharKit(scene, assets) {
           else if (L === 'F') w = 0;
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (state.F ? 1 : k); c.g.weight = c.w < .002 ? 0 : c.w;
+          c.w += (w - c.w) * Math.min(1, dt * (state.F ? 16 : 12));   // full-body clips blend in fast but not instantly (no pops) c.g.weight = c.w < .002 ? 0 : c.w;
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }

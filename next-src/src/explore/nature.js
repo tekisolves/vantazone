@@ -42,6 +42,7 @@ export async function buildNature(scene, tier, world) {
   const G = new Map(), key = (x, z) => (Math.floor(x / 10) * 1000 + Math.floor(z / 10));
   for (const t of items) { const r = t.k === 'twisted' ? 1 : .35; const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push({ cx: t.x, cz: t.z, r, top: t.y + 20 }); }
   for (const t of small) if (t.k === 'rock') { const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push({ cx: t.x, cz: t.z, r: .7 * t.s, top: t.y + 1.2 * t.s }); }
+  world.addCircle = c => { const k = key(c.cx, c.cz); if (!G.has(k)) G.set(k, []); G.get(k).push(c); };
   world.circlesNear = (x, z) => { const out = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = G.get(key(x + i * 10, z + j * 10)); if (a) out.push(...a); } return out; };
 
   // ---- MESHES: near (textured kit) and far (light trees), each source part gets a thin-instance buffer

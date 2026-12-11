@@ -28,6 +28,7 @@ export async function buildTown(scene, world) {
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
+  const tall = {}; for (const nm in src) tall[nm] = Math.max(...src[nm].map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }));   // real roof heights (for climbing onto them)
   for (const mat of kit.materials) if (/Decal/i.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -2; }
   const put = (name, x, z, ry = 0, { shadow = true, y = 0 } = {}) => (src[name] || []).map(p => {
     const i = p.createInstance(name); i.position.set(x, H + y, z); i.rotation.y = ry; i.scaling.set(1, 1, -1);   // (kit is right-handed: mirror)
@@ -54,9 +55,9 @@ export async function buildTown(scene, world) {
       const [name, w, front, depth] = B[k++ % 3]; if (u + w > a1) break;
       const cu = u + w / 2, off = c + s * (line + front);
       if (axis === 'z') { put(name, off, cu, s < 0 ? -Math.PI / 2 : Math.PI / 2);
-        solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, 30); }
+        solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); }
       else { put(name, cu, off, s < 0 ? Math.PI : 0);
-        solid(cu - w / 2, cu + w / 2, s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, 30); }
+        solid(cu - w / 2, cu + w / 2, s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, tall[name]); }
       u += w + (k % 4 === 0 ? 5 : .4);                            // every 4th gap is an alley you can walk through
     }
   }

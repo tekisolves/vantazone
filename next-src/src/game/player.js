@@ -9,7 +9,7 @@ const FACE = 0;                                                 // (the body mod
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
   const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
-  const P = { pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, slideT: 0, wasCrouch: false, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
+  const P = { mode: 'walk', stam: 1, wall: null, prevJump: false, pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, slideT: 0, wasCrouch: false, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
@@ -20,7 +20,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const nx = Math.max(c.x0, Math.min(P.pos.x, c.x1)), nz = Math.max(c.z0, Math.min(P.pos.z, c.z1));
       const dx = P.pos.x - nx, dz = P.pos.z - nz, d = Math.hypot(dx, dz);
       if (d < R) {
-        if (d > 1e-5) { P.pos.x = nx + dx / d * R; P.pos.z = nz + dz / d * R; }
+        if (d > 1e-5) { P.wall = { c, nx: dx / d, nz: dz / d }; P.pos.x = nx + dx / d * R; P.pos.z = nz + dz / d * R; }
         else { const ex = [P.pos.x - c.x0, c.x1 - P.pos.x, P.pos.z - c.z0, c.z1 - P.pos.z], m = Math.min(...ex), i = ex.indexOf(m);   // (inside: leave by the nearest face)
           if (i === 0) P.pos.x = c.x0 - R; else if (i === 1) P.pos.x = c.x1 + R; else if (i === 2) P.pos.z = c.z0 - R; else P.pos.z = c.z1 + R; }
       }
@@ -58,15 +58,42 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.slideT <= 0 || Math.hypot(P.vx, P.vz) < 3) { P.slideT = 0; if (input.sprint) input.crouch = false; }
     }
     const sp = (input.sprint ? SPRINT : JOG) * (input.crouch ? .5 : 1), tx = (fwd.x * input.move.y + right.x * input.move.x) * sp, tz = (fwd.z * input.move.y + right.z * input.move.x) * sp;
-    const k = P.slideT > 0 ? 0 : Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air, none mid-slide
+    const k = P.slideT > 0 || P.mode !== 'walk' ? 0 : Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air, none mid-slide
     P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
     P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; collide();
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     if (P.ground && input.jump && P.rollT <= 0) { P.vy = JUMP; P.ground = false; P.jumped = true; input.crouch = false; }
-    P.vy -= G * dt; P.pos.y += P.vy * dt;
+    if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
+    else if (P.mode !== 'climb') P.vy -= G * dt;
+    P.pos.y += P.vy * dt;
     if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
     else if (P.pos.y > fl + .05) P.ground = false;
+
+    // ---- TRAVERSAL (BotW / Fortnite): CLIMB any wall you push into, MANTLE over the top, GLIDE when you jump again in
+    // the air. Climbing and gliding use STAMINA (the ring by the crosshair), which refills on the ground.
+    const jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
+    const wall = P.wall; P.wall = null;
+    if (P.mode === 'walk' && opt.traversal && wall && input.move.y > .5 && P.stam > .05 && P.slideT <= 0 && P.rollT <= 0
+        && (-wall.nx * fwd.x - wall.nz * fwd.z) > .55 && wall.c.top - P.pos.y > 1.1) { P.mode = 'climb'; P.climbWall = wall; ch.full('Sprint_Loop', .55); }
+    if (P.mode === 'climb') {
+      const w = P.climbWall; P.vx = -w.nx * 1.5; P.vz = -w.nz * 1.5;                  // press into the wall
+      const up = input.move.y > .1 ? (input.sprint ? 4.2 : 2.6) : input.move.y < -.1 ? -2 : 0;
+      P.vy = up; P.stam -= dt * (up > 3 ? .16 : up ? .085 : .03); P.ground = false;
+      if (up === 0) ch.full('Sprint_Loop', 0.001); else ch.full('Sprint_Loop', up > 3 ? 1 : .6);
+      if (P.pos.y > w.c.top - 1.0) { P.pos.y = w.c.top; P.pos.x -= w.nx * .9; P.pos.z -= w.nz * .9; P.vy = 0; P.mode = 'walk'; ch.clearFull(); P.ground = true; }   // mantle
+      else if (jumpEdge) { P.mode = 'walk'; ch.clearFull(); P.vy = 6; P.vx = w.nx * 4; P.vz = w.nz * 4; }   // kick off the wall
+      else if (P.stam <= 0 || input.crouchTap || (P.pos.y <= floorAt(P.pos.x, P.pos.z, P.pos.y) + .01 && up < 0)) { P.mode = 'walk'; ch.clearFull(); }   // out of stamina, or let go
+      if (P.mode === 'climb') P.wall = w;
+    }
+    if (P.mode === 'walk' && opt.traversal && !P.ground && jumpEdge && P.vy < 1.5 && P.stam > .05 && P.air > .15) { P.mode = 'glide'; ch.full('Jump_Loop'); }
+    if (P.mode === 'glide') {
+      const gs = 8.5; P.vx += (fwd.x * gs + right.x * input.move.x * 3 - P.vx) * Math.min(1, dt * 2); P.vz += (fwd.z * gs + right.z * input.move.x * 3 - P.vz) * Math.min(1, dt * 2);
+      P.stam -= dt * .035;
+      if (P.ground || jumpEdge || input.crouchTap || P.stam <= 0) { P.mode = 'walk'; ch.clearFull(); }
+    }
+    if (P.ground && P.mode === 'walk') P.stam = Math.min(1, P.stam + dt * .45);
+    if (opt.inWater && opt.inWater(P.pos.x, P.pos.z)) { P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
 
     // ROLL: a quick dodge in the direction you're moving (or forward), with the full-body roll clip
     if (input.roll && P.ground && P.rollT <= 0) { P.rollT = .75; ch.full('Roll'); const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
@@ -80,7 +107,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
       if (Math.abs(a) > 1.85) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
     P.legOff += (legOff - P.legOff) * Math.min(1, dt * 10);
-    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.yaw + P.legOff + FACE;
+    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.mode === 'climb' ? Math.atan2(-P.climbWall.nx, -P.climbWall.nz) : P.yaw + P.legOff + FACE;   // (climbing: face the wall)
     st.twist = -P.legOff; st.pitch = P.pitch / 1.1;                // (pitch -> aim-up / aim-down pose blend)
     const crouch = (input.crouch || P.slideT > 0) && P.ground;
     if (!P.ground) { if (st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
