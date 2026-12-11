@@ -1620,13 +1620,16 @@ const VISC=[0xffb347,0xff2a2a,0x30343c];                         // visor: amber
 // artists use so a silhouette reads at a glance (and why Fortnite reads at 100 m). Order of the list = region order:
 // c = [balaclava, base layer (sleeves), trousers, plate carrier, gloves, boots, accent, belt/neck, helmet]
 // Typical values (0-1 luminance) for NIGHT: balaclava .11, helmet .30, sleeves .27, vest .52, trousers .16, boots .10.
+// 2.10 STREET schemes (the art-direction references): c = [balaclava, hoodie, cargo trousers, plate carrier, gloves,
+// sneakers, accent, belt/neck, helmet]. Mostly black / charcoal / grey / off-white with ONE accent, used only on detail
+// lines: muted colour reads as serious, saturated colour reads as for kids. Neighbouring garments differ in VALUE.
 const SCHEMES=[
- {n:'NIGHT',d:'Slate sleeves, charcoal trousers, a sand plate carrier. The default: reads cleanly on every map.',c:[0x1b1e23,0x3d4552,0x262a31,0x6c6654,0x2b2622,0x1c1916,0x3a5a56,0x262a31,0x4a4e48]},
- {n:'VANGUARD',d:'Deep navy kit under an ivory carrier. Parade-ground sharp.',c:[0x12161e,0x2c3a52,0x1a2130,0xc9c2ae,0x1a1d24,0x121418,0x3d6a9e,0x1a2130,0x2a3446]},
- {n:'ARCTIC',d:'Cold light greys and a bone-white carrier for snow light and concrete.',c:[0x2a2f35,0xa7b0b8,0x5f6870,0xe2e4e0,0x30353b,0x2a2d31,0x4f7a90,0x5f6870,0xc8ccc8]},
- {n:'DUNE',d:'Coyote brown and khaki. Made for the arena\'s dust.',c:[0x2e2820,0x7a6b52,0x4e4636,0xc8b088,0x3a3228,0x2a2018,0x8a5e38,0x4e4636,0x9a8a68]},
- {n:'URBAN',d:'Gunmetal layers with a single oxblood accent.',c:[0x1d2024,0x4a5058,0x2a2d32,0x7c838c,0x1d2024,0x18191c,0x9a3a3a,0x2a2d32,0x3c4046]},
- {n:'FOREST',d:'Olive drab and moss for the country and the tree line.',c:[0x1c2018,0x4a5640,0x2c3326,0x76805a,0x24261e,0x221e18,0x5a6a3a,0x2c3326,0x3e4434]}];
+ {n:'STREET',d:'Grey hoodie, black cargos, off-white sneakers, a charcoal carrier. The default: reads cleanly everywhere.',c:[0x141619,0x6a6e73,0x1c1e22,0x2c2e31,0x18191b,0xd8d4cb,0x4f8f86,0x26282c,0x3a3d40]},
+ {n:'VANGUARD',d:'Navy hoodie under a sand carrier, black cargos, white sneakers.',c:[0x12151b,0x2b3850,0x17191d,0xbfb39a,0x16181c,0xe2dfd8,0x5b84b8,0x2a2c30,0x2b3850]},
+ {n:'ARCTIC',d:'Bone-white hoodie, light grey cargos, a white carrier. Snow and concrete.',c:[0x1d2024,0xb9b8b3,0x7d838a,0xe8e7e2,0x2a2d31,0xf0eee8,0x6f9fb4,0x5f6870,0xc8ccc8]},
+ {n:'DUNE',d:'Sand hoodie, olive cargos, a coyote carrier. Made for the arena\'s dust.',c:[0x231f19,0xb7a487,0x4b4a36,0x8a7350,0x2d2720,0xd9cfbd,0xa86b3c,0x3d382b,0x8a7350]},
+ {n:'URBAN',d:'Black on black, with a single oxblood accent.',c:[0x101113,0x2a2c30,0x18191c,0x34363a,0x141517,0x8e9096,0x9a3a3a,0x202125,0x34363a]},
+ {n:'FOREST',d:'Olive hoodie, black cargos, a moss carrier, for the tree line.',c:[0x15180f,0x5d6b48,0x1c1e1a,0x4d5638,0x1d1f1a,0xcfcab8,0x7f9a52,0x2c3326,0x4d5638]}];
 function palette(t,sch,sk){if(t<0){let S=sch,K=sk;try{if(S===undefined)S=PRO.sch|0;if(K===undefined)K=PRO.skin|0}catch(e){S=S|0;K=K|0}
   // the scheme lists colours as they READ in daylight; the toon ramp + sun + sky lift an albedo about 1.6x, so the
   // albedo actually stored is 0.62 of it (measured on the first-person sleeve at noon). The menu swatches show the read.
@@ -1639,7 +1642,9 @@ function shade(h,f){const c=new THREE.Color(h).multiplyScalar(f);return c.getHex
 // 2.3 FINISH: soft cel shading (a 3-step light ramp, blended, so it's smooth not stepped), a rim light that lifts the
 // silhouette off the background, and (see makeCharObj) a thin dark-navy outline. Anime/Fortnite-style readability while
 // keeping real proportions and muted colours: serious, not Borderlands (no heavy black ink, no hatching).
-const TOONG=(()=>{const t=new THREE.DataTexture(new Uint8Array([110,110,110,255,182,182,182,255,255,255,255,255]),3,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t})();
+// 2.10: a 4-step GRADIENT ramp (Valorant's 'gradient Lambert' idea): highlight, midtone, soft core shadow, and never black.
+// Linear filtering between the steps gives the soft Pixar roll-off of the references instead of hard cel bands.
+const TOONG=(()=>{const t=new THREE.DataTexture(new Uint8Array([104,104,104,255,128,128,128,255,180,180,180,255,250,250,250,255]),4,1,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t})();
 const OLM=(()=>{const m=new THREE.MeshLambertMaterial({color:0,emissive:0x0d1220,skinning:true,side:THREE.BackSide,vertexColors:true});   // outline: the body pushed out a few mm, back faces only
  // vertex alpha (2.9): 1 = outer surface, 0 = an inner surface of a garment (lining, pouch inside, helmet liner), which
  // must not be pushed out or it slices dark lines through the outside. Gear and old bodies have alpha 1.
@@ -1667,29 +1672,34 @@ vec3 cloth(vec3 c,inout vec3 glow){if(uCl<.5)return c;vec3 p=vBP,A=uPal[6];int r
   float ch=0.;for(int k=0;k<3;k++){float yk=1.38-float(k)*.045;ch=max(ch,ln(p.y-yk+abs(p.x)*.65,.0025)*step(abs(p.x),.045));}
   a+=ch*bk*.85;
   float wb=step(1.08,p.y)*step(p.y,1.22)*step(.38,abs(fract(p.y/.026)-.5))*(fr+bk);dk+=wb*.22;}
- else if(r==1&&abs(p.x)>.27){                                         // base-layer sleeves
-  float an=atan(p.z+.045,p.y-1.415);float tr=ln(an,.085);
+ if(r==1){                                                             // hoodie: ribbed cuffs and hem (knit rib = fine stripes across the band)
+  float cuff=step(.6,abs(p.x));dk+=cuff*step(.5,fract(abs(p.x)/.007))*.18;
+  float hem=step(p.y,1.0)*step(.9,p.y)*step(abs(p.x),.3);dk+=hem*step(.5,fract(p.x/.007))*.16+ln(p.y-1.0,.002)*step(abs(p.x),.3)*.25;}
+ if(r==1&&abs(p.x)>.45){                                              // forearms
+  float an=atan(p.z+.045,p.y-1.415);float tr=ln(an,.05);
   float nd=1.-smoothstep(.008,.011,length(vec2((fract(abs(p.x)/.09)-.5)*.09,an*.05)));
-  a+=max(tr*.75,nd);g+=max(tr*.4,nd);}
- else if(r==2){                                                       // trousers
+  a+=max(tr*.4,nd*.8);g+=max(tr*.15,nd*.5);}
+ else if(r==2){                                                       // cargo trousers: a side pocket with its flap on each thigh
+  float sx=abs(p.x);float pk=step(.12,sx)*(max(ln(p.y-.56,.003),ln(p.y-.71,.003))*step(abs(p.z+.02),.07)+ln(abs(p.z+.02)-.07,.003)*step(.56,p.y)*step(p.y,.71));
+  dk+=pk*.4+ln(p.y-.675,.002)*step(.12,sx)*step(abs(p.z+.02),.07)*.3;
   float fr=smoothstep(0.,.05,p.z);dk+=max(ln(p.y-.5,.003),ln(p.y-.64,.003))*fr*.35;
   dk+=ln(p.z+.02,.0025)*step(.15,abs(p.x))*.3;}
  else if(r==8){                                                       // helmet
   a+=ln(p.x,.0055)*step(1.72,p.y)*.6;
   a+=ln(length(vec2(p.y-1.72,p.z-.02))-.02,.0022)*step(.12,abs(p.x));}
- else if(r==5){dk+=(1.-smoothstep(.03,.04,p.y))*.45;}                 // boots: rubber sole
+ else if(r==5){dk+=ln(p.y-.042,.003)*.45+(1.-smoothstep(.012,.02,p.y))*.25;}   // sneakers: a midsole seam and a darker tread
  vec3 L=min(A*2.1,vec3(.85));                                         // line colour: the accent lifted to read on dark cloth
  a=clamp(a,0.,1.);glow=L*clamp(g,0.,1.)*.25;
  return mix(c*(1.-clamp(dk,0.,.8)),L,a*.7);}
 `;
-function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinning:true,gradientMap:TOONG});m.userData.pal=palette(t).map(h=>new THREE.Color(h));
- m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.uniforms.uCl=CLU;s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
+function charMat(t){const m=new THREE.MeshToonMaterial({vertexColors:true,skinning:true,gradientMap:TOONG});m.userData.pal=palette(t).map(h=>new THREE.Color(h));m.userData.foe=t>=0?1:0;
+ m.onBeforeCompile=function(s){s.uniforms.uPal={value:this.userData.pal};s.uniforms.uCl=CLU;s.uniforms.uFoe={value:this.userData.foe};s.vertexShader='uniform vec3 uPal[13];\n'+s.vertexShader.replace('#include <color_vertex>',
   '#ifdef USE_COLOR_ALPHA\n vColor=vec4(uPal[int(color.x*255.+.5)]*color.y,1.);\n#else\n vColor=uPal[int(color.x*255.+.5)]*color.y;\n#endif\n vBP=position;vRg=color.x*255.;').replace('void main() {','varying vec3 vBP;varying float vRg;\nvoid main() {');
-  s.fragmentShader='uniform vec3 uPal[13];varying vec3 vBP;varying float vRg;\n'+CLOTH_GLSL+s.fragmentShader
+  s.fragmentShader='uniform vec3 uPal[13];uniform float uFoe;varying vec3 vBP;varying float vRg;\n'+CLOTH_GLSL+s.fragmentShader
    .replace('#include <color_fragment>','#include <color_fragment>\nvec3 clG=vec3(0.);diffuseColor.rgb=cloth(diffuseColor.rgb,clG);')
    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=clG;')
-   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float rf=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*pow(rf,3.)*.28;}')};   // rim light
- m.extensions={derivatives:true};m.customProgramCacheKey=()=>'vzchar5';return m}
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{float rf=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.directDiffuse+=diffuseColor.rgb*pow(rf,3.)*.28;\n float dd=clamp(length(vViewPosition)/22.,0.,1.);reflectedLight.directDiffuse+=uFoe*vec3(1.,.2,.14)*pow(rf,mix(4.,2.2,dd))*(.35+.45*dd)*smoothstep(-.3,.5,normal.y);}')};   // rim light; enemies: a red FOE rim that grows with distance (Valorant)
+ m.extensions={derivatives:true};m.customProgramCacheKey=()=>'vzchar6';return m}
 // GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
 // GEAR, in the model's own space (T-pose, metres, y up, facing +z). key: 'e0'..'e3' enemy kits, 'p0'..'p2' you with each gun.
 // 2.3: most gear is now a SHELL grown out of the body's own surface (see bakeChar): the body triangles in an area are copied,
@@ -3412,7 +3422,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.9.3';$('ver').textContent='v'+VER;
+const VER='2.10.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -3446,7 +3456,7 @@ const WCLS=['ASSAULT RIFLE','SHOTGUN','MARKSMAN RIFLE'],
  WDESC=['All-rounder. Full auto, steady and accurate out to mid range. Never the wrong pick.',
   'Pump-action. Eight pellets that end fights up close, but they spread out fast past a few metres.',
   'Semi-auto, hard-hitting and precise, with a strong scope. A headshot drops anything but a heavy.'],
- OPS=[{n:'VANTA',s:'OPERATOR · MALE',d:'Point man of the Vanta unit. KZ-45 helmet, plate carrier, cargo trousers, field boots.'},
+ OPS=[{n:'VANTA',s:'OPERATOR · MALE',d:'Point man of the Vanta unit. Oversized hoodie, baggy cargos, chunky sneakers, balaclava, and a heavy plate carrier over the top.'},
   {n:'NOVA',s:'OPERATOR · FEMALE',d:'Vanta\'s recon specialist. The same kit, cut for her.'}];
 // stats, scaled 0..1 from the guns' real numbers (nothing invented: each bar comes from the values the game shoots with)
 function wStats(w){const W=WPN[w],c=v=>Math.max(.04,Math.min(1,v));

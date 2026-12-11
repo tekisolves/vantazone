@@ -283,6 +283,25 @@ def push_out(P, F, colliders, gap):
     P[bad] += n[bad] * np.clip(gap - sd[bad], 0, .03)[:, None]       # final hard guarantee
     return P
 
+def shell_push(P, F, colliders, gap):
+    """for armour over loose clothes: cast a ray from the body straight out (body normal) under every vertex, find the
+    FARTHEST cloth surface it crosses (a hoodie has a lining and folds, so 'closest surface' is not enough), and keep the
+    vertex at least `gap` beyond it. Smoothed so the shell stays a clean slab."""
+    cm = trimesh.util.concatenate([c for c in colliders[1:]]) if len(colliders) > 1 else None
+    if cm is None: return P
+    q, d, _, _, nb = closest_with_normal(QMESH, QVN, P)
+    loc, ri, _ = cm.ray.intersects_location(q + nb * .001, nb, multiple_hits=True)
+    hmax = np.zeros(len(P))
+    if len(ri):
+        h = ((loc - q[ri]) * nb[ri]).sum(1); ok = h < .15
+        np.maximum.at(hmax, ri[ok], h[ok])
+    cur = ((P - q) * nb).sum(1); need = np.clip(hmax + gap - cur, 0, .08)
+    D, _ = smooth_field(F, len(P), nb * need[:, None], 3)
+    P = P + D
+    cur = ((P - q) * nb).sum(1); bad = cur < hmax + gap * .6
+    P[bad] = q[bad] + nb[bad] * (hmax[bad] + gap)[:, None]
+    return P
+
 def taubin(P, F, iters, lam=.5, mu=-.53):
     """Taubin smoothing (lambda/mu): irons out folds and ragged hems without shrinking the garment"""
     A = adjacency(F, len(P)); dg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)[:, None]
@@ -305,18 +324,31 @@ def covered(P, PN, outer, outer_n, reach=.035):
 # ---------------------------------------------------------------- the outfit (inside -> out)
 M = SEX == 'm'
 REG = dict(skin=0, shirt=1, pants=2, vest=3, glove=4, boot=5, acc=6, gear=7, helm=8)
-OUTFIT = [  # name, region, gap to what's under it, triangle budget, rigid bone
-    ('matcreator_mc-skinsuit_2022', 'shirt', .0035, 3200, None),
-    ('cortu_cargo_pants', 'pants', .006, 1400, None),
-    ('mindfront_shoes_biker_boots_' + ('male' if M else 'female'), 'boot', .004, 1600, None),
-    ('mindfront_tactical_vest_' + ('male' if M else 'female'), 'vest', .007, 3200, None),
-    ('culturalibre_hero-heroine_hood_1', 'skin', .003, 1000, None),
-    ('mindfront_helmet_kz45', 'helm', .006, 1300, 'Head'),
-]
+OUTFITS = {  # name, region, gap to what's under it, triangle budget, rigid bone, options
+  # 2.9: tactical (skin suit, cargo, biker boots, vest, balaclava, KZ-45 helmet)
+  'tactical': [
+    ('matcreator_mc-skinsuit_2022', 'shirt', .0035, 3200, None, {}),
+    ('cortu_cargo_pants', 'pants', .006, 1400, None, {}),
+    ('mindfront_shoes_biker_boots_' + ('male' if M else 'female'), 'boot', .004, 1600, None, {}),
+    ('mindfront_tactical_vest_' + ('male' if M else 'female'), 'vest', .007, 3200, None, {}),
+    ('culturalibre_hero-heroine_hood_1', 'skin', .003, 1000, None, {}),
+    ('mindfront_helmet_kz45', 'helm', .006, 1300, 'Head', {})],
+  # 2.10: STREET (the art-direction references: oversized hoodie, baggy cargo, chunky sneakers, balaclava) under a
+  # THICK plate carrier, the way CoD and Fortnite build theirs: a real slab of armour, not a painted-on vest.
+  #   loose:   no skin-tight clamp (a hoodie hangs off the body)
+  #   inflate: extra puff along the normals (oversized, soft fabric); 'taper' fades it out toward the cuffs/ankles
+  #   thick:   solidified into a closed shell (outer face + inner face + side walls), plates thicker front and back
+  'street': [
+    ('mindfront_knitted_sweater_01', 'shirt', .005, 3200, None, dict(loose=1, inflate=.018, taper='wrist')),
+    ('cortu_cargo_pants', 'pants', .006, 1500, None, dict(inflate=.014, taper='ankle')),
+    ('punkduck_comfortable_sneakers', 'boot', .004, 1400, None, dict(inflate=.006)),
+    ('mindfront_tactical_vest_' + ('male' if M else 'female'), 'vest', .012, 1900, None, dict(thick=.016, plate=.014)),
+    ('culturalibre_hero-heroine_hood_1', 'skin', .003, 1000, None, {})]}
+OUTFIT = OUTFITS[os.environ.get('OUTSET', 'tactical')]
 SMOOTH = dict(shirt=12, pants=6, skin=6, vest=2, boot=1)    # soft cloth gets ironed more than hard kit
 colliders = [QMESH]; parts = []
 if os.environ.get('ONLY'): OUTFIT = [o for o in OUTFIT if os.environ['ONLY'] in o[0]]
-for name, reg, gap, budget, rigid in OUTFIT:
+for name, reg, gap, budget, rigid, opt in OUTFIT:
     P0, R, Wb, F, uv, texf = garment_on_base(name)
     P, Wv = to_ours(P0, R, Wb)
     if reg == 'skin':    # balaclava: keep the head and neck; the bib that hangs onto the chest goes (the suit's collar is there)
@@ -355,7 +387,13 @@ for name, reg, gap, budget, rigid in OUTFIT:
     else:
         P = taubin(P, F, SMOOTH.get(reg, 0))
         if os.environ.get('NOPUSH')!='1': P = push_out(P, F, colliders, gap)
-        if reg == 'shirt':   # a SKIN suit is skin-tight: never more than 1.2 cm off the body (irons out flaps and bulges)
+        if opt.get('thick'): P = shell_push(P, F, colliders, gap); P = taubin(P, F, 2)
+        if opt.get('inflate'):   # oversized fabric: puff out along the normals, fading toward the cuffs / ankles
+            _, _, _, _, N0 = closest_with_normal(QMESH, QVN, P); k = np.ones(len(P))   # along the BODY normal: folds never cross
+            if opt.get('taper') == 'ankle': k = np.clip((P[:, 1] - .12) / .3, 0, 1)
+            if opt.get('taper') == 'wrist': k = 1 - .75 * np.clip((group_share(Wv, ('lowerarm',)) if len(Wv) == len(P) else 0) * 1.0, 0, 1) * np.clip((np.abs(P[:, 0]) - .45) / .15, 0, 1)
+            P = P + N0 * (opt['inflate'] * k)[:, None]; P = taubin(P, F, 8)
+        if reg == 'shirt' and not opt.get('loose'):   # a SKIN suit is skin-tight: never more than 1.2 cm off the body (irons out flaps and bulges)
             for _ in range(2):
                 q, d, _, _, n = closest_with_normal(QMESH, QVN, P); sd = ((P - q) * n).sum(1)
                 far = sd > .012
@@ -380,7 +418,7 @@ for name, reg, gap, budget, rigid in OUTFIT:
     hull = None
     if rigid:  # everything under a hard shell is hidden: inside the convex hull of its dome
         hull = trimesh.Trimesh(P[P[:, 1] > JW['Head'][1] + .05], process=False).convex_hull
-    parts.append(dict(name=name, reg=REG[reg], mesh=mesh, shade=shade, rigid=rigid, gap=gap, hull=hull))
+    parts.append(dict(name=name, reg=REG[reg], mesh=mesh, shade=shade, rigid=rigid, gap=gap, hull=hull, opt=opt))
     colliders.append(mesh)
     print(f'{name}: {len(F)} tris, min gap ok', file=sys.stderr)
 
@@ -409,6 +447,11 @@ for i, p in enumerate(parts):
             near = kd.query_ball_point(P[:, [0, 2]], .07)
             top = np.array([BVt[n, 1].max() if n else -1 for n in near])
             hide |= P[:, 1] < top - .02
+    if p['opt'].get('thick') and i > 0:   # armour bits that end up UNDER loose cloth (vest straps under a hoodie's draped hood) go
+        q, d, _, _, nb = closest_with_normal(QMESH, QVN, P)
+        under = trimesh.util.concatenate([o['mesh'] for o in parts[:i]])
+        loc, ri, _ = under.ray.intersects_location(P + nb * .004, nb, multiple_hits=False)
+        if len(ri): hide[ri[((loc - P[ri]) * nb[ri]).sum(1) < .06]] = True
     # a triangle goes if all 3 corners are covered (fewer would open holes at garment edges), or if ANY corner is inside
     # a hard shell (a big decimated triangle half under the helmet would still poke out)
     keep = ~(hide[F].all(1) | inhull[F].any(1))
@@ -470,6 +513,28 @@ for p in parts:
     used = np.unique(F); remap = -np.ones(len(P), int); remap[used] = np.arange(len(used))
     P = P[used]; F = remap[F]; sh = p['shade'][used]; acc = p['Wd'][used]
     N = vnormals(P, F)
+    if p['opt'].get('thick'):   # SOLIDIFY: outer face pushed out by the thickness, inner face kept, side walls closing every open edge
+        t = np.full(len(P), p['opt']['thick'])
+        if p['opt'].get('plate'):   # ballistic plates: thicker over the chest and the back, rounded off at their edges
+            pl = (1 - np.clip((np.abs(P[:, 0]) - .09) / .05, 0, 1)) * np.clip((P[:, 1] - 1.12) / .05, 0, 1) * np.clip((1.47 - P[:, 1]) / .05, 0, 1)
+            t += p['opt']['plate'] * pl
+        _, _, _, _, nb = closest_with_normal(QMESH, QVN, P)   # offset along the BODY normal (the lining's own normals point inward)
+        n0 = len(P); Po = P + nb * t[:, None]
+        fo = F; fi = F[:, ::-1] + n0
+        ed = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = np.sort(ed, 1)
+        u, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+        bnd = ed[cnt[inv.ravel()] == 1]          # open edges, in the winding of their face
+        a, b = bnd[:, 0], bnd[:, 1]
+        # outer face = F (already wound outward), inner face = F reversed, and for each open edge a->b of an outward face
+        # (its face lies to the LEFT of a->b) a wall quad whose normal points to the RIGHT, away from the face: (a_in, b_in, b_out)
+        fi_of = np.concatenate([np.arange(len(F))] * 3)[cnt[inv.ravel()] == 1]
+        fnn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        al = (fnn[fi_of] * nb[a]).sum(1) >= 0          # the owning face points along the offset (shell) or against it (lining)
+        a, b = np.where(al, a, b), np.where(al, b, a)
+        fw = np.vstack([np.stack([a + n0, b + n0, b], 1), np.stack([a + n0, b, a], 1)])
+        P = np.vstack([Po, P]); F = np.vstack([fo, fi, fw])
+        sh = np.concatenate([sh, sh * .8]); acc = np.vstack([acc, acc]); N = vnormals(P, F)
+        print(f"{p['name']}: solidified, {len(bnd)} rim edges, thickness {t.min()*100:.1f}-{t.max()*100:.1f} cm", file=sys.stderr)
     J4 = np.argsort(-acc, 1)[:, :4]; W4 = np.take_along_axis(acc, J4, 1); W4 /= W4.sum(1, keepdims=True) + 1e-12
     # INNER surfaces (the vest's lining, pouch insides, the helmet's liner) get no outline: the toon outline is drawn by
     # pushing the mesh out along its normals, and an inner surface pushed out would cut dark slashes through the outside.
@@ -478,6 +543,7 @@ for p in parts:
     hit = np.zeros(len(P), bool)
     loc, ri, ti2 = rm.ray.intersects_location(org, N, multiple_hits=False)
     if len(ri): hit[ri[np.linalg.norm(loc - org[ri], axis=1) < .03]] = True
+    if p['opt'].get('thick'): hit[:] = False; hit[len(P) // 2:] = True   # solid shell: its inner face (second half) is the inner surface; the outer face keeps its outline
     out['garments'].append(dict(name=p['name'], region=p['reg'], inner=np.nonzero(hit)[0].tolist(), pos=np.round(P, 5).ravel().tolist(), nor=np.round(N, 4).ravel().tolist(),
         idx=F.ravel().tolist(), joints=J4.ravel().tolist(), weights=np.round(W4, 4).ravel().tolist(), shade=np.round(sh, 3).tolist()))
     print(f"{p['name']}: {len(F)} tris kept after masking, {hit.mean()*100:.0f}% inner surface", file=sys.stderr)

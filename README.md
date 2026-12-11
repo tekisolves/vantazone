@@ -40,6 +40,7 @@ Clear, simplified shapes and colours (like Fortnite or Valorant), with the grit 
 Scenery is a few chunk meshes with light baked in (the outside world built once, the city rebuilt per match behind the fade), skipped when off-screen or past the haze (thicker on LOW) · all shadows in one mesh · each enemy is ONE skinned mesh (~2k-triangle body + gear), animated only while you can see them · bullet holes, sparks, dust and shell casings are one draw call each · no real-time shadows · 30 FPS cap with auto resolution · fixed 1/60 s game logic · nothing allocated per frame. Turn on `FPS: ON` in ⚙ Settings to measure.
 
 ## Changelog
+- [2.10.0](docs/CHANGES_v2.0.md) — street operator (oversized sweater, baggy cargos, sneakers, balaclava), thick plate carrier, muted schemes, foe rim
 - [2.9.3](docs/CHANGES_v2.0.md) — solar arrays and roof gardens, ivy, Old Town light strips, a glowing stone circle
 - [2.9.2](docs/CHANGES_v2.0.md) — climb any building onto its roof, inertialization (no animation pops), cloth designs, calmer loadout
 - [2.9.1](docs/CHANGES_v2.0.md) — calmer near-monochrome UI and thin crosshair, soft-edge scenery, wind-blown leaves and gusts, real mountains, first-person sleeve fix

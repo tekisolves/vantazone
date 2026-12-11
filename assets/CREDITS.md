@@ -5,6 +5,7 @@
 | char_m.glb, char_f.glb, char_lo_m.glb, char_lo_f.glb | Quaternius, "Universal Base Characters" (Standard), quaternius.com | CC0 1.0 |
 | anims.glb | Quaternius, "Universal Animation Library" (Standard), quaternius.com | CC0 1.0 |
 | char_m.glb, char_f.glb: the outfit (2.9) | MakeHuman community clothes, fitted to our operators by tools/fit_outfit.py: "MC SkinSuit 2022" by MatCreator, "Cargo pants" by Cortu, "Hero/heroine hood 1" by CulturaLibre (all CC0 1.0); "Tactical vest male/female", "Biker boots male/female", "Helmet KZ45" by **Mindfront (Sweden)** | CC0 1.0 / **CC BY 4.0** (Mindfront: credit required) |
+| char_m.glb, char_f.glb: the STREET outfit (2.10) | MakeHuman community clothes, fitted by tools/fit_outfit.py (OUTSET=street): "Knitted Sweater 01" and "Tactical vest male/female" by **Mindfront (Sweden)**, "Comfortable sneakers" by **punkduck**, "Cargo pants" by Cortu (CC0), "Hero/heroine hood 1" by CulturaLibre (CC0) | **CC BY 4.0** (Mindfront, punkduck: credit required) / CC0 1.0 |
 | (fitting reference) | MakeHuman base mesh, default skeleton and weights, makehumancommunity.org | CC0 1.0 |
 | teki-diamond.png | Teki Solves logo | Teki Solves |
 | world.glb, leaves.png | Quaternius: "Downtown City MegaKit", "Stylized Nature MegaKit", "Modular SciFi MegaKit" (Standard) and the "Cyberpunk Game Kit" (street lights, antennas, roof units, fences), quaternius.com | CC0 1.0 |

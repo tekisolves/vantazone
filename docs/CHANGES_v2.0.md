@@ -1,3 +1,24 @@
+# VANTA ZONE 2.10.0: the street operator and a thick plate carrier
+
+**The new default look** follows the art-direction references: Pixar-style stylised realism, with oversized streetwear and muted colours.
+- The outfit is an oversized knitted sweater, baggy cargo trousers, chunky off-white sneakers and a balaclava, all fitted from MakeHuman community clothes.
+- The sweater and cargos are puffed out along the body's normals, so the folds never cross. The puff fades toward the cuffs and ankles, so the cuffs gather like real fabric.
+- **Thick plate carrier, the CoD / Fortnite way:** the vest is turned into a real closed slab of armour, made of an outer face, an inner face and side walls on every open edge.
+  - It's 1.6 cm thick, rising to 3 cm over the front and back plates.
+  - It's offset along the body normal, so the vest's lining moves out with it.
+  - A ray-cast push keeps it beyond the farthest layer of cloth under it, and any strap that would end up under loose cloth is hidden.
+- Garment detail drawn in the shader: ribbed cuffs and hem on the sweater, cargo pockets with flaps on each thigh, and a midsole seam on the sneakers.
+- **New colour schemes:** STREET (the default), VANGUARD, ARCTIC, DUNE, URBAN and FOREST. They're mostly black, charcoal, grey and off-white, with one accent colour used only on detail lines. Neighbouring garments differ in value, so they stay readable.
+- The old tactical kit is still buildable: `OUTSET=tactical` in tools/fit_outfit.py.
+
+**Readability, after Riot's "VALORANT Shaders and Gameplay Clarity"**
+- **Gradient ramp:** a 4-step light ramp (highlight, midtone, soft core shadow, and never black), filtered for a soft roll-off instead of hard cel bands.
+- **Foe rim:** enemies get a red rim light at their silhouette edges. It favours upward-facing edges and grows stronger with distance, so an enemy at range still reads as an enemy. Your own character has none.
+
+**Cost:** the hero is about 12.4k triangles (it was 11.3k), still one draw call. Perf on the phone profile (perf3, back to back): old 11.5/11.8 FPS vs new 11.9/11.9, which is parity.
+
+**Tests:** lodup, chars19, ui19, func, inert, climb, move29 and ex20 (phone) PASS.
+
 # VANTA ZONE 2.9.3: the world's three moods
 
 The overall style is cyberpunk, solarpunk and a touch of old magic. It is kept quiet, so the arena still reads as a real place:

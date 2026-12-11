@@ -38,8 +38,9 @@ pip install trimesh rtree fast_simplification scipy numpy pillow --break-system-
 # clothes: unzip the MakeHuman packs (suits02, pants01, shoes01/03, equipment03, hats04, masks01) into <clothes>/clothes/...
 # MakeHuman base mesh + skeleton: git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman
 #   then: git sparse-checkout set makehuman/data/3dobjs makehuman/data/rigs
-python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Male_FullBody.gltf   m tools/outfit/outfit_m.json
-python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Female_FullBody.gltf f tools/outfit/outfit_f.json
+# 2.10: OUTSET=street (default in the game) or OUTSET=tactical; street also needs shirts02 + shoes02 (sweater, sneakers)
+OUTSET=street python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Male_FullBody.gltf   m tools/outfit/outfit_m.json
+OUTSET=street python3 tools/fit_outfit.py <clothes>/clothes <makehuman>/makehuman/data Superhero_Female_FullBody.gltf f tools/outfit/outfit_f.json
 OUTFIT=tools/outfit node tools/build_char.mjs assets/char.glb Superhero_Male_FullBody.gltf Superhero_Female_FullBody.gltf
 ```
 The fitted outfits are committed (tools/outfit/*.json), so rebuilding the hero only needs the last line.
