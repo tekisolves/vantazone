@@ -11,10 +11,15 @@ export function makeInput(canvas, hud) {
   const SENS = .0022;
   // (pointer events, not mouse events: Babylon cancels pointerdown on the canvas, which silently kills 'mousedown'.
   //  That was the 0.3.0 "firing doesn't work" bug.) The first click locks the mouse AND fires, so it never feels dead.
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); if (e.button === 0) I.mfire = true; });
+  // A quick click is shorter than one frame, so "is the button down right now" misses it (the 0.3.1 bug):
+  // every press also sets I.pending, which stays set until combat has fired that shot.
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); if (e.button === 0) { I.mfire = true; I.pending = true; } });
   addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.mfire = false; });
   addEventListener('blur', () => { I.mfire = false; keys.clear(); });
-  addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { I.look.dx += e.movementX * SENS; I.look.dy += e.movementY * SENS; } });
+  // aim: with the mouse captured (pointer lock) it's normal FPS aiming. If the browser refuses the capture, aiming
+  // still works from the mouse's movement over the game (slower, so it stays controllable).
+  addEventListener('mousemove', e => { const locked = document.pointerLockElement === canvas; if (!locked && e.target !== canvas) return;
+    const k = locked ? SENS : SENS * .6; I.look.dx += e.movementX * k; I.look.dy += e.movementY * k; });
 
   // touch: the first finger on the left half is the move stick (it starts where you touch), right half = look
   const stick = { id: null, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, TS = .0055;
@@ -25,7 +30,7 @@ export function makeInput(canvas, hud) {
     fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
     knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
     for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {
-      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; b.classList.add('on'); }, { passive: false });
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; if (k === 'tfire') I.pending = true; b.classList.add('on'); }, { passive: false });
       b.addEventListener('touchend', e => { e.preventDefault(); I[k] = false; b.classList.remove('on'); }, { passive: false });
     }
   }
@@ -55,7 +60,7 @@ export function makeInput(canvas, hud) {
       const dz = v => Math.abs(v) < .15 ? 0 : (v - Math.sign(v) * .15) / .85;            // dead zone
       if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
-      fire = fire || (g.buttons[7] && g.buttons[7].value > .4); jump = jump || (g.buttons[0] && g.buttons[0].pressed); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
+      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; jump = jump || (g.buttons[0] && g.buttons[0].pressed); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump; I.sprint = sprint && y > .3;

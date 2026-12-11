@@ -58,7 +58,7 @@ export function makeCombat(scene, world, kit, player, input, hud) {
   return {
     foes,
     update(dt) {
-      cd -= dt; if (input.fire && cd <= 0) { cd = RATE; shoot(); }
+      cd -= dt; if ((input.fire || input.pending) && cd <= 0) { cd = RATE; input.pending = false; shoot(); }   // (pending = a click shorter than a frame)
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
       if ((markT -= dt) <= 0) mark.className = '';
