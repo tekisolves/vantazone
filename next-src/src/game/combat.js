@@ -24,7 +24,7 @@ export function makeCombat(scene, world, kit, player, input, hud) {
   const foes = [];
   function spawn(f, z) {
     f.hp = 100; f.dead = 0; f.z = z; f.dir = Math.random() < .5 ? 1 : -1;
-    f.ch.root.position.set(f.x, 0, z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
+    f.ch.root.position.set(f.x, world.groundAt(f.x, z), z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
   }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) {
     const ch = kit.make('HALCYON', { lower: 'Walk_Loop', upper: 'Walk_Loop', npc: true });
@@ -72,8 +72,8 @@ export function makeCombat(scene, world, kit, player, input, hud) {
         if (f.dead) { if ((f.dead -= dt) <= 0) spawn(f, 44 + Math.random() * 6); f.ch.update(dt); continue; }
         if (f.hitT > 0) { f.hitT -= dt; if (f.hitT <= 0) f.ch.clearFull(); }
         else { f.z += f.dir * 1.3 * dt; if (f.z > 46 || f.z < -6) f.dir *= -1; }
-        f.ch.root.position.set(f.x, 0, f.z); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
-        f.body.position.set(f.x, .78, f.z); f.head.position.set(f.x, 1.62, f.z);
+        const gy = world.groundAt(f.x, f.z); f.ch.root.position.set(f.x, gy, f.z); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
+        f.body.position.set(f.x, gy + .78, f.z); f.head.position.set(f.x, gy + 1.62, f.z);
         f.ch.update(dt);
       }
     } };

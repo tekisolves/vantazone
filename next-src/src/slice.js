@@ -3,6 +3,7 @@
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { buildStreet } from './world/street.js';
+import { buildCity } from './world/city.js';
 import { makeSky } from './world/sky.js';
 import { loadCharKit } from './world/chars.js';
 import { makeInput } from './game/input.js';
@@ -18,7 +19,8 @@ export async function slice(engine, tier) {
   scene.skipPointerMovePicking = true;
   const hud = document.getElementById('hud2');
 
-  const world = await buildStreet(scene, tier, ASSETS);
+  // 0.5: the textured Downtown City kit street (?flat = 0.4's flat-colour street)
+  const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
   makeSky(scene, world.sun);
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('VANGUARD', { idle: 'Pistol_Idle_Loop' });

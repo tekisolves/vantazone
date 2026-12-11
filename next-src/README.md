@@ -34,5 +34,12 @@ Tests (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (lap
 2. Art bible + look test: done (0.2.0).
 3. First slice: done (0.3.0). Walk, sprint, jump, shoot HALCYON troopers; keyboard+mouse, touch, controller.
 3b. Animation layers: done (0.4.0). Legs + upper body separate, aim up/down, directional legs + torso twist, backpedal, crouch, roll, jump start/land, reload, hit reactions.
+3c. Real textured street: done (0.5.0). Downtown City MegaKit road, sidewalks, buildings, props; `?flat` = old flat street.
 4. Port the rest: controls, weapons, bots, parkour, IRIS, loadout, modes, Explore.
 5. Swap over when it beats the old game.
+
+## Assets (all free)
+- `public/city.glb`: Quaternius **Downtown City MegaKit** (Standard, CC0), packed by `tools/build_city.sh`
+  (road slices, sidewalks, 3 buildings, props, decals; meshes thinned to ~40%, textures 1024 px WebP). 6 MB.
+- `../assets/char_m.glb`, `anims.glb`, `world.glb`: Quaternius Universal Base Characters / Universal Animation Library /
+  city + nature kits (CC0), shared with the current game.
