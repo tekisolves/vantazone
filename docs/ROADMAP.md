@@ -24,6 +24,14 @@ Camera fully open + camera settings, third person, Quaternius characters on the 
 Teki Solves style, Teki Solves branding (splash, billboard, patch). **Still to do from this request:** the voice upgrade
 (Kokoro, pre-recorded lines). Needs `kokoro-v1.0.onnx` + `voices-v1.0.bin` from the kokoro-onnx GitHub releases page.
 
+## ENVIRONMENT PASS (requested 11 Dec 2026): in chunks, Khaya reviews each one
+1. Map layout (hand-made, three lanes, fair spawns): SHIPPED as 2.11.0.
+2. Streets: raised sidewalks and kerbs, asphalt vs paving, the bus islands as real buses, street furniture.
+3. District identity: one look and one landmark per district, using the Quaternius kits in Downloads.
+4. Story on the walls: HALCYON (the corporation, the enemies) vs the Green Line (solar co-op, IRIS).
+5. Explore: the same treatment for the open world.
+6. Fun pass: pacing, spawns, sound cues.
+
 ## Open issue
 - Laptop: couldn't look around / aim. 1.7.1 added free-mouse aim and 1.7.2 added INPUT CHECK (?check). Waiting on a
   screenshot from Khaya's Chrome. Likely an old cached copy or the Windows touchpad-while-typing setting.

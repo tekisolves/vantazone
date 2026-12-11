@@ -1,3 +1,32 @@
+# VANTA ZONE 2.11.0: a hand-made map (environment pass, chunk 1)
+
+**Why:** the match map used to be random every game. The roads were 6 tiles wide and ran straight from spawn to spawn
+(38-tile shooting galleries), and the districts were open fields with scattered blocks. The maps players come back to
+(Dust2, CoD's Crossfire, The Last of Us MP) are made by hand around a few rules. This chunk applies them.
+
+**The rules used** (sources: Game Developer's Dust2 analysis, Ballard's Last of Us MP breakdown, CoD pro players on
+GamesRadar, Upton's GDC "landmarks, paths, edges, nodes, districts")
+- **Three lanes** from every spawn: the road down the middle and a flank through each neighbouring district.
+- **Fair timing:** one quarter of the map is drawn by hand and turned four ways around the centre, so every spawn has
+  the same routes and the same distances.
+- **No spawn-to-spawn sightlines:** each road has a stalled "bus" island and crate stacks offset lane by lane.
+- **Chokepoints:** the plaza is reached through gates; buildings line the streets with gaps you can push through.
+- **Landmarks** stay put: the crane, the water tower, the fuel tank, the radio mast and the central monument.
+
+**Measured** (`tools/map/metrics.py`, same layout as `MAPQ` in index.html; keep the two in sync)
+- Longest open straight line: 15 tiles (was 38). No spawn can see another spawn.
+- Every floor tile is reachable. About 15 tiles from any spawn to its plaza gate.
+- Overhead plan: docs/map_211.png.
+
+**Notes**
+- Districts keep their own blocks: containers in the yard, buildings in Old Town and the depot, broken stumps in the
+  ruins. A block on a road is a container for now (it becomes a proper bus in chunk 2, the street art pass).
+- The old random generator is still in the code (`MAPFIXED=false` turns it back on).
+- Explore is unchanged.
+
+**Tests:** func, climb, botpark and map211 PASS, no errors. Bots path, climb and fight on the new layout.
+Perf on the phone profile (perf3, back to back): old 13.4 vs new 13.2 FPS, which is parity (draw calls 42 vs 49).
+
 # VANTA ZONE 2.10.0: the street operator and a thick plate carrier
 
 **The new default look** follows the art-direction references: Pixar-style stylised realism, with oversized streetwear and muted colours.

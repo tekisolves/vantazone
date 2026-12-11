@@ -455,10 +455,45 @@ const seeded=s=>()=>(s=s*16807%2147483647)/2147483647;
 //  - landmark cells are forced into place
 //  - CONNECTIVITY: flood-fill from a spawn pad; any floor pocket it can't reach gets a wall next to it opened up,
 //    repeated until every floor tile can be reached. So it always succeeds (no fallback map needed).
+// 2.11 THE MAP IS HAND-MADE (chunk 1 of the environment pass). One quarter is drawn below, then turned four ways
+// around the centre, so all four spawns are equally fair (same routes, same timings). Built on the rules the classics
+// share (Dust2, CoD's Crossfire, The Last of Us MP): THREE LANES from each spawn (the road down the middle, a flank
+// through each neighbouring district), no line of sight from spawn to spawn, every road broken by a "bus" island,
+// and the plaza reached through gates (chokepoints). Measured with tools/map/metrics.py: longest open line 15 tiles
+// (was 38), no spawn sees another, every floor tile reachable, ~15 tiles from any spawn to its plaza gate.
+//   B = the district's block (containers in the yard, buildings in old town / depot, broken stumps in the ruins)
+//   w = concrete barrier   x = crate stack   . = floor   # = outer wall
+const MAPQ=[
+ "####################",
+ "#......x.......B....",
+ "#.BBBB...BBBB..B....",
+ "#.BBBB...BBBB.......",
+ "#.BBBB...BBBB..B....",
+ "#........BBBB..B.x..",
+ "#..x...........w....",
+ "#.BBB..BBB..BBBB....",
+ "#.BBB..BBB..BBBB..BB",
+ "#.BBB..BBB..BBBB..BB",
+ "#x.....BBB..........",
+ "#.ww.........x..Bx..",
+ "#.BBBB..BBBBB...B...",
+ "#.BBBB..BBBBB..x....",
+ "#.BBBB..BBBBB.BB....",
+ "#...........xBB.....",
+ "#.BB..BB............",
+ "#...........x.......",
+ "#....x..............",
+ "#.......BB.........."];
+const MAPB=[2,4,4,4],MAPFIXED=true;                                            // what B becomes in yard, old town, ruins, depot
+function fixedCity(put){const T={'.':0,'#':1,w:1,x:3};
+ for(let y=0;y<20;y++)for(let x=0;x<20;x++){const c=MAPQ[y][x];let px=x,py=y;
+  for(let k=0;k<4;k++){const d=district(px,py),t=c=='B'?(isRoad(px,py)?2:MAPB[d==4?2:d]):T[c];   // (a block on a road is a stalled bus/truck: a container)
+   GRID[py*MW+px]=t;const nx=39-py;py=px;px=nx}}}   // (x,y) -> (39-y, x): a quarter turn
 function genCity(R0){
  const ri=(a,b)=>a+(R0()*(b-a+1)|0),ch=a=>a[R0()*a.length|0];
  const put=(x,y,t)=>{if(x>0&&y>0&&x<MW-1&&y<MW-1)GRID[y*MW+x]=t},rect=(x0,y0,w,h,t)=>{for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)put(x,y,t)};
  GRID.fill(0);for(let i=0;i<MW;i++){GRID[i]=GRID[(MW-1)*MW+i]=GRID[i*MW]=GRID[i*MW+MW-1]=1}
+ if(MAPFIXED){fixedCity(put);}else{   // (the old random generator, kept for reference / a future mode)
  // NW CONTAINER YARD: rows of 2-3 long containers (some stacked two deep), crates in the lanes
  for(const yy of[3,7,11,15]){let x=2+ri(0,1);
   while(x<15){const ln=ch([2,3,3]);
@@ -484,6 +519,7 @@ function genCity(R0){
  for(const[ax,ay]of[[1,0],[0,1]])for(let s=3;s<MW-3;s+=ri(4,6)){if(Math.abs(s+.5-MC)<7)continue;   // along each road arm
   const side=ch([17,18,21,22]),x=ax?s:side,y=ax?side:s;
   if(R0()<.55){if(ax)rect(x,y,2,1,1);else rect(x,y,1,2,1)}else put(x,y,3)}
+ }
  for(const p of PADS)for(let y=(p.y|0)-2;y<=(p.y|0)+2;y++)for(let x=(p.x|0)-2;x<=(p.x|0)+2;x++)if(inMap(x,y)&&x>0&&y>0&&x<MW-1&&y<MW-1)GRID[y*MW+x]=0;
  for(const[x,y]of[[16,16],[23,16],[16,23],[23,23]])put(x,y,1);                                   // plaza corner pillars
  rect(18,14,4,1,1);rect(18,25,4,1,1);rect(14,18,1,4,1);rect(25,18,1,4,1);                        // low walls across the road mouths...
@@ -3422,7 +3458,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.10.0';$('ver').textContent='v'+VER;
+const VER='2.11.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
