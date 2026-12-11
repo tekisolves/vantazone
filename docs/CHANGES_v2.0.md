@@ -1,3 +1,45 @@
+# VANTA ZONE 2.8: a real long-gun hold, support hand under the gun
+
+**Why the old hold couldn't work**
+- The animation library only has pistol clips: the gun held at arm's length, with the left hand cupping the right fist.
+- I measured it on our skeleton. The handguard sat 0.79–0.93 m from the left shoulder, but the arm (shoulder to wrist) is only 0.495 m. No hand could reach it.
+
+**The new hold, rebuilt every frame with IK after the animation** (`longGunIK`)
+- **Blade:** the upper body turns 28°, left shoulder forward, as a right-handed shooter stands. The head turns back 28° so the eyes stay on the target. The cheek drops slightly onto the stock.
+- **Shouldered:**
+  - The butt pad sits in the right shoulder pocket: 7 cm in from the shoulder joint, 4 cm forward, 2 cm down.
+  - The gun stays upright (no cant) and keeps the animation's aim pitch, minus the clips' resting 10.4° upward tilt (measured).
+  - The right arm uses two-bone IK, so the solved power grip lands exactly on the grip.
+- **Support hand under the handguard:**
+  - The left hand's baked support curl closes around an oval: half-depth 3.8 cm, half-width 3.0 cm, axis raked 18°.
+  - Three contact rules are solved in the gun's frame:
+    - the palm touches the handguard's underside
+    - the line where the fingers wrap touches its right face
+    - the oval's axis lies along the bore, palm up
+  - Those rules fix the hand's full position and rotation.
+  - Along the handguard, the hand takes the most forward spot the wrist can reach with the arm at no more than 97% of its length, so the elbow never locks straight.
+- **Off** while reloading or flinching, so the clip's own hands play. It blends in and out over about 0.1 s.
+
+**Measured** (tests/supik.py: the hand's real position, in the gun's frame)
+- Every operator, every gun, enemies and first person:
+  - palm to handguard underside: 0.000 cm
+  - finger wrap to right face: 0.000 cm
+  - oval axis to bore: 0.0°
+  - palm to up: 0.0°
+- Hand position along the gun: male 35–37 cm in front of the grip, female 29–30 cm.
+- One near-limit case: female with the KR-12. Her hand reaches the pump at 100% arm length, beyond the 97% comfort margin.
+
+**First person**
+- At hip, the character's own eye sits at the camera, nudged into the usual bottom-right gun framing. The left arm leaves the frame cleanly.
+- When aiming, the sight sits on the eye line.
+- The sights are now open frames: the VX-9 red dot is a frame with a dot in your finish colour, and the LR-7 scope is an open tube.
+- First-person IK runs in the rig's own space, so camera tilt never bends the body.
+
+**Cost**
+- The IK reads each arm's matrices once, works out every change directly, and does one matrix update per character.
+- About 0.07–0.09 ms per character on the phone profile (6× throttled CPU).
+- Throttled phone test: 12.3–13.1 FPS, against 13.1–13.2 for 2.7. That is within run-to-run noise.
+
 # VANTA ZONE 2.7: first person shows your real hands
 
 - **First person uses the third-person character.**

@@ -736,6 +736,7 @@ function cbox(w,h,d,b=.02){const k='b'+[w,h,d,b];if(GEO[k])return GEO[k];
 // A 2D outline (x = across, y = up) pushed into a solid along z, with chamfered edges. Used for the concrete barrier profile.
 function prism(pts,len,b=.02){const k='p'+pts+len;if(GEO[k])return GEO[k];
  const g=ext(new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x,y))),len-2*b,b);g.translate(0,0,-(len-2*b)/2);return GEO[k]=g}
+const cylO=(r,h,n)=>{const k='o'+[r,h,n];return GEO[k]||(GEO[k]=new THREE.CylinderGeometry(r,r,h,n,1,true))};   // open-ended tube
 const cyl=(rt,rb,h,n=6)=>{const k='c'+[rt,rb,h,n];return GEO[k]||(GEO[k]=new THREE.CylinderGeometry(rt,rb,h,n))};
 const ico=(r,det=0)=>{const k='i'+[r,det];return GEO[k]||(GEO[k]=new THREE.IcosahedronGeometry(r,det))};
 const CONE=new THREE.ConeGeometry(1,1,7),TRUNK=cyl(.6,1,1,5),ROCK=new THREE.DodecahedronGeometry(1,0),TUFT=new THREE.ConeGeometry(1,1,3),DISC=cyl(1,1,.01,8);
@@ -1595,9 +1596,10 @@ function gunGear(add,w,fem){const{R,G,L}=gunFrame(fem),M=REG.metal,P=(c,k)=>rg(c
   else{m.add(gb(.2,.04,.052,.01),P(M,.72),{p:L(.31,.032)});m.seg(L(.4,.036),L(end,.036),w==2?.008:.009,P(M,.85),{n:8});      // handguard + barrel
    m.add(gb(.03,.022,.022,0),P(M,.6),{p:L(end-.01,.036)});                                                                   // muzzle device
    m.add(gb(.044,.024,w==2?.075:.105,0),P(M,.66),{p:L(.12,w==2?-.037:-.05),r:[0,w==2?0:.2,0]})}                             // magazine (VX curved forward)
-  if(w==2){m.add(cyl(.02,.02,.17,10),P(M,.55),{p:L(.08,.098),r:[0,0,Math.PI/2],smooth:true});                               // scope
+  if(w==2){m.add(cylO(.02,.17,10),P(M,.55),{p:L(.08,.098),r:[0,0,Math.PI/2],smooth:true});   // scope: an open tube (you look through it when aiming)                               // scope
    m.add(gb(.012,.012,.03,0),P(M,.6),{p:L(.035,.075)});m.add(gb(.012,.012,.03,0),P(M,.6),{p:L(.13,.075)})}
-  else if(w==0){m.add(gb(.05,.03,.032,.006),P(M,.6),{p:L(.03,.082)});m.add(gb(.004,.02,.016,0),rg(REG.glow),{p:L(.052,.086)})}   // red-dot sight (its lens = your finish)
+  else if(w==0){m.add(gb(.05,.03,.007,.002),P(M,.6),{p:L(.03,.069)});for(const sd of[-1,1])m.add(gb(.05,.004,.03,.001),P(M,.6),{p:L(.03,.086,sd*.013)});   // red-dot sight: an open frame you look through
+   m.add(gb(.05,.03,.004,.001),P(M,.6),{p:L(.03,.102)});m.add(gb(.002,.003,.003,0),rg(REG.glow),{p:L(.052,.086)})}   // (the dot = your finish)
   else m.add(gb(.01,.006,.012,0),P(M,.6),{p:L(end-.02,.06)});                                                                // shotgun bead
   for(const sd of[-1,1])m.add(gb(.12,.002,.006,0),rg(REG.glow),{p:L(.1,.047,sd*.0185)})})}                                  // accent lines on both sides (= your finish)
 // where the barrel ends (bind space), per body and gun: muzzle flash and tracers start here
@@ -1648,7 +1650,7 @@ function makeCharObj(bi,key,t){const B=CH.body[bi],o=THREE.SkeletonUtils.clone(B
  const mixer=new THREE.AnimationMixer(o);
  return{G,o,sm,ol,mat,pal:mat.userData.pal,bones,mixer,act:{},L:null,U:null,tw:0,hitT:0,deadA:false,bi,key,acc:0,sp:0,skip:0}}
 function makeChar(t,bi){const c=makeCharObj(bi,'e'+t,t),G=c.G;
- const w=[0,1,0,2][t],mf=new THREE.Mesh(MFG,MFM);mf.visible=false;                     // muzzle flash, glued to the right hand at the barrel's end
+ const w=[0,1,0,2][t],mf=new THREE.Mesh(MFG,MFM);c.w=w;mf.visible=false;                     // muzzle flash, glued to the right hand at the barrel's end
  mf.position.copy(new V3(...muzP(bi,w)).applyMatrix4(new THREE.Matrix4().copy(CH.body[bi].bind[CH.body[bi].bi.hand_r]).invert()));mf.scale.setScalar(1/CSCALE);c.bones.hand_r.add(mf);
  const bl=new THREE.Mesh(BLOBG,BLOBM);bl.position.y=.012;G.add(bl);                      // soft contact shadow
  G.scale.setScalar(KIT[t].scale);
@@ -1676,6 +1678,75 @@ function legIK(th,ca,ft,target){th.getWorldPosition(_ia);ca.getWorldPosition(_ib
  const cur=_iu.angleTo(_it),want=Math.PI-Math.acos(Math.max(-1,Math.min(1,(l1*l1+l2*l2-d*d)/(2*l1*l2))));
  _iq.setFromAxisAngle(_in,want-cur);rotW(ca,_iq);ft.getWorldPosition(_ic);
  _iq.setFromUnitVectors(_iu.subVectors(_ic,_ia).normalize(),_it.subVectors(target,_ia).normalize());rotW(th,_iq)}
+// LONG-GUN HOLD (2.8): the gun is SHOULDERED and the support hand is UNDER it, computed every frame, not hand-tuned.
+// The animation library only has pistol clips (gun at arm's length, left hand cupping the right fist). Measured on our
+// skeleton that puts the handguard 0.79-0.93 m from the left shoulder while the arm (shoulder to wrist) is 0.495 m: no
+// support hand can reach it. A real carbine hold fixes that, so we rebuild it with IK after the animation each frame:
+//  1. BLADE the upper body ~28 deg (left shoulder forward, as a right-handed shooter stands), head turned back to the target.
+//  2. SHOULDER the gun: the butt pad's centre goes into the right shoulder pocket (7 cm in from the shoulder joint toward
+//     the chest, 4 cm forward, 2 cm down). The bore keeps the animation's own aim direction; the gun is kept upright
+//     (no cant). Right arm: two-bone IK so the solved power grip lands exactly on the gun's grip.
+//  3. SUPPORT HAND: the left hand's baked support curl closes round an oval (half-depth a = 3.8 cm along the fingers,
+//     half-width b = 3.0 cm, axis raked 18 deg; = the right grip's oval mirrored, +1.4 cm along the fingers, -1.4 cm toward
+//     the palm, exactly as tools/build_char.mjs sizes it). Contact rules, solved in the gun's frame: the PALM touches the
+//     handguard's underside, the FINGERS' wrap line touches its right face, the oval's axis lies along the bore, palm up.
+//     That fixes the hand's full position and rotation. Along the handguard: the most forward spot the wrist reaches with
+//     the arm at no more than 97% of its length (a locked-straight elbow looks wrong and pops).
+//  4. Blended in / out over ~0.1 s, and off while reloading or flinching (the clip's hands do that).
+// HG[w] = where a hand can sit on gun w's handguard, in the gun frame (see gunGear): [front f, back f, underside u, right face r] (m)
+const HG=[[.37,.25,.006,.02],[.345,.30,-.006,.02],[.37,.25,.006,.02]],SA=.038,SB=.030,SRK=Math.tan(18*Math.PI/180),BLADE=28*Math.PI/180,AIM0=Math.asin(.18);   // AIM0: the clips' resting bore pitch (measured, Pistol_Aim_Neutral)
+const _sR=new THREE.Matrix4(),_sL=new THREE.Matrix4(),_sM=new THREE.Matrix4(),_sF=new V3(),_sU=new V3(),_sRt=new V3(),_sH=new V3(),_sP=new V3(),_sS=new V3(),_sT=new V3(),
+ _sQ=new THREE.Quaternion(),_sw2q=new THREE.Quaternion(),_sv=new V3(),_sw=new V3(),_sx=new V3(),_sy=new V3(),_sz=new V3();
+const LGB=['spine_02','spine_03','neck_01','Head','upperarm_r','lowerarm_r','hand_r','upperarm_l','lowerarm_l','hand_l'];
+// put a hand bone where skin matrix M (bind -> world) says: IK the arm to the wrist, then set the hand's world rotation exactly
+// CHEAP IK (no matrix updates inside): world rotations are read once from the bones' current matrices, every change is
+// composed analytically, and the pose is written back as local rotations. ~10x cheaper than the generic legIK path.
+const _m3=new THREE.Matrix4(),_qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),_qc=new THREE.Quaternion(),_va=new V3(),_vb=new V3(),_vc=new V3(),_vn=new V3();
+const wq=(o,q)=>q.setFromRotationMatrix(_m3.extractRotation(o.matrixWorld));
+function twistL(bone,up,ang){wq(bone.parent,_qa);_vn.copy(up).applyQuaternion(_qa.invert());bone.quaternion.premultiply(_qb.setFromAxisAngle(_vn,ang))}   // turn about the world up (valid with stale matrices: every turn is about that same axis)
+// put a hand bone where skin matrix M (bind -> world) says: bend the elbow, swing the shoulder so the wrist lands, then set
+// the hand's rotation exactly. Reads only the arm's current matrices.
+function handTo(c,side,M,bindHand){_sL.multiplyMatrices(M,bindHand);_sL.decompose(_sv,_sQ,_sw);
+ const U=c.bones['upperarm_'+side],Lo=c.bones['lowerarm_'+side],H=c.bones['hand_'+side];
+ _va.setFromMatrixPosition(U.matrixWorld);_vb.setFromMatrixPosition(Lo.matrixWorld);_vc.setFromMatrixPosition(H.matrixWorld);
+ const l1=_va.distanceTo(_vb),l2=_vb.distanceTo(_vc),d=Math.max(.05*l1,Math.min(l1+l2-1e-5,_va.distanceTo(_sv)));
+ _sx.subVectors(_vb,_va);_sy.subVectors(_vc,_vb);_vn.crossVectors(_sx,_sy);
+ _qc.identity();if(_vn.lengthSq()>1e-14){_vn.normalize();const cur=_sx.angleTo(_sy),want=Math.PI-Math.acos(Math.max(-1,Math.min(1,(l1*l1+l2*l2-d*d)/(2*l1*l2))));_qc.setFromAxisAngle(_vn,want-cur)}   // elbow bend (world)
+ wq(U,_qa);Lo.quaternion.premultiply(_qb.copy(_qa).invert().multiply(_qc).multiply(_qa));                    // -> elbow's local rotation
+ _sy.applyQuaternion(_qc).add(_vb).sub(_va).normalize();_sz.subVectors(_sv,_va).normalize();_qb.setFromUnitVectors(_sy,_sz);   // shoulder swing (world): new wrist -> target
+ wq(U.parent,_qa);U.quaternion.premultiply(_sw2q.copy(_qa).invert().multiply(_qb).multiply(_qa));
+ wq(Lo,_qa);_qa.premultiply(_qc).premultiply(_qb);H.quaternion.copy(_qa.invert().multiply(_sQ))}           // hand: forearm's new world rotation^-1 x wanted
+function longGunIK(c,on,dt){c.lw=(c.lw||0)+((on?1:0)-(c.lw||0))*Math.min(1,dt*12);if(c.lw<.01)return;
+ const B=CH.body[c.bi];if(!B||!c.bones.hand_l)return;
+ const fem=c.bi%2==1,G=GRIPS[fem?1:0],L=gunFrame(fem).L,h=HG[c.w|0],sk=c.sm.skeleton,bs=sk.bones,ir=B.bi.hand_r,il=B.bi.hand_l,bn=c.bones;
+ const q0=c.q0||(c.q0=LGB.map(()=>new THREE.Quaternion()));LGB.forEach((n,k)=>q0[k].copy(bn[n].quaternion));
+ c.G.updateMatrixWorld(true);_sR.multiplyMatrices(bs[ir].matrixWorld,sk.boneInverses[ir]);
+ const pt=(M,f,u,r,o)=>o.set(...L(f,u,r)).applyMatrix4(M);
+ // gun axes: bore F from the animation (keeps its aim), kept upright: U = world up made square to F, R = F x U
+ pt(_sR,0,0,0,_sP);_sF.copy(pt(_sR,1,0,0,_sv)).sub(_sP);const s=_sF.length();_sF.normalize();
+ _sw.set(0,1,0).transformDirection(c.G.matrixWorld);                                         // the character's own up (first person's rig hangs off the tilted camera)
+ {const fy=_sF.dot(_sw),p=Math.asin(Math.max(-1,Math.min(1,fy)))-AIM0;_sv.copy(_sF).addScaledVector(_sw,-fy).normalize();_sF.copy(_sv).multiplyScalar(Math.cos(p)).addScaledVector(_sw,Math.sin(p))}   // the pistol clips hold the bore 10.4 deg high at rest: take that out, keep the aim pitch
+ _sU.copy(_sw).addScaledVector(_sF,-_sF.dot(_sw)).normalize();_sRt.crossVectors(_sF,_sU).normalize();
+ // 1. blade: shoulders turn (left forward), head turns back by the same amount so the eyes stay on target
+ twistL(bn.spine_02,_sw,-BLADE*.45);twistL(bn.spine_03,_sw,-BLADE*.55);twistL(bn.neck_01,_sw,BLADE*.4);twistL(bn.Head,_sw,BLADE*.6);bn.Head.rotateX(.1);   // and the cheek drops a little to the stock
+ bn.spine_02.updateMatrixWorld(true);                                                       // the one matrix update: the upper body after the blade
+ // 2. shoulder pocket, then the gun's skin matrix: model x -> -F, y -> R, z -> U (scaled), butt pad centre -> pocket
+ _sS.setFromMatrixPosition(bn.upperarm_r.matrixWorld);_sT.setFromMatrixPosition(bn.upperarm_l.matrixWorld);
+ _sH.copy(_sT).sub(_sS).normalize().multiplyScalar(.07*s).add(_sS).addScaledVector(_sF,.04*s).addScaledVector(_sU,-.02*s);
+ _sx.copy(_sF).multiplyScalar(-s);_sy.copy(_sRt).multiplyScalar(s);_sz.copy(_sU).multiplyScalar(s);_sR.makeBasis(_sx,_sy,_sz).setPosition(0,0,0);
+ pt(_sR,-.263,.012,0,_sv);_sR.setPosition(_sH.x-_sv.x,_sH.y-_sv.y,_sH.z-_sv.z);
+ handTo(c,'r',_sR,B.bind[ir]);
+ // 3. support hand: the oval's rotation (bind x/y/axis -> R / -U / F), then slide it along the handguard until it's in reach
+ const n=Math.hypot(1,SRK),Pc=[-(G.xc+.014),G.yc-.014,G.z0];
+ _sx.set(0,0,0).addScaledVector(_sRt,1/n).addScaledVector(_sF,SRK/n);_sy.copy(_sU).negate();_sz.set(0,0,0).addScaledVector(_sRt,-SRK/n).addScaledVector(_sF,1/n);   // columns = where bind x, y, z go
+ _sL.multiplyMatrices(bs[il].matrixWorld,sk.boneInverses[il]);const sl=_sv.setFromMatrixColumn(_sL,0).length();   // the left hand's own scale
+ _sM.makeBasis(_sx.multiplyScalar(sl),_sy.multiplyScalar(sl),_sz.multiplyScalar(sl));
+ _sS.setFromMatrixPosition(bn.upperarm_l.matrixWorld);const l1=_sS.distanceTo(_sT.setFromMatrixPosition(bn.lowerarm_l.matrixWorld)),l2=_sT.distanceTo(_sw.setFromMatrixPosition(bn.hand_l.matrixWorld)),wristB=_sP.setFromMatrixPosition(B.bind[il]);
+ let ok=false;for(let f=h[0];f>=h[1]-1e-6;f-=.01){pt(_sR,f,h[2]+SB,h[3]-SA,_sH);_sM.setPosition(0,0,0);_sT.set(...Pc).applyMatrix4(_sM);_sM.setPosition(_sH.x-_sT.x,_sH.y-_sT.y,_sH.z-_sT.z);
+  _sT.copy(wristB).applyMatrix4(_sM);if(_sT.distanceTo(_sS)<=.97*(l1+l2)){ok=true;c.hf=f;break}}
+ c.sup=ok;handTo(c,'l',_sM,B.bind[il]);
+ if(c.lw<.999)LGB.forEach((n,k)=>bn[n].quaternion.slerpQuaternions(q0[k],_sQ.copy(bn[n].quaternion),c.lw));
+ if(c.key[0]!='e')bn.spine_02.updateMatrixWorld(true)}   // you: matrices fresh now (camera / muzzle read them); enemies: the renderer does it
 function leanHead(c,G,yaw,sp,dt,pitch,look){const rate=wrapA(yaw-(c.py??yaw))/Math.max(dt,1e-3);c.py=yaw;
  c.ln=(c.ln||0)+((Math.max(-.22,Math.min(.22,-rate*sp*.09)))-(c.ln||0))*ez(6,dt);G.updateMatrixWorld(true);_fw.set(0,0,1).applyQuaternion(G.quaternion);
  if(Math.abs(c.ln)>.004){roll(c.bones.spine_01,_fw,c.ln*.6);roll(c.bones.spine_03,_fw,c.ln*.4)}
@@ -1686,7 +1757,7 @@ function twist(bone,ang){if(!ang)return;bone.parent.getWorldQuaternion(_tp);_ti.
 // unchanged values). A held pose (like the aim stance) doesn't change, so a twist added on top every frame would pile up
 // and spin the torso (the 1.9.0 bug). So: before each animation update, put the adjusted bones back to the animation's
 // own value; after it, save that value; then add this frame's adjustment fresh.
-const MODB=['pelvis','spine_01','spine_02','spine_03','neck_01','Head','thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r'];   // every bone the procedural layer touches
+const MODB=['pelvis','spine_01','spine_02','spine_03','neck_01','Head','thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r','upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r'];   // every bone the procedural layer touches
 function modRestore(c){if(!c.base)return;for(const n of MODB)c.bones[n].quaternion.copy(c.base[n])}
 function modSave(c){if(!c.base){c.base={};for(const n of MODB)c.base[n]=new THREE.Quaternion()}for(const n of MODB)c.base[n].copy(c.bones[n].quaternion)}
 // clip speeds in tiles/s at character scale, so feet plant instead of sliding
@@ -1713,6 +1784,7 @@ function poseChar(b,far){const c=b.ch;if(far&&(c.skip^=1))return;const dt=Math.m
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,c.tw);twist(c.bones.spine_01,-c.tw)}   // chest fully counter-turns: shoulders stay on target
  const pitch=aim?Math.atan2((P.z+.5)-.5,Math.max(.5,Math.hypot(P.x-b.x,P.y-b.y))):0,look=aim?0:Math.sin(time*.55+b.x*3.1)*.45*Math.max(0,Math.sin(time*.23+b.y));
  leanHead(c,b.G,b.yaw,sp,dt,pitch,look);                                                // chest + head follow the aim; heads glance around on patrol; lean into turns
+ longGunIK(c,c.hitT<=0,dt);                                                              // shouldered gun, support hand under the handguard
  spring(b.kick,dt);if(b.kick.x)c.bones.spine_02.rotateX(-b.kick.x*.6)}                // a hit jolts the chest back
 function hitChar(b,head){const c=b.ch;c.hitT=.35;once(c,head?'Hit_Head':'Hit_Chest',.06)}
 function deathChar(b,dt){const c=b.ch,t=(b.dt+=dt);
@@ -1749,12 +1821,23 @@ function fpvStep(dt){if(!CH.ok||!CH.body)return;const w=SL().w,sig=body+','+w+',
   else if(FPV.w!==w){const g=bakeChar(body,'v'+w);FPV.sm.geometry=g;if(FPV.ol)FPV.ol.geometry=g;FPV.w=w}
   const p=palette(-1);FPV.pal.forEach((c,i)=>c.setHex(p[i]));fpSig=sig;
   WPN.forEach((W,i)=>W.mz=fpMuz(i)[2])}                 // tracers start at the new muzzles
- for(const m of GUNS)m.visible=false;flash.position.set(...fpMuz(w));
- FPV.mixer.update(dt);
+ for(const m of GUNS)m.visible=false;
+ modRestore(FPV);FPV.mixer.update(dt);modSave(FPV);FPV.G.matrix.identity();longGunIK(FPV,true,dt);   // the same shouldered hold as third person
  // place the rig: G = S * (gun frame in rig space)^-1, so gun frame -> VM is exactly translate(FPO) * scale(FPS)
  FPV.G.matrix.identity();FPV.G.updateMatrixWorld(true);const sk=FPV.sm.skeleton,hi=sk.bones.indexOf(FPV.bones.hand_r);
  _fH.copy(FPV.G.matrixWorld).invert().multiply(sk.bones[hi].matrixWorld).multiply(sk.boneInverses[hi]).multiply(gunMat(body,_fG));
- FPV.G.matrix.makeScale(FPS,FPS,FPS).setPosition(...FPO).multiply(_fI.copy(_fH).invert());FPV.G.updateMatrixWorld(true)}
+ // TRUE FIRST PERSON (2.8): with the gun shouldered, put the rig's own EYE where the camera is (hip), and at full aim put the
+ // eye right behind the sight (cheek weld), so what you see is exactly the hold the enemies see. Gun-frame units are metres.
+ const hb=FPV.bones.Head,hk=sk.bones.indexOf(hb),B=CH.body[FPV.bi],ej=_fe.setFromMatrixPosition(B.bind[B.bi.Head]);
+ ej.set(0,ej.y+EYE[0],ej.z+EYE[1]).applyMatrix4(_fG.multiplyMatrices(sk.bones[hk].matrixWorld,sk.boneInverses[hk])).applyMatrix4(_fI.copy(FPV.G.matrixWorld).invert()).applyMatrix4(_fJ.copy(_fH).invert());   // eye in the gun frame
+ const a=Math.min(1,Math.max(0,P.az)),us=SIGHT[w];
+ FPOe[0]=(-VMB[0]-FPS*ej.x+HIPO[0])*(1-a)+(-VMA[0])*a;FPOe[1]=(-VMB[1]-FPS*ej.y+HIPO[1])*(1-a)+(-VMA[1]-FPS*us)*a;FPOe[2]=(-VMB[2]-FPS*ej.z+HIPO[2])*(1-a)+FPO[2]*a;   // aiming: the sight at the classic viewmodel distance (true cheek-weld distance makes the sight fill the screen)   // hip: eye = camera (plus HIPO framing); aim: sight on the eye line
+ flash.position.set(FPOe[0],FPOe[1]+FPS*(w==1?.045:.036),FPOe[2]-FPS*(GUNL[w]+.012));WPN[w].mz=flash.position.z;
+ FPV.G.matrix.makeScale(FPS,FPS,FPS).setPosition(...FPOe).multiply(_fI.copy(_fH).invert());FPV.G.updateMatrixWorld(true)}
+// EYE = eye offset from the head joint in bind space [up, forward] (m); SIGHT[w] = sight line height above the grip top (gun frame,
+// m: VX-9 red dot, KR-12 bead, LR-7 scope); VMB / VMA = the viewmodel group's base offsets in camera space at hip / at full aim
+let HIPO=[.12,-.04,-.14];   // HIPO: hip-fire framing (camera-space units): the eye-placed rig nudged right, down, forward so the gun reads bottom-right and the arms leave frame cleanly
+const EYE=[.075,.09],SIGHT=[.086,.066,.098],VMB=[.14,-.13,-.32],VMA=[0,-.07,-.32],FPOe=[0,0,0],_fe=new THREE.Vector3(),_fJ=new THREE.Matrix4();
 function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  const w=SL().w;if(w!==c.w||c.bi!==body){const g=bakeChar(body,'p'+w);if(c.bi!==body){makePlayerChar();return}c.sm.geometry=g;if(c.ol)c.ol.geometry=g;c.w=w}
  const sp=P.spd,air=P.jy>0.02||P.mt,crouch=P.crk>.5,rel=Math.atan2(P.vy,P.vx)-P.a,r2=wrapA(rel),back=sp>.1&&Math.abs(r2)>1.95;
@@ -1766,6 +1849,7 @@ function animatePlayerChar(dt,x,z,y){const c=PLY;if(!c)return;
  if(Math.abs(c.tw)>.01){twist(c.bones.pelvis,-c.tw);twist(c.bones.spine_01,c.tw*.9)}
  c.bones.spine_02.rotateX(-CP*.45);c.bones.spine_03.rotateX(-CP*.35);   // the chest bends up/down with your aim
  leanHead(c,c.G,P.a,sp*.6,dt,0,0);
+ longGunIK(c,!(P.rel>0),dt);                                                             // shouldered gun, support hand under the handguard (off while reloading)
  // FOOT IK (Explore's slopes): find the ground under each foot, drop the hips by the lower one, plant both feet
  if(EX&&!air){c.G.updateMatrixWorld(true);const fl=c.bones.foot_l,fr=c.bones.foot_r,pl=new THREE.Vector3(),pr2=new THREE.Vector3();fl.getWorldPosition(pl);fr.getWorldPosition(pr2);
   const gl=exTop(pl.x,pl.z)-y,gr=exTop(pr2.x,pr2.z)-y,ok=Math.abs(gl)<.35&&Math.abs(gr)<.35,drop=ok?Math.max(-.16,Math.min(0,gl,gr)):0;
@@ -3094,7 +3178,7 @@ function ctlHelp(){const n=PADN(),el=$('ctl');if(!el)return;const k=a=>kName(KB[
 ctlHelp();
 // VERSION + INPUT CHECK. The version shows on the menu, so you always know what you're running. INPUT CHECK (⚙, or open the
 // game with ?check) shows live what the game receives from your mouse / keys / touch / controller, so a problem can be seen.
-const VER='2.7.0';$('ver').textContent='v'+VER;
+const VER='2.8.0';$('ver').textContent='v'+VER;
 let ick=/[?&]check/.test(location.search)?1:0;const IC={mm:0,dx:0,dy:0,mt:-1,kt:-1};
 document.addEventListener('mousemove',e=>{IC.mm++;IC.dx=e.movementX;IC.dy=e.movementY;IC.mt=performance.now()},true);
 const MV=['up','down','left','right'];addEventListener('keydown',e=>{if(MV.some(a=>isK(e.code,a))&&!MV.some(K))IC.kt=performance.now()},true);   // when you STARTED holding a move key
@@ -3248,7 +3332,7 @@ function loView(dt){const c=PLY;
  if(SHOWC.aspect!==W/H){SHOWC.aspect=W/H}SHOWC.setViewOffset(W,H,W/2-cx,0,W,H);
  SHOWC.position.set(LO.tx,LO.ty+.08+LO.cz*.05,LO.cz);SHOWC.lookAt(LO.tx,LO.ty,0);
  if(c){c.G.rotation.set(0,LO.yaw,0);if(LO.reT>0){if(LO.reT>=1.29)pose(c,'Pistol_Reload','Idle_Loop',.15);LO.reT-=dt;if(LO.reT<=0)pose(c,'Pistol_Idle_Loop','Idle_Loop',.25)}
-  modRestore(c);c.mixer.update(dt);modSave(c)}
+  modRestore(c);c.mixer.update(dt);modSave(c);longGunIK(c,!(LO.reT>0),dt)}
  $('lostg').firstChild.style.opacity=LO.idle>4?1:0;
  R.render(SHOW,SHOWC)}
 loSum();
