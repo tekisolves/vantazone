@@ -77,5 +77,5 @@ export async function explore(engine, tier) {
     sun.setDirectionToTarget(player.pos);
     sun.direction.set(.55, -.7, .35);
   });
-  return Object.assign(scene, { player, combat, input, nature, land, town, marks, hud: hud2 });
+  return Object.assign(scene, { player, combat, input, nature, land, town, marks, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

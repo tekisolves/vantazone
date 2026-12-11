@@ -6,7 +6,7 @@ export function makeInput(canvas, hud) {
   const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; }
+  addEventListener('keydown', e => { if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; }
     keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
@@ -34,7 +34,7 @@ export function makeInput(canvas, hud) {
       b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tap[a] = 1; }, { passive: false }); }
     knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
     for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {
-      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; if (k === 'tfire') I.pending = true; b.classList.add('on'); }, { passive: false });
+      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; if (k === 'tfire') I.pending = true; if (k === 'tjump') tap.jump = 1; b.classList.add('on'); }, { passive: false });
       b.addEventListener('touchend', e => { e.preventDefault(); I[k] = false; b.classList.remove('on'); }, { passive: false });
     }
   }
@@ -66,10 +66,12 @@ export function makeInput(canvas, hud) {
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
       edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll');                // X/Square reload, B/Circle crouch, RB/R1 roll
-      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; jump = jump || (g.buttons[0] && g.buttons[0].pressed); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
+      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump; I.sprint = sprint && y > .3;
+    // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
+    // the press is latched until this poll, like the fire button (I.pending)
+    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.sprint = sprint && y > .3;
     I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; tap.crouch = tap.roll = tap.reload = 0;
     if (I.sprint || I.roll) I.crouch = false;

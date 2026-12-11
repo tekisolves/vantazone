@@ -37,7 +37,7 @@ export async function buildCity(scene, tier, base) {
   const src = {};
   for (const m of kit.meshes) {
     if (!m.getTotalVertices || !m.getTotalVertices()) continue;
-    const name = m.name.replace(/\.\d+$/, '').replace(/_primitive\d+$/, '');
+    const name = m.name.replace(/_primitive\d+$/, '').replace(/\.\d+$/, '');
     m.setParent(null); m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
     m.isVisible = false; m.receiveShadows = true; m.isPickable = false;
     m.useVertexColors = false;   // the kit keeps a WEAR mask in its vertex colours (for its own shaders): never paint it on

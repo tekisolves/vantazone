@@ -21,14 +21,16 @@ export async function buildTown(scene, world) {
   const src = {};
   for (const m of kit.meshes) {
     if (!m.getTotalVertices || !m.getTotalVertices()) continue;
-    const name = m.name.replace(/\.\d+$/, '').replace(/_primitive\d+$/, '');
+    const name = m.name.replace(/_primitive\d+$/, '').replace(/\.\d+$/, '');   // (strip '_primitiveN' first, then Blender's '.001': 'Building_Medium_2.001_primitive0' was missed, so those 16 buildings were invisible)
     m.setParent(null); m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
     m.isVisible = false; m.receiveShadows = true; m.isPickable = false; m.useVertexColors = false;   // (kit colours = a wear mask)
     if (m.material && m.material.getClassName() === 'PBRMaterial') m.material.metallic = 0;
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
-  const tall = {}; for (const nm in src) tall[nm] = Math.max(...src[nm].map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }));   // real roof heights (for climbing onto them)
+  const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
+    const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
+    tall[nm] = ys.length ? Math.max(...ys) : 9; }
   for (const mat of kit.materials) if (/Decal/i.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -2; }
   const put = (name, x, z, ry = 0, { shadow = true, y = 0 } = {}) => (src[name] || []).map(p => {
     const i = p.createInstance(name); i.position.set(x, H + y, z); i.rotation.y = ry; i.scaling.set(1, 1, -1);   // (kit is right-handed: mirror)

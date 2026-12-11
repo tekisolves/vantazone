@@ -86,11 +86,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       else if (P.stam <= 0 || input.crouchTap || (P.pos.y <= floorAt(P.pos.x, P.pos.z, P.pos.y) + .01 && up < 0)) { P.mode = 'walk'; ch.clearFull(); }   // out of stamina, or let go
       if (P.mode === 'climb') P.wall = w;
     }
-    if (P.mode === 'walk' && opt.traversal && !P.ground && jumpEdge && P.vy < 1.5 && P.stam > .05 && P.air > .15) { P.mode = 'glide'; ch.full('Jump_Loop'); }
+    let opened = false;   // (the same jump press must not open AND close the glider: that was the untested-WIP bug)
+    if (P.mode === 'walk' && opt.traversal && !P.ground && jumpEdge && P.vy < 1.5 && P.stam > .05 && P.air > .15) { P.mode = 'glide'; opened = true; ch.full('Jump_Loop'); }
     if (P.mode === 'glide') {
       const gs = 8.5; P.vx += (fwd.x * gs + right.x * input.move.x * 3 - P.vx) * Math.min(1, dt * 2); P.vz += (fwd.z * gs + right.z * input.move.x * 3 - P.vz) * Math.min(1, dt * 2);
       P.stam -= dt * .035;
-      if (P.ground || jumpEdge || input.crouchTap || P.stam <= 0) { P.mode = 'walk'; ch.clearFull(); }
+      if (P.ground || (jumpEdge && !opened) || input.crouchTap || P.stam <= 0) { P.mode = 'walk'; ch.clearFull(); }
     }
     if (P.ground && P.mode === 'walk') P.stam = Math.min(1, P.stam + dt * .45);
     if (opt.inWater && opt.inWater(P.pos.x, P.pos.z)) { P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
