@@ -24,6 +24,11 @@ Camera fully open + camera settings, third person, Quaternius characters on the 
 Teki Solves style, Teki Solves branding (splash, billboard, patch). **Still to do from this request:** the voice upgrade
 (Kokoro, pre-recorded lines). Needs `kokoro-v1.0.onnx` + `voices-v1.0.bin` from the kokoro-onnx GitHub releases page.
 
+## REBUILD ON BABYLON.JS (decided 11 Dec 2026): see next-src/README.md
+Goal: Fortnite / CoD / Arcane art style, done properly, free, web. Lives in this repo at /next/; the current game stays
+live until the new one beats it. Steps: 1 setup (0.1.0 done), 2 art bible, 3 first slice, 4 port everything, 5 swap.
+The environment chunks below carry over into the rebuild.
+
 ## ENVIRONMENT PASS (requested 11 Dec 2026): in chunks, Khaya reviews each one
 1. Map layout (hand-made, three lanes, fair spawns): SHIPPED as 2.11.0.
 2. Streets: raised sidewalks and kerbs, asphalt vs paving, the bus islands as real buses, street furniture.

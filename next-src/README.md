@@ -1,0 +1,28 @@
+# VANTA ZONE NEXT (Babylon.js rebuild)
+
+The game is being rebuilt on **Babylon.js** (free, open source) to reach a Fortnite / CoD / Arcane-style look.
+The current game (`../index.html`) stays live and untouched until this version beats it.
+
+- **Play:** https://tekisolves.github.io/vantazone/next/
+- **Source:** this folder. **Built site:** `../next` (committed, so GitHub Pages serves it free with no CI).
+
+## Work on it
+```
+cd next-src
+npm install        # once
+npm run dev        # live preview while editing
+npm run build      # writes ../next; commit both folders
+```
+Test (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (laptop + phone profile, no errors allowed).
+
+## Layout
+- `src/main.js` engine, frame loop, HUD.
+- `src/quality.js` quality tiers + adaptive resolution (keeps the low-end phone smooth). `?q=low|mid|high` forces a tier.
+- `src/testScene.js` step 1 test scene (replaced by the first slice in step 3).
+
+## Plan (Khaya reviews each step)
+1. Setup: done (0.1.0).
+2. Art bible: style guide, free hand-painted assets, phone budget.
+3. First slice: one street, hero + one HALCYON enemy, walk + shoot.
+4. Port the rest: controls, weapons, bots, parkour, IRIS, loadout, modes, Explore.
+5. Swap over when it beats the old game.
