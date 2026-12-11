@@ -5,29 +5,45 @@
 //  - MAP (M key, or tap the compass): the whole island from above, north up, you as an arrow, beacons with names
 // Found beacons are saved on the device (localStorage), like the first build.
 import { T, EXW, TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD } from './land.js';
-
-const ZONES = ['THE CITY', 'RELAY HILL', 'TWISTED GROVE', 'FARMLAND', 'SOLAR FIELD', 'TURBINE RIDGE', 'RIVER VALLEY', 'THE FOREST', 'HIGHLANDS', 'OPEN COUNTRY'];
+import { INK, TYPE, MOTION, ZONES as ZN, WORDS, slash, installIdentity } from '../style/identity.js';
+// 0.9.0: styled by the VANTA ZONE identity (IDENTITY.md): condensed display type, a Japanese line, the slash panel,
+// signal cyan for objectives, ember for north/danger, halo gold for you. Motion = ma: a quick cut in, a real hold, a slow leave.
+const ZONES = ZN.map(z => z[0]);
 function region(x, y) {   // (tiles) same rules as the first build
   if (rectD(x, y, CITY) < 2) return 0; if (Math.hypot(x - RELAY.x, y - RELAY.y) < 12) return 1; if (Math.hypot(x - GROVE.x, y - GROVE.y) < 11) return 2;
   if (inRect(x, y, FARM, 2)) return 3; if (inRect(x, y, SOLAR, 3)) return 4; if (x > 136 && y > 124) return 5; if (polyD(x, y, RIVER) < 9) return 6;
   if (Math.hypot((x - 36) / 34, (y - 56) / 46) < 1) return 7; if (Math.min(x, y, EXW - x, EXW - y) < 16) return 8; return 9; }
 
 const CSS = `
-#xhud{position:fixed;inset:0;pointer-events:none;font-family:system-ui,sans-serif;color:#fff;z-index:5}
+#xhud{position:fixed;inset:0;pointer-events:none;font-family:${TYPE.display};color:${INK.bone};z-index:5}
 #xcomp{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(56vw,520px);height:30px;pointer-events:auto;cursor:pointer;
-  background:linear-gradient(90deg,transparent,rgba(12,14,20,.45) 15%,rgba(12,14,20,.45) 85%,transparent);border-radius:4px}
-#xzone{position:absolute;top:52px;left:50%;transform:translateX(-50%);font:700 22px system-ui;letter-spacing:.22em;text-shadow:0 2px 8px #000a;opacity:0;transition:opacity .6s}
-#xban{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font:800 34px system-ui;letter-spacing:.12em;color:#7ff0e0;text-shadow:0 3px 14px #000c;opacity:0;transition:opacity .5s;text-align:center}
-#xban small{display:block;font:600 15px system-ui;color:#fff;letter-spacing:.2em;margin-top:6px}
+  background:linear-gradient(90deg,transparent,${INK.panel} 15%,${INK.panel} 85%,transparent)}
+/* ZONE: number + drawn line, the name, the Japanese line. Enters with the slash wipe, holds, leaves slowly */
+#xzone{position:absolute;top:50px;left:50%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity ${MOTION.outMs}ms ${MOTION.fade}}
+#xzone .no{display:flex;align-items:center;justify-content:center;gap:10px;font:500 10px ${TYPE.mono};letter-spacing:.28em;color:${INK.ash}}
+#xzone .no i{display:block;height:1px;width:0;background:${INK.line};transition:width 600ms ${MOTION.cut}}
+#xzone .en{font:700 38px/1 ${TYPE.display};letter-spacing:.07em;margin-top:6px;text-shadow:0 2px 14px rgba(11,10,16,.55);clip-path:inset(0 100% 0 0);transition:clip-path ${MOTION.inMs}ms ${MOTION.cut}}
+#xzone .jp{font:500 13px ${TYPE.jp};letter-spacing:.5em;margin-top:6px;padding-left:.5em;color:${INK.bone};opacity:0;transition:opacity 400ms ${MOTION.fade} 140ms;text-shadow:0 1px 8px rgba(11,10,16,.6)}
+#xzone.on{opacity:1;transition:none}#xzone.on .no i{width:54px}#xzone.on .en{clip-path:inset(0 0 0 0)}#xzone.on .jp{opacity:.85}
+/* BANNER: a slash panel, signal edge, title + Japanese + detail */
+#xban{position:absolute;top:28%;left:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity ${MOTION.outMs}ms ${MOTION.fade}}
+#xban .p{background:${INK.panel};clip-path:${slash(16)};padding:12px 40px 12px 34px;border-left:0;position:relative;text-align:left;min-width:240px;
+  transform:translateX(-24px);transition:transform 260ms ${MOTION.cut}}
+#xban .p::before{content:'';position:absolute;left:14px;top:0;bottom:0;width:4px;background:${INK.signal};clip-path:${slash(3)}}
+#xban .t{font:800 30px/1 ${TYPE.display};letter-spacing:.08em;color:${INK.signal}}
+#xban .j{font:700 12px ${TYPE.jp};letter-spacing:.4em;color:${INK.bone};opacity:.85;margin-top:5px}
+#xban .d{font:500 11px ${TYPE.mono};letter-spacing:.16em;color:${INK.bone};opacity:.6;margin-top:6px}
+#xban.on{opacity:1;transition:none}#xban.on .p{transform:none}
 #xst{position:absolute;left:calc(50% + 34px);top:calc(50% - 22px);width:44px;height:44px;opacity:0;transition:opacity .4s}
-#xmap{position:absolute;inset:0;background:rgba(8,10,14,.78);display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:auto}
-#xmap canvas{width:min(86vh,86vw);height:min(86vh,86vw);border-radius:6px;box-shadow:0 8px 40px #000}
-#xmap div{margin-top:8px;font:600 14px system-ui;letter-spacing:.14em;opacity:.85}
-#xcount{position:absolute;top:44px;right:14px;font:700 13px system-ui;letter-spacing:.12em;background:rgba(12,14,20,.5);padding:4px 8px;border-radius:4px}
-@media (max-height:420px){#xzone{font-size:16px;top:44px}#xban{font-size:24px}}`;
+#xmap{position:absolute;inset:0;background:rgba(11,10,16,.82);display:none;align-items:center;justify-content:center;flex-direction:column;pointer-events:auto}
+#xmap canvas{width:min(86vh,86vw);height:min(86vh,86vw);box-shadow:0 8px 40px #000}
+#xmap div{margin-top:10px;font:500 12px ${TYPE.mono};letter-spacing:.18em;color:${INK.bone};opacity:.85}
+#xcount{position:absolute;top:44px;right:14px;font:700 12px ${TYPE.mono};letter-spacing:.14em;background:${INK.panel};padding:5px 14px 5px 12px;clip-path:${slash(6)}}
+#xcount b{color:${INK.signal};font-weight:700}
+@media (max-height:420px){#xzone{top:42px}#xzone .en{font-size:24px}#xban .t{font-size:22px}}`;
 
 export function makeExploreHud(beacons, player) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  installIdentity(); const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const root = document.createElement('div'); root.id = 'xhud';
   root.innerHTML = '<canvas id="xcomp"></canvas><div id="xzone"></div><div id="xban"></div><canvas id="xst" width="88" height="88"></canvas><div id="xcount"></div><div id="xmap"><canvas width="768" height="768"></canvas><div></div></div>';
   document.body.appendChild(root);
@@ -38,8 +54,10 @@ export function makeExploreHud(beacons, player) {
   let found = []; try { found = JSON.parse(localStorage.vznNextEx || '{}').b || []; } catch (e) { }
   for (const b of beacons) b.found = found.includes(b.i);
   const save = () => { try { localStorage.vznNextEx = JSON.stringify({ b: found }); } catch (e) { } };
-  const showCount = () => cnt.textContent = 'SIGNALS ' + found.length + '/' + beacons.length; showCount();
-  let banT = 0; const banner = (a, b = '') => { ban.innerHTML = a + (b ? '<small>' + b + '</small>' : ''); ban.style.opacity = 1; banT = 2.6; };
+  const showCount = () => cnt.innerHTML = 'SIGNALS <b>' + found.length + '</b>/' + beacons.length; showCount();
+  // banner(title, detail, japanese): the slash panel. Re-triggered by removing the class for a frame (the cut replays)
+  let banT = 0; const banner = (a, b = '', j = '') => { ban.innerHTML = `<div class="p"><div class="t">${a}</div>${j ? `<div class="j">${j}</div>` : ''}${b ? `<div class="d">${b}</div>` : ''}</div>`;
+    ban.classList.remove('on'); void ban.offsetWidth; ban.classList.add('on'); banT = 2.8; };
 
   // the map picture is drawn once (ground colours from the same height field), then beacons + you on top each time it opens
   const base = document.createElement('canvas'); base.width = base.height = EXW; const bg = base.getContext('2d'), img = bg.createImageData(EXW, EXW), W = EXW + 1;
@@ -49,12 +67,12 @@ export function makeExploreHud(beacons, player) {
   bg.putImageData(img, 0, 0);
   function drawMap() {
     const S = mc.width, k = S / EXW; mg.imageSmoothingEnabled = true; mg.drawImage(base, 0, 0, S, S);
-    mg.font = '600 15px system-ui'; mg.textAlign = 'center';
-    for (const b of beacons) { const x = b.x / T * k, y = b.z / T * k; mg.fillStyle = b.found ? 'rgba(200,210,220,.8)' : '#7ff0e0';
+    mg.font = `700 16px ${TYPE.display}`; mg.textAlign = 'center';
+    for (const b of beacons) { const x = b.x / T * k, y = b.z / T * k; mg.fillStyle = b.found ? INK.ash : INK.signal;
       mg.beginPath(); mg.moveTo(x, y - 8); mg.lineTo(x + 6, y); mg.lineTo(x, y + 8); mg.lineTo(x - 6, y); mg.fill();
-      mg.fillStyle = '#fff'; mg.fillText(b.found ? b.n : '?', x, y - 13); }
+      mg.fillStyle = INK.bone; mg.fillText(b.found ? b.n : '?', x, y - 13); }
     const px = player.pos.x / T * k, py = player.pos.z / T * k; mg.save(); mg.translate(px, py); mg.rotate(-player.yaw);
-    mg.fillStyle = '#ffd34d'; mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, 12); mg.lineTo(8, -8); mg.lineTo(0, -3); mg.lineTo(-8, -8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
+    mg.fillStyle = INK.halo; mg.strokeStyle = INK.vanta; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, 12); mg.lineTo(8, -8); mg.lineTo(0, -3); mg.lineTo(-8, -8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
     ml.textContent = ZONES[region(player.pos.x / T, player.pos.z / T)] + ' · SIGNALS ' + found.length + '/' + beacons.length + ' · M TO CLOSE';
   }
   const toggleMap = () => { const on = map.style.display !== 'flex'; map.style.display = on ? 'flex' : 'none'; if (on) { drawMap(); document.exitPointerLock?.(); } };
@@ -72,24 +90,26 @@ export function makeExploreHud(beacons, player) {
       const head = Math.PI - player.yaw, span = Math.PI * .8, X = a => { let d = ((a - head + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return Math.abs(d) > span / 2 ? null : w / 2 + d / span * w; };
       cg.textAlign = 'center'; cg.textBaseline = 'middle';
       for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, x = X(a); if (x === null) continue;
-        if (i % 6 === 0) { cg.font = '800 14px system-ui'; cg.fillStyle = i === 0 ? '#ff6b5b' : '#fff'; cg.fillText('NESW'[i / 6], x, h / 2 + 1); }
-        else { cg.fillStyle = 'rgba(255,255,255,.55)'; cg.fillRect(x - .5, h / 2 - (i % 3 === 0 ? 5 : 3), 1, i % 3 === 0 ? 10 : 6); } }
+        if (i % 6 === 0) { cg.font = `800 16px ${TYPE.display}`; cg.fillStyle = i === 0 ? INK.ember : INK.bone; cg.fillText('NESW'[i / 6], x, h / 2 + 1); }
+        else { cg.fillStyle = 'rgba(237,231,220,.45)'; cg.fillRect(x - .5, h / 2 - (i % 3 === 0 ? 5 : 3), 1, i % 3 === 0 ? 10 : 6); } }
       for (const b of beacons) { const a = Math.atan2(b.x - player.pos.x, -(b.z - player.pos.z)), x = X(a); if (x === null) continue;
-        cg.fillStyle = b.found ? 'rgba(200,210,220,.55)' : '#7ff0e0'; cg.beginPath(); cg.moveTo(x, 3); cg.lineTo(x + 5, 9); cg.lineTo(x, 15); cg.lineTo(x - 5, 9); cg.fill();
-        if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); cg.font = '600 9px system-ui'; cg.fillStyle = '#cfeee9'; cg.fillText(Math.round(d) + 'm', x, h - 5); } }
+        cg.fillStyle = b.found ? INK.ash : INK.signal; cg.beginPath(); cg.moveTo(x, 3); cg.lineTo(x + 5, 9); cg.lineTo(x, 15); cg.lineTo(x - 5, 9); cg.fill();
+        if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); cg.font = `500 9px ${TYPE.mono}`; cg.fillStyle = INK.signal; cg.fillText(Math.round(d) + 'm', x, h - 5); } }
       // beacons: walk up to one to find it
       for (const b of beacons) if (!b.found && Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 4 && Math.abs(player.pos.y - b.y) < 4) {
-        b.found = true; found.push(b.i); save(); showCount(); banner('SIGNAL FOUND', b.n + ' · ' + found.length + '/' + beacons.length);
-        if (found.length === beacons.length) setTimeout(() => banner('ALL SIGNALS FOUND', 'THE MAP IS YOURS'), 2800); }
+        b.found = true; found.push(b.i); save(); showCount(); banner('SIGNAL FOUND', b.n + ' · ' + found.length + '/' + beacons.length, WORDS.signal + '・' + WORDS.found);
+        if (found.length === beacons.length) setTimeout(() => banner('ALL SIGNALS FOUND', 'THE MAP IS YOURS', WORDS.all + '・' + WORDS.found), 3000); }
       // zone name
       const z = region(player.pos.x / T, player.pos.z / T);
-      if (z !== zoneCur) { zoneCur = z; zone.textContent = ZONES[z]; zone.style.opacity = 1; zoneT = 2.4; }
-      if (zoneT > 0 && (zoneT -= dt) <= 0) zone.style.opacity = 0;
-      if (banT > 0 && (banT -= dt) <= 0) ban.style.opacity = 0;
+      if (z !== zoneCur) { zoneCur = z;
+        zone.innerHTML = `<div class="no"><i></i>ZONE ${String(z + 1).padStart(2, '0')}<i></i></div><div class="en">${ZN[z][0]}</div><div class="jp">${ZN[z][1]}</div>`;
+        zone.classList.remove('on'); void zone.offsetWidth; zone.classList.add('on'); zoneT = MOTION.holdMs / 1000 + .3; }
+      if (zoneT > 0 && (zoneT -= dt) <= 0) zone.classList.remove('on');
+      if (banT > 0 && (banT -= dt) <= 0) ban.classList.remove('on');
       // stamina ring
       const show = player.stam < .999 || player.mode !== 'walk'; stc.style.opacity = show ? 1 : 0;
       if (show) { sg.clearRect(0, 0, 88, 88); sg.lineWidth = 9; sg.strokeStyle = 'rgba(0,0,0,.35)'; sg.beginPath(); sg.arc(44, 44, 34, 0, Math.PI * 2); sg.stroke();
-        sg.strokeStyle = player.stam < .25 ? '#ff6b5b' : '#9df07a'; sg.beginPath(); sg.arc(44, 44, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, player.stam)); sg.stroke(); }
+        sg.strokeStyle = player.stam < .25 ? INK.ember : INK.bone; sg.beginPath(); sg.arc(44, 44, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, player.stam)); sg.stroke(); }
       if (this.mapOpen && Math.random() < .2) drawMap();
     },
   };

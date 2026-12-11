@@ -19,6 +19,15 @@ Live look test: https://tekisolves.github.io/vantazone/next/ (`?q=low|mid|high` 
 - **Key light:** late-afternoon sun, low and warm, so shadows are long. The sky fill is cool. One shadow map.
 - **One light source of truth (0.8.1):** the sky colours in `world/sky.js` (`SKY`) drive the sky dome, the sky light map for PBR kits (`style/light.js`), the fill light colours and the fog. Change the sky and everything follows. One colour grade over everything (cool shadows, warm highlights, `style/post.js`).
 
+## 2b. Characters (0.9.0): anime finish
+Characters do NOT use the painted world shader. They use `style/toon.js` on models baked by `tools/bake_toon.py`: smooth normals, a rounded face, an AO mask, one crisp anti-aliased light edge, rose skin shadows and violet cloth shadows, and a rim (warm for the hero, cold for enemies). Full rules: IDENTITY.md §7.
+Re-bake after any change to a character model:
+- `node tools/toon_io.mjs dump in.glb /tmp/c.json`
+- `python3 tools/bake_toon.py /tmp/c.json`
+- `node tools/toon_io.mjs apply in.glb /tmp/c.json out.glb`
+
+Raw hero: `tools/char/hero_m.raw.glb`.
+
 ## 3. Lines
 - **Characters and key props get an inked outline** (the inverted-hull method used in Guilty Gear). It's thin and dark warm-violet, not pure black.
 - **Buildings and ground get no outline.** Shading alone gives their shape, which keeps the city calm behind the action.

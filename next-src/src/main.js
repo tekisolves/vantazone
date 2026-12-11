@@ -1,13 +1,15 @@
 // VANTA ZONE NEXT: entry point. Makes the Babylon engine, picks a quality tier, runs the frame loop.
 // Only the parts of Babylon we import get bundled (tree-shaking), which keeps the download small for phones.
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { installIdentity } from './style/identity.js';
+installIdentity();   // fonts + colour tokens first, so the loading screen is already in the game's own type
 import { pickTier, adaptiveResolution } from './quality.js';
 import { testScene } from './testScene.js';
 import { lookScene } from './lookScene.js';
 import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.9.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);

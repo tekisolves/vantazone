@@ -1,5 +1,47 @@
 # VANTA ZONE NEXT: changes
 
+## 0.9.0 (11 Dec 2026): anime characters, an identity of its own, opacity audit
+Khaya: "make sure all things that are opaque are opaque to the right level... capitalize on the anime angle slightly more, in a good way, don't make it look cheap... give it its own uniqueness, same depth as the Teki Solves site."
+- **Bug fixed: the hero and troopers were drawn see-through.** Their vertex colours carry an alpha channel, so Babylon put them in the alpha-blended pass, which doesn't depth-sort a mesh against itself. In close-ups the black vest drew *over* the hero's face. Characters are now forced opaque; the alpha stays as shader data only.
+- **Opacity audit** (every material with alpha, on HIGH and LOW; script in the 0.9.0 notes):
+
+  | Thing | Mode |
+  |---|---|
+  | Characters, bark, rocks, trunks | **opaque**. Bark had a pointless alpha-test; a `discard` turns off the GPU's early depth test, which costs the most on phones |
+  | Leaves, flowers, ferns, far leaf cards | **alpha-test (cut-out)**, never blended: no sorting problems, no see-through |
+  | Window glass, road decals, beacon beams | **blended** (they really are see-through) |
+  | Water | blended on MID/HIGH, **solid on LOW** (cheaper; the sky reflection still sells it) |
+
+- **Anime character shading** (`style/toon.js`, after Guilty Gear Xrd, GDC 2015). Not a cheap 2-tone filter:
+  - **Offline bake** (`tools/bake_toon.py` + `tools/toon_io.mjs`, about 3 s per character, zero cost on the phone):
+    - smoothed shading normals per garment
+    - a rounded face (normals bent toward a sphere, so the face shades cleanly, not with nose and cheek blotches)
+    - an AO mask for folds (proximity obscurance, 9 cm)
+    - the eyebrows split into their own part
+  - **Shader:**
+    - one crisp light/shadow edge, anti-aliased with `fwidth` to one pixel at any distance
+    - folds forced into shadow
+    - skin shadows warm rose, cloth shadows cool violet, a thin warm band where light turns on skin
+    - a rim on the lit side (warm for the hero, cold for HALCYON)
+  - **Outlines:** width per body part, carried in the normal's length (Babylon's outline pushes along the normal; lighting re-normalises it). Eyes and brows 0 (the "rings" are gone), face .4, hair .55, hands .7, body 1.
+  - Troopers use a toon-baked copy, `public/trooper_m.glb`. The first build's `assets/char_m.glb` is untouched.
+- **VANTA ZONE identity, `IDENTITY.md`:**
+  - **Idea and principles:** "light is earned", plus three principles: silhouette first, light is earned, ma then the cut.
+  - **Palette:** vanta, bone, ash, signal, ember, halo.
+  - **Type:** Saira Condensed, Zen Kaku Gothic New for one real Japanese line under titles, JetBrains Mono. Self-hosted and subset to 8–18 KB each.
+  - **Shape and motion:** the slash shape; motion = a fast cut, a held pause, a slow leave.
+  - **Voice, and a "not us" list.** Teki / Solves appears only as a maker's mark.
+  - Tokens are in `style/identity.js`. Every Japanese phrase is listed with reading and meaning.
+- **In the game now:**
+  - **Loading screen:** wordmark, katakana, a searching signal line, the maker's mark.
+  - **Zone banner:** zone number with drawn lines, condensed name with a slash wipe, the Japanese line a beat later.
+  - **Signal banner:** slash panel with a signal edge.
+  - **Compass:** ember north, signal beacons, mono distances.
+  - **Badges** for signals and kills, the map, the stamina ring.
+  - **Touch controls untouched**, as agreed.
+- **LOW:** real kit trees within 18 m (the old low-detail pines read as shards up close). A handful of trees, one draw per tree part.
+- Tests: smoke, play, fire, explore, trav, anim, hero all PASS; look shots on HIGH and LOW, no errors.
+
 ## 0.8.1 (11 Dec 2026): graphics pass, part 2: one light for the whole world
 Khaya: "we can still improve the character and the environment". Research report first, then piece 1 of 5: sky light and one colour grade.
 - **Sky light (image-based lighting), new `src/style/light.js`:**

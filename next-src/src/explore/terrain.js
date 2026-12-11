@@ -36,6 +36,6 @@ export function buildTerrain(scene, tier) {
   const water = CreateGround('water', { width: tileToM(EXW + 40), height: tileToM(EXW + 40) }, scene);
   water.position.set(tileToM(EXW / 2), WATER, tileToM(EXW / 2));
   const wm = new StandardMaterial('water', scene); wm.diffuseColor = new Color3(.22, .40, .48); wm.specularColor = new Color3(.5, .55, .6); wm.specularPower = 48;
-  wm.alpha = .82; wm.emissiveColor = new Color3(.05, .09, .12); water.material = wm; water.isPickable = false; water.freezeWorldMatrix();
+  wm.alpha = tier.name === 'LOW' ? 1 : .82;   // (0.9.0: LOW draws the water solid: no blending over the riverbed, cheaper on phones; the sky reflection still sells it) wm.emissiveColor = new Color3(.05, .09, .12); water.material = wm; water.isPickable = false; water.freezeWorldMatrix();
   return { chunks, water };
 }

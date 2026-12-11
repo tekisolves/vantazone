@@ -68,7 +68,11 @@ export async function buildNature(scene, tier, world) {
       if (isFar) { p.useVertexColors = true; p.hasVertexAlpha = true;   /* (0.8.1: alpha MUST stay on: it marks the leaf cards (a<.1). Off, Babylon forced it to 1 and every card drew as a solid green quad: the 'floating shards'. The material is opaque, so no blending cost.) */ const C = p.getVerticesData(VertexBuffer.ColorKind);
         if (C) { for (let v = 0; v < C.length; v += 4) if (C[v + 3] < .1) { C[v] = .36; C[v + 1] = .56; C[v + 2] = .26; } p.setVerticesData(VertexBuffer.ColorKind, C, false, 4); }   // leaves: the kit's green
         p.material = farMat(); }
-      else { p.useVertexColors = false; if (p.material) { p.material.metallic = 0; p.material.backFaceCulling = false; } }
+      else { p.useVertexColors = false; if (p.material) { p.material.metallic = 0; p.material.backFaceCulling = false;
+        // OPACITY (0.9.0 audit): bark, rock and trunks are solid. The kit marks some bark as alpha-tested, which costs
+        // (a 'discard' turns off the GPU's early depth test, so hidden pixels get shaded too: worst on phones). Leaves,
+        // flowers and ferns keep the cut-out (alpha test, never blended: no sorting problems, no see-through).
+        if (/Bark|Rock|Trunk|Wood/i.test(p.material.name)) { p.material.transparencyMode = 0; p.material.useAlphaFromAlbedoTexture = false; } } }
       p.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); p.thinInstanceCount = 0; }
     const e = { ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
   }
@@ -76,7 +80,7 @@ export async function buildNature(scene, tier, world) {
   for (const m of [...near.meshes, ...far.meshes]) if (!m.thinInstanceCount) m.isVisible = m.getTotalVertices && m.getTotalVertices() ? m.isVisible : m.isVisible;
 
   // ---- PICK: every 0.25 s, fill the buffers with what's near you and in front of you
-  const NEAR_D = tier.name === 'LOW' ? 0 : 35, FAR_D = tier.name === 'LOW' ? 150 : 260, SMALL_D = tier.name === 'LOW' ? 22 : 40;
+  const NEAR_D = tier.name === 'LOW' ? 18 : 35,   /* (0.9.0: LOW gets the real kit trees for the closest 18 m too: the old low-detail pines read as shards up close; a handful of trees, batched) */ FAR_D = tier.name === 'LOW' ? 150 : 260, SMALL_D = tier.name === 'LOW' ? 22 : 40;
   const mx = new Matrix(), qt = new Quaternion(), sc = new Vector3(), tr = new Vector3();
   function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; }
     const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);

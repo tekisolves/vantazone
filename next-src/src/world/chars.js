@@ -6,7 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Rendering/outlineRenderer';
-import { painterly } from '../style/painterly.js';
+import { toon } from '../style/toon.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -39,13 +39,14 @@ const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', '
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets) {
-  const body = await LoadAssetContainerAsync(assets + 'char_m.glb', scene);     // troopers: masked (balaclava)
+  const body = await LoadAssetContainerAsync('./trooper_m.glb', scene);          // troopers: masked (balaclava). 0.9: toon-baked copy of the first build's body
   const heroBody = await LoadAssetContainerAsync('./hero_m.glb', scene);          // the hero: face, hair, bare hands
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   for (const g of anims.animationGroups) g.stop();
-  const mat = painterly(scene, 'char', null, { stroke: .06, real: .3 });
-  // the hero's own tones: shadow lifted from cool .36-.62 to a soft violet ~.58-.72, mid a touch brighter, rim stronger and warmer
-  const heroMat = painterly(scene, 'hero', null, { stroke: .05, real: .3, shadow: new Color3(.58, .60, .74), mid: new Color3(.95, .94, .96), light: new Color3(1.28, 1.16, 1.0), rim: new Color3(1.25, 1.08, .86) });
+  // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
+  // Troopers: colder shadow, no warm rim, so the hero is always the warmest, brightest read on screen.
+  const mat = toon(scene, 'char', { shadowCloth: new Color3(.50, .53, .72), rim: new Color3(.62, .70, .86) });
+  const heroMat = toon(scene, 'hero', { shadowCloth: new Color3(.64, .64, .78), rim: new Color3(1.1, .92, .70) });
   let n = 0;
   function make(scheme, opts = {}) {
     const tag = 'c' + (n++);
@@ -56,15 +57,26 @@ export async function loadCharKit(scene, assets) {
     const meshes = gl.getChildMeshes();
     const pal = SCHEMES[scheme].map(hex);
     if (!opts.npc) { const sk = opts.skin || 'light'; pal[0] = hex(SKINS[sk]); pal[4] = hex(SKINS[sk]);   // face + bare hands
-      for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = hex(opts.hair || HAIR[sk]); }
+      for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = pal[17] = hex(opts.hair || HAIR[sk]); }   // (17 = eyebrows, split from hair by tools/bake_toon.py)
     for (const m of meshes) {
       m.makeGeometryUnique?.();
       const C = m.getVerticesData(VertexBuffer.ColorKind); if (!C) continue;
       // the body's vertex colours carry REGION (red) + SHADE (green), not colour: turn them into real colours
       const out = new Float32Array(C.length);
-      for (let v = 0; v < C.length; v += 4) { const c = pal[Math.round(C[v] * 255)] || pal[1], s = Math.min(1.15, C[v + 1]); out[v] = c.r * s; out[v + 1] = c.g * s; out[v + 2] = c.b * s; out[v + 3] = 1; }
-      m.setVerticesData(VertexBuffer.ColorKind, out, false, 4);
-      m.material = opts.npc ? mat : heroMat; m.renderOutline = true; m.outlineWidth = opts.npc ? .007 : .005; m.outlineColor = hex('#14121a');
+      // blue = the baked AO (0..1); alpha carries AO + a skin flag for the toon shader (see style/toon.js)
+      // OUTLINE WIDTH per part: Babylon's outline pushes the copy out along the normal, so the normal's LENGTH is the
+      // width (lighting re-normalises, so shading doesn't change). Eyes 0 (no rings), face thin, hair and hands medium.
+      const N = m.getVerticesData(VertexBuffer.NormalKind);
+      for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
+        const r = Math.round(C[v] * 255), c = pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
+        const skin = !opts.npc && (r === 0 || r === 4);
+        out[v] = c.r * s; out[v + 1] = c.g * s; out[v + 2] = c.b * s; out[v + 3] = skin ? .55 + ao * .45 : ao * .45;
+        const ow = opts.npc ? 1 : r >= 14 ? 0 : r === 13 ? .55 : r === 0 ? .4 : r === 4 ? .7 : 1;   // (14-17: eyes and brows: none)
+        if (N) { N[j] *= ow; N[j + 1] *= ow; N[j + 2] *= ow; }
+      }
+      m.setVerticesData(VertexBuffer.ColorKind, out, false, 4); if (N) m.setVerticesData(VertexBuffer.NormalKind, N, false, 3);
+      m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
+      m.material = opts.npc ? mat : heroMat; m.renderOutline = true; m.outlineWidth = opts.npc ? .008 : .0065; m.outlineColor = hex('#16131d');
       m.isPickable = false; m.receiveShadows = true;
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;

@@ -8,6 +8,10 @@
 | char_m.glb, char_f.glb: the STREET outfit (2.10) | MakeHuman community clothes, fitted by tools/fit_outfit.py (OUTSET=street): "Knitted Sweater 01" and "Tactical vest male/female" by **Mindfront (Sweden)**, "Comfortable sneakers" by **punkduck**, "Cargo pants" by Cortu (CC0), "Hero/heroine hood 1" by CulturaLibre (CC0) | **CC BY 4.0** (Mindfront, punkduck: credit required) / CC0 1.0 |
 | next/hero_m.glb (NEXT hero) | the STREET outfit without the balaclava, plus the body's own eyes and brows and "Hair_Buzzed" from Quaternius **Universal Base Characters** | CC0 1.0 |
 | (fitting reference) | MakeHuman base mesh, default skeleton and weights, makehumancommunity.org | CC0 1.0 |
+| next/trooper_m.glb (NEXT troopers) | char_m.glb above, toon-baked (smooth normals, rounded head, AO mask) by tools/bake_toon.py | as char_m.glb |
+| next/fonts/display-*.woff2 | **Saira Condensed** by Omnibus-Type, via Google Fonts (@expo-google-fonts), subset by tools/subset_fonts.py | SIL Open Font License 1.1 |
+| next/fonts/jp-*.woff2 | **Zen Kaku Gothic New** by Yoshimichi Ohira, via Google Fonts (@expo-google-fonts), subset | SIL Open Font License 1.1 |
+| next/fonts/mono-*.woff2 | **JetBrains Mono** by JetBrains, via Google Fonts (@expo-google-fonts), subset | SIL Open Font License 1.1 |
 | teki-diamond.png | Teki Solves logo | Teki Solves |
 | world.glb, leaves.png | Quaternius: "Downtown City MegaKit", "Stylized Nature MegaKit", "Modular SciFi MegaKit" (Standard) and the "Cyberpunk Game Kit" (street lights, antennas, roof units, fences), quaternius.com | CC0 1.0 |
 | stars.jpg | "Clarens Night 01" HDRI by Poly Haven (polyhaven.com), tone-mapped and cut down | CC0 1.0 |
