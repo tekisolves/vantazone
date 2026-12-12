@@ -1,5 +1,14 @@
 # VANTA ZONE NEXT: changes
 
+## 0.18.0 (12 Dec 2026): The Island, step 2b: detail pass + "the island listens"
+- **Trees with character** (`explore/puffs.js`): crowns are lopsided (off-centre, mixed puff sizes, gaps), with a fringe of small leaf clumps breaking the outline and 2-3 branches poking out with their own tufts. Pines get drooping tips per tier; the grove is a leaning old tree that forks into limbs.
+- **Bark**: trunks twist, flare into lobed roots at the base, and carry painted vertical grooves.
+- **Rocks** are procedural now: chunky carved facets, layered shelves, chips and cracks, moss on the upward faces, pebbles at the foot.
+- **Our twist, "the island listens"**: teal Signal veins run up some trunks (every grove tree) and through some rocks, faint by day and glowing at dusk and night; ~1 in 5 rocks grows glowing Signal crystals; veins glow brighter near the nearest signal you haven't found, so the world points the way.
+- **Nature reacts**: crowns sway in the wind; a Signal pulse makes nearby crowns shiver; grass parts around you as you move through it.
+- Cost: no new textures or downloads; the glow mask rides in the vertex colour alpha; one shared material, one draw per template.
+- Tests: look (day, dusk, night), smoke, play, explore, trav, anime, hero PASS. (Swiftshader FPS means nothing; Motorola check is step 5.)
+
 ## 0.17.0 (12 Dec 2026): The Island, step 2: one look
 - **Bubbly trees** (`explore/puffs.js`): round trees, pines, the twisted grove and bushes are now procedural PUFF crowns (lumpy rounded shapes, no leaf cards), shaded as one shape with sphere normals (the standard stylised-foliage trick: Polycount / Unreal forums / 80.lv), coloured by height from deep canopy to sage. Near and far detail levels; one draw per template for the whole island; 3 subdivisions on laptops, 2 on phones. Kit grass cards removed (the real blades stay); ferns become small bushes.
 - **Signal Coast ground**: grass, earth, sand, rock, roads re-picked to the palette (sage grass, warm sand, slate rock; the violet slate is gone).

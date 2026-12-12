@@ -1,50 +1,63 @@
-// BUBBLY TREES (The Island, step 2). Khaya: "The tree leaves are too sharp. Fortnite's are bubbly."
-// The kit's trees are made of flat leaf cards: spiky silhouettes, and every card shades on its own (noisy light/dark
-// patches). Stylised games solve both the same way:
-//  1. the crown is built from a few big, soft, lumpy PUFFS (rounded shapes, no cards, no cut-outs), and
-//  2. the crown is SHADED AS ONE SHAPE: every vertex normal points out from the centre of the whole crown (the
-//     "sphere normals" trick: artists transfer normals from a sphere or hull onto the foliage; Polycount, Unreal
-//     forums, 80.lv). The light then wraps round the crown smoothly, like a painted tree, and the painted shader's
-//     soft bands do the rest.
-// Built here in code at load (no download): a handful of templates (round trees, pines, grove trees, bushes) at two
-// detail levels; each template is ONE mesh (trunk + crown, vertex-coloured) drawn with thin instances: about one draw
-// call per template for the whole island. Colours are the Signal Coast palette (MILESTONE_ISLAND.md).
+// BUBBLY TREES + ROCKS (The Island, steps 2 and 2b). Built in code at load: no download, a few dozen templates.
+//
+// Why puffs: the kit's trees were flat leaf cards: spiky silhouettes, every card shading on its own. Stylised games
+// build crowns from big soft lumps and SHADE THE CROWN AS ONE SHAPE (normals pointing out from the whole crown: the
+// "sphere normals" trick artists use; Polycount / Unreal forums / 80.lv), so light wraps round like a painted tree.
+// Step 2b (Khaya: "add detail like those games do; not too perfectly round; fitting bark; our own twist"):
+//  - crowns are LOPSIDED: puffs of mixed sizes, pushed off-centre, a gap or two, a small leafy FRINGE of little clumps
+//    breaking the outline, and a couple of BRANCHES poking out with their own small tuft
+//  - BARK: trunks twist, flare into ROOTS at the bottom, fork into limbs, and carry painted vertical grooves
+//  - ROCKS: chunky and chiselled (half flat-facet shading = carved planes), layered bands, chipped, MOSS on the
+//    upward faces, pebbles at the foot
+//  - OUR TWIST, "THE ISLAND LISTENS": faint Signal-teal VEINS run up some trunks and through some rocks, glowing at
+//    dusk and night; Signal CRYSTALS grow on some rocks; everything near a signal you haven't found glows brighter (the
+//    island points the way); crowns sway in the wind and SHIVER when a Signal pulse goes off nearby.
+// The glow mask rides in the vertex colour's alpha (1 = leaves, .98 = rock that never sways, below .95 = Signal), so it costs nothing extra to draw.
+// Each template is ONE mesh (vertex colours) drawn with thin instances: about one draw call per template for the island.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateIcoSphereVertexData } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { painterly } from '../style/painterly.js';
 
 const H = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
-// albedos: picked so they land on the palette after the painted light (which brightens ~1.2x and warms)
+// albedos: picked so they land on the Signal Coast palette after the painted light (which brightens ~1.2x and warms)
 const PAL = {
-  canopyDeep: H('#3A7050'), canopy: H('#5E9A5A'), canopyTop: H('#86B96A'),     // round trees: deep canopy -> sage on top
-  pineDeep: H('#2E5E4C'), pine: H('#477E5A'), pineTop: H('#68A06A'),           // pines: cooler, a step darker
-  groveDeep: H('#2F6A66'), grove: H('#4E918A'), groveTop: H('#73B7A6'),        // the twisted grove: teal-green (the Signal nearby)
-  bark: H('#6E5444'), barkDark: H('#4E3C33'),
+  canopyDeep: H('#3A7050'), canopy: H('#5E9A5A'), canopyTop: H('#86B96A'),
+  pineDeep: H('#2E5E4C'), pine: H('#477E5A'), pineTop: H('#68A06A'),
+  groveDeep: H('#2F6A66'), grove: H('#4E918A'), groveTop: H('#73B7A6'),
+  bark: H('#6E5444'), barkDark: H('#4A3A31'), barkGroove: H('#3A2E28'),
+  rock: H('#7E838D'), rockLight: H('#B8BCC2'), rockDark: H('#6E737D'), moss: H('#6E9A58'), crystal: H('#8FF5E2'),
+};
+// the Signal state every Signal-reactive thing reads (set by explore.js each frame): references, so one write updates all
+export const SIGNAL = {
+  glow: new Vector3(0, 0, 0),      // x = how strongly veins glow now (day cycle), y = extra glow near an unfound signal
+  beacon: new Vector3(0, -999, 0), // the nearest signal you haven't found (world position)
+  pulse: new Vector3(0, -999, 0),  // where the last Signal pulse went off
+  clock: new Vector3(0, 99, 0),    // x = time (s), y = seconds since the last pulse
 };
 let DETAIL = 2;   // near-crown smoothness (icosphere subdivisions): 3 on laptops, 2 on phones (set by nature.js)
 export function setPuffDetail(d) { DETAIL = d; }
 function rng(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
-function vnoise(x, y, z) {   // smooth 3D value noise (for the lumps)
+function vnoise(x, y, z) {   // smooth 3D value noise
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi;
   const f = t => t * t * (3 - 2 * t), u = f(xf), v = f(yf), w = f(zf), h = (a, b, c) => hash3(xi + a, yi + b, zi + c);
   const l = (a, b, t) => a + (b - a) * t;
   return l(l(l(h(0, 0, 0), h(1, 0, 0), u), l(h(0, 1, 0), h(1, 1, 0), u), v), l(l(h(0, 0, 1), h(1, 0, 1), u), l(h(0, 1, 1), h(1, 1, 1), u), v), w);
 }
+const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-// one lumpy puff (an icosphere pushed in and out by smooth noise), moved to (cx, cy, cz), squashed by sy
-function puff(r, sub, cx, cy, cz, sy, seed) {
-  const vd = CreateIcoSphereVertexData({ radius: r, subdivisions: sub, flat: false });
-  const P = vd.positions;
+// ---------- building blocks
+function puff(r, sub, cx, cy, cz, sy, seed, bump = .32) {   // a lumpy ball
+  const vd = CreateIcoSphereVertexData({ radius: r, subdivisions: sub, flat: false }), P = vd.positions;
   for (let i = 0; i < P.length; i += 3) {
-    const x = P[i], y = P[i + 1], z = P[i + 2], k = 1 + (vnoise(x * 1.6 + seed, y * 1.6, z * 1.6) - .5) * .32;
+    const x = P[i], y = P[i + 1], z = P[i + 2], k = 1 + (vnoise(x * 1.6 + seed, y * 1.6, z * 1.6) - .5) * bump;
     P[i] = cx + x * k; P[i + 1] = cy + y * k * sy; P[i + 2] = cz + z * k;
   }
   return vd;
 }
-// merge vertex data lists into one
 function merge(list) {
   const pos = [], idx = [], nor = [], col = [];
   for (const vd of list) { const o = pos.length / 3;
@@ -53,12 +66,10 @@ function merge(list) {
     col.push(...(vd.colors || new Array(vd.positions.length / 3 * 4).fill(1))); }
   const v = new VertexData(); v.positions = pos; v.indices = idx; v.normals = nor; v.colors = col; return v;
 }
-const paint = (vd, c) => { vd.colors = []; for (let i = 0; i < vd.positions.length / 3; i++) vd.colors.push(c[0], c[1], c[2], 1); return vd; };
-
-// the crown: puffs, then ONE-SHAPE normals (from an ellipsoid round the whole crown, 85% of the way) and colour by height
+// the crown: puffs, then ONE-SHAPE normals (an ellipsoid round the whole crown, 85%) and colour by height
 function crown(puffs, colDeep, col, colTop) {
   const vd = merge(puffs), P = vd.positions, N = vd.normals;
-  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
   const c = lo.map((v, k) => (v + hi[k]) / 2), r = lo.map((v, k) => Math.max(.1, (hi[k] - v) / 2));
   vd.colors = [];
@@ -67,48 +78,148 @@ function crown(puffs, colDeep, col, colTop) {
     let l = Math.hypot(ex, ey, ez) || 1; ex /= l; ey /= l; ez /= l;
     let nx = N[i] * .15 + ex * .85, ny = N[i + 1] * .15 + ey * .85, nz = N[i + 2] * .15 + ez * .85; l = Math.hypot(nx, ny, nz) || 1;
     N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
-    const h = (P[i + 1] - lo[1]) / (hi[1] - lo[1]), t = h * h * (3 - 2 * h), v = .94 + hash3(P[i] * 3, P[i + 1] * 3, P[i + 2] * 3) * .1;
-    const a = t < .5 ? colDeep : col, b = t < .5 ? col : colTop, u = t < .5 ? t * 2 : (t - .5) * 2;
-    vd.colors.push((a[0] + (b[0] - a[0]) * u) * v, (a[1] + (b[1] - a[1]) * u) * v, (a[2] + (b[2] - a[2]) * u) * v, 1);
+    const h = (P[i + 1] - lo[1]) / (hi[1] - lo[1]), t = h * h * (3 - 2 * h), v = .92 + hash3(P[i] * 3, P[i + 1] * 3, P[i + 2] * 3) * .14;
+    const cc = t < .5 ? mixC(colDeep, col, t * 2) : mixC(col, colTop, (t - .5) * 2);
+    vd.colors.push(cc[0] * v, cc[1] * v, cc[2] * v, 1);
   }
   return vd;
 }
-function trunk(h, r0, r1, tess, lean = 0) {
-  const vd = CreateCylinderVertexData({ height: h, diameterBottom: r0 * 2, diameterTop: r1 * 2, tessellation: tess, cap: 1 });
-  const P = vd.positions; for (let i = 0; i < P.length; i += 3) { P[i + 1] += h / 2; P[i] += lean * (P[i + 1] / h) * (P[i + 1] / h); }
-  const C = []; for (let i = 0; i < P.length / 3; i++) { const t = P[i * 3 + 1] / h; C.push(...PAL.barkDark.map((v, k) => v + (PAL.bark[k] - v) * t), 1); }
-  vd.colors = C; return vd;
+// a bark limb from a to b (radius r0 -> r1): twisted, grooved, optional root flare and Signal vein
+function limb(a, b, r0, r1, tess, { twist = 1.2, roots = 0, vein = false, seed = 1 } = {}) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), seg = 6;
+  const vd = CreateCylinderVertexData({ height: 1, diameterBottom: 2, diameterTop: 2, tessellation: tess, subdivisions: seg, cap: 0 });
+  const P = vd.positions, C = [];
+  const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L, (b[2] - a[2]) / L];
+  const up = Math.abs(d[1]) < .95 ? [0, 1, 0] : [1, 0, 0];   // a frame around the limb's direction
+  let u = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]; const ul = Math.hypot(...u); u = u.map(x => x / ul);
+  const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+  const veinAng = seed * 2.4;
+  for (let i = 0; i < P.length; i += 3) {
+    const t = P[i + 1] + .5, ang0 = Math.atan2(P[i + 2], P[i]), ang = ang0 + t * twist;
+    let r = r0 + (r1 - r0) * t;
+    if (roots && t < .22) r *= 1 + roots * Math.pow(1 - t / .22, 2) * (.6 + .4 * Math.cos(ang0 * 5));   // root flare with lobes
+    r *= 1 + (vnoise(Math.cos(ang0) * 2 + seed, t * 4, Math.sin(ang0) * 2) - .5) * .25;
+    const x = Math.cos(ang) * r, z = Math.sin(ang) * r, s = t * L;
+    P[i] = a[0] + d[0] * s + u[0] * x + w[0] * z; P[i + 1] = a[1] + d[1] * s + u[1] * x + w[1] * z; P[i + 2] = a[2] + d[2] * s + u[2] * x + w[2] * z;
+    const groove = Math.pow(Math.max(0, Math.cos(ang0 * tess * .5)), 6);   // painted vertical grooves
+    const cc = mixC(mixC(PAL.barkDark, PAL.bark, Math.min(1, t * 1.4)), PAL.barkGroove, groove * .6);
+    let alpha = 1;
+    if (vein) { const da0 = ang0 - veinAng - Math.sin(t * 9) * .35, da = Math.abs(Math.atan2(Math.sin(da0), Math.cos(da0)));
+      if (da < .42) alpha = .35 + da * 1.5; }                           // the Signal vein, wandering up the trunk
+    C.push(cc[0], cc[1], cc[2], Math.min(1, alpha));
+  }
+  vd.colors = C;
+  const N = []; VertexData.ComputeNormals(P, vd.indices, N); vd.normals = N;   // smooth normals for the bent shape
+  return vd;
+}
+function fringe(R, ps, cx, cy, cz, rx, ry, n, seed) {   // little clumps on the crown's surface: break the perfect outline
+  for (let i = 0; i < n; i++) { const a = R() * 6.283, e = (R() - .3) * 1.4;
+    ps.push(puff(.35 + R() * .3, 0, cx + Math.cos(a) * Math.cos(e) * rx, cy + Math.sin(e) * ry, cz + Math.sin(a) * Math.cos(e) * rx, .9, seed + i, .5)); }
 }
 
-// templates, each `height` metres tall at scale 1 (nature.js scales them per tree). lod 0 = near, 1 = far
+// ---------- templates (height in metres at scale 1; nature.js rescales). lod 0 = near, 1 = far
 const TEMPLATES = {
-  round: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], n = 5 + (R() * 3 | 0);
-    ps.push(puff(2.3, sub, 0, 6.4, 0, .85, seed));
-    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(), d = 1.5 + R() * .6; ps.push(puff(1.5 + R() * .6, sub, Math.cos(a) * d, 5.5 + R() * 1.6, Math.sin(a) * d, .85, seed + i)); }
-    if (!lod) ps.push(puff(1.4, sub, (R() - .5), 7.9, (R() - .5), .9, seed + 9));
-    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), trunk(5.2, .32, .2, lod ? 5 : 7, (R() - .5) * .6)]; },
-  pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [];
-    const tiers = lod ? 3 : 4; for (let i = 0; i < tiers; i++) { const t = i / (tiers - 1), r = 2.1 - t * 1.4;
-      ps.push(puff(r, sub, (R() - .5) * .2, 2.6 + t * 6.6, (R() - .5) * .2, .62, seed + i)); }
-    ps.push(puff(.55, sub, 0, 10.1, 0, 1.3, seed + 7));
-    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop), trunk(3, .26, .18, lod ? 5 : 6)]; },
-  grove: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [];
-    for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + R() * .5, d = 2.4 + R(); ps.push(puff(2 + R() * .8, sub, Math.cos(a) * d, 11 + R() * 2.5, Math.sin(a) * d, .7, seed + i)); }
-    ps.push(puff(2.8, sub, 0, 13, 0, .75, seed + 11));
-    return [crown(ps, PAL.groveDeep, PAL.grove, PAL.groveTop), trunk(11.5, .9, .45, lod ? 6 : 9, (R() - .5) * 2.4)]; },
+  round: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], n = 4 + (R() * 3 | 0), vein = R() < .3;
+    const ox = (R() - .5) * 1.2, oz = (R() - .5) * 1.2;                         // the crown sits a little off the trunk
+    ps.push(puff(2.1 + R() * .5, sub, ox, 6.2 + R() * .6, oz, .82, seed));
+    for (let i = 0; i < n; i++) { if (R() < .15) continue;                       // a gap now and then
+      const a = i / n * 6.283 + R() * .8, d = 1.4 + R() * .9; ps.push(puff(1.1 + R() * .9, sub, ox + Math.cos(a) * d, 5.2 + R() * 2.2, oz + Math.sin(a) * d, .7 + R() * .3, seed + i)); }
+    if (!lod) { ps.push(puff(1.2 + R() * .4, sub, ox + (R() - .5) * 1.5, 7.8 + R() * .6, oz + (R() - .5) * 1.5, .9, seed + 9)); fringe(R, ps, ox, 6.3, oz, 2.8, 1.8, 10, seed + 20); }
+    const parts = [], br = lod ? 1 : 2 + (R() * 2 | 0);                          // branches poking out, each with a tuft
+    for (let i = 0; i < br; i++) { const a = R() * 6.283, y0 = 3.6 + R() * 1.2, len = 2.6 + R() * 1.2, tip = [Math.cos(a) * len, y0 + 1.4 + R(), Math.sin(a) * len];
+      parts.push(limb([0, y0, 0], tip, .14, .06, 5, { twist: .6, seed: seed + i }));
+      ps.push(puff(.6 + R() * .3, lod ? 0 : 1, tip[0] * 1.05, tip[1] + .2, tip[2] * 1.05, .8, seed + 40 + i)); }
+    parts.push(limb([0, 0, 0], [ox * .5, 5.6, oz * .5], .34, .2, lod ? 6 : 9, { twist: 1.4, roots: 1.3, vein, seed }));
+    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
+  pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .2;
+    const tiers = lod ? 3 : 4 + (R() * 2 | 0);
+    for (let i = 0; i < tiers; i++) { const t = i / (tiers - 1), r = 2.2 - t * 1.5 + (R() - .5) * .3;
+      ps.push(puff(r, sub, (R() - .5) * .35, 2.4 + t * 6.8, (R() - .5) * .35, .55 + R() * .12, seed + i, .42));
+      if (!lod) for (let k = 0; k < 3; k++) { const a = R() * 6.283; ps.push(puff(.4 + R() * .2, 0, Math.cos(a) * r * .95, 2.2 + t * 6.8 - r * .2, Math.sin(a) * r * .95, .7, seed + i * 9 + k, .5)); } }   // drooping tips
+    ps.push(puff(.5, sub, 0, 10, 0, 1.4, seed + 7));
+    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop), limb([0, 0, 0], [0, 3.2, 0], .3, .17, lod ? 5 : 7, { twist: .5, roots: .9, vein, seed })]; },
+  grove: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], parts = [];
+    const lean = [(R() - .5) * 3, 0, (R() - .5) * 3], top = [lean[0], 10.5, lean[2]];
+    parts.push(limb([0, 0, 0], top, 1, .5, lod ? 6 : 10, { twist: 2.6, roots: 1.6, vein: true, seed }));   // the grove is old and full of Signal: every trunk has a vein
+    for (let k = 0; k < (lod ? 2 : 3); k++) { const a = R() * 6.283 + k * 2.1, tip = [top[0] + Math.cos(a) * 3.6, 13 + R() * 1.5, top[2] + Math.sin(a) * 3.6];
+      parts.push(limb(top, tip, .42, .16, lod ? 5 : 7, { twist: 1.2, vein: k === 0, seed: seed + k }));
+      ps.push(puff(2.1 + R() * .7, sub, tip[0], tip[1] + 1, tip[2], .65, seed + 10 + k));
+      if (!lod) fringe(R, ps, tip[0], tip[1] + 1, tip[2], 2.3, 1.3, 6, seed + 30 + k * 7); }
+    ps.push(puff(2.6, sub, top[0], 13.6, top[2], .7, seed + 11));
+    return [crown(ps, PAL.groveDeep, PAL.grove, PAL.groveTop), ...parts]; },
   bush: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [];
-    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + R(), d = i ? .55 : 0; ps.push(puff(.65 + R() * .25, sub, Math.cos(a) * d, .55 + R() * .25, Math.sin(a) * d, .8, seed + i)); }
+    const n = 3 + (R() * 3 | 0);
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(), d = i ? .45 + R() * .3 : 0; ps.push(puff(.5 + R() * .35, sub, Math.cos(a) * d, .5 + R() * .3, Math.sin(a) * d, .75 + R() * .2, seed + i)); }
+    if (!lod) fringe(R, ps, 0, .6, 0, .9, .45, 5, seed + 50);
     return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop)]; },
+  // ROCK: a lumpy chiselled boulder + moss on top + pebbles; some carry Signal crystals and a seam
+  rock: (seed, lod) => { const R = rng(seed), out = [];
+    const vd = puff(1, lod ? 1 : 2, 0, .55, 0, .7 + R() * .25, seed, .55), P = vd.positions, I = vd.indices;
+    for (let i = 0; i < P.length; i += 3) { P[i] *= 1 + (R() - .5) * .1 + (P[i] > 0 ? .25 : 0); P[i + 1] = Math.max(-.05, P[i + 1]);   // longer one way, flat-ish base
+      P[i + 1] = Math.round(P[i + 1] * 6) / 6 * .35 + P[i + 1] * .65; }                                                                // layered bands: shelves in the height
+    // half carved planes, half smooth: face normals blended with smooth ones (unshared vertices per face)
+    const NS = []; VertexData.ComputeNormals(P, I, NS);
+    const fp = [], fi = [], fn = [];
+    for (let t = 0; t < I.length; t += 3) { const ia = I[t] * 3, ib = I[t + 1] * 3, ic = I[t + 2] * 3;
+      const ax = P[ib] - P[ia], ay = P[ib + 1] - P[ia + 1], az = P[ib + 2] - P[ia + 2], bx = P[ic] - P[ia], by = P[ic + 1] - P[ia + 1], bz = P[ic + 2] - P[ia + 2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      if (nx * NS[ia] + ny * NS[ia + 1] + nz * NS[ia + 2] < 0) { nx = -nx; ny = -ny; nz = -nz; }   // (face the same way as the smooth normal)
+      for (const iv of [ia, ib, ic]) { fp.push(P[iv], P[iv + 1], P[iv + 2]);
+        const mx = nx * .55 + NS[iv] * .45, my = ny * .55 + NS[iv + 1] * .45, mz = nz * .55 + NS[iv + 2] * .45, ml = Math.hypot(mx, my, mz) || 1; fn.push(mx / ml, my / ml, mz / ml); fi.push(fi.length); } }
+    const flat = new VertexData(); flat.positions = fp; flat.indices = fi; flat.normals = fn;
+    const vein = R() < .25, crystals = !lod && R() < .22, C = [];
+    for (let i = 0; i < fp.length; i += 3) {
+      const ny = fn[i + 1], n = vnoise(fp[i] * 2.2 + seed, fp[i + 1] * 2.2, fp[i + 2] * 2.2);
+      let c = mixC(PAL.rockDark, PAL.rockLight, Math.min(1, Math.max(0, fp[i + 1] * .9 + (n - .5) * .5)));
+      if (n < .3) c = mixC(c, PAL.rockDark, .5);                                  // cracks / chips
+      if (ny > .42 && n > .3) c = mixC(c, PAL.moss, Math.min(1, (ny - .42) * 3) * .95);   // moss on the upward faces
+      let a = .98; if (vein && Math.abs(Math.sin(fp[i] * 2.6 + fp[i + 2] * 1.7 + Math.sin(fp[i + 1] * 5) * .6)) < .09) a = .4;   // a thin Signal seam
+      C.push(c[0], c[1], c[2], a); }
+    flat.colors = C; out.push(flat);
+    if (!lod) for (let k = 0; k < 4; k++) { const a = R() * 6.283, d = 1.1 + R() * .5, pb = puff(.12 + R() * .1, 0, Math.cos(a) * d, .06, Math.sin(a) * d, .7, seed + k, .5);
+      pb.colors = []; for (let i = 0; i < pb.positions.length / 3; i++) pb.colors.push(...PAL.rock, .98); out.push(pb); }   // pebbles
+    if (crystals) for (let k = 0; k < 2 + (R() * 3 | 0); k++) {                   // Signal crystals: tall glowing hex points
+      const a = R() * 6.283, h = .5 + R() * .7, cv = CreateCylinderVertexData({ height: h, diameterTop: 0, diameterBottom: .16 + R() * .1, tessellation: 6 });
+      const tilt = .3 + R() * .4, base = [Math.cos(a) * .4, .7 + R() * .2, Math.sin(a) * .4], cp = cv.positions;
+      for (let i = 0; i < cp.length; i += 3) { const y = cp[i + 1] + h / 2, x = cp[i], z = cp[i + 2];
+        cp[i] = base[0] + x + Math.cos(a) * y * tilt; cp[i + 1] = base[1] + y; cp[i + 2] = base[2] + z + Math.sin(a) * y * tilt; }
+      const cn = []; VertexData.ComputeNormals(cp, cv.indices, cn); cv.normals = cn;
+      cv.colors = []; for (let i = 0; i < cp.length / 3; i++) cv.colors.push(...PAL.crystal, 0); out.push(cv); }
+    return out; },
 };
 
-// makes a template mesh, ready for thin instances. Returns { mesh, lo, hi } (lo/hi = height range, for scaling)
+// one template mesh, ready for thin instances. Returns { mesh, lo, hi } (height range, for scaling)
 export function makePuffTree(scene, kind, seed, lod, material) {
   const vd = merge(TEMPLATES[kind](seed, lod)), m = new Mesh(`puff_${kind}_${seed}_${lod}`, scene);
   vd.applyToMesh(m); m.material = material; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true;
-  m.useVertexColors = true; m.hasVertexAlpha = false;
+  m.useVertexColors = true; m.hasVertexAlpha = true;   // (alpha = the Signal glow mask; the material stays opaque)
   let lo = 1e9, hi = -1e9; for (let i = 1; i < vd.positions.length; i += 3) { lo = Math.min(lo, vd.positions[i]); hi = Math.max(hi, vd.positions[i]); }
   return { mesh: m, lo, hi };
 }
-// the shared material: the painted shader, softer stroke (puffs are already shaped), a gentle floor so crowns never go
-// muddy on the shadow side
-export function puffMaterial(scene) { return painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .3 }); }
+// the shared material: painted shader + wind sway + pulse shiver (vertex) + Signal glow (fragment)
+export function puffMaterial(scene) {
+  const m = painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .3 });
+  m.transparencyMode = 0;                                       // OPAQUE, even though the mesh has vertex alpha (it's a glow mask, not see-through)
+  m.AddUniform('sGlow', 'vec3', SIGNAL.glow); m.AddUniform('sBeacon', 'vec3', SIGNAL.beacon);
+  m.AddUniform('sPulse', 'vec3', SIGNAL.pulse); m.AddUniform('sClock', 'vec3', SIGNAL.clock);
+  // leaves are the green-ish vertices (green above red): only they sway / shiver; trunks and rocks stay put.
+  // The higher on the tree (model height), the more it moves.
+  m.Vertex_After_WorldPosComputed(`
+  #ifdef VERTEXCOLOR
+    float leafy=step(color.r+.03,color.g)*step(color.b,color.g+.2)*clamp(position.y*.12,0.,1.)*step(.99,color.a);
+    float sway=sin(sClock.x*1.2+worldPos.x*.21+worldPos.z*.17)*.07+sin(sClock.x*2.3+worldPos.z*.4)*.03;
+    float pd=distance(worldPos.xz,sPulse.xz);
+    float shiver=exp(-sClock.y*2.5)*exp(-pd/22.)*sin(sClock.x*38.+worldPos.y*3.)*.16;
+    worldPos.x+=(sway+shiver)*leafy; worldPos.z+=(sway*.6-shiver*.7)*leafy;
+  #endif`);
+  m.Fragment_Before_FragColor(`
+  #ifdef VERTEXCOLOR
+  #ifdef VERTEXALPHA
+    float vein=1.-vColor.a; vein*=step(.05,vein);
+    float nearB=1.-smoothstep(10.,55.,distance(vPositionW.xz,sBeacon.xz));
+    color.rgb+=vec3(.37,.95,.85)*vein*(sGlow.x+sGlow.y*nearB+.15*step(.9,vein));
+  #endif
+  #endif
+    color.a=1.;`);
+  return m;
+}

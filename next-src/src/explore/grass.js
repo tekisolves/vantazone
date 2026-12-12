@@ -40,11 +40,14 @@ export function buildGrass(scene, tier) {
   const mat = painterly(scene, 'grass', null, { stroke: .1, real: .55 }); mat.backFaceCulling = false;
   // wind: the higher up the blade (position.y), the more it moves; a slow gust band rolls across the field
   mat.AddUniform('gTime', 'float', 0);
+  const gP = new Vector3(0, -999, 0); mat.AddUniform('gPlayer', 'vec3', gP);   // 0.18: grass parts around you as you move through it
   mat.Vertex_After_WorldPosComputed(`
     float gh=clamp(position.y*2.4,0.,1.);
     float gust=pow(.5+.5*sin(dot(worldPos.xz,vec2(.21,.09))-gTime*1.3),3.);
     worldPos.x+=(sin(gTime*2.1+worldPos.x*.7+worldPos.z*.4)*.05+gust*.12)*gh;
-    worldPos.z+=(cos(gTime*1.7+worldPos.z*.6)*.04+gust*.05)*gh;`);
+    worldPos.z+=(cos(gTime*1.7+worldPos.z*.6)*.04+gust*.05)*gh;
+    vec2 gd=worldPos.xz-gPlayer.xz; float gl=length(gd)+.001, gk=(1.-smoothstep(.35,1.6,gl))*gh*step(abs(worldPos.y-gPlayer.y),2.);
+    worldPos.xz+=gd/gl*gk*.38; worldPos.y-=gk*.14;`);
   let t = 0; mat.onBindObservable.add(() => { mat.getEffect()?.setFloat('gTime', t); });
   scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
   mesh.material = mat; mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
@@ -78,6 +81,6 @@ export function buildGrass(scene, tier) {
   return {
     mesh,
     get count() { return mesh.thinInstanceCount; },
-    update(pos) { if (Math.hypot(pos.x - cx, pos.z - cz) > 6) lay(pos.x, pos.z); },
+    update(pos) { gP.copyFrom(pos); if (Math.hypot(pos.x - cx, pos.z - cz) > 6) lay(pos.x, pos.z); },
   };
 }

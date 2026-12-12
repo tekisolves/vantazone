@@ -11,6 +11,7 @@ import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
 import '@babylonjs/core/Culling/ray';
 
 const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
@@ -101,6 +102,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
         ring.position.copyFrom(player.pos.add(new Vector3(0, 1.25, 0)).addInPlace(f.scale(.8))); ring.rotation.set(Math.PI / 2, player.yaw, 0);
         ring.scaling.setAll(1); ring.material.alpha = .9; ring.setEnabled(true); ringT = .45;
         const hit = inFront(14, .82); for (const fo of hit) hurt(fo, 60); if (hit.length) hitStop(.08);
+        SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0;
         player.shake = Math.max(player.shake ?? 0, .35); player.kick += .03; player.recoilV = (player.recoilV ?? 0) + 4;
       }
       if (ringT > 0) { ringT -= dt; const k = 1 - ringT / .45; ring.scaling.setAll(1 + k * 16); ring.position.addInPlace(new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).scale(dt * 14)); ring.material.alpha = .9 * (1 - k); if (ringT <= 0) ring.setEnabled(false); }

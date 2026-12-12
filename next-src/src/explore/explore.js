@@ -26,6 +26,7 @@ import { buildLandmarks } from './landmarks.js';
 import { makeExploreHud } from './hud.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { painterly } from '../style/painterly.js';
+import { SIGNAL } from './puffs.js';
 import { T, SPAWN, heightM, EXW, WATER } from './land.js';
 
 const ASSETS = '../assets/';
@@ -89,6 +90,12 @@ export async function explore(engine, tier) {
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
       hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }
+    // 0.18 THE ISLAND LISTENS: Signal veins in bark and rock glow with the night (faint by day), brighter near the
+    // nearest signal you haven't found; the clock drives the crowns' sway and the pulse shiver (puffs.js)
+    SIGNAL.clock.x += dt; SIGNAL.clock.y += dt;
+    const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
+    let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
+    for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
     nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
