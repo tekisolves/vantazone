@@ -11,7 +11,7 @@ const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 4.4, SPRINT = 6
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
 // harder braking. This is the walk -> run ramp: a tap of W is a step, holding it walks into a run in about half a second.
 const KNEEL = .45;   // where in the kneeling clip the hero-landing key pose sits (picked by eye with tests/pose.py)
-const ACC_START = 11, ACC_RUN = 6, ACC_SPRINT = 4.5, BRAKE = 13, TURN_BRAKE = 16;
+const ACC_START = 18, ACC_RUN = 14, ACC_SPRINT = 9, BRAKE = 22, TURN_BRAKE = 26;   // 0.20: snappier (run in ~0.3 s, was ~0.65; Khaya: 'blocky and slow')
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
@@ -53,6 +53,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt);
     const lk = input.consumeLook();
+    // 0.20 INPUT BUFFER: a jump or dash pressed up to 0.15 s too early (still in the air, mid-dash, mid-landing) still
+    // happens the moment it can, instead of being lost. Every action game does this; it's why controls feel 'tight'.
+    P.jumpBuf = input.jump ? .15 : Math.max(0, (P.jumpBuf ?? 0) - dt); P.rollBuf = input.roll ? .15 : Math.max(0, (P.rollBuf ?? 0) - dt);
     P.yaw += lk.dx; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
     // SLIDE (CoD / Apex style): crouch while sprinting = a fast low slide that bleeds speed; downhill keeps it going
@@ -93,8 +96,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
     // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
-    if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && input.jump && P.rollT <= 0 && P.mode === 'walk') {
-      P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false; }
+    if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
+      P.jumpBuf = 0; P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false; }
     if (P.ground) P.jumpedAir = false;
     if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
     else if (P.mode !== 'climb') P.vy -= G * dt;
@@ -134,7 +137,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // you're pushing (forward if none), afterimage smears behind, then a crouched brake pose. Works in the air too
     // (once per jump). 0.6 s cooldown. Movement and aim stay yours the whole time.
     P.flashCd = (P.flashCd ?? 0) - dt;
-    if (input.roll && P.rollT <= 0 && P.flashCd <= 0 && P.mode === 'walk' && (P.ground || !P.airDashed) && !(P.kneelT > 0)) {
+    if (P.rollBuf > 0 && P.rollT <= 0 && P.flashCd <= 0 && P.mode === 'walk' && (P.ground || !P.airDashed) && !(P.kneelT > 0)) {
+      P.rollBuf = 0;
       const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
       const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
       P.rollT = .13; P.flashCd = .6; P.rollV = { x: dx * 36, z: dz * 36 }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground;
@@ -161,7 +165,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (speed > .6 || !P.ground || P.slideT > 0) {
       // AKIRA SLIDE (0.15): the body swings side-on to the slide (~55 degrees), like Kaneda's bike skid
-      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 9 : 4) * dt;    // turn speed limit: no snapping
+      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 15 : 6) * dt;    // turn speed limit: no snapping (0.20: quicker, was 9)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
     } else {
       const d = wrap(P.yaw - P.bodyYaw);
@@ -209,14 +213,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT); turning on
       // the spot plays a few slow steps
       const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
-      P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .1));
+      P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .06));
       if (P.slideT > 0 && ch.lowerPose) ch.lowerPose('Fixing_Kneeling', .3);   // SLIDE legs (0.14): lead leg out, back knee down
       else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
     // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
     // about; off (eased out) in the air, dashing, sliding, kneeling, climbing and gliding
-    if (ch.feet) { ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
+    if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
     const sty = ch.style;
     if (sty && !sty.hold) {
@@ -228,15 +232,17 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
       // ANIME KEY POSES (world/style.js POSES): targets here, the style layer snaps to them smoothly
-      const W = sty.want, T = sty.tau, ninja = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding && !(P.rollT > 0);
-      W.ninja = ninja ? 1 : 0; T.ninja = ninja ? .14 : .1;
+      // 0.20 TACTICAL SPRINT (replaces the Naruto run): at a sprint the gun goes up by the shoulder and the free arm pumps.
+      // Fire and it drops straight back to the aim (shotT resets), so you can run-and-gun; it comes back 0.6 s after the last shot.
+      const W = sty.want, T = sty.tau, tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding && !(P.rollT > 0);
+      W.ninja = 0; W.tac = tac ? 1 : 0; T.tac = tac ? .12 : .06;   // (snaps out fast when you fire)
       W.dash = P.rollT > 0 ? 1 : 0; T.dash = .03;
       W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
       W.akira = sliding; T.akira = sliding ? .06 : .12;
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       P.idleT = speed < .3 && P.ground && P.shotT > 3 ? (P.idleT ?? 0) + dt : 0;
       W.chill = P.idleT > 4 ? 1 : 0; T.chill = .6;                     // cool idle: only after 4 s of standing about
-      if (ninja) sty.hunch *= .3;                                      // (the ninja pose has its own spine line)
+      if (tac) sty.hunch *= .6;                                        // (the tac pose has its own spine line)
       ch.gear?.sparks(sliding > 0 && P.ground);
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
@@ -245,7 +251,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
     }
     // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
-    P.sprintArms = false;   // (0.15: at a sprint the arms are the ninja run's, swept back, on the aim base)   // (dead zone: arms don't flicker between aim and pump)
+    P.sprintArms = false;   // (0.20: at a sprint the arms come from the tac sprint pose, on the aim base)   // (dead zone: arms don't flicker between aim and pump)
     // LOW READY (0.14, like Fortnite / The Division): running and not shooting, the gun comes down to a ready carry;
     // it snaps up to aim the moment you fire (and stays up for 1.5 s). Standing still he holds aim: poised, ready.
     P.shotT = (P.shotT ?? 9) + dt;
@@ -266,7 +272,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // eases back out, so it doesn't jitter along walls.
     const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true; return false; };
     const head = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z);
-    let side = .8; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * .8 * k / 4, head.y, head.z + right.z * .8 * k / 4)) { side = .8 * (k - 1) / 4; break; }
+    // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
+    if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
+    P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);
+    const sideMax = .8 * P.sh;
+    let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
     let arm = 2.9; for (let k = 1; k <= 12; k++) { const t = 2.9 * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, 2.9 * (k - 1) / 12); break; } }

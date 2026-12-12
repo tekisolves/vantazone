@@ -1,4 +1,4 @@
-# ANIME MOVES test (0.15): ninja run, flash step (+ smear), Akira slide (+ sparks), three-point landing, reload twirl.
+# ANIME MOVES test (0.15): tactical sprint (0.20, was the ninja run), flash step (+ smear), Akira slide (+ sparks), three-point landing, reload twirl.
 # Side-on shots -> shots/anime_sheet.png; checks each move actually triggers and nothing errors.
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
@@ -17,7 +17,7 @@ with sync_playwright() as p:
     shot('stand (aim)')
     pg.evaluate(f"{S}.pos.set(-3,0,-15);{S}.yaw=3.1416;{S}.bodyYaw=3.1416"); sim(.3)
     k.down("KeyW"); k.down("ShiftLeft"); sim(2.5)
-    w=pg.evaluate(f"{S}.ch.style.pose.ninja"); print('ninja weight at sprint',round(w,2)); ok&=w>.8; shot('ninja run')
+    w=pg.evaluate(f"{S}.ch.style.pose.tac"); print('tac sprint weight at sprint',round(w,2)); ok&=w>.8; shot('tac sprint')
     k.press('KeyC'); sim(.5); w=pg.evaluate(f"{S}.ch.style.pose.akira"); print('akira weight in slide',round(w,2),'slideT',pg.evaluate(f'{S}.slideT'),'L',pg.evaluate(f'{S}.ch.state.L')); ok&=w>.5; shot('akira slide'); shot('akira (front)',a=-0.6)
     k.up('ShiftLeft'); k.up('KeyW'); sim(1.5)
     pg.evaluate(f"{S}.pos.set(0,0,-12);{S}.yaw=0;{S}.vx=0;{S}.vz=0"); sim(.3)

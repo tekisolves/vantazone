@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.20.0 (12 Dec 2026): mouse + camera, tactical sprint, shoes on the ground, snappier
+- **Mouse look fixed** (`game/input.js`): look only comes from a locked mouse (the old fallback read the free cursor, which stops at the screen edge: "I can't look 360"). A CLICK TO PLAY screen shows whenever the mouse is free (first load, Esc, alt-tab); the lock asks for raw mouse movement (no Windows acceleration) and falls back to a normal lock; the first click only locks, it doesn't fire. `[` / `]` change sensitivity (saved on the device). Touch and controllers never see the screen.
+- **Camera**: `X` swaps the camera shoulder (slides smoothly). The spring arm and sprint FOV were already in.
+- **Tactical sprint** replaces the Naruto run (Call of Duty's tac sprint): gun hand up by the shoulder, muzzle to the sky, free arm pumping in time with the legs. Fire mid-sprint and it snaps to the aim (run-and-gun); shots spread ~3 degrees at a sprint, a little when running fast, none walking or standing.
+- **Shoes on the ground**: the shoe soles sat 7 cm under the floor (measured from the skinned mesh). The model is lifted by that, each planted foot finds the ground height under itself, and the foot tilts to the slope.
+- **Snappier**: run speed in ~0.35 s (was ~0.65), quicker turns (15 rad/s, was 9), clip blends settle in ~0.15 s (was ~0.25), and jump / dash presses are buffered for 0.15 s so they're never lost.
+- Tests: smoke, play, move (new speed-up target), anime (tac sprint), feet, hero, explore, flash, trav PASS.
+
 ## 0.19.0 (12 Dec 2026): Animation step 1: feet that grip the ground
 Khaya: animation only until it feels right. Step 1 = no foot sliding. New file `world/feet.js` (hero).
 - **Stride warping** (Epic's method in Lyra / Fortnite): each frame the game compares how fast the clips' planted foot slides back with how fast the body really moves, and stretches or shortens the stride with leg IK. The step rate stays natural. Shorter strides also lift the foot less, so the jog is a real jog, not a bound.

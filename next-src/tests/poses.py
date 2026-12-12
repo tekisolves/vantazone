@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8765/next/index.html?q=low');pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(1000)
     S='VZN.scene.player'; names=pg.evaluate(f"Object.keys({S}.ch.style.POSES||{S}.ch.style.pose)") 
     names=sys.argv[1].split(',') if len(sys.argv)>1 else names
-    pg.evaluate(f"{S}.ch.style.manual=true;{S}.pos.set(0,0,10);{S}.dbgUpper=(sys_up||null)".replace("sys_up",repr(sys.argv[2]) if len(sys.argv)>2 else "null"))
+    pg.evaluate(f"{S}.ch.style.manual=true;{S}.ch.style.hold=true;{S}.pos.set(0,0,10);{S}.dbgUpper=(sys_up||null)".replace("sys_up",repr(sys.argv[2]) if len(sys.argv)>2 else "null"))
     tiles=[]
     for nm in ['(none)']+names:
         pg.evaluate(f"(n)=>{{const s={S}.ch.style;for(const k in s.want)s.want[k]=0;if(s.want[n]!==undefined)s.want[n]=1}}",nm)

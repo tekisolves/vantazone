@@ -37,6 +37,12 @@ export const POSES = {
   // AKIRA SLIDE: lying back into the slide, free hand dragging the ground, gun arm out front
   akira: [['spine_01', 'R', -.32], ['spine_02', 'R', -.3], ['spine_03', 'R', -.2], ['neck_01', 'R', .35], ['Head', 'R', .3],
     ['spine_02', 'F', .25], ['upperarm_r', 'R', .55], ['upperarm_l', 'R', 1.35], ['upperarm_l', 'F', -.45], ['lowerarm_l', 'R', -.2]],
+  // TACTICAL SPRINT (0.20, replaces the Naruto run; Call of Duty's tac sprint): gun hand up by the shoulder, muzzle at
+  // the sky, elbow tucked; the free arm bent ~90 degrees and PUMPING in time with the legs (added live, below); chest
+  // a touch forward, eyes up. Shooting mid-sprint drops straight into the aim (player.js), with wider spread.
+  tac: [['spine_01', 'R', .1], ['spine_02', 'R', .1], ['neck_01', 'R', -.08], ['Head', 'R', -.12],
+    ['upperarm_r', 'R', 1.25], ['upperarm_r', 'F', .25], ['lowerarm_r', 'R', -1.7], ['hand_r', 'R', -.3],
+    ['upperarm_l', 'R', 2.3], ['upperarm_l', 'F', -.15], ['lowerarm_l', 'R', -1.0]],
   // COOL IDLE: weight on one hip, gun hand resting by the shoulder, head tilted a touch
   chill: [['pelvis', 'F', .06], ['spine_02', 'F', -.08], ['Head', 'F', .08], ['Head', 'U', .12]],
 };
@@ -72,6 +78,8 @@ export function makeStyle(scene, ch) {
     // key poses on top, by weight
     const ax = { R, F, U };
     for (const k in POSES) { const w = p.pose[k]; if (w < .002) continue; for (const [b, a, ang] of POSES[k]) rot(bones[b], ax[a], ang * w); }
+    // tac sprint: the free arm swings with the stride (opposite the left leg), driven by the legs' own stride clock
+    if (p.pose.tac > .002) rot(armL, R, Math.sin((ch.state.phase || 0) * Math.PI * 2) * .75 * p.pose.tac * SIGN);
   });
   return p;
 }

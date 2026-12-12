@@ -25,7 +25,9 @@
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 // ankle and toe-joint heights over the ground when the foot is flat (measured on this rig: idle pose)
-const ANKLE_FLAT = .05, BALL_FLAT = -.03;
+export const SOLE = .07;   // shoe sole depth under the skeleton's root (m), measured from the skinned mesh in the idle pose
+// (heights above the ROOT; the model is lifted by SOLE so the shoe soles sit on the ground: chars.js)
+const ANKLE_FLAT = .05 + SOLE, BALL_FLAT = -.03 + SOLE;
 const DOWN = .045, UP = .06;          // the toe joint is 'down' under DOWN m above flat, 'up' again above UP (a gap, so it can't flicker)
 const MAX_ERR = .2;                   // a planted foot this far (m) from where the animation wants it takes a catch-up step
 const STEP_T = .17, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
@@ -38,10 +40,10 @@ export function makeFeet(scene, ch) {
     mode: 'free', lock: new Vector3(), off0: new Vector3(), lockQ: new Quaternion(), lockW: 0, from: new Vector3(), stepT: 0,
     anim: new Vector3(), target: new Vector3(), animM: new Matrix(), excess: 0 }));
   if (legs.some(L => !L.hip || !L.knee || !L.ankle)) return null;
-  const f = { on: false, off: false, v: 0, w: 0, s: 1, drop: 0, debug: null };   // on/v set by the player each frame; s = stride scale (for tests)
+  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, debug: null };   // on/v set by the player each frame; s = stride scale (for tests)
 
   // temporaries (no garbage per frame)
-  const tmpM = new Matrix(), inv = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3(), rq = new Quaternion();
+  const tmpM = new Matrix(), mA = new Matrix(), mB = new Matrix(), tq = new Quaternion(), ff = new Vector3(), fs = new Vector3(), inv = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3(), rq = new Quaternion();
   const d = new Vector3(), t = new Vector3(), fwd = new Vector3(), up = new Vector3(0, 1, 0), bend = new Vector3(), K = new Vector3(), v1 = new Vector3();
   const refresh = n => { const chain = []; let x = n; while (x) { chain.unshift(x); x = x.parent; } for (const y of chain) y.computeWorldMatrix(true); };
 
@@ -73,10 +75,16 @@ export function makeFeet(scene, ch) {
     aim(L.knee, L.ankle, H.addInPlace(dir.scale(dist)));
   }
   // give the ankle a WORLD rotation (from a saved world matrix's rotation, or a quaternion) under its new parent pose
-  function setAnkleWorld(L, worldRot) {
+  function setAnkleWorld(L, worldRot, tilt) {
     L.knee.getWorldMatrix().invertToRef(inv);
     L.animM.decompose(sc, undefined, tr);
-    Matrix.ComposeToRef(sc, worldRot, tr, tmpM); tmpM.multiplyToRef(inv, tmpM);
+    Matrix.ComposeToRef(sc, worldRot, tr, tmpM);
+    if (tilt) {   // 0.20: tip the foot to the slope (rotate about the ankle so the toe follows the ground)
+      tr.copyFrom(L.ankle.getAbsolutePosition());
+      Matrix.TranslationToRef(-tr.x, -tr.y, -tr.z, mA); Matrix.FromQuaternionToRef(tilt, mB); mA.multiplyToRef(mB, mA);
+      Matrix.TranslationToRef(tr.x, tr.y, tr.z, mB); mA.multiplyToRef(mB, mA); tmpM.multiplyToRef(mA, tmpM);
+    }
+    tmpM.multiplyToRef(inv, tmpM);
     tmpM.decompose(undefined, L.ankle.rotationQuaternion, undefined);
     refresh(L.ankle);
   }
@@ -103,12 +111,18 @@ export function makeFeet(scene, ch) {
       const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1));
       // shorter strides also lift the foot less (a short quick step doesn't knee-raise like a long bound)
       shift.y = Math.max(0, L.anim.y - groundY - ANKLE_FLAT) * (Math.min(1, .3 + .7 * f.s) - 1);
+      // 0.20 GROUND UNDER EACH FOOT: the body stands at the ground height under its centre; on a slope or bump each foot
+      // finds the real ground under itself (full effect near the ground, fading out as the foot swings up)
+      let gB = groundY;
+      if (f.groundAt) { gB = f.groundAt(B.x + shift.x, B.z + shift.z); const near = Math.max(0, Math.min(1, 1 - (L.anim.y - groundY - ANKLE_FLAT) / .3));
+        shift.y += (Math.max(-.25, Math.min(.25, gB - groundY))) * near; }
+      L.gA = f.groundAt ? f.groundAt(L.anim.x + shift.x, L.anim.z + shift.z) : groundY; L.gB = gB;
       const W = L.anim.add(shift), WB = B.add(shift); L.W = W;
       // CONTACT, read off the animation: the TOE JOINT (ball) on the ground. It's the toe that's pinned, not the ankle,
       // so the heel still rolls up off the ground before the foot lifts (the natural toe-off), and a heel strike lands
       // naturally before the foot settles flat.
       const h = B.y - groundY - BALL_FLAT, down = L.mode === 'free' ? h < DOWN : h < UP;
-      if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); L.lock.y = Math.min(WB.y, groundY + BALL_FLAT + .005);
+      if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); L.lock.y = Math.min(WB.y, gB + BALL_FLAT + .005);
         L.off0.copyFrom(W).subtractInPlace(WB); L.lockW = 1; L.animM.decompose(undefined, L.lockQ); }
       else if (L.mode === 'free' && down) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
       else if (L.mode === 'lock' && !down) L.mode = 'free';
@@ -149,7 +163,14 @@ export function makeFeet(scene, ch) {
       solve(L, L.target);
       L.animM.decompose(undefined, rq);
       if (standing && L.lockW > 0 && L.mode !== 'step') Quaternion.SlerpToRef(rq, L.lockQ, L.lockW * f.w, rq);   // (standing: keep the planted angle)
-      setAnkleWorld(L, rq);
+      // slope under the foot: the ground's rise from under the ankle to under the toe, applied while the foot is down
+      let tilt = null;
+      if (f.groundAt && (L.lockW > 0 || L.mode === 'lock')) {
+        L.ball.getAbsolutePosition().subtractToRef(L.ankle.getAbsolutePosition(), ff); ff.y = 0; const len = ff.length();
+        if (len > .03) { ff.scaleInPlace(1 / len); const rise = Math.max(-.6, Math.min(.6, (L.gB - L.gA) / len)) * L.lockW * f.w;
+          fs.set(ff.x, rise, ff.z).normalize(); if (Math.abs(rise) > .02) { Quaternion.FromUnitVectorsToRef(ff, fs, tq); tilt = tq; } }
+      }
+      setAnkleWorld(L, rq, tilt);
     }
     f.Ws = legs.map(L => [L.W.x, L.W.z, L.anim.x, L.anim.z]); f.u = u;
     f.modes = legs.map(L => L.mode + (L.lockW > 0 && L.lockW < 1 ? '~' : ''));

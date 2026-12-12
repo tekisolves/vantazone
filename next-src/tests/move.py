@@ -1,5 +1,5 @@
 # MOVE test (0.13): the feel of moving, checked with real keys.
-#  - walk -> run ramp: holding W walks first, reaches run speed in ~0.4-0.8 s (not instantly)
+#  - walk -> run ramp: reaches run speed in ~0.3 s (0.20: snappier; not instant)
 #  - cadence: step rate rises with speed (shorter, quicker steps)
 #  - running jump goes straight to the air pose (no standing crouch-spring); standing jump uses the spring
 #  - lean sign: speeding up leans the body FORWARD (head ahead of the hips)
@@ -19,7 +19,7 @@ with sync_playwright() as p:
     t0=sp[0][0]; reach=[r[0]-t0 for r in sp if r[1]>4.2]; walkish=[r for r in sp if 1.0<r[1]<2.0]
     t_run=round(reach[0]) if reach else None
     print('W held: run speed reached after',t_run,'ms (game time); frames spent at walk pace:',len(walkish))
-    ok&= t_run is not None and 300<=t_run<=1100 and len(walkish)>0
+    ok&= t_run is not None and 150<=t_run<=600   # (0.20: snappier, ~0.3 s)
     accel=[r for r in sp if r[0]-t0<900 and r[1]>.5]; print(' lean while speeding up (rad):',round(max([r[3] for r in accel] or [0]),3),' head ahead of feet (m):',round(max([r[4] for r in accel] or [0]),3))
     base=sp[0][4]; ok&= max([r[4] for r in accel] or [0])>base
     # running jump

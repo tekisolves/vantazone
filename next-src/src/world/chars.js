@@ -9,7 +9,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { toon } from '../style/toon.js';
 import { dressRunner, RUNNER } from './runner.js';
 import { makeStyle } from './style.js';
-import { makeFeet } from './feet.js';
+import { makeFeet, SOLE } from './feet.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -85,6 +85,9 @@ export async function loadCharKit(scene, assets) {
     const inst = src.instantiateModelsToScene(x => x + '_' + tag, false, { doNotInstantiate: true });
     // glTF -> Babylon flips the model with its root node (a turn + a mirror): keep that intact and move/turn a holder above it
     const gl = inst.rootNodes[0], root = new TransformNode('char_' + tag, scene); gl.parent = root;
+    // 0.20 SOLES ON THE GROUND: on this body the bottom of the shoe sits 7 cm under the skeleton's root (measured from the
+    // skinned mesh in the idle pose), so every character stood ankle-deep in the floor. Lift the model by that much.
+    gl.position.y += SOLE;
     const meshes = gl.getChildMeshes();
     const pal = SCHEMES[scheme].map(hex);
     if (!opts.npc) { const sk = opts.skin || 'light'; pal[0] = hex(SKINS[sk]); pal[4] = hex(SKINS[sk]);   // face + bare hands
@@ -142,7 +145,7 @@ export async function loadCharKit(scene, assets) {
       // The clips' own rates gave long, floaty strides ("his steps are too wide"): the jog took ~2 m per step.
       // Walking ~1.8 steps/s, jogging ~2.8, sprinting ~3.3 (two steps per cycle). Faster pace = shorter, quicker steps.
       const R = cadence(v, state.lcrouch);
-      phase = (phase + R * dt * state.ldir + 10) % 1;
+      phase = (phase + R * dt * state.ldir + 10) % 1; state.phase = phase;
       const c0 = Object.values(G)[0].c;
       for (const n in G) { const c = layers.L[n]; if (!c) continue;
         let err = ((phase + G[n].c - c0) % 1 + 1) % 1 - frameOf(c); err -= Math.round(err);      // wrapped phase error
@@ -195,7 +198,7 @@ export async function loadCharKit(scene, assets) {
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (1 - Math.exp(-dt / (state.F || L === 'F' ? .08 : .11)));   // 0.12: cross-fades by TIME (~0.25 s to settle), the same on a 20 FPS phone as at 60 FPS
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (state.F || L === 'F' ? .06 : .07)));   // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)

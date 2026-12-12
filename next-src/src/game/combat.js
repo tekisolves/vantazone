@@ -64,6 +64,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   const kc = hud.querySelector('#kills'), mark = hud.querySelector('#mark');
   function shoot() {
     const cam = player.cam, ray = cam.getForwardRay(RANGE);
+    // 0.20 RUN-AND-GUN: shooting at a sprint works (no forced stop), but the shots spread wider (~3 degrees); a little
+    // spread while moving fast, none standing / walking. Skill: stop or slow down for precise shots.
+    const sp = Math.hypot(player.vx, player.vz), cone = sp > 5.6 ? .05 : sp > 3 ? .015 : 0;
+    if (cone) { ray.direction.x += (Math.random() - .5) * cone * 2; ray.direction.y += (Math.random() - .5) * cone * 2; ray.direction.z += (Math.random() - .5) * cone * 2; ray.direction.normalize(); }
     const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
     // muzzle: in front of the right hand, roughly where the pistol is
     const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
