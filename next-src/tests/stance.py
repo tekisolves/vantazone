@@ -32,7 +32,7 @@ HARNESS = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,E=VZN.engine;E.stopRende
  window.H={inp,view,step:n=>{hide();for(let i=0;i<n;i++)S.render()},shot:()=>{S.render();return E.getRenderingCanvas().toDataURL('image/jpeg',.85)},measure,
    home:()=>{P.pos.set(250,S.worldGround(250,141.8),141.8);P.vx=P.vz=0;P.yaw=-1.2;P.bodyYaw=-1.2;}};return 0})()"""
 def img(s): return Image.open(io.BytesIO(base64.b64decode(s.split(',')[1])))
-def ang(m, a, b): return math.degrees(math.atan2(m[b]['f'] - m[a]['f'], m[b]['u'] - m[a]['u']))
+def ang(m, a, b): return math.degrees(math.atan2(m[b]['f'] - m[a]['f'], m[b]['u'] - m[a]['u']))   # (m: one measure() result)
 def sheet(tiles, cols, fn, W=260):
     rows = (len(tiles) + cols - 1) // cols; out = Image.new('RGB', (W * cols, W * rows))
     for i, (n, im) in enumerate(tiles):
@@ -59,6 +59,8 @@ with sync_playwright() as p:
     ok &= gap / hips < 1.4 and m['hand_r']['u'] < 1.15
     bal = m['Head']['f'] - (m['foot_l']['f'] + m['foot_r']['f']) / 2
     print('REST balance: head %.3f m %s of the middle of the feet (within 5 cm = over the feet)' % (abs(bal), 'ahead' if bal > 0 else 'behind')); ok &= abs(bal) < .05
+    rp, rb = ang(m, 'pelvis', 'spine_01'), ang(m, 'spine_01', 'neck_01')
+    print('REST stomach: pelvis tilt %.0f deg vs back %.0f deg (hinge %.0f, <= 4: no belly out)' % (rp, rb, abs(rp - rb))); ok &= abs(rp - rb) <= 4
     tiles = []
     for nm, a in [('front', 0), ('3/4', -.7), ('side', -1.5708), ('back 3/4', -2.4)]:
         view(a); E("H.step(1)"); tiles.append(('rest ' + nm, img(E("H.shot()"))))

@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.27.0 (12 Dec 2026): a heroic stand
+- **Stomach in:** the pelvis is set to neutral at rest too (it tipped forward 9 deg against an upright back: belly out).
+  Now pelvis 3 deg / back 1 deg.
+- **Heroic, composed stand:** chest lifted, chin level and a touch down, knees soft (ready, not locked).
+- **Firmer, not sassy:** the hip pop and S-curve are much smaller (weight just favouring one leg); weight shifts are slow.
+- **Fighter's stance:** feet about shoulder width (ankles 29 cm, was 23), bladed with the left foot ahead; head over the feet.
+- `tests/stance.py` adds the no-belly check (pelvis vs back at rest, <= 4 deg). Tests PASS: stance, smoke.
+
 ## 0.26.0 (12 Dec 2026): the run fixed: no belly-first, no "about to fall", lighter steps
 Problems (measured): the stock run clips tip the pelvis 23 deg (jog) / 43 deg (sprint) forward; 0.21 straightened only
 the spine above it, bending the lower back backwards ("belly first") with an upright chest over trailing legs ("about

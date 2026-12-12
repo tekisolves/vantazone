@@ -144,7 +144,8 @@ export function makeStyle(scene, ch) {
 
     // ---- 0.21 weights (eased: rest and the weight shift are slow and calm, the gun coming UP is a snap)
     const ez = (k, v, tau) => { p[k] += (v - p[k]) * (1 - Math.exp(-dt / tau)); };
-    ez('restW', p.rest, .3); ez('sideE', p.side, .35); ez('straightW', p.straight, .1);
+    ez('restW', p.rest, .3); ez('sideE', p.side, .8);   // (0.27: weight shifts slow and calm, no sway)
+    ez('straightW', p.straight, .1);
     ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1); ez('supportW', p.support, .05);
     Fh.set(F.x, 0, F.z).normalize();
     const pel = pelvis && pelvis.parent ? pelvis : null;
@@ -155,10 +156,11 @@ export function makeStyle(scene, ch) {
     // (world/feet.js) straightens the standing leg and bends the free knee.
     if (pel && p.restW > .002) {
       const w = p.restW, sd = p.sideE;
-      pel.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(R.scale(sd * .055 * w), inv, v1); pel.position.addInPlace(v1);
-      rot(pel, Fh, sd * .08 * w);                       // (+ about forward lifts the right hip)
-      rot(spine[0], Fh, -sd * .14 * w);                 // shoulders the other way (more than undoes the hips: the S-curve)
-      rot(head, Fh, sd * .04 * w);                      // head nearly level, a slight tilt
+      // (0.27: much subtler. A big hip pop and S-curve read as casual, even sassy; a fighter's stand is firmer: weight
+      //  just favouring one leg, shoulders level, head straight)
+      pel.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(R.scale(sd * .025 * w), inv, v1); pel.position.addInPlace(v1);
+      rot(pel, Fh, sd * .035 * w);                      // (+ about forward lifts the right hip)
+      rot(spine[0], Fh, -sd * .045 * w);                // shoulders back to level
       // breathing: about 15 breaths a minute at rest (normal adult range 12-20), chest rises, shoulders lift a hair
       breath += dt * Math.PI * 2 / 4;
       const b = Math.sin(breath) * w;
@@ -190,6 +192,10 @@ export function makeStyle(scene, ch) {
       rot(neck, R, (p.trunk * .5 - hd) * w * SIGN);
       refresh(neck);
     }
+    // ---- HEROIC STAND (0.27): chest up, stomach in, chin a touch down, eyes level. The posture controller has already
+    // set the pelvis to neutral (no forward tilt = no belly out); here the upper chest lifts and the head settles, the
+    // composed, ready look of a shinobi standing guard rather than a relaxed slouch.
+    if (p.restW > .002 && spine[2]) { const w = p.restW; rot(spine[2], R, -.07 * w * SIGN); rot(neck, R, .05 * w * SIGN); rot(head, R, .1 * w * SIGN); }
     // ---- COUNTER-TWIST (0.26): in a good run the torso twists to the opposite side of the pelvis: the shoulder of the
     // arm swinging forward comes forward with it. Small (about 8-10 deg at a run), split over the chest bones.
     const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;

@@ -35,7 +35,7 @@ const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot
 // 0.21 REST STANCE: where the feet stand when he's at rest (m, from the body's centre: [to his right, forward]).
 // Feet about hip width (the clip's own idle stood at almost twice hip width: nobody stands like that), the left foot a
 // little forward: the relaxed, ready stance of a right-handed fighter. Getting there: SETTLE STEPS, one foot at a time.
-const REST = { l: [-.12, .02], r: [.115, -.06] };   // (0.26: 4 cm further back, so his weight sits over the feet, not behind them)
+const REST = { l: [-.145, .02], r: [.14, -.12] };   // (0.27: about shoulder width and bladed, left foot ahead: a fighter's ready stance; weight over the feet)
 const SETTLE_ERR = .05, SETTLE_T = .22, SETTLE_LIFT = .045;
 
 export function makeFeet(scene, ch) {
