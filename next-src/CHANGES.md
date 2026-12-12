@@ -1,6 +1,6 @@
 # VANTA ZONE NEXT: changes
 
-## 0.28.0 (12 Dec 2026): free run vs combat strafe, a real leap, idle life
+## 0.28.1 (12 Dec 2026): free run vs combat strafe, a real leap, idle life
 - **No more sideways corkscrew:** he was always strafing (legs up to 75 deg one way, chest 72 back). Now, as in
   Uncharted / Fortnite / Gears: just running, he turns and runs where you go (a carved turn, ~0.3 s about-face, running
   toward the camera is a full-speed run). Aiming or within 1.5 s of a shot he strafes: body on the aim, legs at most
@@ -13,7 +13,15 @@
   every 5-9 s he glances to one side and back. Any move or shot cancels it.
 - New `tests/freerun.py` (free run faces the move, aimed strafe <= 60 deg, sprint jump leap, idle head tracking).
   Tests PASS: freerun, stance, aim, feet, smoke, play, anime, move.
-- Not yet: the new pack's ninja-jump clips (needs retargeting into the game's animation file).
+- **Ninja jump clips (Universal Animation Library 2, CC0) wired in** (`public/anims_x2.glb`, built with
+  `tools/build_anims_x.mjs KEEP=NinjaJump_Start,NinjaJump_Idle_Loop,NinjaJump_Land`): a standing jump springs into the
+  ninja tuck (chest folded over the knees); a running jump leaps, then pulls into the tuck at the top; coming down
+  slowly, the landing clip starts just before touchdown: legs reach, a deep absorbing crouch, he rises. Moving cancels it.
+- **Engine bug fixed (all one-shot clips, shooting and reloading included):** a clip that had been held frozen for a
+  while restarted part-way through, and after a reset its rotations stayed stuck. One-shots now restart clean
+  (stop/start). The build tool also keeps every rotation key on the rest pose's side (q vs -q) so blends can't cancel.
+- `tests/move.py` accepts the ninja spring. Known stale: `tests/fire.py` (fails on 0.27/0.28.0 too; `play.py` shoots
+  and kills fine) and `tests/feet.py` on a slow machine (real-clock; the previous build fails the same way here).
 
 ## 0.27.0 (12 Dec 2026): a heroic stand
 - **Stomach in:** the pelvis is set to neutral at rest too (it tipped forward 9 deg against an upright back: belly out).

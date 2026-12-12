@@ -239,20 +239,29 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.jumped) {
       // a RUNNING jump goes straight into the air pose (the standing jump's crouch-and-spring is what made it a "leap");
       // a standing jump plays its short spring, a little faster so the feet leave the ground with the body
-      if ((P.jumpSpeed ?? 0) > 2.2) ch.lower('Jump_Loop'); else ch.lower('Jump_Start', 1.5);
+      // 0.28 NINJA JUMP (Universal Animation Library 2): a standing jump springs straight into the ninja tuck; a running
+      // jump leaps (stock air pose + the leap key pose, style.js) and pulls into the tuck over the top of the arc
+      // (standing: the ninja spring, from just after its crouch: the push-off, legs snapping up into the tuck)
+      if ((P.jumpSpeed ?? 0) > 2.2) ch.lower('Jump_Loop'); else ch.lower('NinjaJump_Start', 1.3, .05);
       P.jumped = false;
     }
-    if (!P.ground) { if (airPose && st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
+    const hgt = P.pos.y - fl;
+    if (!P.ground) {
+      if (airPose && st.L !== 'NinjaJump_Land' && !(st.L === 'NinjaJump_Start' && P.air < .3)) ch.lower((P.leapK ?? 0) > .3 && P.vy > .5 ? 'Jump_Loop' : 'NinjaJump_Idle_Loop');
+      // the landing clip starts ~0.1 s before touchdown (its first frame IS the tuck): legs open and reach for the
+      // ground, then it absorbs, deep, and rises. Only when coming down slowly enough to stop; at a run he lands running.
+      if (P.vy < -2 && hgt < -P.vy * .08 && P.air > .3 && speed < 3) ch.lower('NinjaJump_Land', 1.5, .06);
+      P.air += dt; }
     if (P.ground || !airPose) {
-      // landing: moving = flow straight back into the stride (the dip does the work); a big drop standing still = land clip
-      if (P.ground && P.air > .45 && speed < 1.5) ch.lower('Jump_Land');
+      // landing: moving = flow straight back into the stride (the dip does the work); a drop standing still = land clip
+      if (P.ground && P.air > .3 && speed < 3 && st.L !== 'NinjaJump_Land') ch.lower('NinjaJump_Land', 1.5, .15);
       if (P.ground) P.air = 0;
       // one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT); turning on
       // the spot plays a few slow steps
       const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
       P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .06));
       if (P.slideT > 0 && ch.lowerPose) ch.lowerPose('Fixing_Kneeling', .3);   // SLIDE legs (0.14): lead leg out, back knee down
-      else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
+      else if (st.L !== 'NinjaJump_Land' || speed > 1) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
     // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
@@ -285,7 +294,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const sliding = P.slideT > 0 ? 1 : 0;
       // (0.21: the running hunch is gone: the posture controller keeps the back straight and the lean comes from the
       //  ankles. Hunch is left for the crouch and the glide)
-      ease('hunch', (crouch && !sliding ? .08 : 0) + (P.mode === 'glide' ? .25 : 0), .14);
+      // (0.28: in the ninja tuck the chest folds over the knees, compact; upright it read as sitting cross-legged)
+      const tuckAir = !P.ground && P.mode === 'walk' && /NinjaJump_(Idle|Start)/.test(st.L);
+      ease('hunch', (crouch && !sliding ? .08 : 0) + (P.mode === 'glide' ? .25 : 0) + (tuckAir ? .3 : 0), .1);
       ease('proud', P.ground && speed < 2.5 && !sliding && !rest ? .15 : 0, .25);   // (at rest the heroic stand in style.js does the chest)
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
@@ -300,11 +311,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
       const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
-      const top = Math.max(0, 1 - Math.abs(vy) / 3.5), down = Math.min(1, Math.max(0, (-vy - 1) / 4));
+      const down = Math.min(1, Math.max(0, (-vy - 1) / 4));
       // (a running leap holds its stride through the top of the arc, like a long jumper's hang; a standing jump tucks)
       const hold = Math.min(1, Math.max(0, (vy + 2.5) / 3));
       W.leapR = inAir && (P.leapSide ?? 1) > 0 ? lk * hold : 0; W.leapL = inAir && (P.leapSide ?? 1) < 0 ? lk * hold : 0;
-      W.tuck = inAir ? top * (1 - lk) : 0; W.reach = inAir ? down : 0;
+      W.tuck = 0; W.reach = inAir && st.L !== 'NinjaJump_Land' ? down * .6 : 0;   // (0.28: the ninja tuck clip does the tuck now)
       T.leapR = T.leapL = inAir ? .06 : .05; ease('leapK', inAir ? lk : 0, .06); sty.leapSide = P.leapSide ?? 1; T.tuck = .08; T.reach = inAir ? .1 : .05;
       // 0.21 rest, posture and arms (world/style.js)
       sty.rest = rest ? 1 : 0; sty.side = P.restSide ?? 1;

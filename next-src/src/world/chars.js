@@ -74,7 +74,9 @@ export async function loadCharKit(scene, assets) {
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
-  for (const g of [...anims.animationGroups, ...animsX.animationGroups]) g.stop();
+  // 0.28: the ninja jump (start / in the air / land) from Universal Animation Library 2 (CC0), same build tool, KEEP=...
+  const animsX2 = await LoadAssetContainerAsync('./anims_x2.glb', scene);
+  for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // Troopers: colder shadow, no warm rim, so the hero is always the warmest, brightest read on screen.
   const mat = toon(scene, 'char', { shadowCloth: new Color3(.50, .53, .72), rim: new Color3(.62, .70, .86) });
@@ -119,17 +121,18 @@ export async function loadCharKit(scene, assets) {
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
-      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name); if (!g) return;
+      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name) || animsX2.animationGroups.find(a => a.name === name); if (!g) return;
       const c = g.clone(name + '_' + layer + '_' + tag, t => nodes[t.name + '_' + tag] || t);
       if (masks[layer]) { c.mask = masks[layer]; c.removeUnmaskedAnimations(); }   // legs-only clips drop their arm tracks (and back): half the work
       const fps = c.targetedAnimations[0]?.animation.framePerSecond || 30;
       c.loopAnimation = !ONCE.test(name); c.start(true, 1, c.from, c.to); c.weight = 0;   // all clips run; weights choose
-      layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps };
+      layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps, f0: c.from, f1: c.to };
     };
     // troopers (opts.npc) only get the clips they use: walk, idle, hits, death (fewer clips = less work per frame)
     const want = n => !opts.npc || /Walk|Idle|Death|Hit/.test(n);
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n));
-    if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling'); }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
+    if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
+      for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
     // blend-space weights for the current speed, and the phase lock (a soft PLL: each clip's speed is nudged so its
     // stride phase matches the shared clock; never a jump to a frame, which would freeze the pose)
@@ -156,10 +159,10 @@ export async function loadCharKit(scene, assets) {
     }
     // jump a clip to a key pose (through the blend: useWeight) and hold it there; the weights fade it in smoothly
     const jumpTo = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
-    const restart = c => { c.poseAt = null; c.g.speedRatio = 1; c.g.goToFrame(c.g.from, true); c.t = 0; };   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
+    const restart = (c, from = 0, sp = 1) => { c.poseAt = null; c.g.stop(); c.g.start(true, sp, c.f0, c.f1); c.g.weight = c.w < .002 ? 0 : c.w; if (from > 0) c.g.goToFrame(c.f0 + (c.f1 - c.f0) * from, true); c.t = from * c.dur; };   // (0.28: from = where in the clip to start, 0..1; a fresh stop/start: a clip held frozen for a long time otherwise jumped on by the time it was held (one-shots started part-way through), and reset() left its rotations stuck)   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
     const ch = { root, meshes, tag, state, nodes, runner: null,
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
-      lower(name, speed = 1) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c); state.L = name; c.g.speedRatio = speed; },
+      lower(name, speed = 1, from = 0) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c, from, speed); else c.g.speedRatio = speed; state.L = name; },   // (0.28: speed set BEFORE the jump to the start frame; changing it after moved the clip on: it started mid-way)
       // upper body: 'aim' (aim pose blend by pitch) or a clip; one-shot clips (shoot, reload) fall back to aim afterwards
       upper(name) { const c = layers.U[name]; if (name !== 'aim' && !c) return; if (c && ONCE.test(name)) restart(c); state.U = name; },
       full(name, speed = 1) { const c = layers.F[name]; if (!c) return; if (state.F !== name || ONCE.test(name)) restart(c); c.g.speedRatio = speed; state.F = name; },        // death / hit / roll
@@ -189,7 +192,7 @@ export async function loadCharKit(scene, assets) {
           // a visible pop. Frozen, it fades out smoothly from where it ended. (Never goToFrame to hold: see restart.)
           if (ONCE.test(nm) && c.t > c.dur - adt * 1.5 * Math.abs(c.g.speedRatio || 1)) {
             if (c.g.speedRatio !== HOLD) c.g.speedRatio = HOLD;
-            if (L === 'L' && state.L === nm) state.L = nm === 'Jump_Start' ? 'Jump_Loop' : state.fallL;
+            if (L === 'L' && state.L === nm) state.L = nm === 'Jump_Start' ? 'Jump_Loop' : nm === 'NinjaJump_Start' ? 'NinjaJump_Idle_Loop' : state.fallL;
             if (L === 'U' && state.U === nm) state.U = state.fallU;
             if (L === 'F' && state.F === nm && nm !== 'Death01') state.F = null;
           }

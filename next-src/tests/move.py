@@ -28,7 +28,7 @@ with sync_playwright() as p:
     ok&= 'Jump_Start' not in st and 'Jump_Loop' in st
     pg.wait_for_timeout(900); k.up('KeyW'); pg.wait_for_timeout(1500)
     t=pg.evaluate('window.__sp.length'); k.press('Space'); pg.wait_for_timeout(500); st=[r[2] for r in pg.evaluate('window.__sp')[t:]]
-    print(' standing jump leg states:',list(dict.fromkeys(st))); ok&= 'Jump_Start' in st; pg.wait_for_timeout(1200)
+    print(' standing jump leg states:',list(dict.fromkeys(st))); ok&= any(s.endswith('Jump_Start') for s in st); pg.wait_for_timeout(1200)   # (0.28: the ninja spring)
     # turn on the spot
     by0=pg.evaluate(f'{S}.bodyYaw'); pg.evaluate(f'{S}.yaw+=0.6'); pg.wait_for_timeout(700); by1=pg.evaluate(f'{S}.bodyYaw')
     pg.evaluate(f'{S}.yaw+=1.4'); pg.wait_for_timeout(4000); by2=pg.evaluate(f'{S}.bodyYaw'); y2=pg.evaluate(f'{S}.yaw')
