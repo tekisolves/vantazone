@@ -23,7 +23,7 @@ const hex = h => Color3.FromHexString(h);
 //     the Valorant clarity rule: a character's darkest value still separates from a dark wall
 //  3. the hero shows a FACE: skin, eyes, brows and hair (hero_m.glb, tools/build_char.mjs FACE=1), and bare hands
 // Regions 13-16 (hero only): hair / brows, eye white, iris, pupil.
-export const SKINS = { light: '#e9bd96', dark: '#6b4430' };
+export const SKINS = { light: '#e9bd96', dark: '#4a2e22' };
 export const HAIR = { light: '#3a2a1f', dark: '#141011' };
 const FACE = ['#141011', '#c9c0b4', '#2e1d12', '#070708'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
 export const SCHEMES = {
@@ -212,7 +212,9 @@ export async function loadCharKit(scene, assets) {
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
-    if (!opts.npc && scheme === 'RUNNER') ch.runner = dressRunner(scene, ch, heroMat, { regions });
+    // 0.22: the hero is the plain base body for now (no clothes, scarf, cape or gauntlet): the look gets rebuilt on it.
+    // ?gear=1 brings the old gear back for comparison.
+    if (!opts.npc && scheme === 'RUNNER' && new URLSearchParams(location.search).get('gear') === '1') ch.runner = dressRunner(scene, ch, heroMat, { regions });
     if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
     if (!opts.npc) ch.feet = makeFeet(scene, ch);     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;

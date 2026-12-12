@@ -64,7 +64,7 @@ export async function explore(engine, tier) {
   const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
   const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
+  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark' });   // 0.22: dark skin by default (?skin=light for the lighter tone; a menu option later)
   hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);

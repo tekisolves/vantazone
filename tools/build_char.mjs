@@ -117,6 +117,7 @@ async function prep(path,tag){
   if(r===2&&y<.17)r=5;                                                         // boots come up over the ankle
   if(r===1&&/upperarm/.test(dom)&&ax>.25&&ax<.31)r=6;                          // armband (team accent)
   if(r===1&&/lowerarm/.test(dom)&&ax>.62)r=4;                                  // glove cuffs
+  if(process.env.BARE==='1'){r=/hand/.test(dom)?4:0;sh=1}                       // BARE (NEXT 0.22): the plain base body, all skin: no painted vest, belt, pads or boots
   col.set([r/255,sh,/hand/.test(dom)?1:0,1],i*4)}                              // .b = hand flag (for the simplifier; cleared after)
  // OUTFIT (2.9): real clothes fitted by tools/fit_outfit.py. Body triangles the clothes fully cover are deleted (they can
  // never poke through), and each garment is appended to this same skinned mesh: one draw call, one outline, the same

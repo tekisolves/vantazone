@@ -27,7 +27,7 @@ export async function slice(engine, tier) {
   const skyDome = makeSky(scene, world.sun);
   const env = makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
   const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
+  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark' });   // 0.22: dark skin by default (?skin=light for the lighter tone; a menu option later)
   hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
   for (const m of hero.meshes) world.cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);

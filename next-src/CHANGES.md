@@ -1,5 +1,11 @@
 # VANTA ZONE NEXT: changes
 
+## 0.22.0 (12 Dec 2026): the hero back to the plain base body
+- Hero is the Superhero Male base (Universal Base Characters, CC0) with no clothes, painted gear, scarf, cape or gauntlet;
+  eyes, brows and buzzed hair kept. Built by `tools/build_char.mjs` with `BARE=1 FACE=1` (new BARE option: all skin) and
+  an empty outfit, then the toon bake. `?gear=1` shows the old gear.
+- Dark skin is the default (`?skin=light` for the lighter tone); the dark tone is deeper (#4a2e22, was #6b4430).
+
 ## 0.21.0 (12 Dec 2026): how he stands and carries himself
 Khaya: the stance was wide ("nobody stands like that"), the gun was always up, the run looked like a generic demo
 character and the free hand swung back toward his backside. One job: stance, gun at rest, run posture, arm pump.
