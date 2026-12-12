@@ -89,7 +89,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (canAim) sp = Math.min(sp, ADS_SPEED);                         // aiming: a careful walk (no sprint while aiming)
     if (P.kneelT > 0) sp = 0;                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
-    if (mvy < 0) sp *= 1 - .3 * -mvy;
+    if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
     const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
     if (P.slideT <= 0 && P.mode === 'walk' && P.rollT <= 0) {
       // ACCELERATION LIMIT: the velocity moves toward the target by at most a·dt, a depends on what you're doing
@@ -97,6 +97,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       let a = ts < cs - .05 ? BRAKE : cs < WALK ? ACC_START : cs < JOG - .2 ? ACC_RUN : ACC_SPRINT;
       if (dot < .3) a = TURN_BRAKE;                                    // sharp turn / reversal: plant and push off
       if (!P.ground) a *= .35;                                         // less control in the air
+      if (!P.ground && ts < cs && (ts < .1 || dot > .6)) a = 1.5;      // 0.28: a leap keeps its momentum (no air brakes)
       const dx = tx - P.vx, dz = tz - P.vz, dl = Math.hypot(dx, dz), mx = a * dt;
       if (dl > mx) { P.vx += dx / dl * mx; P.vz += dz / dl * mx; } else { P.vx = tx; P.vz = tz; }
     }
@@ -106,10 +107,18 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
     // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
     if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
-      P.jumpBuf = 0; P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false; }
-    if (P.ground) P.jumpedAir = false;
+      P.jumpBuf = 0; P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false;
+      // 0.28 RUNNING LEAP: a running jump drives forward too (+15% at a sprint), so it covers ground instead of floating up
+      const boost = 1 + .15 * Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)); P.vx *= boost; P.vz *= boost;
+      P.leapK = Math.min(1, Math.max(0, (P.jumpSpeed - 2.2) / 2.2));
+      // the leg already forward at take-off leads the leap
+      const fw = { x: Math.sin(P.bodyYaw ?? P.yaw), z: Math.cos(P.bodyYaw ?? P.yaw) }, fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag];
+      if (fl && fr) { const a = fl.getAbsolutePosition(), b = fr.getAbsolutePosition(); P.leapSide = ((b.x - a.x) * fw.x + (b.z - a.z) * fw.z) > 0 ? 1 : -1; } }
+    if (P.ground && !P.jumped) { P.jumpedAir = false; P.leapK = 0; }
     if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
-    else if (P.mode !== 'climb') P.vy -= G * dt;
+    // 0.28 JUMP ARC (standard platformer feel): full gravity on the way up, a short hang near the top (60%), a faster
+    // fall (130%): snappy and athletic instead of floaty. Same height as before (~1.2 m).
+    else if (P.mode !== 'climb') { P.vy -= G * (P.ground ? 1 : P.vy > 1.2 ? 1 : P.vy > -1.2 ? .6 : 1.3) * dt; P.vy = Math.max(P.vy, -40); }
     P.pos.y += P.vy * dt;
     if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
@@ -164,17 +173,26 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 1. Facing. Moving: the legs point where you move (up to 75 degrees off your aim); backwards = backpedal.
     //    Standing still: the FEET STAY PLANTED and only the torso turns with your aim, up to ~60 degrees; past that the
     //    body steps round to catch up (like real people and every modern third-person game). No more ice-skating spins.
+    // 0.28 FREE RUN vs COMBAT (Uncharted / Fortnite / Gears; Epic's orientation warping in Lyra): just running, the hero
+    // turns and runs where you go (the camera is free). Aiming, or within 1.5 s of a shot, he strafes: the body stays
+    // on the aim, the legs turn toward the move at most ~60 deg and the rest of the twist goes up the spine; past ~115
+    // deg he back-pedals. (Before: always strafing, legs up to 75 deg one way and the chest 72 back: a corkscrew.)
+    const combat = !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk';
+    P.combatK = (P.combatK ?? 0) + ((combat ? 1 : 0) - (P.combatK ?? 0)) * (1 - Math.exp(-dt / .12));
     let dir = 1, legOff = 0;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
-      P.back = Math.abs(a) > (P.back ? 1.65 : 2.05);                // backpedal, with a dead zone so it doesn't flicker on diagonals
-      if (P.back) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
+      if (combat) {
+        P.back = Math.abs(a) > (P.back ? 1.75 : 2.05);              // backpedal, with a dead zone so it doesn't flicker on diagonals
+        if (P.back) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.05, Math.min(1.05, a));
+      } else { P.back = false; legOff = a; } }
+    else if (!combat && P.bodyYaw !== undefined) legOff = wrap(P.bodyYaw - P.yaw);   // stopping from a free run: stay facing the way he ran
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (speed > .6 || !P.ground || P.slideT > 0) {
       // AKIRA SLIDE (0.15): the body swings side-on to the slide (~55 degrees), like Kaneda's bike skid
-      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 15 : 6) * dt;    // turn speed limit: no snapping (0.20: quicker, was 9)
+      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
     } else {
       const d = wrap(P.yaw - P.bodyYaw);
@@ -184,7 +202,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     }
     P.bodyYaw = wrap(P.bodyYaw); P.legOff = wrap(P.bodyYaw - P.yaw);
     ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.bodyYaw + FACE;
-    st.twist = Math.max(-1.25, Math.min(1.25, -P.legOff)); st.pitch = P.pitch / 1.1;   // torso turns back to the aim
+    // torso turns back to the aim in combat (at most ~60 deg, shared over the three spine bones); free running: none,
+    // he faces where he runs. Standing still the planted-feet turn (above) still applies, combat or not.
+    const twMax = P.ground && speed < .6 ? 1.25 : 1.05 * (P.combatK ?? 0);
+    // (0.28 at rest: the head turns first and the chest only part of the way: people look with the eyes and head, the
+    //  torso follows; the head does the rest in style.js)
+    st.twist = Math.max(-twMax, Math.min(twMax, -P.legOff * (1 - .45 * (ch.style?.restW ?? 0)))); st.pitch = P.pitch / 1.1;
 
     // 2. Lean: into speed-ups (forward), against braking (back), into turns (sideways), from the real acceleration.
     //    Plus a knee DIP when you land, deeper the harder you land. Small angles: it reads as weight, not as a wobble.
@@ -275,8 +298,24 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
       W.akira = sliding; T.akira = sliding ? .06 : .12;
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
+      // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
+      const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
+      const top = Math.max(0, 1 - Math.abs(vy) / 3.5), down = Math.min(1, Math.max(0, (-vy - 1) / 4));
+      // (a running leap holds its stride through the top of the arc, like a long jumper's hang; a standing jump tucks)
+      const hold = Math.min(1, Math.max(0, (vy + 2.5) / 3));
+      W.leapR = inAir && (P.leapSide ?? 1) > 0 ? lk * hold : 0; W.leapL = inAir && (P.leapSide ?? 1) < 0 ? lk * hold : 0;
+      W.tuck = inAir ? top * (1 - lk) : 0; W.reach = inAir ? down : 0;
+      T.leapR = T.leapL = inAir ? .06 : .05; ease('leapK', inAir ? lk : 0, .06); sty.leapSide = P.leapSide ?? 1; T.tuck = .08; T.reach = inAir ? .1 : .05;
       // 0.21 rest, posture and arms (world/style.js)
       sty.rest = rest ? 1 : 0; sty.side = P.restSide ?? 1;
+      // 0.28 IDLE LIFE (the 'alive' stand of third-person games: head tracking + idle glances): standing still, the
+      // head follows where the camera looks (yaw and a bit of pitch), and every 5-9 s he glances off to one side and
+      // back, a ready, watchful scan rather than a frozen statue. Any move or shot takes it straight away.
+      if (rest) { P.glanceT = (P.glanceT ?? 4) - dt;
+        if (P.glanceT <= 0) { if (P.glance) { P.glance = 0; P.glanceT = 5 + Math.random() * 4; } else { P.glance = (Math.random() < .5 ? -1 : 1) * (.35 + Math.random() * .3); P.glanceT = 1.2 + Math.random() * .8; } } }
+      else { P.glance = 0; P.glanceT = 4; }
+      ease('look', rest ? Math.max(-.75, Math.min(.75, -P.legOff * .45 + (P.glance ?? 0))) : 0, P.glance ? .35 : .2);
+      ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
       const keyPose = P.rollT > 0 || sliding || P.kneelT > 0 || P.brakeT > 0;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up

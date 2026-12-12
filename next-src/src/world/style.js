@@ -21,6 +21,9 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 const SPINE = ['spine_01', 'spine_02', 'spine_03'];
+// leg signs on this rig (0.28, checked on renders): which way about the body's right axis swings a thigh forward /
+// bends a knee
+const LEG_FWD = -1, LEG_BEND = 1;
 // 0.15 ANIME KEY POSES: hand-made poses layered on top of the clips, the way anime animators work: strong, clear
 // silhouettes that the body SNAPS into and out of (fast ease, never a hard cut, so it reads sharp but stays smooth).
 // Each pose = a list of [bone, axis, angle]: rotate that bone around the BODY's right (R) / forward (F) / up (U) axis.
@@ -46,6 +49,16 @@ export const POSES = {
   // the sky, elbow tucked. Shooting mid-sprint drops straight into the aim (player.js), with wider spread.
   // (0.21: the back line and the free arm's pump now come from the posture and arm controllers below, not from here)
   tac: [['upperarm_r', 'R', 1.25], ['upperarm_r', 'F', .25], ['lowerarm_r', 'R', -1.7], ['hand_r', 'R', -.3]],
+  // 0.28 THE LEAP (running jump): a stride carried into the air, the way a sprinter bounds or a parkour runner does a
+  // running jump: lead knee driven up and forward, the back leg extended behind from the push-off, chest a little
+  // forward over the lead knee. L / R = which leg leads (the one already forward at take-off keeps going).
+  leapR: [['thigh_r', 'R', LEG_FWD * 1.05], ['calf_r', 'R', LEG_BEND * 1.25], ['thigh_l', 'R', -LEG_FWD * .55], ['calf_l', 'R', LEG_BEND * .75],
+    ['spine_01', 'R', .06], ['spine_02', 'R', .05]],
+  leapL: [['thigh_l', 'R', LEG_FWD * 1.05], ['calf_l', 'R', LEG_BEND * 1.25], ['thigh_r', 'R', -LEG_FWD * .55], ['calf_r', 'R', LEG_BEND * .75],
+    ['spine_01', 'R', .06], ['spine_02', 'R', .05]],
+  // TUCK at the top of the arc (both knees up, compact), then REACH: legs come down and forward, ready to take the landing
+  tuck: [['thigh_l', 'R', LEG_FWD * .15], ['thigh_r', 'R', LEG_FWD * .6], ['calf_l', 'R', LEG_BEND * .5], ['calf_r', 'R', LEG_BEND * .55], ['spine_01', 'R', .05]],
+  reach: [['thigh_l', 'R', LEG_FWD * .12], ['thigh_r', 'R', -LEG_FWD * .06], ['calf_l', 'R', -LEG_BEND * .45], ['calf_r', 'R', -LEG_BEND * .35]],
 };
 // 0.21 ARM CONTROLLER presets: [centre angle of the upper arm (rad, + = forward of the trunk line), swing size,
 // elbow bend at the front of the swing, elbow bend at the back, how far the upper arm sits out from the body, how far
@@ -77,7 +90,7 @@ export function makeStyle(scene, ch) {
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
-    pelvisFix: 0, twist: 0 };                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
+    pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0 };   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
   let last = performance.now(), breath = 0;
@@ -195,7 +208,9 @@ export function makeStyle(scene, ch) {
     // ---- HEROIC STAND (0.27): chest up, stomach in, chin a touch down, eyes level. The posture controller has already
     // set the pelvis to neutral (no forward tilt = no belly out); here the upper chest lifts and the head settles, the
     // composed, ready look of a shinobi standing guard rather than a relaxed slouch.
-    if (p.restW > .002 && spine[2]) { const w = p.restW; rot(spine[2], R, -.07 * w * SIGN); rot(neck, R, .05 * w * SIGN); rot(head, R, .1 * w * SIGN); }
+    if (p.restW > .002 && spine[2]) { const w = p.restW; rot(spine[2], R, -.07 * w * SIGN); rot(neck, R, .05 * w * SIGN); rot(head, R, .1 * w * SIGN);
+      // 0.28 idle head tracking / glances (player.js): split neck 40% / head 60% so it turns as a neck, not a doll's head
+      rot(neck, U, p.look * .4 * w); rot(head, U, p.look * .6 * w); rot(head, R, p.lookP * w * SIGN); }
     // ---- COUNTER-TWIST (0.26): in a good run the torso twists to the opposite side of the pelvis: the shoulder of the
     // arm swinging forward comes forward with it. Small (about 8-10 deg at a run), split over the chest bones.
     const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
@@ -207,9 +222,12 @@ export function makeStyle(scene, ch) {
       neck.getAbsolutePosition().subtractToRef(pel.getAbsolutePosition(), Ut); Ut.normalize();
       Ft.copyFrom(Fh).subtractInPlace(Ut.scale(Vector3.Dot(Fh, Ut))).normalize();
       const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
-      const free = mix(preset(FREE_ARM, p.v), AIR_ARM, p.airW), gun = mix(preset(GUN_ARM, p.v), AIR_ARM, p.airW * .6);
-      placeArm(-1, free, phi, p.freeW);
-      placeArm(1, gun, phi + Math.PI, p.carryW);
+      // 0.28 in a leap the arms hold the stride's opposition: the arm opposite the lead leg forward and bent, the other back
+      const air = [AIR_ARM[0], AIR_ARM[1] + .55 * p.leapK, AIR_ARM[2] + .5 * p.leapK, AIR_ARM[3] - .4 * p.leapK, AIR_ARM[4], AIR_ARM[5]];
+      const free = mix(preset(FREE_ARM, p.v), air, p.airW), gun = mix(preset(GUN_ARM, p.v), air, p.airW * .6);
+      const aphi = p.leapK > .01 ? phi + (((p.leapSide > 0 ? Math.PI / 2 : -Math.PI / 2) - phi + Math.PI * 3) % (Math.PI * 2) - Math.PI) * p.airW : phi;
+      placeArm(-1, free, aphi, p.freeW);
+      placeArm(1, gun, aphi + Math.PI, p.carryW);
     }
 
     // ---- 0.23 AIM DOWN SIGHTS: the gun comes up to the eye line and the head dips to the sights (cheek toward the gun)

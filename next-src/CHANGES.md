@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.28.0 (12 Dec 2026): free run vs combat strafe, a real leap, idle life
+- **No more sideways corkscrew:** he was always strafing (legs up to 75 deg one way, chest 72 back). Now, as in
+  Uncharted / Fortnite / Gears: just running, he turns and runs where you go (a carved turn, ~0.3 s about-face, running
+  toward the camera is a full-speed run). Aiming or within 1.5 s of a shot he strafes: body on the aim, legs at most
+  60 deg toward the move, the rest of the twist up the spine (Epic's orientation warping idea); back-pedal past ~115 deg.
+- **Running leap:** a running jump drives forward (+15% at a sprint) and keeps its momentum in the air (no air brakes).
+  New key poses: the leap (lead knee up, back leg extended, arms in opposition), held through the top of the arc; a
+  compact tuck for a standing jump; legs reaching down before landing. Arc: full gravity up, a short hang at the top
+  (60%), a faster fall (130%), same ~1.2 m height.
+- **Idle life:** standing still, the head follows where the camera looks (the head turns further than the chest) and
+  every 5-9 s he glances to one side and back. Any move or shot cancels it.
+- New `tests/freerun.py` (free run faces the move, aimed strafe <= 60 deg, sprint jump leap, idle head tracking).
+  Tests PASS: freerun, stance, aim, feet, smoke, play, anime, move.
+- Not yet: the new pack's ninja-jump clips (needs retargeting into the game's animation file).
+
 ## 0.27.0 (12 Dec 2026): a heroic stand
 - **Stomach in:** the pelvis is set to neutral at rest too (it tipped forward 9 deg against an upright back: belly out).
   Now pelvis 3 deg / back 1 deg.
