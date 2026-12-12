@@ -50,9 +50,11 @@ export const tileToM = v => v * T;
 
 // GROUND COLOUR: grass that varies, rock on steep slopes, earth and sand by the river, roads, city paving, field patchwork, snow
 // (0.8.1: greens pulled toward sage/olive and a touch darker: after the tone curve + grade they read lime and fought the kit's deep tree greens)
-const C = { grass: [.37, .47, .26], dry: [.55, .54, .36], lush: [.27, .40, .21], rock: [.47, .46, .43], earth: [.48, .40, .31], sand: [.73, .66, .54],
-  road: [.33, .32, .31], pave: [.62, .59, .55], wheat: [.77, .66, .36], crop: [.42, .54, .24], plough: [.46, .35, .25], snow: [.93, .95, .96],
-  rockWarm: [.60, .51, .46], rockCool: [.38, .40, .49] };   // (0.10: painted rock: warm sandstone and violet slate in layers)
+// 0.17 (The Island, step 2): Signal Coast palette. Albedos sit a little under the target colours: the painted light
+// brightens and warms them (sage grass #8DBF6A, deep canopy #3F7F55, warm sand #F1D7A6, slate rock #8C8F99).
+const C = { grass: [.42, .56, .34], dry: [.58, .60, .42], lush: [.31, .47, .33], rock: [.50, .52, .55], earth: [.53, .46, .37], sand: [.86, .77, .59],
+  road: [.36, .37, .38], pave: [.64, .62, .58], wheat: [.80, .70, .42], crop: [.45, .58, .32], plough: [.50, .40, .31], snow: [.94, .96, .97],
+  rockWarm: [.60, .56, .51], rockCool: [.45, .49, .54] };   // (painted rock: warm sandstone and cool slate in layers)
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 = vnoise(x / 3.2, y / 3.2);
   let c = mix(C.grass, n > .55 ? C.dry : C.lush, Math.abs(n - .5) * 1.4); c = c.map(v => v * (.92 + n2 * .16));

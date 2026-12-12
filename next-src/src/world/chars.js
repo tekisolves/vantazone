@@ -29,7 +29,8 @@ export const SCHEMES = {
   VANGUARD: ['#12151b', '#2b3850', '#17191d', '#bfb39a', '#16181c', '#e2dfd8', '#5b84b8', '#2a2c30', '#2b3850'],
   STREET:   ['#141619', '#9a9ea4', '#2f3237', '#3f4246', '#18191b', '#e6e2d9', '#4f8f86', '#3a3d42', '#3a3d40'],   // (values lifted for the hero: grey sweater, charcoal cargos and carrier, off-white sneakers)
   // 0.10: HALCYON goes COLD (gunmetal, slate, ice-white helmet, an orange visor), so red on screen only ever means the hero
-  HALCYON:  ['#1a1f26', '#4a5563', '#2f3742', '#262d36', '#1e242c', '#2a3038', '#ff7a3d', '#20262e', '#c9d2dc'],
+  // 0.17 (Signal Coast palette): the visor and accents are HALCYON AMBER (#FFB020): enemies read instantly against greens and teal
+  HALCYON:  ['#1a1f26', '#4a5563', '#2f3742', '#262d36', '#1e242c', '#2a3038', '#ffb020', '#20262e', '#c9d2dc'],
   // 0.10: THE SIGNAL RUNNER (the hero): black hood-and-short-jacket (the old vest becomes the jacket's bulky body panel),
   // warm charcoal cargos, black boots, crimson accents. The scarf, cape and gauntlet are added by world/runner.js
   RUNNER:   ['#141619', RUNNER.jacket, RUNNER.trousers, RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],

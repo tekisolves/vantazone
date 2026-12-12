@@ -19,7 +19,7 @@ function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (ver
     const lean = .08 + (b % 2) * .06, tx = x + Math.cos(a) * lean, tz = z + Math.sin(a) * lean, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
     const o = pos.length / 3;
     pos.push(x - px, 0, z - pz, x + px, 0, z + pz, tx, h, tz);
-    col.push(.7, .7, .7, 1, .7, .7, .7, 1, 1.1, 1.1, 1.0, 1);
+    col.push(.72, .74, .74, 1, .72, .74, .74, 1, 1.0, 1.0, .96, 1);   // (0.17: tips a touch less bright: they read lime-yellow)
     for (let k = 0; k < 3; k++) nor.push(0, 1, 0);   // (normals point up: blades light like the ground they grow from)
     idx.push(o, o + 1, o + 2);
   }

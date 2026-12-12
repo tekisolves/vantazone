@@ -12,6 +12,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
 import { paintKit } from '../style/paintkit.js';
+import { makePuffTree, puffMaterial, setPuffDetail } from './puffs.js';
 import { T, EXW, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE } from './land.js';
 
 function seeded(s) { return () => (s = s * 16807 % 2147483647) / 2147483647; }
@@ -62,6 +63,17 @@ export async function buildNature(scene, tier, world) {
     fm.transparencyMode = 0;                         // OPAQUE: cut-out leaves, never alpha-blended (no sorting, no extra cost)
     fm.Fragment_Before_FragColor('color.a=1.;');     // (the leaf flag in the vertex alpha must not reach the screen)
     return fm; }
+  // 0.17 BUBBLY TREES (puffs.js): round trees, pines, the grove and bushes are procedural puff crowns, near and far
+  const PUFF = { leaf: ['round', 4], pine: ['pine', 3], twisted: ['grove', 2], bush: ['bush', 3], fern: ['bush', 3] };
+  let pmat = null; setPuffDetail(tier.name === 'LOW' || tier.phone ? 2 : 3);
+  function prepPuff(k, v, lod, target) {
+    const [kind, nv] = PUFF[k], seed = 101 + (v % nv) * 37 + (kind.length * 13), id = `P:${kind}:${seed}:${lod}`;
+    if (prepared.has(id)) return prepared.get(id);
+    pmat = pmat || puffMaterial(scene);
+    const { mesh, lo, hi } = makePuffTree(scene, kind, seed, lod, pmat);
+    mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); mesh.thinInstanceCount = 0;
+    const e = { ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
+  }
   function prep(cont, name, target, isFar) {
     const id = (isFar ? 'F:' : 'N:') + name; if (prepared.has(id)) return prepared.get(id);
     const ps = parts(cont, name); if (!ps.length) { prepared.set(id, null); return null; }
@@ -92,10 +104,13 @@ export async function buildNature(scene, tier, world) {
   function pick(px, pz, fx, fz) {
     for (const e of prepared.values()) if (e) e.n = 0;
     for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > FAR_D) continue; if (d > 25 && (dx * fx + dz * fz) < -d * .35) continue;
-      if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
-      else push(prep(far, FAR_KIND[t.k] + (FAR_KIND[t.k].includes('_lo') || t.k === 'dead' ? '' : ''), HEIGHT[t.k], true), t); }
+      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : 1, HEIGHT[t.k]), t);
+      else if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
+      else push(prep(far, FAR_KIND[t.k], HEIGHT[t.k], true), t); }
     for (const t of small) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;
-      const kind = tier.name === 'LOW' ? (t.k === 'rock' ? prep(far, 'rock' + (t.v % 3 + 1), HEIGHT.rock, true) : t.k === 'bush' ? prep(far, 'bush', HEIGHT.bush, true) : null)
+      if (t.k === 'grass') continue;                                   // (0.17: grass is the real blades in grass.js; the kit's grass cards were spiky)
+      const kind = PUFF[t.k] ? prepPuff(t.k, t.v, tier.name === 'LOW' ? 1 : 0, t.k === 'fern' ? .8 : HEIGHT.bush)
+        : tier.name === 'LOW' ? (t.k === 'rock' ? prep(far, 'rock' + (t.v % 3 + 1), HEIGHT.rock, true) : null)
         : prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false);
       push(kind, t); }
     for (const e of prepared.values()) if (e) for (const p of e.ps) { p.thinInstanceSetBuffer('matrix', e.buf.subarray(0, Math.max(1, e.n) * 16), 16, false); p.thinInstanceCount = e.n; p.isVisible = e.n > 0; }

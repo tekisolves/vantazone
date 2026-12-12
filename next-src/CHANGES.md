@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.17.0 (12 Dec 2026): The Island, step 2: one look
+- **Bubbly trees** (`explore/puffs.js`): round trees, pines, the twisted grove and bushes are now procedural PUFF crowns (lumpy rounded shapes, no leaf cards), shaded as one shape with sphere normals (the standard stylised-foliage trick: Polycount / Unreal forums / 80.lv), coloured by height from deep canopy to sage. Near and far detail levels; one draw per template for the whole island; 3 subdivisions on laptops, 2 on phones. Kit grass cards removed (the real blades stay); ferns become small bushes.
+- **Signal Coast ground**: grass, earth, sand, rock, roads re-picked to the palette (sage grass, warm sand, slate rock; the violet slate is gone).
+- **Town painted further**: city kit textures simplified more (bigger colour shapes, less photo detail) so it matches the nature.
+- **HALCYON amber**: enemy visors and accents are #FFB020, so enemies read instantly; red stays the hero's.
+- Grass blade tips less lime.
+- Tests: look (day, dusk), smoke, play, explore, trav, anime, hero PASS.
+
 ## 0.16.0 (12 Dec 2026): The Island, step 1: lighting and sky
 Plan: MILESTONE_ISLAND.md (palette "Signal Coast"). Khaya: "Its too dark all around, it feels like I messed up the lighting settings."
 - **Day cycle** (`style/daycycle.js`): four moods blended smoothly, one loop ~17.5 min: morning, midday (default, most of the loop), **Signal Hour** (our own dusk: apricot, ember coral, deep teal) and night (deep-sea blue, bright cool moon). Each mood drives sky, sun/moon, fill light, haze colour and distance, painted shadow and light tones, foliage ambient, exposure and colour grade; the PBR sky light is repainted every 2.5 s. `?tod=morning|day|dusk|night` locks a mood, `?cycle=60` makes a loop take 60 s.
