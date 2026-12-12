@@ -17,3 +17,5 @@ npx gltf-transform webp "$TMP/r.glb" "$TMP/p.glb" --quality 80
 npx gltf-transform simplify "$TMP/p.glb" "$TMP/s1.glb" --ratio 0.5 --error 0.004
 npx gltf-transform prune "$TMP/s1.glb" "$OUT/nature.glb"
 rm -rf "$TMP"; ls -la "$OUT"/nature.glb
+# 0.10: then bleed leaf colour into the see-through pixels (fixes dark speckled leaf edges):
+#   (from a folder with @gltf-transform/core + sharp) node tools/bleed_leaves.mjs public/nature.glb public/nature.glb

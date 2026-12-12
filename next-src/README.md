@@ -26,9 +26,11 @@ Run several: `sh next-src/tests/run.sh smoke play fire explore trav`. No errors 
 - `ART_BIBLE.md` the style rules and the phone budget.
 
 ## Feedback to handle (Khaya, 11 Dec 2026)
-- Add SLIDING (sprint + crouch -> slide).
-- Animations are better but GLITCHY: polish blends (direction flips, one-shot restarts, landing).
-- The main character reads as BLACK: lift the hero's values / scheme and rim light so he reads on screen.
+- Add SLIDING: done (0.6.0).
+- Animations GLITCHY: speed blend space + foot sync + dead zones (0.11.0). Next: inertialization, IK feet.
+- Main character reads BLACK: fixed (0.7.1).
+- (12 Dec) Phone picture GRAINY, must beat Free Fire / PUBG and stay light: phone path, AA noise, leaf bleed (0.11.0). Waiting on a phone check.
+- (12 Dec) Animation must be SMOOTH: 0.11.0 legs; more to come.
 
 ## Plan (Khaya reviews each step)
 1. Setup: done (0.1.0).

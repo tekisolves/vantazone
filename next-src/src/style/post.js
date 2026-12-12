@@ -11,6 +11,7 @@
 //       https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/SSAO2
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { setPixelFootprint } from './painterly.js';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 import '@babylonjs/core/Rendering/geometryBufferRendererSceneComponent';
@@ -20,7 +21,16 @@ export function setupPost(scene, camera, tier) {
   const ip = scene.imageProcessingConfiguration;
   ip.toneMappingEnabled = true; ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
   ip.exposure = 1.0; ip.contrast = 1.15;
-  const hi = tier.name === 'HIGH', lo = tier.name === 'LOW';
+  const hi = tier.name === 'HIGH', lo = tier.name === 'LOW' || tier.phone;
+  // pixel footprint for the anti-aliased paint noise (painterly.js); kept up to date when the resolution changes
+  const eng = scene.getEngine(), upd = () => setPixelFootprint(camera.fov, eng.getRenderHeight());
+  upd(); let lastH = 0; scene.onBeforeRenderObservable.add(() => { const h = eng.getRenderHeight(); if (h !== lastH) { lastH = h; upd(); } });
+  if (tier.phone) {   // phones: no post chain (see quality.js). Grade + tone mapping run in the materials.
+    ip.colorCurvesEnabled = true; const cc = ip.colorCurves;
+    cc.globalSaturation = 8; cc.shadowsHue = 225; cc.shadowsDensity = 20; cc.shadowsSaturation = 12;
+    cc.midtonesHue = 35; cc.midtonesDensity = 6; cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = -10;
+    return { pipeline: null, ssao: null };
+  }
   const p = new DefaultRenderingPipeline('look', !lo, scene, [camera]);   // (HDR buffer on MID/HIGH: bloom and tone mapping work on real light values; LOW: 8-bit, cheaper)
   p.fxaaEnabled = true;
   p.samples = hi && scene.getEngine().webGLVersion > 1 ? 4 : 1;

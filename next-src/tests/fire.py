@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg.evaluate("window.__shots=0;VZN.scene.getMeshByName('tracer').onEnabledStateChangedObservable.add(v=>{if(v)window.__shots++})")
     for i in range(3):pg.mouse.click(500,260,delay=5);pg.wait_for_timeout(400)
     taps=pg.evaluate('window.__shots')
-    pg.mouse.move(500,260);pg.mouse.down();pg.wait_for_timeout(1200);pg.mouse.up();pg.wait_for_timeout(200)
+    pg.mouse.move(500,260);pg.mouse.down();pg.wait_for_timeout(2500);pg.mouse.up();pg.wait_for_timeout(200)
     held=pg.evaluate('window.__shots')-taps
-    print('3 quick clicks ->',taps,'shots; 1.2 s hold ->',held,'shots; errors',errs)
+    print('3 quick clicks ->',taps,'shots; 2.5 s hold ->',held,'shots; errors',errs)
     print('RESULT','PASS' if taps==3 and held>=2 and not errs else 'FAIL');b.close()

@@ -106,7 +106,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const speed = Math.hypot(P.vx, P.vz), st = ch.state;
     let legOff = 0, dir = 1;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
-      if (Math.abs(a) > 1.85) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
+      P.back = Math.abs(a) > (P.back ? 1.65 : 2.05);                // backpedal, with a dead zone so it doesn't flicker on diagonals
+      if (P.back) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
     P.legOff += (legOff - P.legOff) * Math.min(1, dt * 10);
     ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.mode === 'climb' ? Math.atan2(-P.climbWall.nx, -P.climbWall.nz) : P.yaw + P.legOff + FACE;   // (climbing: face the wall)
     st.twist = -P.legOff; st.pitch = P.pitch / 1.1;                // (pitch -> aim-up / aim-down pose blend)
@@ -114,12 +115,15 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (!P.ground) { if (st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
     else {
       if (P.air > .35) ch.lower('Jump_Land'); P.air = 0;
-      const loco = P.slideT > 0 ? 'Crouch_Idle_Loop' : crouch ? (speed > .4 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : speed > 5.4 ? 'Sprint_Loop' : speed > 2.2 ? 'Jog_Fwd_Loop' : speed > .4 ? 'Walk_Loop' : 'Idle_Loop';
-      st.fallL = loco; if (st.L !== 'Jump_Land' || speed > 1.5) ch.lower(loco, loco === 'Sprint_Loop' ? 1 : dir * Math.max(.7, Math.min(1.3, speed / (crouch ? 2 : 4.4))));
+      // legs: one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT)
+      P.lspeed = (P.lspeed ?? 0) + (speed - (P.lspeed ?? 0)) * Math.min(1, dt * 8);   // (eased: no pops when you tap a key)
+      if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.slideT > 0 ? 0 : P.lspeed, dir, crouch);
+      st.fallL = 'loco';
     }
     if (P.jumped) { ch.lower('Jump_Start'); P.jumped = false; }
     // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
-    st.fallU = speed > 5.4 && P.ground ? 'Sprint_Loop' : 'aim';
+    P.sprintArms = P.ground && speed > (P.sprintArms ? 5.0 : 5.8);   // (dead zone: arms don't flicker between aim and pump)
+    st.fallU = P.sprintArms ? 'Sprint_Loop' : 'aim';
     if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);
@@ -129,9 +133,17 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
     cam.fov += ((P.slideT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) - cam.fov) * Math.min(1, dt * 6);   // speed feel: FOV opens when sprinting / sliding
     P.eye = (P.eye ?? 1.6) + ((P.slideT > 0 ? .95 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
-    const pivot = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z).addInPlace(right.scale(.8));
+    // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
+    // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
+    // eases back out, so it doesn't jitter along walls.
+    const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true; return false; };
+    const head = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z);
+    let side = .8; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * .8 * k / 4, head.y, head.z + right.z * .8 * k / 4)) { side = .8 * (k - 1) / 4; break; }
+    const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    cam.position.copyFrom(pivot).subtractInPlace(look.scale(2.9)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
+    let arm = 2.9; for (let k = 1; k <= 12; k++) { const t = 2.9 * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, 2.9 * (k - 1) / 12); break; } }
+    P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * 4);
+    cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
     cam.setTarget(pivot.add(look.scale(10)));
     if (P.photo) {   // (tests / screenshots: a camera in front of the hero, looking back at him; P.photo = {d, h, a})
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);

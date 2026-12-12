@@ -9,10 +9,10 @@ import { lookScene } from './lookScene.js';
 import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
-const engine = new Engine(canvas, tier.antialias, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
+const engine = new Engine(canvas, tier.antialias || tier.phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
 const res = adaptiveResolution(engine, tier);
 // step 3: the playable slice. ?look = step 2's look test, ?test = step 1's plain scene
 const Q = new URLSearchParams(location.search);

@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.11.0 (12 Dec 2026): less grain on phones, smoother legs, camera stays out of walls
+Khaya (on his phone): "The game looks really grainy... it needs to be better than Free Fire and PUBG, keeping light too. The animation needs work, it needs to be smooth."
+- **Phone path (all phone tiers):** draw straight to the screen with the GPU's own 4x MSAA, no post-process chain (no FXAA, no render-to-texture copy). Phone GPUs are tile-based, so screen MSAA resolves inside the tile, while a post chain costs a full-screen read and write every frame (Arm Mali GPU best-practices guide). Tone mapping and the colour grade now run inside the materials. Cleaner edges, less work.
+- **Sharper:** phones now start at about 62% resolution instead of 50% (made affordable by dropping the post chain); adaptive resolution still steps down if the frame rate falls.
+- **Anti-aliased paint noise:** every noise layer in the painted shader (ground grain, brush strokes, paint grain) fades out once it gets finer than about 2 pixels at that distance. Before, sub-pixel noise turned into flickering salt-and-pepper, worst at phone resolution. (Frequency clamping, Inigo Quilez / GPU Gems 2 ch. 26, done with distance.)
+- **Leaf textures bled:** the see-through pixels of the nature kit's leaf textures held dark junk colour that filtering pulled into every leaf edge (dark speckled fringe). `tools/bleed_leaves.mjs` fills them with the leaf colour once, offline. Shapes unchanged.
+- **Smooth legs (1D blend space + foot sync):** idle / walk / jog / sprint are blended by real speed instead of swapped at thresholds, and all gait clips are phase-locked to one stride clock, lined up where the feet pass (measured from the clips with `tests/_phase.py`). Blends never mix a left step with a right step. Stride speed matches ground speed (less foot sliding). Speed is eased, so tapping a key doesn't pop.
+- **No flicker on thresholds:** dead zones on backpedal (diagonals) and on the sprint arms.
+- **Spring-arm camera:** the camera never goes inside a wall or a box; it pulls in fast and eases back out. The shoulder offset shrinks when you hug a wall on the right.
+- Tried and left off (documented in nature.js): two-sided leaf lighting (made back faces dark) and alpha-to-coverage leaves (screen-door pattern on test hardware; to retry on a real phone).
+- Tests: smoke, play, fire (hold now 2.5 s: at 2 FPS in the test browser 1.2 s was only two frames), explore, trav, hero, anim: PASS.
+- **Needs Khaya's phone:** real FPS and how the picture looks; test FPS here means nothing.
 ## 0.10.0 (12 Dec 2026): the art style gets a home, and the hero becomes the Signal Runner
 Khaya: "the art style really does not have a home" and "he looks like a normal cop... he has to be the mascot". Agreed direction: **painted anime** (IDENTITY.md §7b) and the **Signal Runner** (§7c).
 - **One world, one look (`style/paintkit.js`).** The city and nature kits were near-photo PBR next to a painted terrain and an anime hero. Every textured kit material is now converted to the same painted shader as the terrain, with its texture **simplified into colour fields**: the texture's own average (its tiniest mip, free) plus a softened, reduced version of its detail. Background-painting style: big shapes stay, photo noise goes.
