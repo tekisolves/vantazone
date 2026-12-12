@@ -10,6 +10,7 @@ import { makeInput } from './game/input.js';
 import { makeGear } from './world/fx.js';
 import { makePlayer } from './game/player.js';
 import { makeCombat } from './game/combat.js';
+import { makeDayCycle } from './style/daycycle.js';
 import { setupPost } from './style/post.js';
 import { makeWorldLight } from './style/light.js';
 
@@ -23,8 +24,8 @@ export async function slice(engine, tier) {
 
   // 0.5: the textured Downtown City kit street (?flat = 0.4's flat-colour street)
   const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
-  makeSky(scene, world.sun);
-  makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
+  const skyDome = makeSky(scene, world.sun);
+  const env = makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
   hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
@@ -34,10 +35,12 @@ export async function slice(engine, tier) {
   const combat = makeCombat(scene, world, kit, player, input, hud);
   for (const f of combat.foes) for (const m of f.ch.meshes) world.cast(m);
   setupPost(scene, player.cam, tier);
+  // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
+  const day = makeDayCycle(scene, { sun: world.sun, fill: scene.getLightByName('sky'), sky: skyDome, env, tier });
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);    // (a long hitch never becomes a huge jump)
-    player.update(dt); combat.update(dt);
+    player.update(dt); combat.update(dt); day.update(dt);
   });
-  return Object.assign(scene, { player, combat, input });
+  return Object.assign(scene, { day, player, combat, input });
 }

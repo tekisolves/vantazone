@@ -5,7 +5,7 @@
 //   painted = average colour of the texture  +  (slightly blurred texture - average) * detail
 // The average is the texture's tiniest mipmap (free: the GPU already has it); the blur is a mip bias. No extra textures.
 // Cut-out leaves stay cut-out (alpha test), glass stays PBR (it's the only thing that should look glossy).
-import { painterly } from './painterly.js';
+import { painterly, TONES } from './painterly.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 // (values are written into each material's shader as constants: extra AddUniform values in the diffuse step didn't
@@ -29,7 +29,7 @@ export function paintKit(scene, materials, opts = {}) {
     if (/Glass/i.test(src.name)) continue;                                  // glass stays glossy PBR (blended)
     const leaf = /Leaves|Flower|Fern|Grass|Plant/i.test(src.name), decal = /Decal/i.test(src.name);
     const m = painterly(scene, 'paint_' + src.name, src.albedoColor ? src.albedoColor.clone() : new Color3(1, 1, 1),
-      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, shadow: opts.shadow || new Color3(.56, .58, .80), floor: leaf ? .62 : 0 });   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
+      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
     m.diffuseTexture = src.albedoTexture;
     m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85));
     const gain = (opts.gain || {})[Object.keys(opts.gain || {}).find(k => src.name.includes(k))] || 1;   // per-material brightness (dark source textures)

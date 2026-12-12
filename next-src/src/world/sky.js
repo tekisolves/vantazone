@@ -41,33 +41,61 @@ export function hazeColor(sunDir) {
 
 Effect.ShadersStore.skyVertexShader = `precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 vDir;
 void main(){vDir=position;vec4 p=worldViewProjection*vec4(position,1.);gl_Position=p.xyww;}`;   // (z = w: always at the far plane)
+// 0.16 (The Island, step 1): every colour is a UNIFORM now, driven by the day cycle (style/daycycle.js), plus:
+//  - FLUFFY CLOUDS: big rounded cumulus shapes (low-frequency noise first, detail only on the edges), lit on the side
+//    facing the sun by sampling the shape again a little toward the sun (cheap fake light), a bright rim where light
+//    passes through the thin edge. Far clouds get crisper edges (Sea of Thieves' trick, SIGGRAPH 2018) so they read as
+//    cartoon shapes, not fog.
+//  - the SIGNAL AURORA: two slow teal-mint ribbons across the night sky (and a hint at dusk): our own surreal touch
+//  - STARS at night, and a moon disc when the "sun" is the moon (disc strength + colour come from the mood)
 Effect.ShadersStore.skyFragmentShader = `precision highp float;varying vec3 vDir;uniform vec3 sunDir;uniform vec3 haze;uniform float time;
+uniform vec3 cHorizon,cMid,cTop,cGlow,cGround,cCloudLit,cCloudShade;uniform float uAurora,uStars,uDisc;
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n2(p);p=p*2.03+vec2(17.,9.);a*=.5;}return v;}
+float cloud(vec2 uv){float b=n2(uv*.55)*.65+n2(uv*1.1+3.1)*.35;return b+(fbm(uv*2.6)-.5)*.22;}   // big puffs + a little edge detail
 void main(){vec3 d=normalize(vDir);float h=clamp(d.y,0.,1.);
- vec3 horizon=${v3(SKY.horizon)},mid=${v3(SKY.mid)},top=${v3(SKY.top)};
- vec3 c=mix(horizon,mid,smoothstep(0.,.22,h));c=mix(c,top,smoothstep(.22,.95,h));
+ vec3 c=mix(cHorizon,cMid,smoothstep(0.,.22,h));c=mix(c,cTop,smoothstep(.22,.95,h));
  float s=max(dot(d,-sunDir),0.);
- // CLOUDS (0.8): soft fbm noise on a flat layer above you, drifting slowly; lit warm on the sun side, grey-blue underneath
+ // stars (night): a fixed field, twinkling slowly, fading toward the horizon
+ if(uStars>0.&&d.y>0.){vec2 g=d.xz/(d.y+.35)*60.;vec2 id=floor(g);float r=h2(id);float st=step(.985,r)*smoothstep(.5,0.,length(fract(g)-.5))*(.6+.4*sin(time*1.7+r*40.));c+=vec3(.85,.95,1.)*st*uStars*smoothstep(.05,.3,d.y);}
+ // the Signal aurora: two soft ribbons, slowly bending
+ if(uAurora>0.&&d.y>.05){float a=0.;for(int k=0;k<2;k++){float fk=float(k);
+   float y=.42+fk*.16+.07*sin(d.x*2.3+time*.05+fk*2.)+.04*sin(d.z*4.1-time*.08);
+   float band=exp(-pow((d.y-y)*(11.-fk*3.),2.));a+=band*(.55+.45*n2(vec2(d.x*6.+time*.1,fk*7.)));}
+  c+=mix(vec3(.37,.95,.85),vec3(.55,1.,.75),.5+.5*sin(d.x*3.+time*.03))*a*.55*uAurora;}
+ // clouds: a flat layer above you, drifting
  if(d.y>.02){vec2 uv=d.xz/(d.y+.12)*.9+vec2(time*.004,time*.0015);
-  float cl=smoothstep(.48,.78,fbm(uv*1.3));float sh=smoothstep(.45,.9,fbm(uv*1.3+vec2(.05,.03)));
-  vec3 cc=mix(vec3(1.,.96,.9),vec3(.70,.74,.84),sh*.6)+vec3(1.,.8,.55)*pow(s,6.)*.35;
-  c=mix(c,cc,cl*smoothstep(.02,.16,d.y)*.88);}
- c+=${v3(SKY.glow)}*(pow(s,8.)*.32+pow(s,500.)*1.6);                                    // glow + disc
- // 0.8.1: the bottom 4% of the sky blends into the HAZE (the fog colour), so the far land and the sky meet without a line
- c=mix(c,haze,(1.-smoothstep(0.,.05,d.y))*.85);
- if(d.y<0.)c=mix(haze,${v3(SKY.ground)},smoothstep(0.,-.2,d.y));                         // below the horizon: valley haze
+  float far=1.-smoothstep(.04,.35,d.y);                                         // near the horizon = far away
+  float sh=cloud(uv);float edge=mix(.11,.035,far);float cl=smoothstep(.55-edge,.55+edge,sh);
+  float lit=clamp((sh-cloud(uv-sunDir.xz*.18))*4.+.55,0.,1.);                   // brighter on the side the sun is on
+  vec3 cc=mix(cCloudShade,cCloudLit,lit)+cGlow*pow(s,4.)*.25;
+  cc+=cCloudLit*smoothstep(.55+edge,.55-edge*.2,sh)*cl*.25;                     // light through the thin edges
+  c=mix(c,cc,cl*smoothstep(.02,.12,d.y)*.92);}
+ c+=cGlow*(pow(s,8.)*.32*uDisc+pow(s,500.)*1.6*uDisc);                          // glow + disc (sun, or a softer moon)
+ c=mix(c,haze,(1.-smoothstep(0.,.05,d.y))*.85);                                // the horizon melts into the haze
+ if(d.y<0.)c=mix(haze,cGround,smoothstep(0.,-.2,d.y));
  gl_FragColor=vec4(c,1.);}`;
 
 export function makeSky(scene, sun) {
   const dome = CreateSphere('sky', { diameter: 400, segments: 16, sideOrientation: 1 }, scene);   // inside faces
-  const m = new ShaderMaterial('sky', scene, { vertex: 'sky', fragment: 'sky' }, { attributes: ['position'], uniforms: ['worldViewProjection', 'sunDir', 'haze', 'time'] });
+  const U = ['cHorizon', 'cMid', 'cTop', 'cGlow', 'cGround', 'cCloudLit', 'cCloudShade'];
+  const m = new ShaderMaterial('sky', scene, { vertex: 'sky', fragment: 'sky' }, { attributes: ['position'], uniforms: ['worldViewProjection', 'sunDir', 'haze', 'time', 'uAurora', 'uStars', 'uDisc', ...U] });
   m.backFaceCulling = false; m.disableDepthWrite = true; m.fogEnabled = false;
-  const sd = sun.direction.normalizeToNew(), hz = hazeColor(sd);
-  m.setVector3('sunDir', sd); m.setVector3('haze', new Vector3(hz[0], hz[1], hz[2]));
+  const V = a => new Vector3(a[0], a[1], a[2]);
+  let sd = sun.direction.normalizeToNew();
+  const set = mood => {   // (called by the day cycle; also once here with the default sky)
+    sd = sun.direction.normalizeToNew(); m.setVector3('sunDir', sd);
+    m.setVector3('cHorizon', V(mood.horizon)); m.setVector3('cMid', V(mood.mid)); m.setVector3('cTop', V(mood.top));
+    m.setVector3('cGlow', V(mood.glow)); m.setVector3('cGround', V(mood.ground));
+    m.setVector3('cCloudLit', V(mood.cloudLit || [1, .97, .92])); m.setVector3('cCloudShade', V(mood.cloudShade || [.72, .76, .85]));
+    m.setFloat('uAurora', mood.aurora || 0); m.setFloat('uStars', mood.stars || 0); m.setFloat('uDisc', mood.disc ?? 1);
+    const hz = hazeColor(sd); m.setVector3('haze', V(hz));
+  };
+  set(SKY);
   let t = 0; scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; m.setFloat('time', t); });   // clouds drift
   dome.material = m; dome.isPickable = false; dome.infiniteDistance = true; dome.renderingGroupId = 0; dome.applyFog = false;
+  dome.set = set; dome.haze = () => hazeColor(sd);
   return dome;
 }
 export const SKY_HAZE = new Vector3(.86, .78, .70);   // (old fixed fog colour, kept for anything still importing it)

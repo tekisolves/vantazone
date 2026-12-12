@@ -56,10 +56,11 @@ const PX = { v: .002, mats: [] };
 export function setPixelFootprint(fov, heightPx) { PX.v = 2 * Math.tan(fov / 2) / Math.max(200, heightPx);
   for (const m of PX.mats) if (m._newUniformInstances) m._newUniformInstances['float-pPx'] = PX.v; }
 export const TONES = {
-  shadow: new Color3(.36, .40, .62),   // cool blue-violet, never black
+  shadow: new Color3(.64, .73, .77),   // 0.16: Signal Coast teal-grey, ~70% bright: you see into every shadow (the day cycle moves it per mood)
   mid:    new Color3(.86, .85, .89),
   light:  new Color3(1.32, 1.18, .98), // warm sun
   rim:    new Color3(.95, .85, .70),
+  amb:    new Color3(1, 1, 1),         // (0.16) x: ambient level for the foliage light floor, set by the day cycle
 };
 // albedo: a Color3 (flat colour) or null when the mesh carries its own colours (vertex colours).
 export function painterly(scene, name, albedo = null, opts = {}) {
@@ -74,9 +75,10 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pGround', 'float', opts.ground ?? 0);
   m.AddUniform('pLScale', 'float', opts.lscale ?? .34);  // light normaliser (see REPAINT)    // 1 = ground detail noise (terrain)
   m.AddUniform('pPx', 'float', PX.v); PX.mats.push(m);
+  m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
   m.Fragment_Definitions(DEFS);
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
-  m.Fragment_Before_Fog(opts.floor ? REPAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)},clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : REPAINT);
+  m.Fragment_Before_Fog(opts.floor ? REPAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : REPAINT);
   return m;
 }

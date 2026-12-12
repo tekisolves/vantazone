@@ -1,5 +1,15 @@
 # VANTA ZONE NEXT: changes
 
+## 0.16.0 (12 Dec 2026): The Island, step 1: lighting and sky
+Plan: MILESTONE_ISLAND.md (palette "Signal Coast"). Khaya: "Its too dark all around, it feels like I messed up the lighting settings."
+- **Day cycle** (`style/daycycle.js`): four moods blended smoothly, one loop ~17.5 min: morning, midday (default, most of the loop), **Signal Hour** (our own dusk: apricot, ember coral, deep teal) and night (deep-sea blue, bright cool moon). Each mood drives sky, sun/moon, fill light, haze colour and distance, painted shadow and light tones, foliage ambient, exposure and colour grade; the PBR sky light is repainted every 2.5 s. `?tod=morning|day|dusk|night` locks a mood, `?cycle=60` makes a loop take 60 s.
+- **Sky** (`world/sky.js`): colours are uniforms now; fluffy cumulus clouds lit on the sun side with bright thin edges, crisper far away (Sea of Thieves, SIGGRAPH 2018); the **Signal aurora** (teal-mint ribbons at night, a hint at dusk); stars; a softer moon disc.
+- **Brighter, truer colour** (`style/post.js`): Khronos PBR Neutral tone curve instead of ACES (ACES crushed darks and drained colour), no extra contrast, no vignette, a softer glow on bright things; grade shadows lean teal.
+- **Shadows coloured, never black**: painted shadow tone lifted to teal-grey (~70% bright); the city and nature kits now share it (they had their own violet one).
+- Night foliage no longer glows: the foliage light floor follows the mood's ambient.
+- Tests: new `tests/look.py` (each time of day x 3 views, before/after vs an older build); smoke, play, explore, trav, anime PASS.
+- Next (step 2): one look: grass and leaves are still a bright lime that doesn't match the palette.
+
 ## 0.15.0 (12 Dec 2026): anime moves
 Khaya: "What kind of anime moves can we use that would also work well as game animations... make it smooth, playable and cool."
 How: hand-made KEY POSES layered on the clips (`world/style.js` POSES), the way anime animators work: strong silhouettes the body snaps into and out of with a fast ease (sharp, never a hard cut). Guilty Gear Xrd's "limited animation" is the reference for clear key poses (GDC 2015).

@@ -15,6 +15,7 @@ import { makeInput } from '../game/input.js';
 import { makeGear } from '../world/fx.js';
 import { makePlayer } from '../game/player.js';
 import { makeCombat } from '../game/combat.js';
+import { makeDayCycle } from '../style/daycycle.js';
 import { setupPost } from '../style/post.js';
 import { makeWorldLight } from '../style/light.js';
 import { buildTerrain } from './terrain.js';
@@ -58,8 +59,8 @@ export async function explore(engine, tier) {
   const marks = buildLandmarks(scene, world);
   const grass = buildGrass(scene, tier);   // (0.8: real grass blades around you)
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
-  makeSky(scene, sun);
-  makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
+  const skyDome = makeSky(scene, sun);
+  const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
@@ -73,6 +74,8 @@ export async function explore(engine, tier) {
   const combat = makeCombat(scene, world, kit, player, input, hud, { origin: { x: 96 * T, z: 52 * T - 20 } });
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   setupPost(scene, player.cam, tier);
+  // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
+  const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier });
   // the glider: a painted canopy over the hero, shown while gliding
   const glider = CreateBox('glider', { width: 3.4, height: .08, depth: 1.3 }, scene); glider.material = painterly(scene, 'glider', Color3.FromHexString('#e8743b'));
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
@@ -81,13 +84,13 @@ export async function explore(engine, tier) {
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
-    player.update(dt); combat.update(dt);
+    player.update(dt); combat.update(dt); day.update(dt);
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
       hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }
     nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
-    if (!csm) { sun.position.set(player.pos.x - 55, player.pos.y + 70, player.pos.z - 35); sun.direction.set(.55, -.7, .35); }   // the shadow box follows you (cascades follow the camera on their own)
+    if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { player, hero, combat, input, nature, grass, land, town, marks, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { day, player, hero, combat, input, nature, grass, land, town, marks, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

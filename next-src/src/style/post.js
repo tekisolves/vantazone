@@ -19,16 +19,20 @@ import '@babylonjs/core/Rendering/prePassRendererSceneComponent';
 
 export function setupPost(scene, camera, tier) {
   const ip = scene.imageProcessingConfiguration;
-  ip.toneMappingEnabled = true; ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  ip.exposure = 1.0; ip.contrast = 1.15;
+  // 0.16 (The Island): Khronos "PBR Neutral" tone curve instead of ACES. ACES is a film look: it crushes the darks and
+  // drains saturation, which is what made the game look like the brightness setting was broken. PBR Neutral keeps
+  // colours as painted (made for exactly this: base colours that should stay true). No extra contrast.
+  // (Khronos, "PBR Neutral" tone mapper, 2024; Babylon TONEMAPPING_KHR_PBR_NEUTRAL)
+  ip.toneMappingEnabled = true; ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_KHR_PBR_NEUTRAL;
+  ip.exposure = 1.1; ip.contrast = 1.0;
   const hi = tier.name === 'HIGH', lo = tier.name === 'LOW' || tier.phone;
   // pixel footprint for the anti-aliased paint noise (painterly.js); kept up to date when the resolution changes
   const eng = scene.getEngine(), upd = () => setPixelFootprint(camera.fov, eng.getRenderHeight());
   upd(); let lastH = 0; scene.onBeforeRenderObservable.add(() => { const h = eng.getRenderHeight(); if (h !== lastH) { lastH = h; upd(); } });
   if (tier.phone) {   // phones: no post chain (see quality.js). Grade + tone mapping run in the materials.
     ip.colorCurvesEnabled = true; const cc = ip.colorCurves;
-    cc.globalSaturation = 8; cc.shadowsHue = 225; cc.shadowsDensity = 20; cc.shadowsSaturation = 12;
-    cc.midtonesHue = 35; cc.midtonesDensity = 6; cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = -10;
+    cc.globalSaturation = 14; cc.shadowsHue = 190; cc.shadowsDensity = 18; cc.shadowsSaturation = 10;
+    cc.midtonesHue = 35; cc.midtonesDensity = 4; cc.highlightsHue = 42; cc.highlightsDensity = 8; cc.highlightsSaturation = -5;
     return { pipeline: null, ssao: null };
   }
   const p = new DefaultRenderingPipeline('look', !lo, scene, [camera]);   // (HDR buffer on MID/HIGH: bloom and tone mapping work on real light values; LOW: 8-bit, cheaper)
@@ -37,8 +41,9 @@ export function setupPost(scene, camera, tier) {
   p.imageProcessingEnabled = true;
   if (!lo) {
     p.sharpenEnabled = true; p.sharpen.edgeAmount = hi ? .25 : .35; p.sharpen.colorAmount = 1;
-    p.bloomEnabled = true; p.bloomThreshold = 1.9; p.bloomWeight = .12; p.bloomKernel = 40; p.bloomScale = .5;   // (HDR values: only the sun, sky glow, beacons and lit windows pass 1.9)
-    ip.vignetteEnabled = true; ip.vignetteWeight = 1.3; ip.vignetteStretch = .5; ip.vignetteColor.set(.06, .05, .1, 0);
+    // 0.16: a SOFT GLOW on bright things (sky, sun, beacons, lit windows, the Signal): the dreamy anime finish, gentle
+    p.bloomEnabled = true; p.bloomThreshold = 1.5; p.bloomWeight = .15; p.bloomKernel = 64; p.bloomScale = .5;
+    ip.vignetteEnabled = false;                                   // (0.16: the dark vignette made the whole screen feel dim)
   }
   // 0.8.1 COLOUR GRADE, every tier (it's a few multiplies inside the final pass): ONE grade over everything, so the
   // painted terrain, the textured kits and the hero look like one world. A painter's split-tone: shadows lean
@@ -46,10 +51,11 @@ export function setupPost(scene, camera, tier) {
   // density = how strong the tint, -100..100.)
   // Docs: https://doc.babylonjs.com/features/featuresDeepDive/materials/using/imageProcessing
   ip.colorCurvesEnabled = true; const cc = ip.colorCurves;
-  cc.globalSaturation = lo ? 6 : 10;
-  cc.shadowsHue = 225; cc.shadowsDensity = 20; cc.shadowsSaturation = 12;
-  cc.midtonesHue = 35; cc.midtonesDensity = 6;
-  cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = -10;
+  // 0.16: shadows lean TEAL (the Signal Coast shadow tint) instead of blue-violet; the day cycle moves the hues per mood
+  cc.globalSaturation = 14;
+  cc.shadowsHue = 190; cc.shadowsDensity = 18; cc.shadowsSaturation = 10;
+  cc.midtonesHue = 35; cc.midtonesDensity = 4;
+  cc.highlightsHue = 42; cc.highlightsDensity = 8; cc.highlightsSaturation = -5;
   let ssao = null;
   if (hi) {
     ssao = new SSAO2RenderingPipeline('ao', scene, { ssaoRatio: .5, blurRatio: .5 }, [camera], true);
