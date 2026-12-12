@@ -47,6 +47,13 @@ const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', '
 // with a right step (that mismatch is the "glitchy legs" look). v = the speed the clip was authored for (m/s),
 // c = where in the clip (0..1) the left foot passes the right.
 const GAIT = { Walk_Loop: { v: 1.6, c: .275 }, Jog_Fwd_Loop: { v: 4.4, c: .13 }, Sprint_Loop: { v: 6.8, c: .15 } };
+// cycles per second (1 cycle = 2 steps) for a speed in m/s; straight lines between measured points, gentle above sprint
+function cadence(v, crouch) {
+  const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .8], [1.6, .9], [4.4, 1.42], [6.8, 1.62], [10, 1.8]];
+  if (v <= P[0][0]) return P[0][1];
+  for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (v - a) / (b - a); }
+  return P[P.length - 1][1];
+}
 const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27 } };
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll/;   // played once, then the layer falls back
 
@@ -118,11 +125,10 @@ export async function loadCharKit(scene, assets) {
       if (v >= pts[pts.length - 1][1]) out[pts[pts.length - 1][0]] = 1;
       else for (let i = 0; i < pts.length - 1; i++) { const [a, va] = pts[i], [b, vb] = pts[i + 1];
         if (v < vb) { const t = Math.max(0, (v - va) / (vb - va)); out[a] = 1 - t; out[b] = t; break; } }
-      // shared stride clock: cycles per second blended from the clips in use, scaled so the feet match the ground speed
-      let r = 0, vn = 0, wsum = 0;
-      for (const n in G) { const c = layers.L[n], w = out[n] || 0; if (!c) continue; r += w / c.dur; vn += w * G[n].v; wsum += w; }
-      if (wsum < .01) { const n0 = Object.keys(G)[0]; r = 1 / layers.L[n0].dur; vn = G[n0].v; wsum = 1; }
-      const R = r / wsum * Math.max(.6, Math.min(1.5, v / (vn / wsum || 1)));
+      // shared stride clock (0.13): the STEP RATE comes from the speed, using real human cadence, not from the clips.
+      // The clips' own rates gave long, floaty strides ("his steps are too wide"): the jog took ~2 m per step.
+      // Walking ~1.8 steps/s, jogging ~2.8, sprinting ~3.3 (two steps per cycle). Faster pace = shorter, quicker steps.
+      const R = cadence(v, state.lcrouch);
       phase = (phase + R * dt * state.ldir + 10) % 1;
       const c0 = Object.values(G)[0].c;
       for (const n in G) { const c = layers.L[n]; if (!c) continue;

@@ -6,7 +6,7 @@ export function makeInput(canvas, hud) {
   const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; }
+  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; }
     keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
@@ -71,6 +71,9 @@ export function makeInput(canvas, hud) {
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
     // the press is latched until this poll, like the fire button (I.pending)
+    // WALK toggle (Caps Lock, like classic PC games); sticks walk when pushed part-way (I.mag = how far, 0..1)
+    I.walk = !!I.capsWalk;
+    I.mag = Math.min(1, Math.hypot(x, y));
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.sprint = sprint && y > .3;
     I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; tap.crouch = tap.roll = tap.reload = 0;

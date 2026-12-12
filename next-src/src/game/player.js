@@ -4,7 +4,10 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 
-const R = .35, STEP = .45, G = 22, JUMP = 7.2, JOG = 4.4, SPRINT = 6.8, ACC = 14;
+const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 4.4, SPRINT = 6.8, ACC = 14;
+// 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
+// harder braking. This is the walk -> run ramp: a tap of W is a step, holding it walks into a run in about half a second.
+const ACC_START = 11, ACC_RUN = 6, ACC_SPRINT = 4.5, BRAKE = 13, TURN_BRAKE = 16;
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
@@ -57,16 +60,34 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (input.jump && P.ground) { P.slideT = 0; input.crouch = false; }   // slide-jump keeps the speed
       if (P.slideT <= 0 || Math.hypot(P.vx, P.vz) < 3) { P.slideT = 0; if (input.sprint) input.crouch = false; }
     }
-    const sp = (input.sprint ? SPRINT : JOG) * (input.crouch ? .5 : 1), tx = (fwd.x * input.move.y + right.x * input.move.x) * sp, tz = (fwd.z * input.move.y + right.z * input.move.x) * sp;
-    const k = P.slideT > 0 || P.mode !== 'walk' ? 0 : Math.min(1, ACC * dt * (P.ground ? 1 : .35));     // less control in the air, none mid-slide
-    P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
+    // TARGET SPEED: walk toggle or a half-pushed stick = walk; full = run; sprint key = sprint; crouch halves it;
+    // moving backwards is 30% slower (like most shooters). Direction is relative to where you aim.
+    const mag = input.mag ?? Math.min(1, Math.hypot(input.move.x, input.move.y));
+    let sp = input.walk ? WALK : input.sprint ? SPRINT : mag < .65 ? WALK * mag / .65 : WALK + (JOG - WALK) * (mag - .65) / .35;
+    if (input.crouch) sp *= .5;
+    const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
+    if (mvy < 0) sp *= 1 - .3 * -mvy;
+    const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
+    if (P.slideT <= 0 && P.mode === 'walk' && P.rollT <= 0) {
+      // ACCELERATION LIMIT: the velocity moves toward the target by at most a·dt, a depends on what you're doing
+      const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz), dot = cs > .1 && ts > .1 ? (P.vx * tx + P.vz * tz) / (cs * ts) : 1;
+      let a = ts < cs - .05 ? BRAKE : cs < WALK ? ACC_START : cs < JOG - .2 ? ACC_RUN : ACC_SPRINT;
+      if (dot < .3) a = TURN_BRAKE;                                    // sharp turn / reversal: plant and push off
+      if (!P.ground) a *= .35;                                         // less control in the air
+      const dx = tx - P.vx, dz = tz - P.vz, dl = Math.hypot(dx, dz), mx = a * dt;
+      if (dl > mx) { P.vx += dx / dl * mx; P.vz += dz / dl * mx; } else { P.vx = tx; P.vz = tz; }
+    }
     P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; collide();
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
-    if (P.ground && input.jump && P.rollT <= 0) { P.vy = JUMP; P.ground = false; P.jumped = true; input.crouch = false; }
+    P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
+    // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
+    if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && input.jump && P.rollT <= 0 && P.mode === 'walk') {
+      P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false; }
+    if (P.ground) P.jumpedAir = false;
     if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
     else if (P.mode !== 'climb') P.vy -= G * dt;
     P.pos.y += P.vy * dt;
-    if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { P.pos.y = fl; P.vy = 0; P.ground = true; } }
+    if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
     else if (P.pos.y > fl + .05) P.ground = false;
 
@@ -101,26 +122,66 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.rollV = { x: (fwd.x * my + right.x * mx) / l * 7.5, z: (fwd.z * my + right.z * mx) / l * 7.5 }; }
     if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z; if (P.rollT <= 0) ch.clearFull(); }
 
-    // BODY: legs point where you move (up to 75 degrees off your aim), the torso twists back to the aim.
-    // Moving backwards = the legs face forward and the run plays in reverse (a backpedal).
-    const speed = Math.hypot(P.vx, P.vz), st = ch.state;
-    let legOff = 0, dir = 1;
+    // ---- BODY (0.13). Three parts: where the BODY faces, how it LEANS, and which LEG clips play.
+    const speed = Math.hypot(P.vx, P.vz), st = ch.state, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    // 1. Facing. Moving: the legs point where you move (up to 75 degrees off your aim); backwards = backpedal.
+    //    Standing still: the FEET STAY PLANTED and only the torso turns with your aim, up to ~60 degrees; past that the
+    //    body steps round to catch up (like real people and every modern third-person game). No more ice-skating spins.
+    let dir = 1, legOff = 0;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
       P.back = Math.abs(a) > (P.back ? 1.65 : 2.05);                // backpedal, with a dead zone so it doesn't flicker on diagonals
       if (P.back) { dir = -1; a = a - Math.sign(a) * Math.PI; } legOff = Math.max(-1.3, Math.min(1.3, a)); }
-    P.legOff += (legOff - P.legOff) * Math.min(1, dt * 10);
-    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.mode === 'climb' ? Math.atan2(-P.climbWall.nx, -P.climbWall.nz) : P.yaw + P.legOff + FACE;   // (climbing: face the wall)
-    st.twist = -P.legOff; st.pitch = P.pitch / 1.1;                // (pitch -> aim-up / aim-down pose blend)
+    if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
+    let turnStep = 0;
+    if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
+    else if (speed > .6 || !P.ground || P.rollT > 0 || P.slideT > 0) {
+      const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 9 : 4) * dt;    // turn speed limit: no snapping
+      P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
+    } else {
+      const d = wrap(P.yaw - P.bodyYaw);
+      if (Math.abs(d) > 1.05) P.turning = true;
+      if (P.turning) { const step = Math.sign(d) * Math.min(Math.abs(d), 5.5 * dt); P.bodyYaw += step; turnStep = 1.2;
+        if (Math.abs(d) < .12) P.turning = false; }
+    }
+    P.bodyYaw = wrap(P.bodyYaw); P.legOff = wrap(P.bodyYaw - P.yaw);
+    ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.bodyYaw + FACE;
+    st.twist = Math.max(-1.25, Math.min(1.25, -P.legOff)); st.pitch = P.pitch / 1.1;   // torso turns back to the aim
+
+    // 2. Lean: into speed-ups (forward), against braking (back), into turns (sideways), from the real acceleration.
+    //    Plus a knee DIP when you land, deeper the harder you land. Small angles: it reads as weight, not as a wobble.
+    const ax = (P.vx - (P.pvx ?? P.vx)) / Math.max(dt, 1e-3), az = (P.vz - (P.pvz ?? P.vz)) / Math.max(dt, 1e-3); P.pvx = P.vx; P.pvz = P.vz;
+    const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
+    const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0 && P.slideT <= 0;
+    const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-.12, Math.min(.12, aR * .01)) : 0;
+    P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
+    P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
+    ch.root.rotation.x = P.leanF; ch.root.rotation.z = P.leanS;
+    if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
+    P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
+    P.dip = Math.max(-.18, Math.min(.05, P.dip)); ch.root.position.y += P.dip;
+
+    // 3. Legs.
     const crouch = (input.crouch || P.slideT > 0) && P.ground;
-    if (!P.ground) { if (st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
-    else {
-      if (P.air > .35) ch.lower('Jump_Land'); P.air = 0;
-      // legs: one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT)
-      P.lspeed = (P.lspeed ?? 0) + (speed - (P.lspeed ?? 0)) * Math.min(1, dt * 8);   // (eased: no pops when you tap a key)
-      if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.slideT > 0 ? 0 : P.lspeed, dir, crouch);
+    // in the air: only show the jump pose for a real jump or a real fall, not for a kerb or a bump (0.13)
+    const airPose = !P.ground && (P.jumped || P.vy > .5 || P.sinceGround > .16);
+    if (P.jumped) {
+      // a RUNNING jump goes straight into the air pose (the standing jump's crouch-and-spring is what made it a "leap");
+      // a standing jump plays its short spring, a little faster so the feet leave the ground with the body
+      if ((P.jumpSpeed ?? 0) > 2.2) ch.lower('Jump_Loop'); else ch.lower('Jump_Start', 1.5);
+      P.jumped = false;
+    }
+    if (!P.ground) { if (airPose && st.L !== 'Jump_Start') ch.lower('Jump_Loop'); P.air += dt; }
+    if (P.ground || !airPose) {
+      // landing: moving = flow straight back into the stride (the dip does the work); a big drop standing still = land clip
+      if (P.ground && P.air > .45 && speed < 1.5) ch.lower('Jump_Land');
+      if (P.ground) P.air = 0;
+      // one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT); turning on
+      // the spot plays a few slow steps
+      const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
+      P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .1));
+      if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch);
       st.fallL = 'loco';
     }
-    if (P.jumped) { ch.lower('Jump_Start'); P.jumped = false; }
     // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
     P.sprintArms = P.ground && speed > (P.sprintArms ? 5.0 : 5.8);   // (dead zone: arms don't flicker between aim and pump)
     st.fallU = P.sprintArms ? 'Sprint_Loop' : 'aim';

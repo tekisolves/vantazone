@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.13.0 (12 Dec 2026): natural movement: walk into a run, shorter steps, running jumps, weight
+Khaya: "The movement feels very stiff... a jump while running is a leap. His steps are too wide. Implement a walk to run mechanism. Way smoother and natural, think about every corner case."
+- **Walk -> run:** speed now builds up instead of jumping to full. A tap of W is a step; holding it walks, then runs (run speed after ~0.65 s). Braking is quicker than speeding up; a sharp turn or reversal plants and pushes off. Caps Lock toggles walking; a half-pushed stick (phone or controller) walks; Shift sprints. Moving backwards is 30% slower.
+- **Shorter, quicker steps:** the step rate now comes from the speed, using real human cadence (walk ~1.8 steps/s, jog ~2.8, sprint ~3.3), instead of the clips' own slow rates, which gave ~2 m strides at a jog. Feet stay in step across the blend (0.11).
+- **Running jump:** goes straight into the air pose. The standing jump's crouch-and-spring is what made it look like a leap. A standing jump still springs, a bit quicker so the feet leave with the body.
+- **Landing:** moving = flow straight back into the stride with a knee dip (a damped spring, deeper for harder landings); only a big drop while standing still plays the full landing clip.
+- **Kerbs and bumps** no longer flick the legs into the jump pose: the air pose needs a real jump, rising, or more than 0.16 s in the air. Plus 0.1 s "coyote time" to still jump just after running off an edge.
+- **Weight:** the body leans into speed-ups (forward), against braking (back) and into turns (sideways), from the real acceleration, small angles, eased.
+- **Turning on the spot:** feet stay planted while the torso follows your aim (up to ~60 degrees); past that the body steps round with a few slow steps. When moving, the body turns at a capped rate instead of snapping.
+- New `tests/move.py` checks the ramp, lean direction, running vs standing jump and turn-in-place. All tests PASS (flash, move, smoke, play, fire, explore, trav, hero, anim).
+
 ## 0.12.0 (12 Dec 2026): no more flash to the default pose
 Khaya: "every animation that's invoked flashes in the default pose for a split second. Fix that and make it smooth."
 - **Found it with a new test** (`tests/flash.py`): it plays every move with real keys and mouse, records every bone each frame, and measures how close the body is to the rest (default) pose. Before: the whole body snapped to the rest pose for one frame when a shot, a reload and a roll started (distance from rest dropped from ~50 degrees to 0-13).
