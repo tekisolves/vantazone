@@ -35,7 +35,7 @@ const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot
 // 0.21 REST STANCE: where the feet stand when he's at rest (m, from the body's centre: [to his right, forward]).
 // Feet about hip width (the clip's own idle stood at almost twice hip width: nobody stands like that), the left foot a
 // little forward: the relaxed, ready stance of a right-handed fighter. Getting there: SETTLE STEPS, one foot at a time.
-const REST = { l: [-.12, .06], r: [.115, -.02] };
+const REST = { l: [-.12, .02], r: [.115, -.06] };   // (0.26: 4 cm further back, so his weight sits over the feet, not behind them)
 const SETTLE_ERR = .05, SETTLE_T = .22, SETTLE_LIFT = .045;
 
 export function makeFeet(scene, ch) {
@@ -46,7 +46,8 @@ export function makeFeet(scene, ch) {
     anim: new Vector3(), target: new Vector3(), animM: new Matrix(), excess: 0 }));
   if (legs.some(L => !L.hip || !L.knee || !L.ankle)) return null;
   // on/v/rest/turning set by the player each frame; s = stride scale (for tests)
-  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, lift: 0, liftE: 0, rest: 0, turning: false, debug: null };
+  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, lift: 0, liftE: 0, rest: 0, turning: false, debug: null,
+    bobKeep: 1, bobAvg: null, bobOff: 0 };   // 0.26: how much of the clips' up-down pelvis bob to keep (1 = all)
 
   // temporaries (no garbage per frame)
   const tmpM = new Matrix(), mA = new Matrix(), mB = new Matrix(), tq = new Quaternion(), ff = new Vector3(), fs = new Vector3(), inv = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3(), rq = new Quaternion();
@@ -115,6 +116,12 @@ export function makeFeet(scene, ch) {
     const P = pelvis.getAbsolutePosition(), pivot = P.x * fwd.x + P.z * fwd.z;   // (pivot under the hips, like Unreal's stride warping)
     const standing = f.v < .8, resting = standing && f.rest > .5 && !f.turning;
     f.liftE += ((f.lift || 0) - f.liftE) * (1 - Math.exp(-dt / .15));
+    // 0.26 LIGHTER STEPS: the stock jog drops and lifts the hips ~24 cm every step (a real jog: ~6-10 cm), which is the
+    // heavy, stompy, choppy look. Track the hips' average height and pull each dip and peak toward it: only bobKeep of
+    // the bounce stays. The leg IK below then straightens or bends the legs to match (feet stay planted).
+    const relY = pelvis.getAbsolutePosition().y - ch.root.position.y;
+    f.bobAvg = f.bobAvg == null ? relY : f.bobAvg + (relY - f.bobAvg) * (1 - Math.exp(-dt / .3));
+    f.bobOff = (f.bobAvg - relY) * (1 - (f.bobKeep ?? 1));
     const rp = ch.root.position;
     for (const L of legs) {
       refresh(L.ball);
@@ -171,13 +178,13 @@ export function makeFeet(scene, ch) {
       if (f.w < 1) L.target.copyFrom(Vector3.Lerp(L.anim, L.target, f.w));
       // 3. how far past full reach this leg's spot is (for the hip drop), with the hips raised by the run-tall lift
       const reach = Vector3.Distance(L.hip.getAbsolutePosition(), L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim);
-      v1.copyFrom(L.hip.getAbsolutePosition()); v1.y += f.liftE * f.w;
+      v1.copyFrom(L.hip.getAbsolutePosition()); v1.y += (f.liftE + f.bobOff) * f.w;
       L.excess = Math.max(0, Vector3.Distance(v1, L.target) - reach * .985);
     }
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
     f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
-    const net = f.liftE * f.w - f.drop;          // (0.21: net of the run-tall lift and the hip drop)
+    const net = (f.liftE + f.bobOff) * f.w - f.drop;   // (net of the lift, the bob smoothing (0.26) and the hip drop)
     if (Math.abs(net) > .001) {
       pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(net), inv, v1);
       pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);

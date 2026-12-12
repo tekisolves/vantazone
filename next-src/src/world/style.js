@@ -68,6 +68,7 @@ export function makeStyle(scene, ch) {
   const spine = SPINE.map(n).filter(Boolean), neck = n('neck_01'), head = n('Head'), pelvis = n('pelvis'),
     armL = n('upperarm_l'), armR = n('upperarm_r'), foreR = n('lowerarm_r'), clavL = n('clavicle_l'), clavR = n('clavicle_r');
   const ARM = { l: [armL, n('lowerarm_l'), n('hand_l')], r: [armR, foreR, n('hand_r')] };
+  const thighs = [n('thigh_l'), n('thigh_r')].filter(Boolean);
   const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
     pose: {}, want: {}, tau: {},   // pose = current weights, want = targets (player sets), tau = snap time per pose
     // 0.21 (player.js sets these each frame; the weights are eased here)
@@ -75,7 +76,8 @@ export function makeStyle(scene, ch) {
     trunk: 0, straight: 0, straightW: 0, curve: 0, // posture: wanted trunk angle from vertical (rad, + forward), weight, back-straightening
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
-    support: 0, supportW: 0, ads: 0 };            // ads: aim-down-sights amount (player.js)                     // 0.23: support hand on the gun (two-handed grip) while the gun is up
+    support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
+    pelvisFix: 0, twist: 0 };                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
   let last = performance.now(), breath = 0;
@@ -163,30 +165,41 @@ export function makeStyle(scene, ch) {
       rot(spine[2], R, -.018 * b * SIGN); rot(clavL, Fh, .012 * b); rot(clavR, Fh, -.012 * b);
     }
 
-    // ---- POSTURE: a straight back, leaning by p.trunk. Sprint coaching: "run tall", head, neck and shoulders in line
-    // with the hips; at top speed the trunk is close to upright, it leans more only while speeding up (sprint
-    // biomechanics studies: the forward lean of acceleration rises to upright as speed builds). So: measure the trunk
-    // (hips -> neck) after the clips, straighten the upper back against the lower, then turn the whole spine from its
-    // base to the wanted angle. The head keeps the eyes level.
+    // ---- POSTURE (0.26): lean as ONE MASS from the pelvis. Animation guidance for runs: the body angles forward, and the
+    // torso, hips and head tilt together as a single mass, never hinging only at the waist. The stock run clips tip the
+    // pelvis far forward (23 deg jogging, 43 sprinting); 0.21 straightened only the spine above it, which bent the lower
+    // back backwards ("belly first") and stood the chest up over trailing legs ("about to fall"). Now:
+    //   1. the pelvis is turned to the wanted lean, and the thighs turned back by the same angle so the legs keep their
+    //      motion (the leg IK then re-plants the feet);
+    //   2. the back (base of the spine -> neck) gets the same lean, straightened (no hunch, no sway);
+    //   3. the head sits in line, a little more upright than the spine, so the eyes look ahead, not at the ground.
     if (pel && neck && p.straightW > .002) {
       const w = p.straightW;
       refresh(neck);
-      if (p.curve > .001) {    // straighten: the upper back (mid-spine -> neck) bent more than the lower (hips -> mid-spine)?
+      if (p.pelvisFix > .001) {
+        const tilt = lineAng(pel.getAbsolutePosition(), spine[0].getAbsolutePosition()), d = (p.trunk - tilt) * w * p.pelvisFix;
+        rot(pel, R, d * SIGN); for (const th of thighs) rot(th, R, -d * SIGN); refresh(neck);
+      }
+      if (p.curve > .001) {    // straighten: the upper back (mid-spine -> neck) bent more than the lower (base -> mid-spine)?
         const lo = lineAng(spine[0].getAbsolutePosition(), spine[1].getAbsolutePosition()), hi = lineAng(spine[1].getAbsolutePosition(), neck.getAbsolutePosition());
         rot(spine[1], R, -(hi - lo) * p.curve * w * SIGN); refresh(neck);
       }
       const now2 = lineAng(spine[0].getAbsolutePosition(), neck.getAbsolutePosition());   // (the back: base of the spine to the neck)
-      rot(spine[0], R, (p.trunk - now2) * w * SIGN);
-      rot(neck, R, -p.trunk * .5 * w * SIGN);          // eyes up toward level
+      rot(spine[0], R, (p.trunk - now2) * w * SIGN); refresh(head);
+      const hd = lineAng(neck.getAbsolutePosition(), head.getAbsolutePosition());           // head line: in line, a touch more upright
+      rot(neck, R, (p.trunk * .5 - hd) * w * SIGN);
       refresh(neck);
     }
+    // ---- COUNTER-TWIST (0.26): in a good run the torso twists to the opposite side of the pelvis: the shoulder of the
+    // arm swinging forward comes forward with it. Small (about 8-10 deg at a run), split over the chest bones.
+    const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
+    if (p.twist > .002 && spine[1]) { const a = Math.sin(phi) * p.twist * TWIST_DIR; rot(spine[1], U, a * .5); rot(spine[2], U, a * .5); }
 
     // ---- ARMS: placed by angle, swinging opposite the legs on the legs' own stride clock (chars.js state.phase)
     if (p.freeW > .002 || p.carryW > .002) {
       refresh(neck);
       neck.getAbsolutePosition().subtractToRef(pel.getAbsolutePosition(), Ut); Ut.normalize();
       Ft.copyFrom(Fh).subtractInPlace(Ut.scale(Vector3.Dot(Fh, Ut))).normalize();
-      const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
       const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
       const free = mix(preset(FREE_ARM, p.v), AIR_ARM, p.airW), gun = mix(preset(GUN_ARM, p.v), AIR_ARM, p.airW * .6);
       placeArm(-1, free, phi, p.freeW);
@@ -217,5 +230,6 @@ export function makeStyle(scene, ch) {
 // which point of the stride clock the arms swing from: the LEFT arm is forward while the RIGHT leg is forward
 // (arms work in opposition to the legs). Measured by tests/stance.py (hand vs foot timing).
 const PHASE_OFF = .75;
+const TWIST_DIR = 1;    // (sign of the counter-twist on this rig; checked by tests/stance.py: the forward arm's shoulder leads)
 export let SIGN = 1;   // set once by the pose test if the rig turns out the other way
 export function setStyleSign(s) { SIGN = s; }

@@ -199,7 +199,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // of acceleration rises back to near-upright as top speed builds). The style layer keeps the trunk in line with it.
     const leanWant = onFoot && dir > 0 ? Math.min(.1, Math.max(0, speed - 1.5) * .019) + Math.max(-.06, Math.min(.12, aF * .011)) : 0;
     P.bodyLean = (P.bodyLean ?? 0) + (leanWant - (P.bodyLean ?? 0)) * (1 - Math.exp(-dt / .14));
-    ch.root.rotation.x = P.bodyLean; ch.root.rotation.z = P.leanS * .4;
+    ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .4;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
@@ -251,7 +251,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.feet) { ch.feet.rest = rest ? 1 : 0; ch.feet.turning = !!P.turning;
       // RUN TALL (sprint coaching): the hips ride a little higher at a run, so the legs straighten under him instead of
       // the clips' crouched, knees-bent jog. The leg IK takes it back where a leg can't reach.
-      ch.feet.lift = onFoot ? (rest ? .035 : Math.min(1, Math.max(0, speed - 1.5) / 3) * .035) : 0; }   // (at rest: stand tall, the standing leg near straight)
+      // (0.26: no more run-tall lift (stiff, stilted legs); a slightly lower centre at a sprint, the driving, Sasuke-like line)
+      const sprK0 = Math.min(1, Math.max(0, (speed - 4.4) / 2.4));
+      ch.feet.lift = onFoot ? (rest ? .035 : -.015 * sprK0) : 0;    // (at rest: stand tall, the standing leg near straight)
+      ch.feet.bobKeep = 1 - .6 * Math.min(1, Math.max(0, (speed - 1.2) / 2)); }   // keep only 40% of the clips' hip bounce at a run
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
     const sty = ch.style;
     if (sty && !sty.hold) {
@@ -260,7 +263,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // (0.21: the running hunch is gone: the posture controller keeps the back straight and the lean comes from the
       //  ankles. Hunch is left for the crouch and the glide)
       ease('hunch', (crouch && !sliding ? .08 : 0) + (P.mode === 'glide' ? .25 : 0), .14);
-      ease('proud', P.ground && speed < 2.5 && !sliding ? (rest ? .1 : .2) : 0, .25);
+      ease('proud', P.ground && speed < 2.5 && !sliding ? (rest ? .05 : .15) : 0, .25);
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
       // ANIME KEY POSES (world/style.js POSES): targets here, the style layer snaps to them smoothly
@@ -276,7 +279,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.rest = rest ? 1 : 0; sty.side = P.restSide ?? 1;
       const keyPose = P.rollT > 0 || sliding || P.kneelT > 0 || P.brakeT > 0;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
-      sty.trunk = P.bodyLean + (speed > 1.5 ? .03 : rest ? -.03 : 0); // moving: in line with the body lean; at rest: tall, chest up
+      // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
+      const runK = Math.min(1, Math.max(0, (speed - 1.2) / 3.2)), sprK = Math.min(1, Math.max(0, (speed - 4.4) / 2.4));
+      const leanFwd = onFoot && dir > 0 && !P.aiming ? .157 * runK + .122 * sprK + Math.max(-.05, Math.min(.1, aF * .012)) : 0;
+      sty.trunk = leanFwd + (rest ? .06 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
+      ease('pelvisFix', speed > 1.2 && !keyPose ? 1 : 0, .12);
+      ease('twist', onFoot && speed > 1.2 && !P.aiming ? .1 * runK + .05 * sprK : 0, .15);   // counter-twist (rad)
       sty.curve = speed > 1.5 ? .85 : rest ? .6 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;

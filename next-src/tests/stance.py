@@ -22,13 +22,14 @@ HARNESS = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,E=VZN.engine;E.stopRende
    cam.setTarget(new V(r.x,r.y+view.th,r.z));cam.computeWorldMatrix(true);});
  const b=n=>ch.nodes[n+'_'+ch.tag].getAbsolutePosition();
  const measure=()=>{const fx=Math.sin(P.bodyYaw),fz=Math.cos(P.bodyYaw),rx=fz,rz=-fx,pel=b('pelvis'),o={};
-   for(const n of ['pelvis','spine_01','spine_02','neck_01','Head','hand_l','hand_r','foot_l','foot_r','thigh_l','thigh_r'])
+   for(const n of ['pelvis','spine_01','spine_02','neck_01','Head','hand_l','hand_r','foot_l','foot_r','thigh_l','thigh_r','upperarm_l','upperarm_r'])
      {const v=b(n);o[n]={f:(v.x-pel.x)*fx+(v.z-pel.z)*fz,r:(v.x-pel.x)*rx+(v.z-pel.z)*rz,u:v.y-P.pos.y};}
    o.phase=ch.state.phase||0;o.speed=Math.hypot(P.vx,P.vz);o.tac=ch.style.pose.tac||0;o.U=ch.state.U;o.carry=ch.style.carryW;o.modes=(ch.feet.modes||[]).join('/');return o;};
  P.pos.set(250,S.worldGround(250,141.8),141.8);P.yaw=-1.2;P.bodyYaw=-1.2;P.pitch=0;
  // a clean 'studio': trees, rocks, bushes and grass tufts hidden so nothing stands between the camera and the hero
  for(const m of S.meshes)if(/^(puff|rock|Rock|tree|pine|Pine|Common|Twisted|Dead|Bush|Flower|lm|beam)/.test(m.name))m.layerMask=0;
- window.H={inp,view,step:n=>{for(let i=0;i<n;i++)S.render()},shot:()=>{S.render();return E.getRenderingCanvas().toDataURL('image/jpeg',.85)},measure,
+ const hide=()=>{for(const m of S.meshes)if(m.layerMask&&/^(puff|rock|Rock|tree|pine|Pine|Common|Twisted|Dead|Bush|Flower|lm|beam|Building|Prop|Street|Sidewalk)/.test(m.name))m.layerMask=0};
+ window.H={inp,view,step:n=>{hide();for(let i=0;i<n;i++)S.render()},shot:()=>{S.render();return E.getRenderingCanvas().toDataURL('image/jpeg',.85)},measure,
    home:()=>{P.pos.set(250,S.worldGround(250,141.8),141.8);P.vx=P.vz=0;P.yaw=-1.2;P.bodyYaw=-1.2;}};return 0})()"""
 def img(s): return Image.open(io.BytesIO(base64.b64decode(s.split(',')[1])))
 def ang(m, a, b): return math.degrees(math.atan2(m[b]['f'] - m[a]['f'], m[b]['u'] - m[a]['u']))
@@ -56,6 +57,8 @@ with sync_playwright() as p:
     print('REST ankle gap %.2f m = %.2fx hip width (was 1.9x) | hips %.3f m toward his %s foot | gun hand %.2f m up, %.2f m fwd | upper %s carry %.2f | feet %s' % (
         gap, gap / max(hips, 1e-3), abs(over), 'right' if over > 0 else 'left', m['hand_r']['u'], m['hand_r']['f'], m['U'], m['carry'], m['modes']))
     ok &= gap / hips < 1.4 and m['hand_r']['u'] < 1.15
+    bal = m['Head']['f'] - (m['foot_l']['f'] + m['foot_r']['f']) / 2
+    print('REST balance: head %.3f m %s of the middle of the feet (within 5 cm = over the feet)' % (abs(bal), 'ahead' if bal > 0 else 'behind')); ok &= abs(bal) < .05
     tiles = []
     for nm, a in [('front', 0), ('3/4', -.7), ('side', -1.5708), ('back 3/4', -2.4)]:
         view(a); E("H.step(1)"); tiles.append(('rest ' + nm, img(E("H.shot()"))))
@@ -92,10 +95,13 @@ with sync_playwright() as p:
             return math.degrees(math.atan2(s2, c))
         corr = ((peak(hf) - peak(ff)) % 360)
         av = lambda x: sum(x) / len(x)
-        back = av([ang(x, 'spine_01', 'neck_01') for x in M]); lo = av([ang(x, 'spine_01', 'spine_02') for x in M]); hi = av([ang(x, 'spine_02', 'neck_01') for x in M])
+        back = av([ang(x, 'spine_01', 'neck_01') for x in M]); pt = av([ang(x, 'pelvis', 'spine_01') for x in M])
+        tw = [x['upperarm_l']['f'] - x['upperarm_r']['f'] for x in M]; twd = (peak(tw) - peak(hf) + 180) % 360 - 180
+        bob = max(x['pelvis']['u'] for x in M) - min(x['pelvis']['u'] for x in M); lo = av([ang(x, 'spine_01', 'spine_02') for x in M]); hi = av([ang(x, 'spine_02', 'neck_01') for x in M])
         print('%s %.1f m/s | free hand: %.2f..%.2f m fwd of hips, %.2f..%.2f m out from the middle, %.2f..%.2f m high | left hand peak vs left foot peak %.0f deg apart (180 = opposition) | back lean %.0f deg (lower %.0f, upper %.0f)' % (
             gait, M[-1]['speed'], min(hf), max(hf), -max(h['r'] for h in H), -min(h['r'] for h in H), min(h['u'] for h in H), max(h['u'] for h in H), corr, back, lo, hi))
-        ok &= 135 < corr < 225 and max(h['r'] for h in H) < -.08 and back < 16 and abs(hi - lo) < 8
+        print('   one mass: pelvis %.0f deg vs back %.0f deg (hinge %.0f, <= 8) | hip bob %.3f m | shoulder twist leads the forward arm by %.0f deg (|x| < 60 = in step), size %.3f m' % (pt, back, abs(pt - back), bob, twd, (max(tw) - min(tw)) / 2))
+        ok &= 135 < corr < 225 and max(h['r'] for h in H) < -.08 and back < 20 and abs(hi - lo) < 8 and abs(pt - back) <= 8 and bob < .13 and abs(twd) < 60
     sheet(rt, 9, f'/home/claude/shots/run_{tag}.png', 220)
     # ---- FIRE
     fresh()

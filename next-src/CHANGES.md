@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.26.0 (12 Dec 2026): the run fixed: no belly-first, no "about to fall", lighter steps
+Problems (measured): the stock run clips tip the pelvis 23 deg (jog) / 43 deg (sprint) forward; 0.21 straightened only
+the spine above it, bending the lower back backwards ("belly first") with an upright chest over trailing legs ("about
+to fall"); the head tipped 22 deg forward at a sprint; the hips bounced 24 cm per jog step (real: ~6-10 cm), the heavy,
+choppy stomp; standing, the head sat 9 cm behind the feet.
+- **Lean as one mass from the pelvis** (`world/style.js` POSTURE): the pelvis is turned to the wanted lean (thighs turned
+  back so the legs keep their motion; the leg IK re-plants the feet), the back gets the same lean, straight; the head
+  sits in line. Pelvis / back: jog 9 / 9 deg, sprint 16 / 16 deg (was 23 / 5 and 43 / 7), up to ~6 deg more while
+  speeding up. The ankle lean and the run-tall lift are gone; a slightly lower centre at a sprint.
+- **Counter-twist:** the shoulders turn with the arm swinging forward (in step, ~4-6 cm each way), not a stiff block.
+- **Lighter steps** (`world/feet.js`): only 40% of the clips' hip bounce is kept at a run: hip bob jog 24 -> 10 cm,
+  sprint 14 -> 6 cm; head shake (vertical acceleration) about halved.
+- **Standing balance:** the head now sits over the feet (was 9 cm behind): rest feet 4 cm further back, a touch of lean.
+- `tests/stance.py` checks all of it: balance, one-mass hinge (<= 8 deg), hip bob, twist timing. Scenery hidden in shots.
+- Tests PASS: stance, aim, smoke, play, anime, feet.
+
 ## 0.25.0 (12 Dec 2026): arms clear of the hips
 - The arm controller keeps the elbow and the hand outside the torso and hips (this body is broad: ~20 cm from the middle
   to the side of the waist), so the hanging gun arm no longer sinks into the hip. Applies at rest, walking and running.
