@@ -3,10 +3,14 @@
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 4.4, SPRINT = 6.8, ACC = 14;
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
 // harder braking. This is the walk -> run ramp: a tap of W is a step, holding it walks into a run in about half a second.
+const KNEEL = .45;   // where in the kneeling clip the hero-landing key pose sits (picked by eye with tests/pose.py)
 const ACC_START = 11, ACC_RUN = 6, ACC_SPRINT = 4.5, BRAKE = 13, TURN_BRAKE = 16;
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
@@ -40,7 +44,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     return h;
   }
 
+  // landing dust: a flat ring of dust that spreads and fades (one small mesh, made on first use)
+  let dustM = null, dustT = 0;
+  function dust() { if (!dustM) { dustM = CreateTorus('dust', { diameter: 1, thickness: .25, tessellation: 28 }, scene); const m = new StandardMaterial('dustM', scene);
+      m.disableLighting = true; m.emissiveColor = new Color3(.78, .74, .68); m.alpha = .5; dustM.material = m; dustM.isPickable = false; }
+    dustM.position.set(P.pos.x, P.pos.y + .06, P.pos.z); dustM.scaling.set(1, .25, 1); dustM.setEnabled(true); dustT = .5; }
   P.update = function (dt) {
+    if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt);
     const lk = input.consumeLook();
     P.yaw += lk.dx; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy));
@@ -65,6 +75,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const mag = input.mag ?? Math.min(1, Math.hypot(input.move.x, input.move.y));
     let sp = input.walk ? WALK : input.sprint ? SPRINT : mag < .65 ? WALK * mag / .65 : WALK + (JOG - WALK) * (mag - .65) / .35;
     if (input.crouch) sp *= .5;
+    if (P.kneelT > 0) sp = 0;                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0) sp *= 1 - .3 * -mvy;
     const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
@@ -155,7 +166,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-.12, Math.min(.12, aR * .01)) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
-    ch.root.rotation.x = P.leanF; ch.root.rotation.z = P.leanS;
+    ch.root.rotation.x = P.leanF * .3; ch.root.rotation.z = P.leanS * .4;   // (0.14: most of the lean now bends the spine, see style below)
+    // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
+    // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
+    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .42; P.shake = .5; dust(); }
+    if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
+      if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
     if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
     P.dip = Math.max(-.18, Math.min(.05, P.dip)); ch.root.position.y += P.dip;
@@ -179,13 +195,34 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // the spot plays a few slow steps
       const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
       P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .1));
-      if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch);
+      if (P.slideT > 0 && ch.lowerPose) ch.lowerPose('Fixing_Kneeling', .3);   // SLIDE legs (0.14): lead leg out, back knee down
+      else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch);
       st.fallL = 'loco';
+    }
+    // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
+    const sty = ch.style;
+    if (sty && !sty.hold) {
+      const ease = (k, v, tau) => { sty[k] += (v - sty[k]) * (1 - Math.exp(-dt / tau)); };
+      const run = P.ground ? Math.min(1, Math.max(0, (P.lspeed ?? 0) - 1.2) / 5.6) : .35;
+      const sliding = P.slideT > 0 ? 1 : 0;
+      ease('hunch', (run * run * .34 + run * .08 + (crouch && !sliding ? .08 : 0)) + P.leanF * 1.2 + (P.mode === 'glide' ? .25 : 0), .14);
+      ease('proud', P.ground && speed < 2.5 && !sliding ? .2 : 0, .25);
+      ease('bank', P.leanS * 1.4, .12);
+      ease('slide', sliding * .75, .08); ease('armTrail', sliding * 1.0, .1);
+      const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
+      ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
+      sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6);
+      // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
+      P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
     }
     // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
     P.sprintArms = P.ground && speed > (P.sprintArms ? 5.0 : 5.8);   // (dead zone: arms don't flicker between aim and pump)
-    st.fallU = P.sprintArms ? 'Sprint_Loop' : 'aim';
-    if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload')) ch.upper(st.fallU);
+    // LOW READY (0.14, like Fortnite / The Division): running and not shooting, the gun comes down to a ready carry;
+    // it snaps up to aim the moment you fire (and stays up for 1.5 s). Standing still he holds aim: poised, ready.
+    P.shotT = (P.shotT ?? 9) + dt;
+    const lowReady = P.ground && speed > 2.4 && P.shotT > 1.5 && !crouch;
+    st.fallU = P.sprintArms ? 'Sprint_Loop' : lowReady ? 'Pistol_Idle_Loop' : 'aim';
+    if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload') && !ch.busy('Spell_Simple_Shoot') && !ch.busy('Punch_Cross') && !ch.busy('Punch_Jab')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);
 
@@ -206,6 +243,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * 4);
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
     cam.setTarget(pivot.add(look.scale(10)));
+    // camera shake (hero landing, signal pulse): small, quick, decays; never on the aim itself
+    if (P.shake > 0) { P.shake = Math.max(0, P.shake - dt * 2.2); const a = P.shake * P.shake * .09; cam.position.x += (Math.random() - .5) * a; cam.position.y += (Math.random() - .5) * a; }
     if (P.photo) {   // (tests / screenshots: a camera in front of the hero, looking back at him; P.photo = {d, h, a})
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }

@@ -1,5 +1,24 @@
 # VANTA ZONE NEXT: changes
 
+## 0.14.0 (12 Dec 2026): the Runner moves like a hero
+Khaya: "the character just looks like a normal guy... more sleek and cool while doing his actions. Do it all, with taste."
+Research used: Overwatch's animators break poses on purpose for strong, readable silhouettes, inspired by anime (GDC 2016, David Gibson), and keep heroes "poised to attack" in their idle (Blizzard, 2025); poses are built in layers of additive adjustments (Crysis 2 / CryENGINE docs, Naughty Dog "additive" layers, Overwatch springs, GDC 2017); lean belongs in the spine (Vulkan glTF tutorial, procedural lean); Guilty Gear Xrd's held key poses ("limited animation", GDC 2015).
+- **Style layer** (`world/style.js`): after the clips, small bends around the body's own axes, eased per move:
+  - running: a runner's forward line that grows with speed, head kept level on the target;
+  - standing: chest up, chin down (combat-ready);
+  - turns: the lean now bends the spine (the whole body only tips a little);
+  - shots: a short chest and gun-arm recoil on a spring;
+  - head leads into turns.
+- **Low ready:** running without shooting, the gun comes down to a ready carry; it snaps up the moment you fire and stays up 1.5 s. Standing still he holds aim.
+- **Power slide:** lead leg out, back knee down (held key pose from the kneel clip, legs only), torso leaning back, free arm trailing, gun up.
+- **Hero landing:** a real fall (not a normal jump, not at a sprint) lands on one knee, held for a beat (key pose), with a dust ring and a small camera shake; jump or roll cancels it.
+- **New moves** from the free animation library (Khaya's copy has 43 clips; 19 were used): `tools/build_anims_x.mjs` -> `public/anims_x.glb` (89 KB), NEXT only, so the first build's `assets/anims.glb` is untouched.
+  - **Signal pulse** (F / controller Y / PULSE button): the gauntlet throws a cone shockwave, 14 m, 60 damage, staggers, 5 s cooldown; runes flash; teal ring; ready chip / button dims while recharging.
+  - **Melee** (V / R3 / MELEE): jab-cross combo with a short lunge, 2.4 m, 50 damage.
+  - **Hit-stop:** pulse and melee hits freeze all animation for ~70 ms (the classic action-game impact trick); movement and input keep going.
+- Pose fix: holding a clip at a frame now plays fast into the pose and stops there (a direct jump to a frame didn't stick).
+- Tests: new `tests/style.py` (side shots of every move, PASS); flash, move, smoke, play, fire, explore, trav, hero, anim PASS; pulse and melee damage checked (100 -> 40 -> dead).
+
 ## 0.13.0 (12 Dec 2026): natural movement: walk into a run, shorter steps, running jumps, weight
 Khaya: "The movement feels very stiff... a jump while running is a leap. His steps are too wide. Implement a walk to run mechanism. Way smoother and natural, think about every corner case."
 - **Walk -> run:** speed now builds up instead of jumping to full. A tap of W is a step; holding it walks, then runs (run speed after ~0.65 s). Braking is quicker than speeding up; a sharp turn or reversal plants and pushes off. Caps Lock toggles walking; a half-pushed stick (phone or controller) walks; Shift sprints. Moving backwards is 30% slower.

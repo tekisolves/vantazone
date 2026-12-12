@@ -8,6 +8,7 @@ import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { toon } from '../style/toon.js';
 import { dressRunner, RUNNER } from './runner.js';
+import { makeStyle } from './style.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -55,13 +56,15 @@ function cadence(v, crouch) {
   return P[P.length - 1][1];
 }
 const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27 } };
-const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll/;   // played once, then the layer falls back
+const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets) {
   const body = await LoadAssetContainerAsync('./trooper_m.glb', scene);          // troopers: masked (balaclava). 0.9: toon-baked copy of the first build's body
   const heroBody = await LoadAssetContainerAsync('./hero_m.glb', scene);          // the hero: face, hair, bare hands
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
-  for (const g of anims.animationGroups) g.stop();
+  // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
+  const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
+  for (const g of [...anims.animationGroups, ...animsX.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // Troopers: colder shadow, no warm rim, so the hero is always the warmest, brightest read on screen.
   const mat = toon(scene, 'char', { shadowCloth: new Color3(.50, .53, .72), rim: new Color3(.62, .70, .86) });
@@ -103,7 +106,7 @@ export async function loadCharKit(scene, assets) {
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
-      const g = anims.animationGroups.find(a => a.name === name); if (!g) return;
+      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name); if (!g) return;
       const c = g.clone(name + '_' + layer + '_' + tag, t => nodes[t.name + '_' + tag] || t);
       if (masks[layer]) { c.mask = masks[layer]; c.removeUnmaskedAnimations(); }   // legs-only clips drop their arm tracks (and back): half the work
       const fps = c.targetedAnimations[0]?.animation.framePerSecond || 30;
@@ -113,6 +116,7 @@ export async function loadCharKit(scene, assets) {
     // troopers (opts.npc) only get the clips they use: walk, idle, hits, death (fewer clips = less work per frame)
     const want = n => !opts.npc || /Walk|Idle|Death|Hit/.test(n);
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n));
+    if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling'); }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
     // blend-space weights for the current speed, and the phase lock (a soft PLL: each clip's speed is nudged so its
     // stride phase matches the shared clock; never a jump to a frame, which would freeze the pose)
@@ -137,7 +141,7 @@ export async function loadCharKit(scene, assets) {
       if (layers.L[idle]) layers.L[idle].g.speedRatio = 1;
       return out;
     }
-    const restart = c => { c.g.speedRatio = 1; c.g.goToFrame(c.g.from, true); c.t = 0; };   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
+    const restart = c => { c.poseAt = null; c.g.speedRatio = 1; c.g.goToFrame(c.g.from, true); c.t = 0; };   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
     const ch = { root, meshes, tag, state, nodes, runner: null,
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c); state.L = name; c.g.speedRatio = speed; },
@@ -146,13 +150,17 @@ export async function loadCharKit(scene, assets) {
       full(name, speed = 1) { const c = layers.F[name]; if (!c) return; if (state.F !== name || ONCE.test(name)) restart(c); c.g.speedRatio = speed; state.F = name; },        // death / hit / roll
       // hero legs: speed (m/s), dir (1 forward, -1 backpedal), crouch. Weights + stride clock are worked out in update()
       loco(v, dir = 1, crouch = false) { state.L = 'loco'; state.lv = v; state.ldir = dir; state.lcrouch = crouch; },
-      clearFull() { state.F = null; },
+      // hold a full-body clip at a point (0..1): the anime "key pose" trick, used for the hero landing (0.14)
+      pose(name, frac) { const c = layers.F[name]; if (!c) return; restart(c); c.g.speedRatio = 7; c.poseAt = frac * c.dur; state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
+      lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) { restart(c); c.g.speedRatio = 7; c.poseAt = frac * c.dur; } state.L = name; },
+      clearFull() { state.F = null; state.posed = false; },
       busy(name) { return state.U === name || state.F === name; },
       update(dt) {
         const k = Math.min(1, dt * 12), p = Math.max(-1, Math.min(1, state.pitch));
         const lw = locoWeights(dt);
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
           const c = layers[L][nm]; c.t += dt * Math.abs(c.g.speedRatio || 0);
+          if (c.poseAt != null && c.t >= c.poseAt) { c.g.speedRatio = 0; c.poseAt = null; }   // key pose reached: hold it
           // a one-shot clip is about to finish: FREEZE it on its last frame (speed 0) and fall back. 0.12: clips loop
           // underneath, so before this a finished shot / reload wrapped back to its first frame while still fading out:
           // a visible pop. Frozen, it fades out smoothly from where it ended. (Never goToFrame to hold: see restart.)
@@ -177,7 +185,8 @@ export async function loadCharKit(scene, assets) {
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
-    if (!opts.npc && scheme === 'RUNNER') ch.runner = dressRunner(scene, ch, heroMat, { regions });   // the Signal Runner's scarf, cape, tails, hood and gauntlet
+    if (!opts.npc && scheme === 'RUNNER') ch.runner = dressRunner(scene, ch, heroMat, { regions });
+    if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist   // the Signal Runner's scarf, cape, tails, hood and gauntlet
     return ch;
   }
   return { make };
