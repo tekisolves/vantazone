@@ -69,7 +69,7 @@ const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Sp
 
 export async function loadCharKit(scene, assets) {
   const body = await LoadAssetContainerAsync('./trooper_m.glb', scene);          // troopers: masked (balaclava). 0.9: toon-baked copy of the first build's body
-  const heroBody = await LoadAssetContainerAsync('./hero_m.glb', scene);          // the hero: face, hair, bare hands
+  const heroBody = await LoadAssetContainerAsync('./hero_bare.glb', scene);       // the hero: bare base body, face, hair (0.22: new file name so no browser serves the old clothed one from its cache)
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
