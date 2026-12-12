@@ -1,5 +1,25 @@
 # VANTA ZONE NEXT: changes
 
+## 0.23.0 (12 Dec 2026): aim down sights on every device, a proper two-handed grip, no gun in the leg
+- **Aim (ADS), industry-standard bindings:** right mouse held (CoD / Fortnite / Apex default "hold"), LT / L2 held on a
+  controller, and an AIM toggle button on touch (CoD Mobile style). Aiming zooms in (~1.4x, FOV 1.0 -> 0.72 rad), pulls
+  the camera in over the shoulder (2.9 -> 1.7 m), slows you to a careful walk (2.2 m/s, sprint cancelled), scales look
+  sensitivity with the zoom (tan of half the FOV, so aiming doesn't feel faster) and tightens the shots to dead-on
+  standing. Eases in over ~0.2 s, like a pistol's ADS time.
+- **Hip fire stays:** shoot without aiming and the gun snaps up from the carry; hip shots spread a little (more when moving).
+  The crosshair opens and closes with the spread, so accuracy is visible.
+- **Two-handed grip:** whenever the gun is up (hip fire and aiming) the left hand wraps the gun hand (isosceles grip),
+  by 2-bone IK, elbow down and out. Measured: hands 6-7 cm apart. Aiming raises the gun level to the eye line and dips the
+  head to the sights.
+- **Shots come from the gun:** muzzle flash and tracer start at the pistol's barrel (they started from a fixed point in
+  the air). Aimed shots kick less than hip shots.
+- **No gun in the thigh:** at rest the pistol is held out from the leg (centre 16 cm from the thigh, was inside it); the
+  carry at a walk and jog sits further out too.
+- **Bug fixed (mouse):** buttons now come from mousedown / mouseup. Pointer events send no second "down" while another
+  button is held, so aim-then-fire (right held, then left) would never have fired.
+- New test `tests/aim.py` (rest clearance, hip grip + muzzle, ADS zoom/camera/speed/crosshair, release, mouse buttons
+  incl. aim-then-fire). Tests PASS: aim, stance, smoke, play, anime.
+
 ## 0.22.0 (12 Dec 2026): the hero back to the plain base body
 - Hero is the Superhero Male base (Universal Base Characters, CC0) with no clothes, painted gear, scarf, cape or gauntlet;
   eyes, brows and buzzed hair kept. Built by `tools/build_char.mjs` with `BARE=1 FACE=1` (new BARE option: all skin) and

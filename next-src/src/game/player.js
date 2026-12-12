@@ -11,6 +11,8 @@ const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 4.4, SPRINT = 6
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
 // harder braking. This is the walk -> run ramp: a tap of W is a step, holding it walks into a run in about half a second.
 const KNEEL = .45;   // where in the kneeling clip the hero-landing key pose sits (picked by eye with tests/pose.py)
+// 0.23 aim down sights: field of view while aiming (rad; hip is 1.0, so ~1.4x zoom) and the top speed while aiming
+const ADS_FOV = .72, ADS_SPEED = 2.2;
 const ACC_START = 18, ACC_RUN = 14, ACC_SPRINT = 9, BRAKE = 22, TURN_BRAKE = 26;   // 0.20: snappier (run in ~0.3 s, was ~0.65; Khaya: 'blocky and slow')
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
@@ -56,7 +58,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.20 INPUT BUFFER: a jump or dash pressed up to 0.15 s too early (still in the air, mid-dash, mid-landing) still
     // happens the moment it can, instead of being lost. Every action game does this; it's why controls feel 'tight'.
     P.jumpBuf = input.jump ? .15 : Math.max(0, (P.jumpBuf ?? 0) - dt); P.rollBuf = input.roll ? .15 : Math.max(0, (P.rollBuf ?? 0) - dt);
-    P.yaw += lk.dx; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy));
+    // 0.23 AIM DOWN SIGHTS (input.aim: right mouse / LT / touch AIM). P.ads eases 0 -> 1 in ~0.2 s (a pistol's ADS time in
+    // CoD-style shooters). Can't aim while dashing, sliding or in the hero-landing pose. While aiming, look sensitivity
+    // scales with the zoom (tan of half the FOV, the usual 'same feel at any zoom' rule), so the aim doesn't feel faster.
+    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0);
+    P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / .07)); P.aiming = canAim;
+    const sensK = 1 - (1 - Math.tan(ADS_FOV / 2) / Math.tan(.5)) * P.ads;
+    P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
     // SLIDE (CoD / Apex style): crouch while sprinting = a fast low slide that bleeds speed; downhill keeps it going
     const crouchPressed = input.crouchTap;
@@ -78,6 +86,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const mag = input.mag ?? Math.min(1, Math.hypot(input.move.x, input.move.y));
     let sp = input.walk ? WALK : input.sprint ? SPRINT : mag < .65 ? WALK * mag / .65 : WALK + (JOG - WALK) * (mag - .65) / .35;
     if (input.crouch) sp *= .5;
+    if (canAim) sp = Math.min(sp, ADS_SPEED);                         // aiming: a careful walk (no sprint while aiming)
     if (P.kneelT > 0) sp = 0;                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0) sp *= 1 - .3 * -mvy;
@@ -231,9 +240,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // climbing or gliding keep their own arms.
     P.shotT = (P.shotT ?? 9) + dt;
     const sliding0 = P.slideT > 0, special = P.rollT > 0 || sliding0 || P.kneelT > 0 || P.mode !== 'walk';
-    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding0 && !(P.rollT > 0);
+    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding0 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
-    const carry = P.shotT > 1.5 && !crouch && !special && !tac && !oneShot;   // (reload, melee, pulse keep their own arms)
+    const carry = P.shotT > 1.5 && !crouch && !special && !tac && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
     P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
     const rest = P.stillT > .25;
@@ -271,6 +280,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.curve = speed > 1.5 ? .85 : rest ? .6 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
+      // 0.23 two-handed grip whenever the gun is up (hip fire and aiming); not while reloading, punching or pulsing
+      const armsBusy = ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
+      sty.ads = P.ads;
+      sty.support = !carry && !tac && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
       sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
       ch.gear?.sparks(sliding > 0 && P.ground);
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
@@ -291,7 +304,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12);
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.slideT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) - cam.fov) * Math.min(1, dt * 6);   // speed feel: FOV opens when sprinting / sliding
+    cam.fov += ((P.slideT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
     P.eye = (P.eye ?? 1.6) + ((P.slideT > 0 ? .95 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
@@ -301,12 +314,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
     P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);
-    const sideMax = .8 * P.sh;
+    const sideMax = (.8 - .2 * P.ads) * P.sh;                        // (0.23: aiming pulls the camera in over the shoulder)
     let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    let arm = 2.9; for (let k = 1; k <= 12; k++) { const t = 2.9 * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, 2.9 * (k - 1) / 12); break; } }
-    P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * 4);
+    const armLen = 2.9 - 1.2 * P.ads;
+    let arm = armLen; for (let k = 1; k <= 12; k++) { const t = armLen * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, armLen * (k - 1) / 12); break; } }
+    P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * (P.aiming ? 14 : 4));
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm)); cam.position.y = Math.max(cam.position.y, P.pos.y + .4, world.groundAt(cam.position.x, cam.position.z) + .35);   // never under the hill
     cam.setTarget(pivot.add(look.scale(10)));
     // camera shake (hero landing, signal pulse): small, quick, decays; never on the aim itself

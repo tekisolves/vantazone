@@ -2,8 +2,11 @@
 //   move (x right, y forward, -1..1), look (dx, dy in radians this frame), fire / jump / sprint (held).
 // Keyboard + mouse (pointer lock), touch (left half = move stick, right half = look, FIRE + JUMP buttons),
 // and gamepads (Xbox / PlayStation: left stick move, right stick look, RT fire, A / Cross jump, L3 sprint).
+// 0.23 AIM (aim down sights), the industry-standard binding on each device: RIGHT MOUSE held (Call of Duty, Fortnite,
+// Apex default 'hold'), LT / L2 held on a controller, and an AIM toggle button on touch (CoD Mobile / PUBG Mobile style:
+// tap to scope in, tap again to come out). Aiming cancels the sprint, like every modern shooter.
 export function makeInput(canvas, hud) {
-  const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false };
+  const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false, aim: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
   addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; }
@@ -36,9 +39,12 @@ export function makeInput(canvas, hud) {
   const toast = document.createElement('div'); toast.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#eaf6f2;font:700 13px ui-sans-serif,system-ui;letter-spacing:.1em;opacity:0;transition:opacity .3s;pointer-events:none;z-index:21';
   document.body.appendChild(toast); let toastT = 0;
   I.toast = msg => { toast.textContent = msg; toast.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => toast.style.opacity = 0, 1200); };
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; if (document.pointerLockElement !== canvas) { lock(); if (!AUTO) return; } if (e.button === 0) { I.mfire = true; I.pending = true; } });
-  addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.mfire = false; });
-  addEventListener('blur', () => { I.mfire = false; keys.clear(); });
+  // (0.23) mouse BUTTONS come from mousedown / mouseup, which fire for every button even while another is held. Pointer
+  // events don't: with right mouse held to aim, a left click sends no second pointerdown, so aim-then-fire never fired.
+  canvas.addEventListener('mousedown', e => { if (document.pointerLockElement !== canvas) { lock(); if (!AUTO) return; } if (e.button === 0) { I.mfire = true; I.pending = true; } if (e.button === 2) I.maim = true; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());   // (right mouse is AIM: no browser menu)
+  addEventListener('mouseup', e => { if (e.button === 0) I.mfire = false; if (e.button === 2) I.maim = false; });
+  addEventListener('blur', () => { I.mfire = false; I.maim = false; keys.clear(); });
   // aim: locked mouse only. SENSITIVITY: [ and ] step it down / up (x0.8 / x1.25), remembered on this device.
   let sens = 1; try { sens = +localStorage.getItem('vz_sens') || 1; } catch (e) {}
   I.sens = () => sens;
@@ -56,6 +62,8 @@ export function makeInput(canvas, hud) {
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
     fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
+    // AIM: a toggle on touch (holding a second thumb on a button while also looking and firing is not how phone shooters work)
+    const aimB = btn('AIM', 'aim'); aimB.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I.taim = !I.taim; aimB.classList.toggle('on', I.taim); }, { passive: false });
     for (const [l, c, a] of [['RELOAD', 'reload', 'reload'], ['CROUCH', 'crouch', 'crouch'], ['DASH', 'roll', 'roll'], ['PULSE', 'pulse', 'pulse'], ['MELEE', 'melee', 'melee']]) { const b = btn(l, c);
       b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tap[a] = 1; }, { passive: false }); }
     knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
@@ -83,7 +91,7 @@ export function makeInput(canvas, hud) {
   I.poll = function (dt) {
     let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     let y = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || !!I.tsprint;
+    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || !!I.tsprint, aim = !!I.maim || !!I.taim;
     if (I.tmove) { x = I.tmove.x; y = I.tmove.y; }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const g of pads) { if (!g) continue;
@@ -93,7 +101,7 @@ export function makeInput(canvas, hud) {
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
       edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee');   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 roll
-      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
+      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
@@ -101,7 +109,7 @@ export function makeInput(canvas, hud) {
     // WALK toggle (Caps Lock, like classic PC games); sticks walk when pushed part-way (I.mag = how far, 0..1)
     I.walk = !!I.capsWalk;
     I.mag = Math.min(1, Math.hypot(x, y));
-    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.sprint = sprint && y > .3;
+    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = sprint && y > .3 && !aim;
     I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.shoulder = !!tap.shoulder; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;

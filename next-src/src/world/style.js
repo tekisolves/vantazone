@@ -55,7 +55,8 @@ export const POSES = {
 // little less in front, opening on the backswing so the hand passes the hip, next to the thigh) and the classic
 // relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
 const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.8, [-.05, .78, 1.8, 1.2, .1, .3]]];
-const GUN_ARM = [[0, [.08, 0, .45, .45, .06, 0]], [1.6, [.1, .1, .6, .5, .06, .08]], [4.4, [.12, .18, 1.0, .85, .08, .2]], [6.8, [.12, .2, 1.0, .85, .08, .2]]];
+const GUN_ARM = [[0, [.1, 0, .5, .5, .2, 0]],   // (0.23 rest: out .2 so the pistol clears the thigh; it went into the leg)
+   [1.6, [.1, .1, .6, .5, .15, .04]], [4.4, [.12, .18, 1.0, .85, .14, .12]], [6.8, [.12, .2, 1.0, .85, .14, .12]]];   // (0.23: out from the leg)
 const AIR_ARM = [.3, 0, .9, .9, .35, 0];   // in the air: arms a little up and out, for balance
 function preset(table, v) {
   if (v <= table[0][0]) return table[0][1];
@@ -73,7 +74,8 @@ export function makeStyle(scene, ch) {
     rest: 0, restW: 0, side: 1, sideE: 1,          // relaxed stand weight; which leg carries the weight (+1 right, -1 left)
     trunk: 0, straight: 0, straightW: 0, curve: 0, // posture: wanted trunk angle from vertical (rad, + forward), weight, back-straightening
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
-    freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0 }; // free arm placed by the controller; speed for the swing presets; in the air
+    freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
+    support: 0, supportW: 0, ads: 0 };            // ads: aim-down-sights amount (player.js)                     // 0.23: support hand on the gun (two-handed grip) while the gun is up
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
   let last = performance.now(), breath = 0;
@@ -136,7 +138,7 @@ export function makeStyle(scene, ch) {
     // ---- 0.21 weights (eased: rest and the weight shift are slow and calm, the gun coming UP is a snap)
     const ez = (k, v, tau) => { p[k] += (v - p[k]) * (1 - Math.exp(-dt / tau)); };
     ez('restW', p.rest, .3); ez('sideE', p.side, .35); ez('straightW', p.straight, .1);
-    ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1);
+    ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1); ez('supportW', p.support, .05);
     Fh.set(F.x, 0, F.z).normalize();
     const pel = pelvis && pelvis.parent ? pelvis : null;
 
@@ -184,6 +186,25 @@ export function makeStyle(scene, ch) {
       const free = mix(preset(FREE_ARM, p.v), AIR_ARM, p.airW), gun = mix(preset(GUN_ARM, p.v), AIR_ARM, p.airW * .6);
       placeArm(-1, free, phi, p.freeW);
       placeArm(1, gun, phi + Math.PI, p.carryW);
+    }
+
+    // ---- 0.23 AIM DOWN SIGHTS: the gun comes up to the eye line and the head dips to the sights (cheek toward the gun)
+    // (shoulder and upper arm lift, the forearm turned back by the same angle: the gun rises level, the muzzle doesn't tip up)
+    if (p.ads > .002) { rot(clavR, R, -.12 * p.ads * SIGN); rot(armR, R, -.18 * p.ads * SIGN); rot(foreR, R, .3 * p.ads * SIGN); rot(head, R, .1 * p.ads * SIGN); }
+
+    // ---- 0.23 TWO-HANDED GRIP: whenever the gun is up (hip fire and aiming) the left hand wraps the gun hand, the way a
+    // pistol is held in a proper two-handed grip (isosceles stance): support hand on the inside of the grip, a little
+    // lower, thumbs forward. Done with 2-bone IK (shoulder -> elbow -> hand), the elbow pointing down and out.
+    if (p.supportW > .002 && armL) {
+      const [up, lo, ha] = ARM.l, gunH = ARM.r[2], shL = up.getAbsolutePosition().clone(); refresh(gunH);
+      const G = gunH.getAbsolutePosition().clone(), inward = shL.subtract(G); inward.y = 0; inward.normalize();
+      const T = G.add(inward.scale(.05)); T.y -= .03;                           // on the inside of the gun hand, a touch lower
+      const Lu = Vector3.Distance(shL, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
+      const D = T.subtract(shL); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = Math.min(d, (Lu + Lf) * .999);
+      const pole = U.scale(-1).addInPlace(R.scale(-.6)); pole.subtractInPlace(dir.scale(Vector3.Dot(pole, dir))).normalize();   // elbow down and out to his left
+      const cosA = Math.max(-1, Math.min(1, (Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d))), sinA = Math.sqrt(1 - cosA * cosA);
+      const E = shL.add(dir.scale(Lu * cosA)).addInPlace(pole.scale(Lu * sinA));
+      aimBone(up, lo, E, p.supportW); aimBone(lo, ha, shL.add(dir.scale(d)), p.supportW);
     }
   });
   return p;

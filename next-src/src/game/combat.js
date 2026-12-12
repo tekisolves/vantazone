@@ -60,23 +60,33 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length();
       if (l < range && l > .01 && Vector3.Dot(d.scale(1 / l), f) > cosHalf) out.push(fo); } return out; }
   let cd = 0, kills = 0, fxT = 0, markT = 0, ammo = MAG, rel = 0;
+  // 0.23 SPREAD: hip fire is a little loose (wider when moving, ~3 deg at a sprint); aiming down sights is dead-on
+  // standing and nearly so walking. The crosshair opens and closes with it, so you can see your accuracy.
+  function coneNow() { const sp = Math.hypot(player.vx, player.vz), a = player.ads || 0;
+    const hip = sp > 5.6 ? .05 : sp > 3 ? .02 : sp > .5 ? .012 : .006, ads = sp > .5 ? .003 : 0; return hip + (ads - hip) * a; }
+  const xh = document.getElementById('xh');
   const ammoEl = hud.querySelector('#ammo'), showAmmo = () => ammoEl && (ammoEl.textContent = rel > 0 ? 'RELOADING' : ammo + ' / ' + MAG);
   const kc = hud.querySelector('#kills'), mark = hud.querySelector('#mark');
   function shoot() {
     const cam = player.cam, ray = cam.getForwardRay(RANGE);
     // 0.20 RUN-AND-GUN: shooting at a sprint works (no forced stop), but the shots spread wider (~3 degrees); a little
     // spread while moving fast, none standing / walking. Skill: stop or slow down for precise shots.
-    const sp = Math.hypot(player.vx, player.vz), cone = sp > 5.6 ? .05 : sp > 3 ? .015 : 0;
+    const cone = coneNow();
     if (cone) { ray.direction.x += (Math.random() - .5) * cone * 2; ray.direction.y += (Math.random() - .5) * cone * 2; ray.direction.z += (Math.random() - .5) * cone * 2; ray.direction.normalize(); }
     const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
     // muzzle: in front of the right hand, roughly where the pistol is
-    const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-    const muzzle = player.pos.add(new Vector3(0, 1.35, 0)).addInPlace(f.scale(.75)).addInPlace(r.scale(.18));
+    // (0.23: from the real gun in his hand: centre of the pistol, pushed out along the shot to the barrel's end)
+    const gun = player.ch.gear?.gun;
+    let muzzle;
+    if (gun) { const bb = gun.getHierarchyBoundingVectors(true); muzzle = bb.min.add(bb.max).scale(.5).addInPlace(ray.direction.scale(.11)); }
+    else { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+      muzzle = player.pos.add(new Vector3(0, 1.35, 0)).addInPlace(f.scale(.75)).addInPlace(r.scale(.18)); }
     const end = hit && hit.hit ? hit.pickedPoint : ray.origin.add(ray.direction.scale(RANGE));
     flash.position.copyFrom(muzzle); flash.setEnabled(true);
     const d = end.subtract(muzzle), len = d.length();
     tracer.position.copyFrom(muzzle.add(d.scale(.5))); tracer.scaling.z = len; tracer.lookAt(end); tracer.setEnabled(true); fxT = .05;
-    player.kick += .018; player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
+    player.kick += player.aiming ? .012 : .018; player.yaw += (Math.random() - .5) * (player.aiming ? .004 : .008);   // (0.23: aimed shots kick less)
+    player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
@@ -95,6 +105,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
         cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
+      if (xh) { const px = Math.round(14 + coneNow() * 520); if (xh._px !== px) { xh._px = px; xh.style.width = xh.style.height = px + 'px'; } }
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;
       pulseCd -= dt; meleeCd -= dt;
       const ready = pulseCd <= 0; if (chip._r !== ready) { chip._r = ready; chip.style.opacity = ready ? 1 : .35; const pb = document.querySelector('.tbtn.pulse'); if (pb) pb.style.opacity = ready ? 1 : .35; }
