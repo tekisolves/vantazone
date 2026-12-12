@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.19.0 (12 Dec 2026): Animation step 1: feet that grip the ground
+Khaya: animation only until it feels right. Step 1 = no foot sliding. New file `world/feet.js` (hero).
+- **Stride warping** (Epic's method in Lyra / Fortnite): each frame the game compares how fast the clips' planted foot slides back with how fast the body really moves, and stretches or shortens the stride with leg IK. The step rate stays natural. Shorter strides also lift the foot less, so the jog is a real jog, not a bound.
+- **Foot locking**: when the toe joint touches down (read from the animation) its spot is pinned and 2-bone leg IK keeps it there; the heel still rolls up naturally before the foot lifts. Knees always bend the way the animation bends them.
+- **Hip drop**: if a leg can't reach its spot, the hips lower a little instead of the knee snapping straight.
+- **Catch-up steps** (our extra): standing or turning on the spot, a foot left behind takes a quick little arc step instead of sliding; planted feet keep their angle while you turn.
+- Off (eased out) in the air, dash, slide, hero landing, climbing and gliding.
+- Measured (tests/feet.py, fixed 60 FPS clock), planted-foot slide before -> after: walk 0.63 -> 0.05 m/s, jog 2.63 -> 0.16, sprint 2.3 -> 0.16, stop-and-go 1.29 -> 0.25, turning 0.43 -> 0.10. No over-stretched legs, no backwards knees.
+- New tools: tests/_feet.py (measures the clips' feet), tests/feet.py (slide test), tests/feet_film.py (side-view filmstrip, old vs new).
+- Tests: feet, smoke, play, move, anime, hero, explore, flash PASS.
+
 ## 0.18.0 (12 Dec 2026): The Island, step 2b: detail pass + "the island listens"
 - **Trees with character** (`explore/puffs.js`): crowns are lopsided (off-centre, mixed puff sizes, gaps), with a fringe of small leaf clumps breaking the outline and 2-3 branches poking out with their own tufts. Pines get drooping tips per tier; the grove is a leaning old tree that forks into limbs.
 - **Bark**: trunks twist, flare into lobed roots at the base, and carry painted vertical grooves.

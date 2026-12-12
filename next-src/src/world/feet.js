@@ -1,0 +1,159 @@
+// FEET THAT GRIP THE GROUND (0.19): no more ice-skating.
+//
+// Why feet slide: our walk / jog / sprint clips are "in place" loops, and each was made for ONE speed. Played at any
+// other speed or step rate, the foot on the ground moves backward at the wrong speed compared to how fast the body
+// really moves: it skates. Measured (tests/_feet.py): played at our natural step rate the jog's planted foot moved
+// back at ~7 m/s while the body went 4.4 m/s.
+//
+// What the industry does (Epic's Lyra / Fortnite tech, Paragon; Gears of War; most AAA third-person games), and we do:
+//  1. STRIDE WARPING (Epic: "adjusts the animated stride to match the capsule movement speed"): each frame we know how
+//     fast the clips' planted foot slides back (from the blend weights and play speeds) and how fast the body really
+//     moves. Their ratio scales how far the feet reach forward and back. Short quick steps when slow, long when fast.
+//     Done in the leg, by IK, so the step RATE stays the natural human cadence (chars.js).
+//  2. FOOT LOCKING: the moment a foot touches down (read from the animation itself: foot height), its spot on the
+//     ground is pinned. While it's planted, 2-bone IK (hip -> knee -> ankle, knee kept pointing where the animation
+//     points it) keeps it exactly there, whatever the body does (lean, landing dip, small speed changes). When the
+//     animation lifts the foot, it eases free.
+//  3. HIP DROP: if a leg can't reach its spot (long stride, landing), the hips lower a little instead of the knee
+//     snapping straight. (Real people do the same.)
+//  Our extra (what cheap games skip, and what made our turns look like spinning on ice):
+//  4. CATCH-UP STEPS: if a planted foot gets left behind (turning on the spot, a sudden stop, a shove) it doesn't slide
+//     back: it takes a quick little arc step to where it should be, then plants again. Each foot on its own.
+//  5. Planted feet keep their planted angle too (they don't swivel on the ground as the body turns).
+// It's all switched off (eased out) in the air, dashing, sliding, climbing, gliding and in full-body moves.
+// Cost: two short bone chains for the hero, a few dozen multiplies per frame. Fine on the Motorola.
+import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+
+// ankle and toe-joint heights over the ground when the foot is flat (measured on this rig: idle pose)
+const ANKLE_FLAT = .05, BALL_FLAT = -.03;
+const DOWN = .045, UP = .06;          // the toe joint is 'down' under DOWN m above flat, 'up' again above UP (a gap, so it can't flicker)
+const MAX_ERR = .2;                   // a planted foot this far (m) from where the animation wants it takes a catch-up step
+const STEP_T = .17, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
+const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot over this long (s)
+
+export function makeFeet(scene, ch) {
+  const nd = n => ch.nodes[n + '_' + ch.tag];
+  const pelvis = nd('pelvis');
+  const legs = ['l', 'r'].map(s => ({ hip: nd('thigh_' + s), knee: nd('calf_' + s), ankle: nd('foot_' + s), ball: nd('ball_' + s),
+    mode: 'free', lock: new Vector3(), off0: new Vector3(), lockQ: new Quaternion(), lockW: 0, from: new Vector3(), stepT: 0,
+    anim: new Vector3(), target: new Vector3(), animM: new Matrix(), excess: 0 }));
+  if (legs.some(L => !L.hip || !L.knee || !L.ankle)) return null;
+  const f = { on: false, off: false, v: 0, w: 0, s: 1, drop: 0, debug: null };   // on/v set by the player each frame; s = stride scale (for tests)
+
+  // temporaries (no garbage per frame)
+  const tmpM = new Matrix(), inv = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3(), rq = new Quaternion();
+  const d = new Vector3(), t = new Vector3(), fwd = new Vector3(), up = new Vector3(0, 1, 0), bend = new Vector3(), K = new Vector3(), v1 = new Vector3();
+  const refresh = n => { const chain = []; let x = n; while (x) { chain.unshift(x); x = x.parent; } for (const y of chain) y.computeWorldMatrix(true); };
+
+  // turn `bone` so its child (at child.position in the bone's space) points at world point P. Worked out in the bone's
+  // PARENT space, so the model's mirror flip (glTF -> Babylon) can't flip the answer.
+  function aim(bone, child, P) {
+    bone.parent.getWorldMatrix().invertToRef(inv);
+    Vector3.TransformNormalToRef(P.subtract(bone.getAbsolutePosition()), inv, t); t.normalize();
+    child.position.rotateByQuaternionToRef(bone.rotationQuaternion, d); d.scaleInPlace(bone.scaling.x); d.normalize();
+    Quaternion.FromUnitVectorsToRef(d, t, q);
+    q.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion);
+    refresh(child);
+  }
+  // 2-bone IK: hip stays, knee bends in the plane the animation already bends it in, ankle lands on T
+  function solve(L, T) {
+    const H = L.hip.getAbsolutePosition().clone(), Kn = L.knee.getAbsolutePosition(), a = Vector3.Distance(H, Kn),
+      b = Vector3.Distance(Kn, L.ankle.getAbsolutePosition());
+    T.subtractToRef(H, v1); let dist = v1.length(); if (dist < 1e-4) return;
+    const dir = v1.scale(1 / dist); dist = Math.max(Math.abs(a - b) + .01, Math.min((a + b) * .9995, dist));
+    // knee direction: how far the ANIMATED knee sticks out from the animated hip-ankle line, re-squared to the new line
+    // (so a foot planted behind or beside the body can never flip the knee backwards)
+    L.anim.subtractToRef(H, t); t.normalize(); Kn.subtractToRef(H, bend); bend.subtractInPlace(t.scale(Vector3.Dot(bend, t)));
+    if (bend.lengthSquared() < 1e-6) bend.copyFrom(fwd);
+    bend.subtractInPlace(dir.scale(Vector3.Dot(bend, dir)));
+    if (bend.lengthSquared() < 1e-6) bend.copyFrom(fwd); bend.normalize();
+    const cosA = Math.max(-1, Math.min(1, (a * a + dist * dist - b * b) / (2 * a * dist))), sinA = Math.sqrt(1 - cosA * cosA);
+    K.copyFrom(H).addInPlace(dir.scale(a * cosA)).addInPlace(bend.scale(a * sinA));
+    aim(L.hip, L.knee, K);
+    aim(L.knee, L.ankle, H.addInPlace(dir.scale(dist)));
+  }
+  // give the ankle a WORLD rotation (from a saved world matrix's rotation, or a quaternion) under its new parent pose
+  function setAnkleWorld(L, worldRot) {
+    L.knee.getWorldMatrix().invertToRef(inv);
+    L.animM.decompose(sc, undefined, tr);
+    Matrix.ComposeToRef(sc, worldRot, tr, tmpM); tmpM.multiplyToRef(inv, tmpM);
+    tmpM.decompose(undefined, L.ankle.rotationQuaternion, undefined);
+    refresh(L.ankle);
+  }
+
+  scene.onAfterAnimationsObservable.add(() => {
+    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
+    const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;
+    f.w += (want - f.w) * (1 - Math.exp(-dt / .07));
+    if (f.w < .01) { f.w = 0; for (const L of legs) { L.mode = 'free'; L.lockW = 0; } if (f.drop) f.drop = 0; return; }
+    refresh(pelvis);
+    const root = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Forward(), root, fwd); fwd.y = 0; fwd.normalize();
+    const groundY = ch.root.position.y;
+    // 1. STRIDE SCALE: real speed / how fast the clips' planted foot slides back (chars.js works out st.u each frame)
+    const u = st.u || 0, s = u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1;
+    f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
+    const P = pelvis.getAbsolutePosition(), pivot = P.x * fwd.x + P.z * fwd.z;   // (pivot under the hips, like Unreal's stride warping)
+    const standing = f.v < .8;
+    for (const L of legs) {
+      refresh(L.ball);
+      L.animM.copyFrom(L.ankle.getWorldMatrix());
+      L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition();
+      // the warped spot: the whole foot shifted along the body's forward by (its forward offset from under the hips) x
+      // (stride scale - 1). Ankle and toe get the SAME shift, so the foot keeps its length.
+      const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1));
+      // shorter strides also lift the foot less (a short quick step doesn't knee-raise like a long bound)
+      shift.y = Math.max(0, L.anim.y - groundY - ANKLE_FLAT) * (Math.min(1, .3 + .7 * f.s) - 1);
+      const W = L.anim.add(shift), WB = B.add(shift); L.W = W;
+      // CONTACT, read off the animation: the TOE JOINT (ball) on the ground. It's the toe that's pinned, not the ankle,
+      // so the heel still rolls up off the ground before the foot lifts (the natural toe-off), and a heel strike lands
+      // naturally before the foot settles flat.
+      const h = B.y - groundY - BALL_FLAT, down = L.mode === 'free' ? h < DOWN : h < UP;
+      if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); L.lock.y = Math.min(WB.y, groundY + BALL_FLAT + .005);
+        L.off0.copyFrom(W).subtractInPlace(WB); L.lockW = 1; L.animM.decompose(undefined, L.lockQ); }
+      else if (L.mode === 'free' && down) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
+      else if (L.mode === 'lock' && !down) L.mode = 'free';
+      const errXZ = Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z);
+      if (L.mode === 'lock' && errXZ > MAX_ERR) {
+        // 4. left behind. Standing / turning: take a catch-up step. On the move the foot is about to lift anyway: let go
+        if (standing) { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; } else L.mode = 'free'; }
+      if (L.mode === 'step') {
+        L.stepT += dt / STEP_T; const k = Math.min(1, L.stepT), e = k * k * (3 - 2 * k);
+        L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += Math.sqrt(Math.sin(Math.PI * k)) * STEP_LIFT;   // (lifts first, then travels: no dragging)
+        if (k >= 1) { L.mode = 'free'; L.lockW = 0; }                             // (plants again on the next frame)
+      } else {
+        if (L.mode === 'free') L.lockW = Math.max(0, L.lockW - dt / UNLOCK_T);
+        if (L.lockW > 0) {
+          // pinned toe; the ankle sits off it the way the animation holds the foot right now (heel lifts, toe rolls),
+          // or, standing still, the way it was planted (so turning on the spot doesn't swivel the foot on the ground)
+          v1.copyFrom(L.lock); v1.y = Math.max(L.lock.y, WB.y);
+          v1.addInPlace(standing ? L.off0 : W.subtract(WB));
+          const e = L.lockW * L.lockW * (3 - 2 * L.lockW);
+          L.target.copyFrom(Vector3.Lerp(W, v1, e));
+        } else L.target.copyFrom(W);
+      }
+      // ease the whole system in / out (air, dash, slide...)
+      if (f.w < 1) L.target.copyFrom(Vector3.Lerp(L.anim, L.target, f.w));
+      // 3. how far past full reach this leg's spot is (for the hip drop)
+      const reach = Vector3.Distance(L.hip.getAbsolutePosition(), L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim);
+      L.excess = Math.max(0, Vector3.Distance(L.hip.getAbsolutePosition(), L.target) - reach * .985);
+    }
+    // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
+    const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
+    f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
+    if (f.drop > .001) {
+      pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(-f.drop), inv, v1);
+      pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);
+    }
+    // 2. IK each leg onto its spot, then give the ankle its angle (planted angle while pinned)
+    for (const L of legs) {
+      solve(L, L.target);
+      L.animM.decompose(undefined, rq);
+      if (standing && L.lockW > 0 && L.mode !== 'step') Quaternion.SlerpToRef(rq, L.lockQ, L.lockW * f.w, rq);   // (standing: keep the planted angle)
+      setAnkleWorld(L, rq);
+    }
+    f.Ws = legs.map(L => [L.W.x, L.W.z, L.anim.x, L.anim.z]); f.u = u;
+    f.modes = legs.map(L => L.mode + (L.lockW > 0 && L.lockW < 1 ? '~' : ''));
+    if (f.debug) f.debug.push(legs.map(L => [L.mode, +L.ankle.getAbsolutePosition().x.toFixed(3), +L.ankle.getAbsolutePosition().z.toFixed(3), +L.target.subtract(L.ankle.getAbsolutePosition()).length().toFixed(3)]));
+  });
+  return f;
+}

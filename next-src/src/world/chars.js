@@ -9,6 +9,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { toon } from '../style/toon.js';
 import { dressRunner, RUNNER } from './runner.js';
 import { makeStyle } from './style.js';
+import { makeFeet } from './feet.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -48,7 +49,10 @@ const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', '
 // moment the feet pass each other (measured from the clips by tests/_phase.py). So blending never mixes a left step
 // with a right step (that mismatch is the "glitchy legs" look). v = the speed the clip was authored for (m/s),
 // c = where in the clip (0..1) the left foot passes the right.
-const GAIT = { Walk_Loop: { v: 1.6, c: .275 }, Jog_Fwd_Loop: { v: 4.4, c: .13 }, Sprint_Loop: { v: 6.8, c: .15 } };
+const GAIT = { Walk_Loop: { v: 1.6, c: .275, k: 1.39 }, Jog_Fwd_Loop: { v: 4.4, c: .13, k: 5.22 }, Sprint_Loop: { v: 6.8, c: .15, k: 5.74 } };
+// k (0.19) = how far the planted foot slides back over one cycle of the clip, played at its own speed (m), measured by
+// tests/_feet.py. With the play speed it tells world/feet.js how fast the feet "think" the body moves, so it can
+// stretch or shorten the stride to the REAL speed (stride warping).
 // cycles per second (1 cycle = 2 steps) for a speed in m/s; straight lines between measured points, gentle above sprint
 function cadence(v, crouch) {
   const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .8], [1.6, .9], [4.4, 1.42], [6.8, 1.62], [10, 1.8]];
@@ -56,7 +60,7 @@ function cadence(v, crouch) {
   for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (v - a) / (b - a); }
   return P[P.length - 1][1];
 }
-const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27 } };
+const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 // "hold" speed: a clip that must stay on one frame runs at a crawl instead of 0. (Babylon: setting speed 0 right after a
 // frame jump threw the clip back to its first frame. A crawl keeps the frame and still counts as playing, so it keeps
 // its share of the blend; at 1/1000 speed it drifts about one frame a minute.)
@@ -196,12 +200,18 @@ export async function loadCharKit(scene, assets) {
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }
+        // 0.19: how fast the clips' planted foot slides back right now (m/s): sum over gait clips of weight x (k / clip
+        // length) x play speed. The idle counts as 0. world/feet.js compares this with the real speed.
+        if (state.L === 'loco') { const G = state.lcrouch ? CROUCH_GAIT : GAIT; let u = 0, wt = 0;
+          for (const nm in layers.L) { const c = layers.L[nm]; wt += c.w; if (G[nm]) u += c.w * G[nm].k / c.dur * Math.abs(c.g.speedRatio || 0); }
+          state.u = wt > .01 ? u / wt : 0; } else state.u = 0;
       } };
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
     if (!opts.npc && scheme === 'RUNNER') ch.runner = dressRunner(scene, ch, heroMat, { regions });
-    if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist   // the Signal Runner's scarf, cape, tails, hood and gauntlet
+    if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
+    if (!opts.npc) ch.feet = makeFeet(scene, ch);     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;
   }
   return { make };

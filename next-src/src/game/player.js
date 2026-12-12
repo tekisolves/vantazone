@@ -214,6 +214,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
+    // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
+    // about; off (eased out) in the air, dashing, sliding, kneeling, climbing and gliding
+    if (ch.feet) { ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
     const sty = ch.style;
     if (sty && !sty.hold) {
