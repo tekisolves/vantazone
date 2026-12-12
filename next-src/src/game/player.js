@@ -64,7 +64,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const gx = (world.groundAt(P.pos.x + .5, P.pos.z) - world.groundAt(P.pos.x - .5, P.pos.z)), gz = (world.groundAt(P.pos.x, P.pos.z + .5) - world.groundAt(P.pos.x, P.pos.z - .5));
       const drop = -(gx * P.slideV.x + gz * P.slideV.z) / 9.5;          // >0 when sliding downhill
       if (drop > .08) P.slideT = Math.max(P.slideT, .25);                // keeps going down a slope
-      const f = Math.max(0, 1 - dt * (drop > .08 ? .1 : 1.6)); P.slideV.x *= f; P.slideV.z *= f;
+      { const v0 = Math.hypot(P.slideV.x, P.slideV.z), v1 = Math.max(0, v0 - (drop > .08 ? .5 : 6.5) * dt), f = v0 > 1e-4 ? v1 / v0 : 0; P.slideV.x *= f; P.slideV.z *= f; }   // 0.15: steady friction, a longer, smoother glide (was a fast exponential stop)
       P.slideV.x -= gx * 8 * dt; P.slideV.z -= gz * 8 * dt;
       P.vx = P.slideV.x; P.vz = P.slideV.z;
       if (input.jump && P.ground) { P.slideT = 0; input.crouch = false; }   // slide-jump keeps the speed
@@ -88,7 +88,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const dx = tx - P.vx, dz = tz - P.vz, dl = Math.hypot(dx, dz), mx = a * dt;
       if (dl > mx) { P.vx += dx / dl * mx; P.vz += dz / dl * mx; } else { P.vx = tx; P.vz = tz; }
     }
-    P.pos.x += P.vx * dt; P.pos.z += P.vz * dt; collide();
+    { const n = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / .25));   // sub-steps so a flash step can't tunnel through walls
+      for (let i = 0; i < n; i++) { P.pos.x += P.vx * dt / n; P.pos.z += P.vz * dt / n; collide(); } }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
     // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
@@ -129,9 +130,21 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (opt.inWater && opt.inWater(P.pos.x, P.pos.z)) { P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
 
     // ROLL: a quick dodge in the direction you're moving (or forward), with the full-body roll clip
-    if (input.roll && P.ground && P.rollT <= 0) { P.rollT = .75; ch.full('Roll'); const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
-      P.rollV = { x: (fwd.x * my + right.x * mx) / l * 7.5, z: (fwd.z * my + right.z * mx) / l * 7.5 }; }
-    if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z; if (P.rollT <= 0) ch.clearFull(); }
+    // FLASH STEP (0.15, Bleach's shunpo; replaces the roll; Q / RB / ROLL): gone in a blink, ~5 m in the direction
+    // you're pushing (forward if none), afterimage smears behind, then a crouched brake pose. Works in the air too
+    // (once per jump). 0.6 s cooldown. Movement and aim stay yours the whole time.
+    P.flashCd = (P.flashCd ?? 0) - dt;
+    if (input.roll && P.rollT <= 0 && P.flashCd <= 0 && P.mode === 'walk' && (P.ground || !P.airDashed) && !(P.kneelT > 0)) {
+      const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
+      const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
+      P.rollT = .13; P.flashCd = .6; P.rollV = { x: dx * 36, z: dz * 36 }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground;
+      if (!P.ground) P.vy = Math.max(P.vy, 1.5); P.slideT = 0;
+      ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15);
+    }
+    if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z;
+      if (P.rollT <= 0) { ch.gear?.dash(false); P.brakeT = P.ground ? .2 : 0; const k = 5 / 36; P.vx *= k; P.vz *= k; } }   // come out of it at a run
+    if (P.ground) P.airDashed = false;
+    if (P.brakeT > 0) P.brakeT -= dt;
 
     // ---- BODY (0.13). Three parts: where the BODY faces, how it LEANS, and which LEG clips play.
     const speed = Math.hypot(P.vx, P.vz), st = ch.state, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -145,8 +158,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
-    else if (speed > .6 || !P.ground || P.rollT > 0 || P.slideT > 0) {
-      const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 9 : 4) * dt;    // turn speed limit: no snapping
+    else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
+    else if (speed > .6 || !P.ground || P.slideT > 0) {
+      // AKIRA SLIDE (0.15): the body swings side-on to the slide (~55 degrees), like Kaneda's bike skid
+      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? 9 : 4) * dt;    // turn speed limit: no snapping
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
     } else {
       const d = wrap(P.yaw - P.bodyYaw);
@@ -169,7 +184,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.rotation.x = P.leanF * .3; ch.root.rotation.z = P.leanS * .4;   // (0.14: most of the lean now bends the spine, see style below)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
-    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .42; P.shake = .5; dust(); }
+    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
     if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
@@ -196,7 +211,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
       P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .1));
       if (P.slideT > 0 && ch.lowerPose) ch.lowerPose('Fixing_Kneeling', .3);   // SLIDE legs (0.14): lead leg out, back knee down
-      else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch);
+      else if (st.L !== 'Jump_Land' || speed > 1.5) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
@@ -208,7 +223,18 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('hunch', (run * run * .34 + run * .08 + (crouch && !sliding ? .08 : 0)) + P.leanF * 1.2 + (P.mode === 'glide' ? .25 : 0), .14);
       ease('proud', P.ground && speed < 2.5 && !sliding ? .2 : 0, .25);
       ease('bank', P.leanS * 1.4, .12);
-      ease('slide', sliding * .75, .08); ease('armTrail', sliding * 1.0, .1);
+      ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
+      // ANIME KEY POSES (world/style.js POSES): targets here, the style layer snaps to them smoothly
+      const W = sty.want, T = sty.tau, ninja = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding && !(P.rollT > 0);
+      W.ninja = ninja ? 1 : 0; T.ninja = ninja ? .14 : .1;
+      W.dash = P.rollT > 0 ? 1 : 0; T.dash = .03;
+      W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
+      W.akira = sliding; T.akira = sliding ? .06 : .12;
+      W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
+      P.idleT = speed < .3 && P.ground && P.shotT > 3 ? (P.idleT ?? 0) + dt : 0;
+      W.chill = P.idleT > 4 ? 1 : 0; T.chill = .6;                     // cool idle: only after 4 s of standing about
+      if (ninja) sty.hunch *= .3;                                      // (the ninja pose has its own spine line)
+      ch.gear?.sparks(sliding > 0 && P.ground);
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6);
@@ -216,12 +242,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
     }
     // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
-    P.sprintArms = P.ground && speed > (P.sprintArms ? 5.0 : 5.8);   // (dead zone: arms don't flicker between aim and pump)
+    P.sprintArms = false;   // (0.15: at a sprint the arms are the ninja run's, swept back, on the aim base)   // (dead zone: arms don't flicker between aim and pump)
     // LOW READY (0.14, like Fortnite / The Division): running and not shooting, the gun comes down to a ready carry;
     // it snaps up to aim the moment you fire (and stays up for 1.5 s). Standing still he holds aim: poised, ready.
     P.shotT = (P.shotT ?? 9) + dt;
-    const lowReady = P.ground && speed > 2.4 && P.shotT > 1.5 && !crouch;
+    const lowReady = P.ground && speed > 2.4 && speed < 5.6 && P.shotT > 1.5 && !crouch;
     st.fallU = P.sprintArms ? 'Sprint_Loop' : lowReady ? 'Pistol_Idle_Loop' : 'aim';
+    if (P.dbgUpper) st.fallU = P.dbgUpper;   // (tests: force an upper-body base)
     if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload') && !ch.busy('Spell_Simple_Shoot') && !ch.busy('Punch_Cross') && !ch.busy('Punch_Jab')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);

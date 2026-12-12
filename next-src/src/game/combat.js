@@ -84,7 +84,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     foes,
     update(dt) {
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
-      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; player.ch.upper('Pistol_Reload'); showAmmo(); }
+      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
       if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; showAmmo(); }
       cd -= dt;
       if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
@@ -104,6 +104,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
         player.shake = Math.max(player.shake ?? 0, .35); player.kick += .03; player.recoilV = (player.recoilV ?? 0) + 4;
       }
       if (ringT > 0) { ringT -= dt; const k = 1 - ringT / .45; ring.scaling.setAll(1 + k * 16); ring.position.addInPlace(new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).scale(dt * 14)); ring.material.alpha = .9 * (1 - k); if (ringT <= 0) ring.setEnabled(false); }
+      player.ch.gear?.update(dt);
       if (player.ch.runner && player.ch.runner.glow > 0 && pulseT < 0) player.ch.runner.glow -= dt * 1.2;
       if (input.melee && meleeCd <= 0 && !busy) {
         meleeCd = .5; meleeT = .13; combo ^= 1; player.ch.upper(combo ? 'Punch_Jab' : 'Punch_Cross'); player.shotT = 0;

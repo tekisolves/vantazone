@@ -30,7 +30,7 @@ export function makeInput(canvas, hud) {
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch');
     fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
-    for (const [l, c, a] of [['RELOAD', 'reload', 'reload'], ['CROUCH', 'crouch', 'crouch'], ['ROLL', 'roll', 'roll'], ['PULSE', 'pulse', 'pulse'], ['MELEE', 'melee', 'melee']]) { const b = btn(l, c);
+    for (const [l, c, a] of [['RELOAD', 'reload', 'reload'], ['CROUCH', 'crouch', 'crouch'], ['DASH', 'roll', 'roll'], ['PULSE', 'pulse', 'pulse'], ['MELEE', 'melee', 'melee']]) { const b = btn(l, c);
       b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tap[a] = 1; }, { passive: false }); }
     knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
     for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {

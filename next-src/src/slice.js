@@ -7,6 +7,7 @@ import { buildCity } from './world/city.js';
 import { makeSky } from './world/sky.js';
 import { loadCharKit } from './world/chars.js';
 import { makeInput } from './game/input.js';
+import { makeGear } from './world/fx.js';
 import { makePlayer } from './game/player.js';
 import { makeCombat } from './game/combat.js';
 import { setupPost } from './style/post.js';
@@ -26,6 +27,7 @@ export async function slice(engine, tier) {
   makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
+  hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
   for (const m of hero.meshes) world.cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const player = makePlayer(scene, world, hero, input);

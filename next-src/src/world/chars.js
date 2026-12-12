@@ -56,6 +56,10 @@ function cadence(v, crouch) {
   return P[P.length - 1][1];
 }
 const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27 } };
+// "hold" speed: a clip that must stay on one frame runs at a crawl instead of 0. (Babylon: setting speed 0 right after a
+// frame jump threw the clip back to its first frame. A crawl keeps the frame and still counts as playing, so it keeps
+// its share of the blend; at 1/1000 speed it drifts about one frame a minute.)
+const HOLD = 1e-3;
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets) {
@@ -141,6 +145,8 @@ export async function loadCharKit(scene, assets) {
       if (layers.L[idle]) layers.L[idle].g.speedRatio = 1;
       return out;
     }
+    // jump a clip to a key pose (through the blend: useWeight) and hold it there; the weights fade it in smoothly
+    const jumpTo = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
     const restart = c => { c.poseAt = null; c.g.speedRatio = 1; c.g.goToFrame(c.g.from, true); c.t = 0; };   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
     const ch = { root, meshes, tag, state, nodes, runner: null,
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
@@ -151,21 +157,29 @@ export async function loadCharKit(scene, assets) {
       // hero legs: speed (m/s), dir (1 forward, -1 backpedal), crouch. Weights + stride clock are worked out in update()
       loco(v, dir = 1, crouch = false) { state.L = 'loco'; state.lv = v; state.ldir = dir; state.lcrouch = crouch; },
       // hold a full-body clip at a point (0..1): the anime "key pose" trick, used for the hero landing (0.14)
-      pose(name, frac) { const c = layers.F[name]; if (!c) return; restart(c); c.g.speedRatio = 7; c.poseAt = frac * c.dur; state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
-      lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) { restart(c); c.g.speedRatio = 7; c.poseAt = frac * c.dur; } state.L = name; },
+      pose(name, frac) { const c = layers.F[name]; if (!c) return; jumpTo(c, frac); state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
+      lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
       clearFull() { state.F = null; state.posed = false; },
       busy(name) { return state.U === name || state.F === name; },
       update(dt) {
         const k = Math.min(1, dt * 12), p = Math.max(-1, Math.min(1, state.pitch));
         const lw = locoWeights(dt);
+        // clip clocks follow the time Babylon actually advanced the animations by (real frame time x hit-stop scale),
+        // so one-shot ends and key-pose stops land on the right frame even when the game clamps a slow frame's dt
+        const adt = Math.min(.25, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1);
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
-          const c = layers[L][nm]; c.t += dt * Math.abs(c.g.speedRatio || 0);
-          if (c.poseAt != null && c.t >= c.poseAt) { c.g.speedRatio = 0; c.poseAt = null; }   // key pose reached: hold it
+          const c = layers[L][nm];
+          if (c.poseAt != null) {                                  // playing into a key pose: read the clip's real frame, stop on the pose
+            const left = c.poseAt - frameOf(c);                   // (fraction of the clip still to go)
+            if (left <= .004) { c.g.speedRatio = HOLD; c.poseAt = null; }
+            else if (left * c.dur < adt * c.g.speedRatio) c.g.speedRatio = Math.max(.2, left * c.dur / Math.max(adt, 1e-3));   // ease into it
+          }
+          c.t += adt * Math.abs(c.g.speedRatio || 0);
           // a one-shot clip is about to finish: FREEZE it on its last frame (speed 0) and fall back. 0.12: clips loop
           // underneath, so before this a finished shot / reload wrapped back to its first frame while still fading out:
           // a visible pop. Frozen, it fades out smoothly from where it ended. (Never goToFrame to hold: see restart.)
-          if (ONCE.test(nm) && c.t > c.dur - dt * 1.5 * Math.abs(c.g.speedRatio || 1)) {
-            if (c.g.speedRatio !== 0) c.g.speedRatio = 0;
+          if (ONCE.test(nm) && c.t > c.dur - adt * 1.5 * Math.abs(c.g.speedRatio || 1)) {
+            if (c.g.speedRatio !== HOLD) c.g.speedRatio = HOLD;
             if (L === 'L' && state.L === nm) state.L = nm === 'Jump_Start' ? 'Jump_Loop' : state.fallL;
             if (L === 'U' && state.U === nm) state.U = state.fallU;
             if (L === 'F' && state.F === nm && nm !== 'Death01') state.F = null;

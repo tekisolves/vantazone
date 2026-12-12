@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.15.0 (12 Dec 2026): anime moves
+Khaya: "What kind of anime moves can we use that would also work well as game animations... make it smooth, playable and cool."
+How: hand-made KEY POSES layered on the clips (`world/style.js` POSES), the way anime animators work: strong silhouettes the body snaps into and out of with a fast ease (sharp, never a hard cut). Guilty Gear Xrd's "limited animation" is the reference for clear key poses (GDC 2015).
+- **Ninja run** (sprint): torso folded forward, head up on the target, both arms swept straight back, scarf flat behind. The arms sit on the aim base so nothing pumps against the pose.
+- **Flash step** (replaces the roll; Q / RB / DASH): ~4.5 m in a blink (0.13 s) in the direction you push, afterimage smears from the head, chest and hips (Babylon TrailMesh), a crouched brake pose, then you come out at a run. Once in the air per jump, 0.6 s cooldown. Movement is sub-stepped so a dash can't pass through walls.
+- **Akira slide**: the body swings side-on to the slide, leans back, lead leg out and back knee down (held key pose of the kneel clip), free hand dragging with an ember spark trail, gun arm out. Slide friction is now steady (a longer, smoother glide) instead of a fast stop.
+- **Three-point landing**: big falls land on one knee with the fist planted, chest down; held ~0.75 s with the dust ring and camera shake; jump / dash cancels.
+- **The pistol is real now**: Kenney Blaster Kit "blaster-a" (CC0), painted gunmetal, in the right hand (`world/fx.js`, `public/pistol.glb`, texture stripped by `tools/strip_tex.mjs`). Reloads start with a two-turn **gun twirl**.
+- **Cool idle**: after 4 s standing without shooting, weight shifts onto one hip, head tilts.
+- Engine fixes found on the way: holding a clip on a frame now uses a crawl speed (Babylon threw a clip back to frame 0 when speed was set to 0 right after a jump); key poses jump straight to their frame through the blend; clip clocks use the real animation time step.
+- Tests: new `tests/anime.py` (each move triggers; sheet of shots), `tests/poses.py` and `tests/_gun.py` (tuning tools). All PASS: anime, flash, move, style, smoke, play, fire, explore, trav, hero.
+
 ## 0.14.0 (12 Dec 2026): the Runner moves like a hero
 Khaya: "the character just looks like a normal guy... more sleek and cool while doing his actions. Do it all, with taste."
 Research used: Overwatch's animators break poses on purpose for strong, readable silhouettes, inspired by anime (GDC 2016, David Gibson), and keep heroes "poised to attack" in their idle (Blizzard, 2025); poses are built in layers of additive adjustments (Crysis 2 / CryENGINE docs, Naughty Dog "additive" layers, Overwatch springs, GDC 2017); lean belongs in the spine (Vulkan glTF tutorial, procedural lean); Guilty Gear Xrd's held key poses ("limited animation", GDC 2015).
