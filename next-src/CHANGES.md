@@ -1,5 +1,9 @@
 # VANTA ZONE NEXT: changes
 
+## 0.25.0 (12 Dec 2026): arms clear of the hips
+- The arm controller keeps the elbow and the hand outside the torso and hips (this body is broad: ~20 cm from the middle
+  to the side of the waist), so the hanging gun arm no longer sinks into the hip. Applies at rest, walking and running.
+
 ## 0.24.0 (12 Dec 2026): a simple T-shirt and shorts
 - The hero wears a deep red T-shirt (short sleeves, square-ish neck) and near-black shorts to mid-thigh: his red + black
   palette. Painted onto the base body's regions (`tools/build_char.mjs BARE=1 TEE=1`), so no extra meshes or draw calls.

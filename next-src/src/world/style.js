@@ -105,12 +105,17 @@ export function makeStyle(scene, ch) {
     // upper arm: down the trunk line, swung forward by th, a little out from the body
     const d1 = Ut.scale(-Math.cos(th)).addInPlace(Ft.scale(Math.sin(th))).addInPlace(R.scale(side * Math.sin(pr[4]))).normalize();
     const E = S.add(d1.scale(Lu));
+    // 0.25 no arm inside the body: the elbow and the hand keep clear of the torso and hips (this body is broad: ~20 cm
+    // from the middle to the side of the waist and hips), so the hanging gun arm can't sink into the hip
+    const mid0 = spine[0].getAbsolutePosition(), latE = Vector3.Dot(E.subtract(mid0), R) * side;
+    if (latE < .24) E.addInPlace(R.scale(side * (.24 - latE)));
     // forearm: the same swing plane, bent forward at the elbow by `bend`
     const a2 = th + bend, d2 = Ut.scale(-Math.cos(a2)).addInPlace(Ft.scale(Math.sin(a2))).addInPlace(R.scale(side * (Math.sin(pr[4]) * .4 - Math.sin(pr[5]) * Math.max(0, Math.sin(a2))))).normalize();
     const H = E.add(d2.scale(Lf));
     // never across the body: keep the hand at least 9 cm out from the body's midline, on its own side
     const mid = spine[2].getAbsolutePosition(), lat = Vector3.Dot(H.subtract(mid), R) * side;
-    if (lat < .09) H.addInPlace(R.scale(side * (.09 - lat)));
+    const hipY = mid0.y, near = Math.max(0, 1 - Math.abs(H.y - hipY) / .3), need = .09 + .19 * near;   // (at hip height: outside the hip)
+    if (lat < need) H.addInPlace(R.scale(side * (need - lat)));
     aimBone(up, lo, E, w); aimBone(lo, ha, H, w);
   }
   // (SIGN: +a about the body's RIGHT axis tips the bone FORWARD in this rig; measured by tests/pose.py)
