@@ -105,8 +105,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       for (let i = 0; i < n; i++) { P.pos.x += P.vx * dt / n; P.pos.z += P.vz * dt / n; collide(); } }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
-    // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
-    if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
+    // jump: also allowed for 0.15 s after running off an edge or over a bump at speed (0.29.1: was 0.1 s) ("coyote time"; it feels fair, every platformer does it)
+    if ((P.ground || (P.sinceGround < .15 && P.vy <= .5 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
       P.jumpSpeed = Math.hypot(P.vx, P.vz);
       // 0.29 SPRINT LEAP (Kyle Pittman, GDC 2016 'Building a Better Jump': design the jump by HEIGHT and DISTANCE, then
       // launch speed = sqrt(2 g h); speed-dependent height as in Mario / Mirror's Edge: the faster you run, the bigger the

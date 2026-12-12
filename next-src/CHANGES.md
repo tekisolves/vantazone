@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.29.1 (12 Dec 2026): jump while sprinting, on every device
+- **Sprint latch (toggle sprint, as in CoD / Apex / Fortnite):** one press of Shift (either Shift) or one click of L3 and
+  he sprints until you stop pushing forward (0.35 s) or aim. Holding still works. Why: many laptop keyboards can't
+  register Shift + W + A/D + Space at once (key ghosting), so Space was lost mid-sprint; and L3 had to be held in.
+- **Jump window widened:** 0.15 s after leaving the ground at speed (bumps, slopes), was 0.1 s.
+- New tests through the real inputs: `tests/jump_keys.py` (latch + turning, hold Shift + strafe, latch only) and
+  `tests/jump_touch_pad.py` (phone: stick pushed far + look drag + JUMP; controller: L3 click + right stick + A). PASS.
+
 ## 0.29.0 (12 Dec 2026): the sprint leap
 - **Bigger jump the faster you run** (Kyle Pittman, GDC 2016 "Building a Better Jump": design a jump by height and
   distance, launch speed = sqrt(2 g h); speed-dependent height as in Mario / Mirror's Edge). Standing ~1.2 m as before;

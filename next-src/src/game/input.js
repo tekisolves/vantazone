@@ -9,7 +9,7 @@ export function makeInput(canvas, hud) {
   const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false, aim: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; }
+  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tap.sprint = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; }
     keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
@@ -91,7 +91,7 @@ export function makeInput(canvas, hud) {
   I.poll = function (dt) {
     let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     let y = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || !!I.tsprint, aim = !!I.maim || !!I.taim;
+    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!I.tsprint, aim = !!I.maim || !!I.taim;
     if (I.tmove) { x = I.tmove.x; y = I.tmove.y; }
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const g of pads) { if (!g) continue;
@@ -101,7 +101,7 @@ export function makeInput(canvas, hud) {
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
       edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee');   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 roll
-      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed);
+      const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed); edge(10, 'sprint');
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
@@ -109,7 +109,14 @@ export function makeInput(canvas, hud) {
     // WALK toggle (Caps Lock, like classic PC games); sticks walk when pushed part-way (I.mag = how far, 0..1)
     I.walk = !!I.capsWalk;
     I.mag = Math.min(1, Math.hypot(x, y));
-    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = sprint && y > .3 && !aim;
+    // 0.29.1 SPRINT LATCH (toggle sprint, the default in CoD / Apex / Fortnite): one press of Shift (or a click of L3)
+    // and he keeps sprinting until you stop pushing forward or aim. Holding still works. Why: laptop keyboards often
+    // can't register Shift + W + A/D + Space together (key ghosting), so the jump key was lost mid-sprint; and nobody can
+    // hold L3 in while turning and jumping. Now mid-sprint you only hold the move keys and hit jump.
+    if (tap.sprint) { I.sprintLatch = true; I.noFwd = 0; tap.sprint = 0; }
+    I.noFwd = y > .3 ? 0 : (I.noFwd ?? 0) + dt;                    // (a short gap is fine: Shift pressed just before W, a quick dodge)
+    if (I.noFwd > .35 || aim) I.sprintLatch = false;
+    I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = (sprint || !!I.sprintLatch) && y > .3 && !aim;
     I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.shoulder = !!tap.shoulder; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
