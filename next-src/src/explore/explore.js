@@ -61,7 +61,7 @@ export async function explore(engine, tier) {
   makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
   const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('STREET', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
+  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'dark' ? 'dark' : 'light' });   // ?skin=dark for the darker skin tone (a menu option later)
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
@@ -81,8 +81,11 @@ export async function explore(engine, tier) {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
     player.update(dt); combat.update(dt);
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
+    if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
+      let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
+      hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }
     nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) { sun.position.set(player.pos.x - 55, player.pos.y + 70, player.pos.z - 35); sun.direction.set(.55, -.7, .35); }   // the shadow box follows you (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { player, combat, input, nature, grass, land, town, marks, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { player, hero, combat, input, nature, grass, land, town, marks, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

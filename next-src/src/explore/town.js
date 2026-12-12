@@ -8,6 +8,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
+import { paintKit } from '../style/paintkit.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
@@ -28,6 +29,7 @@ export async function buildTown(scene, world) {
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
+  paintKit(scene, kit.materials, { detail: .5, blur: 1.2 });   // 0.10: the city into the painted world (no photo textures)
   const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }

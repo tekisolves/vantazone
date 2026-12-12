@@ -64,6 +64,8 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pGround', 'float', opts.ground ?? 0);
   m.AddUniform('pLScale', 'float', opts.lscale ?? .34);  // light normaliser (see REPAINT)    // 1 = ground detail noise (terrain)
   m.Fragment_Definitions(DEFS);
-  m.Fragment_Before_Fog(REPAINT);
+  // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
+  // lit as one mass, so no card goes black just because it points away from the sun)
+  m.Fragment_Before_Fog(opts.floor ? REPAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)},clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : REPAINT);
   return m;
 }

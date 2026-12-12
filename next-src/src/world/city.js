@@ -15,6 +15,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
 import { painterly } from '../style/painterly.js';
+import { paintKit } from '../style/paintkit.js';
 
 const hex = h => Color3.FromHexString(h);
 export const CITY = { road: 6, walk: 12, len: 108 };            // road half-width, building line, street length (m)
@@ -47,6 +48,7 @@ export async function buildCity(scene, tier, base) {
   for (const n of kit.transformNodes) n.setEnabled(false);
   // road markings sit exactly on the surface: pull them toward the camera in depth so they never flicker (z-fighting)
   for (const mat of kit.materials) if (/Decal/i.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -2; }
+  paintKit(scene, kit.materials, { detail: .5, blur: 1.2 });   // 0.10: painted, like Explore
   function put(name, x, z, ry = 0, { shadow = true, pick = true, y = 0 } = {}) {
     const parts = src[name]; if (!parts) { console.warn('missing piece', name); return []; }
     return parts.map(p => { const i = p.createInstance(name); i.position.set(x, y, z); i.rotation.y = ry; i.scaling.set(1, 1, -1);

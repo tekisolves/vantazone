@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.10.0 (12 Dec 2026): the art style gets a home, and the hero becomes the Signal Runner
+Khaya: "the art style really does not have a home" and "he looks like a normal cop... he has to be the mascot". Agreed direction: **painted anime** (IDENTITY.md §7b) and the **Signal Runner** (§7c).
+- **One world, one look (`style/paintkit.js`).** The city and nature kits were near-photo PBR next to a painted terrain and an anime hero. Every textured kit material is now converted to the same painted shader as the terrain, with its texture **simplified into colour fields**: the texture's own average (its tiniest mip, free) plus a softened, reduced version of its detail. Background-painting style: big shapes stay, photo noise goes.
+  - **Glass stays glossy PBR.** Leaves stay cut-out, decals stay blended, everything else is solid.
+  - **Kit shadows** get the lifted violet shadow (textured albedos are darker than the terrain's).
+  - **Foliage:** no self-shadowing, plus a light floor, so leaf cards facing away don't go black. Trees are lit as a mass, the way painted trees are.
+- **Painted mountains.** The grey slabs become rock **strata**: warm sandstone and violet slate bands following the height, grass breaking unevenly into rock, and a clean snow cap that sits thicker on ledges.
+- **The Signal Runner** (`world/runner.js`, about 2.5k triangles, built in code and fitted to the body at load):
+  - **Base:** black hood-and-short-jacket; the old vest becomes the jacket's bulky body panel. Warm charcoal cargos, black boots, crimson accents (`SCHEMES.RUNNER`).
+  - **One crimson cloth:** a rolled **scarf** on the collar, a **shoulder mantle** over the left shoulder, and **two tails** down the back.
+  - **Moving tails:** they trail behind your motion, flutter in a travelling wave and lift when you fall or glide. All in the vertex shader, driven by the root's smoothed velocity.
+  - **Signal gauntlet** on the right forearm, the FMA-style asymmetry: dark metal bracer over the sleeve, three gold rings, **rune dashes** that glow signal-teal. They wake within 40 m of an unfound signal and while gliding, and bloom on laptops. The same runes run along the mantle's hem.
+  - Each piece is parented to the bone it rides on (neck, upper spine, left clavicle, right forearm), so the animation carries it with no skinning cost.
+- **HALCYON troopers go cold:** gunmetal, slate, an ice-white helmet, an orange visor. Red on screen now only ever means the hero.
+- **Bugs found on the way:**
+  - Extra `AddUniform` values in the diffuse step never reached the shader, which zeroed the colour. Values are now written into each material's shader as constants.
+  - Kit textures are sRGB-decoded by the GPU already, so the gamma maths doubled the darkness.
+  - Leaf textures are black where transparent, and blurring dragged that into the leaf colour (whole bushes went black). Colour is now divided by alpha.
+  - Tube parts were wound inside-out and invisible. The builder now checks winding.
+- **First try that didn't work:** a long half-cape stood out like a red wing in aim poses and fought the arm. It became the short mantle.
+- Tests: smoke, play, fire, explore, trav, anim, hero all PASS at 0.10.0, phone tier included.
+
 ## 0.9.0 (11 Dec 2026): anime characters, an identity of its own, opacity audit
 Khaya: "make sure all things that are opaque are opaque to the right level... capitalize on the anime angle slightly more, in a good way, don't make it look cheap... give it its own uniqueness, same depth as the Teki Solves site."
 - **Bug fixed: the hero and troopers were drawn see-through.** Their vertex colours carry an alpha channel, so Babylon put them in the alpha-blended pass, which doesn't depth-sort a mesh against itself. In close-ups the black vest drew *over* the hero's face. Characters are now forced opaque; the alpha stays as shader data only.

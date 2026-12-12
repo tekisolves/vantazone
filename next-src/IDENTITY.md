@@ -84,6 +84,21 @@ Teki / Solves cuts a corner. VANTA ZONE **slashes**: panels are parallelograms w
 - **Outlines:** ink-violet `#16131D`, thick on the silhouette, thin on the face, none on the eyes or brows.
 - **The hero** is always the warmest read: warm rim. **HALCYON** troopers get a cold rim and colder shadows.
 
+## 7b. The art style's home: painted anime
+Anime characters in a world that looks like an anime background painting, the way *Genshin*, *Zenless Zone Zero* and *Arcane*'s painted sets work, with Fortnite's chunky readable shapes and CoD's grounded objects.
+- **One way light falls:** the same banded light and coloured shadows on everything. Crisp on characters (`toon.js`), softer and brushed on the world (`painterly.js`).
+- **No photo textures:** kit textures are simplified into painted colour fields (`paintkit.js`). Only glass may look glossy.
+- **Shapes:** chunky and readable. Mountains are painted in strata, not left as blobs.
+- **Detail where you stand** (grass, flowers, stones); simple in the distance.
+- **Zones keep a key colour** under one sky: the city warm stone and dusk, the forest deep green, the farmland gold.
+
+## 7c. The hero: the Signal Runner
+The mascot: a courier who hunts signals in the vanta.
+- **Base and shape:** black hood and short jacket, grounded streetwear and light kit, real proportions and a painted face (Arcane). One deep-crimson cloth: scarf, left-shoulder mantle, and two tails that stream when he moves (the anime flow).
+- **The signature:** a signal gauntlet on the right forearm, Edward Elric's asymmetry. Its runes glow signal-teal near a signal and while gliding: light is earned, on his body.
+- **Colours:** black and charcoal, crimson (`#9B1F2B`, his colour alone), teal only in the glow, and a touch of halo gold on the rings.
+- **Enemies are cold**, so red always means him.
+
 ## 8. Voice
 - Short and upper case for labels; numbers in mono. "SIGNAL FOUND", not "You found a signal!"
 - No exclamation marks, no jokes in the UI, no filler. The world can be playful; the interface is calm.

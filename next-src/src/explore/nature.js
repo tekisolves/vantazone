@@ -11,6 +11,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
+import { paintKit } from '../style/paintkit.js';
 import { T, EXW, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE } from './land.js';
 
 function seeded(s) { return () => (s = s * 16807 % 2147483647) / 2147483647; }
@@ -48,6 +49,7 @@ export async function buildNature(scene, tier, world) {
   // ---- MESHES: near (textured kit) and far (light trees), each source part gets a thin-instance buffer
   const near = await LoadAssetContainerAsync('./nature.glb', scene); near.addAllToScene();
   const far = await LoadAssetContainerAsync('../assets/world.glb', scene); far.addAllToScene();
+  paintKit(scene, near.materials, { detail: .6, blur: .8, gain: { Rocks: 1.5, PathRocks: 1.4, Leaves: 1.15, Flowers: 1.1 } });   // 0.10: kit trees, rocks and plants into the painted world
   const parts = (cont, name) => cont.meshes.filter(m => m.getTotalVertices && m.getTotalVertices() && (m.name === name || m.name.startsWith(name + '_primitive')));
   const prepared = new Map();
   // far trees (first build's models): colour alpha 0 = a leaf card, cut out with the leaf atlas; anything else = plain colour
@@ -72,7 +74,8 @@ export async function buildNature(scene, tier, world) {
         // OPACITY (0.9.0 audit): bark, rock and trunks are solid. The kit marks some bark as alpha-tested, which costs
         // (a 'discard' turns off the GPU's early depth test, so hidden pixels get shaded too: worst on phones). Leaves,
         // flowers and ferns keep the cut-out (alpha test, never blended: no sorting problems, no see-through).
-        if (/Bark|Rock|Trunk|Wood/i.test(p.material.name)) { p.material.transparencyMode = 0; p.material.useAlphaFromAlbedoTexture = false; } } }
+        if (/Bark|Rock|Trunk|Wood/i.test(p.material.name)) { p.material.transparencyMode = 0; p.material.useAlphaFromAlbedoTexture = false; }
+        if (p.material.foliage) p.receiveShadows = false; } }   // (0.10: leaf cards shadowing each other turned bushes black inside; painted foliage is lit as a mass)
       p.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); p.thinInstanceCount = 0; }
     const e = { ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
   }

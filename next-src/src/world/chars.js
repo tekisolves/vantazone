@@ -7,6 +7,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { toon } from '../style/toon.js';
+import { dressRunner, RUNNER } from './runner.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -26,7 +27,11 @@ const FACE = ['#141011', '#c9c0b4', '#2e1d12', '#070708'];   // 13 hair (replace
 export const SCHEMES = {
   VANGUARD: ['#12151b', '#2b3850', '#17191d', '#bfb39a', '#16181c', '#e2dfd8', '#5b84b8', '#2a2c30', '#2b3850'],
   STREET:   ['#141619', '#9a9ea4', '#2f3237', '#3f4246', '#18191b', '#e6e2d9', '#4f8f86', '#3a3d42', '#3a3d40'],   // (values lifted for the hero: grey sweater, charcoal cargos and carrier, off-white sneakers)
-  HALCYON:  ['#1b1e23', '#3a414d', '#2e343e', '#23272e', '#1e2228', '#2a2622', '#e2552f', '#1e2228', '#4a525e'],
+  // 0.10: HALCYON goes COLD (gunmetal, slate, ice-white helmet, an orange visor), so red on screen only ever means the hero
+  HALCYON:  ['#1a1f26', '#4a5563', '#2f3742', '#262d36', '#1e242c', '#2a3038', '#ff7a3d', '#20262e', '#c9d2dc'],
+  // 0.10: THE SIGNAL RUNNER (the hero): black hood-and-short-jacket (the old vest becomes the jacket's bulky body panel),
+  // warm charcoal cargos, black boots, crimson accents. The scarf, cape and gauntlet are added by world/runner.js
+  RUNNER:   ['#141619', RUNNER.jacket, RUNNER.trousers, RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],
 };
 // ANIMATION LAYERS (the way shooters do it): the LOWER body (legs, hips) runs the locomotion, the UPPER body (spine up,
 // arms, head) aims / shoots / reloads, independently. FULL-body clips (death, hit, roll) take over both for a moment.
@@ -58,6 +63,7 @@ export async function loadCharKit(scene, assets) {
     const pal = SCHEMES[scheme].map(hex);
     if (!opts.npc) { const sk = opts.skin || 'light'; pal[0] = hex(SKINS[sk]); pal[4] = hex(SKINS[sk]);   // face + bare hands
       for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = pal[17] = hex(opts.hair || HAIR[sk]); }   // (17 = eyebrows, split from hair by tools/bake_toon.py)
+    let regions = null;
     for (const m of meshes) {
       m.makeGeometryUnique?.();
       const C = m.getVerticesData(VertexBuffer.ColorKind); if (!C) continue;
@@ -66,7 +72,7 @@ export async function loadCharKit(scene, assets) {
       // blue = the baked AO (0..1); alpha carries AO + a skin flag for the toon shader (see style/toon.js)
       // OUTLINE WIDTH per part: Babylon's outline pushes the copy out along the normal, so the normal's LENGTH is the
       // width (lighting re-normalises, so shading doesn't change). Eyes 0 (no rings), face thin, hair and hands medium.
-      const N = m.getVerticesData(VertexBuffer.NormalKind);
+      const N = m.getVerticesData(VertexBuffer.NormalKind); regions = regions || Array.from({ length: C.length / 4 }, (_, i) => Math.round(C[i * 4] * 255));
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
         const r = Math.round(C[v] * 255), c = pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
         const skin = !opts.npc && (r === 0 || r === 4);
@@ -95,7 +101,7 @@ export async function loadCharKit(scene, assets) {
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n));
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
     const restart = c => { c.g.speedRatio = 1; c.g.goToFrame(c.g.from); c.t = 0; };
-    const ch = { root, meshes, tag, state, nodes,
+    const ch = { root, meshes, tag, state, nodes, runner: null,
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c); state.L = name; c.g.speedRatio = speed; },
       // upper body: 'aim' (aim pose blend by pitch) or a clip; one-shot clips (shoot, reload) fall back to aim afterwards
@@ -127,6 +133,7 @@ export async function loadCharKit(scene, assets) {
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
+    if (!opts.npc && scheme === 'RUNNER') ch.runner = dressRunner(scene, ch, heroMat, { regions });   // the Signal Runner's scarf, cape, tails, hood and gauntlet
     return ch;
   }
   return { make };

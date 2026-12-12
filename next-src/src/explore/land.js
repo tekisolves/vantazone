@@ -51,15 +51,20 @@ export const tileToM = v => v * T;
 // GROUND COLOUR: grass that varies, rock on steep slopes, earth and sand by the river, roads, city paving, field patchwork, snow
 // (0.8.1: greens pulled toward sage/olive and a touch darker: after the tone curve + grade they read lime and fought the kit's deep tree greens)
 const C = { grass: [.37, .47, .26], dry: [.55, .54, .36], lush: [.27, .40, .21], rock: [.47, .46, .43], earth: [.48, .40, .31], sand: [.73, .66, .54],
-  road: [.33, .32, .31], pave: [.62, .59, .55], wheat: [.77, .66, .36], crop: [.42, .54, .24], plough: [.46, .35, .25], snow: [.93, .95, .96] };
+  road: [.33, .32, .31], pave: [.62, .59, .55], wheat: [.77, .66, .36], crop: [.42, .54, .24], plough: [.46, .35, .25], snow: [.93, .95, .96],
+  rockWarm: [.60, .51, .46], rockCool: [.38, .40, .49] };   // (0.10: painted rock: warm sandstone and violet slate in layers)
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 = vnoise(x / 3.2, y / 3.2);
   let c = mix(C.grass, n > .55 ? C.dry : C.lush, Math.abs(n - .5) * 1.4); c = c.map(v => v * (.92 + n2 * .16));
   if (inRect(x, y, FARM)) { const fi = hsh(Math.floor((x - FARM.x0) / 8), Math.floor((y - FARM.y0) / 7)) * 3 | 0; c = [C.wheat, C.crop, C.plough][fi];
     if ((fi == 2 && Math.floor(x * 2) % 2) || (fi != 2 && Math.floor(y * 1.5) % 2)) c = c.map(v => v * .92); }
   const dr = polyD(x, y, RIVER); if (dr < 6) c = mix(c, dr < 3.6 ? C.sand : C.earth, 1 - sstep(2.6, 6, dr));
-  if (slope > .55) c = mix(c, C.rock, sstep(.55, 1, slope));
-  if (h > 9) c = mix(c, C.snow, sstep(9, 13, h) * .85);
+  // 0.10 PAINTED MOUNTAINS (were flat grey slabs): rock in STRATA, warm sandstone and cool violet slate bands that follow the
+  // height (wobbled by noise, like layered rock a background painter would block in); grass breaks into rock unevenly,
+  // climbing higher on gentle slopes; snow sits in a clean cap, thicker on the flatter ledges
+  const rk = mix(C.rockWarm, C.rockCool, .5 + .5 * Math.sin(h * 1.6 + n * 4)).map(v => v * (.9 + n2 * .2));
+  if (slope > .4) c = mix(c, rk, sstep(.45, .95, slope + (n - .5) * .35));
+  if (h > 9.5) c = mix(c, C.snow, sstep(10, 11.2, h + (n - .5) * 2.2 - Math.max(0, slope - .9) * 3) * .9);
   if (rectD(x, y, CITY) < .5) c = C.pave.map(v => v * (.95 + n2 * .08));
   const rd = roadD(x, y); if (rd < 1.25) c = C.road.map(v => v * (.95 + n2 * .1)); else if (rd < 1.6) c = mix(c, C.earth, .6);
   return c; }
