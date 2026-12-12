@@ -93,7 +93,7 @@ export async function loadCharKit(scene, assets) {
       m.isPickable = false; m.receiveShadows = true;
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
-    const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(UPPER.map(n => n + '_' + tag)), F: null };
+    const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
       const g = anims.animationGroups.find(a => a.name === name); if (!g) return;
@@ -131,7 +131,7 @@ export async function loadCharKit(scene, assets) {
       if (layers.L[idle]) layers.L[idle].g.speedRatio = 1;
       return out;
     }
-    const restart = c => { c.g.speedRatio = 1; c.g.goToFrame(c.g.from); c.t = 0; };
+    const restart = c => { c.g.speedRatio = 1; c.g.goToFrame(c.g.from, true); c.t = 0; };   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
     const ch = { root, meshes, tag, state, nodes, runner: null,
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c); state.L = name; c.g.speedRatio = speed; },
@@ -147,11 +147,14 @@ export async function loadCharKit(scene, assets) {
         const lw = locoWeights(dt);
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
           const c = layers[L][nm]; c.t += dt * Math.abs(c.g.speedRatio || 0);
-          if (ONCE.test(nm) && c.t > c.dur) {                     // a one-shot clip finished: hold its last frame, fall back
+          // a one-shot clip is about to finish: FREEZE it on its last frame (speed 0) and fall back. 0.12: clips loop
+          // underneath, so before this a finished shot / reload wrapped back to its first frame while still fading out:
+          // a visible pop. Frozen, it fades out smoothly from where it ended. (Never goToFrame to hold: see restart.)
+          if (ONCE.test(nm) && c.t > c.dur - dt * 1.5 * Math.abs(c.g.speedRatio || 1)) {
+            if (c.g.speedRatio !== 0) c.g.speedRatio = 0;
             if (L === 'L' && state.L === nm) state.L = nm === 'Jump_Start' ? 'Jump_Loop' : state.fallL;
             if (L === 'U' && state.U === nm) state.U = state.fallU;
             if (L === 'F' && state.F === nm && nm !== 'Death01') state.F = null;
-            if (nm === 'Death01' && state.F === nm && c.g.speedRatio !== 0) { c.g.goToFrame(c.g.to - .5); c.g.speedRatio = 0; }
           }
           let w;
           if (state.F) w = L === 'F' && nm === state.F ? 1 : 0;
@@ -159,7 +162,7 @@ export async function loadCharKit(scene, assets) {
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * Math.min(1, dt * (state.F ? 16 : 12));   // full-body clips blend in fast but not instantly (no pops)
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (state.F || L === 'F' ? .08 : .11)));   // 0.12: cross-fades by TIME (~0.25 s to settle), the same on a 20 FPS phone as at 60 FPS
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)

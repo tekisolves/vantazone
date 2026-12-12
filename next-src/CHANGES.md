@@ -1,5 +1,14 @@
 # VANTA ZONE NEXT: changes
 
+## 0.12.0 (12 Dec 2026): no more flash to the default pose
+Khaya: "every animation that's invoked flashes in the default pose for a split second. Fix that and make it smooth."
+- **Found it with a new test** (`tests/flash.py`): it plays every move with real keys and mouse, records every bone each frame, and measures how close the body is to the rest (default) pose. Before: the whole body snapped to the rest pose for one frame when a shot, a reload and a roll started (distance from rest dropped from ~50 degrees to 0-13).
+- **Cause 1 (the flash):** to restart a clip we jumped it to its first frame. By default Babylon writes that frame straight onto the bones, skipping the blend, which knocked the whole pose for that frame. Now the jump goes through the blend (`goToFrame(frame, true)`).
+- **Cause 2 (a pop at the end of shots and reloads):** clips loop underneath, so a finished one-shot wrapped back to its first frame while it was still fading out. One-shots now freeze on their last frame (speed 0) and fade out from there. The death pose uses the same hold (it also used a direct jump before).
+- **Cause 3 (fingers and twist bones):** only the named arm and spine bones were in the upper-body layer, so fingers and the rest sat in the rest pose and popped whenever a full-body clip (roll, hit) played. The upper layer is now every bone that isn't a leg bone.
+- **Smooth, steady cross-fades:** blends now run by time (about a quarter second to settle) instead of per frame, so they feel the same on a 20 FPS phone as at 60 FPS. They used to snap almost instantly at low frame rates.
+- Tests: flash (no frame near the rest pose), smoke, play, fire, explore, trav, hero, anim: PASS.
+
 ## 0.11.0 (12 Dec 2026): less grain on phones, smoother legs, camera stays out of walls
 Khaya (on his phone): "The game looks really grainy... it needs to be better than Free Fire and PUBG, keeping light too. The animation needs work, it needs to be smooth."
 - **Phone path (all phone tiers):** draw straight to the screen with the GPU's own 4x MSAA, no post-process chain (no FXAA, no render-to-texture copy). Phone GPUs are tile-based, so screen MSAA resolves inside the tile, while a post chain costs a full-screen read and write every frame (Arm Mali GPU best-practices guide). Tone mapping and the colour grade now run inside the materials. Cleaner edges, less work.
