@@ -34,7 +34,8 @@ export const SCHEMES = {
   HALCYON:  ['#1a1f26', '#4a5563', '#2f3742', '#262d36', '#1e242c', '#2a3038', '#ffb020', '#20262e', '#c9d2dc'],
   // 0.10: THE SIGNAL RUNNER (the hero): black hood-and-short-jacket (the old vest becomes the jacket's bulky body panel),
   // warm charcoal cargos, black boots, crimson accents. The scarf, cape and gauntlet are added by world/runner.js
-  RUNNER:   ['#141619', RUNNER.jacket, RUNNER.trousers, RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],
+  // 0.24: on the plain body, region 1 = the T-shirt (his crimson) and 2 = the shorts (near-black): his red + black palette
+  RUNNER:   ['#141619', '#7a1622', '#1d1d22', RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],
 };
 // ANIMATION LAYERS (the way shooters do it): the LOWER body (legs, hips) runs the locomotion, the UPPER body (spine up,
 // arms, head) aims / shoots / reloads, independently. FULL-body clips (death, hit, roll) take over both for a moment.
@@ -69,7 +70,7 @@ const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Sp
 
 export async function loadCharKit(scene, assets) {
   const body = await LoadAssetContainerAsync('./trooper_m.glb', scene);          // troopers: masked (balaclava). 0.9: toon-baked copy of the first build's body
-  const heroBody = await LoadAssetContainerAsync('./hero_bare.glb', scene);       // the hero: bare base body, face, hair (0.22: new file name so no browser serves the old clothed one from its cache)
+  const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // the hero: base body in a T-shirt and shorts, face, hair (0.24; each new look gets a new file name so browsers can't show a cached old one)
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);

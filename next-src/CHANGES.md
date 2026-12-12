@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.24.0 (12 Dec 2026): a simple T-shirt and shorts
+- The hero wears a deep red T-shirt (short sleeves, square-ish neck) and near-black shorts to mid-thigh: his red + black
+  palette. Painted onto the base body's regions (`tools/build_char.mjs BARE=1 TEE=1`), so no extra meshes or draw calls.
+- Clean hems: new `tools/hard_regions.mjs` cuts the triangles along the straight hem lines (waist, neck, shoulders,
+  sleeves, thighs), so the edges are crisp instead of smeared or zig-zag (~1.3k extra triangles).
+- Pipeline: build_char (BARE=1 TEE=1 FACE=1, empty outfit) -> strip_tex -> hard_regions -> toon bake -> public/hero_tee.glb
+  (a new file name per look, so browsers can't show a cached old one).
+
 ## 0.23.0 (12 Dec 2026): aim down sights on every device, a proper two-handed grip, no gun in the leg
 - **Aim (ADS), industry-standard bindings:** right mouse held (CoD / Fortnite / Apex default "hold"), LT / L2 held on a
   controller, and an AIM toggle button on touch (CoD Mobile style). Aiming zooms in (~1.4x, FOV 1.0 -> 0.72 rad), pulls
