@@ -28,7 +28,7 @@ with sync_playwright() as p:
             if s['g']: break
         pg.close(); return ((s['x'] - a['x']) ** 2 + (s['z'] - a['z']) ** 2) ** .5, m['lk']
     d, lk = jump(1, 'true')
-    chk(lk > .7 and d > 4.4, f"sprint jump: leap pose {lk:.2f}, covers {d:.1f} m (> 4.4)")
+    chk(lk > .7 and d > 5.8, f"sprint jump: leap pose {lk:.2f}, covers {d:.1f} m (> 5.8; 0.28 was 4.6)")
     pg = page(); E = pg.evaluate
     E('H.step(80);VZN.scene.player.yaw+=.7;H.step(40)'); s = E(st)
     chk(s['look'] > .2, f"idle: head turns toward the aim ({s['look']:.2f} rad on top of the chest)")

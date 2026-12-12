@@ -107,9 +107,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
     // jump: also allowed for 0.1 s after running off an edge ("coyote time"; it feels fair, every platformer does it)
     if ((P.ground || (P.sinceGround < .1 && P.vy <= 0 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
-      P.jumpBuf = 0; P.vy = JUMP; P.ground = false; P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.hypot(P.vx, P.vz); input.crouch = false;
-      // 0.28 RUNNING LEAP: a running jump drives forward too (+15% at a sprint), so it covers ground instead of floating up
-      const boost = 1 + .15 * Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)); P.vx *= boost; P.vz *= boost;
+      P.jumpSpeed = Math.hypot(P.vx, P.vz);
+      // 0.29 SPRINT LEAP (Kyle Pittman, GDC 2016 'Building a Better Jump': design the jump by HEIGHT and DISTANCE, then
+      // launch speed = sqrt(2 g h); speed-dependent height as in Mario / Mirror's Edge: the faster you run, the bigger the
+      // jump). Standing ~1.2 m high; full sprint ~1.75 m high and ~7.5 m long (was ~1.2 m / 4.6 m).
+      const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = 1.2 + .55 * runJ;
+      P.jumpBuf = 0; P.vy = Math.sqrt(2 * G * (jh - .05)); P.ground = false; P.jumped = true; P.jumpedAir = true; input.crouch = false;
+      // RUNNING LEAP: a running jump drives forward too (+25% at a sprint), so it covers ground instead of floating up
+      const boost = 1 + .25 * runJ; P.vx *= boost; P.vz *= boost;
       P.leapK = Math.min(1, Math.max(0, (P.jumpSpeed - 2.2) / 2.2));
       // the leg already forward at take-off leads the leap
       const fw = { x: Math.sin(P.bodyYaw ?? P.yaw), z: Math.cos(P.bodyYaw ?? P.yaw) }, fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag];

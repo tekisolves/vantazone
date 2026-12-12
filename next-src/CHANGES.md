@@ -1,5 +1,11 @@
 # VANTA ZONE NEXT: changes
 
+## 0.29.0 (12 Dec 2026): the sprint leap
+- **Bigger jump the faster you run** (Kyle Pittman, GDC 2016 "Building a Better Jump": design a jump by height and
+  distance, launch speed = sqrt(2 g h); speed-dependent height as in Mario / Mirror's Edge). Standing ~1.2 m as before;
+  a full-sprint jump now rises ~1.5 m and covers ~6.1 m (was ~1.2 m / 4.6 m), with a +25% forward drive at take-off.
+- Tests PASS: freerun (sprint jump > 5.8 m), stance, move.
+
 ## 0.28.1 (12 Dec 2026): free run vs combat strafe, a real leap, idle life
 - **No more sideways corkscrew:** he was always strafing (legs up to 75 deg one way, chest 72 back). Now, as in
   Uncharted / Fortnite / Gears: just running, he turns and runs where you go (a carved turn, ~0.3 s about-face, running
