@@ -185,7 +185,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-.12, Math.min(.12, aR * .01)) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
-    ch.root.rotation.x = P.leanF * .3; ch.root.rotation.z = P.leanS * .4;   // (0.14: most of the lean now bends the spine, see style below)
+    // 0.21 LEAN FROM THE ANKLES, not the waist: the whole body tilts as one line (the body pivots at the feet), so the
+    // back stays straight. A little at a run, a bit more at a sprint, more while speeding up (sprint studies: the lean
+    // of acceleration rises back to near-upright as top speed builds). The style layer keeps the trunk in line with it.
+    const leanWant = onFoot && dir > 0 ? Math.min(.1, Math.max(0, speed - 1.5) * .019) + Math.max(-.06, Math.min(.12, aF * .011)) : 0;
+    P.bodyLean = (P.bodyLean ?? 0) + (leanWant - (P.bodyLean ?? 0)) * (1 - Math.exp(-dt / .14));
+    ch.root.rotation.x = P.bodyLean; ch.root.rotation.z = P.leanS * .4;
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
@@ -221,28 +226,52 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
     // about; off (eased out) in the air, dashing, sliding, kneeling, climbing and gliding
     if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
+    // 0.21 GUN AT REST: not firing for 1.5 s -> the gun comes down (carried by his side, muzzle low; at a run it swings
+    // with the stride). Firing snaps it up at once (the shot itself never waits). Crouched, sprinting (tac sprint),
+    // climbing or gliding keep their own arms.
+    P.shotT = (P.shotT ?? 9) + dt;
+    const sliding0 = P.slideT > 0, special = P.rollT > 0 || sliding0 || P.kneelT > 0 || P.mode !== 'walk';
+    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding0 && !(P.rollT > 0);
+    const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
+    const carry = P.shotT > 1.5 && !crouch && !special && !tac && !oneShot;   // (reload, melee, pulse keep their own arms)
+    // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
+    P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
+    const rest = P.stillT > .25;
+    // a natural weight shift every 6-11 s (people never stand perfectly still)
+    if (rest) { P.shiftT = (P.shiftT ?? 8) - dt; if (P.shiftT <= 0) { P.restSide = -(P.restSide ?? 1); P.shiftT = 6 + Math.random() * 5; } }
+    if (ch.feet) { ch.feet.rest = rest ? 1 : 0; ch.feet.turning = !!P.turning;
+      // RUN TALL (sprint coaching): the hips ride a little higher at a run, so the legs straighten under him instead of
+      // the clips' crouched, knees-bent jog. The leg IK takes it back where a leg can't reach.
+      ch.feet.lift = onFoot ? (rest ? .035 : Math.min(1, Math.max(0, speed - 1.5) / 3) * .035) : 0; }   // (at rest: stand tall, the standing leg near straight)
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
     const sty = ch.style;
     if (sty && !sty.hold) {
       const ease = (k, v, tau) => { sty[k] += (v - sty[k]) * (1 - Math.exp(-dt / tau)); };
-      const run = P.ground ? Math.min(1, Math.max(0, (P.lspeed ?? 0) - 1.2) / 5.6) : .35;
       const sliding = P.slideT > 0 ? 1 : 0;
-      ease('hunch', (run * run * .34 + run * .08 + (crouch && !sliding ? .08 : 0)) + P.leanF * 1.2 + (P.mode === 'glide' ? .25 : 0), .14);
-      ease('proud', P.ground && speed < 2.5 && !sliding ? .2 : 0, .25);
+      // (0.21: the running hunch is gone: the posture controller keeps the back straight and the lean comes from the
+      //  ankles. Hunch is left for the crouch and the glide)
+      ease('hunch', (crouch && !sliding ? .08 : 0) + (P.mode === 'glide' ? .25 : 0), .14);
+      ease('proud', P.ground && speed < 2.5 && !sliding ? (rest ? .1 : .2) : 0, .25);
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
       // ANIME KEY POSES (world/style.js POSES): targets here, the style layer snaps to them smoothly
       // 0.20 TACTICAL SPRINT (replaces the Naruto run): at a sprint the gun goes up by the shoulder and the free arm pumps.
       // Fire and it drops straight back to the aim (shotT resets), so you can run-and-gun; it comes back 0.6 s after the last shot.
-      const W = sty.want, T = sty.tau, tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding && !(P.rollT > 0);
+      const W = sty.want, T = sty.tau;
       W.ninja = 0; W.tac = tac ? 1 : 0; T.tac = tac ? .12 : .06;   // (snaps out fast when you fire)
       W.dash = P.rollT > 0 ? 1 : 0; T.dash = .03;
       W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
       W.akira = sliding; T.akira = sliding ? .06 : .12;
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
-      P.idleT = speed < .3 && P.ground && P.shotT > 3 ? (P.idleT ?? 0) + dt : 0;
-      W.chill = P.idleT > 4 ? 1 : 0; T.chill = .6;                     // cool idle: only after 4 s of standing about
-      if (tac) sty.hunch *= .6;                                        // (the tac pose has its own spine line)
+      // 0.21 rest, posture and arms (world/style.js)
+      sty.rest = rest ? 1 : 0; sty.side = P.restSide ?? 1;
+      const keyPose = P.rollT > 0 || sliding || P.kneelT > 0 || P.brakeT > 0;
+      sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
+      sty.trunk = P.bodyLean + (speed > 1.5 ? .03 : rest ? -.03 : 0); // moving: in line with the body lean; at rest: tall, chest up
+      sty.curve = speed > 1.5 ? .85 : rest ? .6 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
+      sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
+      sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
+      sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
       ch.gear?.sparks(sliding > 0 && P.ground);
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
@@ -250,13 +279,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
     }
-    // upper body: aim (or pump the arms when sprinting); shooting and reloading are one-shots on top (combat.js)
-    P.sprintArms = false;   // (0.20: at a sprint the arms come from the tac sprint pose, on the aim base)   // (dead zone: arms don't flicker between aim and pump)
-    // LOW READY (0.14, like Fortnite / The Division): running and not shooting, the gun comes down to a ready carry;
-    // it snaps up to aim the moment you fire (and stays up for 1.5 s). Standing still he holds aim: poised, ready.
-    P.shotT = (P.shotT ?? 9) + dt;
-    const lowReady = P.ground && speed > 2.4 && speed < 5.6 && P.shotT > 1.5 && !crouch;
-    st.fallU = P.sprintArms ? 'Sprint_Loop' : lowReady ? 'Pistol_Idle_Loop' : 'aim';
+    // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
+    // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
+    // (0.14-0.20 used a two-handed low-ready carry at a run and held the aim standing still: it read as a stiff demo.)
+    st.fallU = carry ? 'Idle_Loop' : 'aim';
     if (P.dbgUpper) st.fallU = P.dbgUpper;   // (tests: force an upper-body base)
     if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload') && !ch.busy('Spell_Simple_Shoot') && !ch.busy('Punch_Cross') && !ch.busy('Punch_Jab')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;

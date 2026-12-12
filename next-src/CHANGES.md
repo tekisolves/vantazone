@@ -1,5 +1,35 @@
 # VANTA ZONE NEXT: changes
 
+## 0.21.0 (12 Dec 2026): how he stands and carries himself
+Khaya: the stance was wide ("nobody stands like that"), the gun was always up, the run looked like a generic demo
+character and the free hand swung back toward his backside. One job: stance, gun at rest, run posture, arm pump.
+Research: figure drawing and classical sculpture (contrapposto), sprint coaching and sprint biomechanics studies (arm
+action, trunk lean), Call of Duty's tac sprint (kept).
+- **Rest stance** (`world/feet.js`, `world/style.js`): feet about hip width, left foot a little forward (the relaxed, ready
+  stance of a right-handed fighter). The clip's idle stood at 1.9x hip width; now 1.06x. He gets there with SETTLE STEPS
+  after he stops: one foot, then the other (never both at once), small and calm.
+- **Contrapposto**: weight on one leg, that hip up and the hips over that foot; shoulders tilt the other way; the leg IK
+  straightens the standing leg and softens the free knee. He stands tall (chest up, no slouch), breathes (~15 a minute)
+  and shifts his weight to the other leg every 6-11 s.
+- **Gun at rest**: 1.5 s after the last shot the pistol comes down to his side, muzzle low; at a walk or jog it's carried
+  low and swings with the stride. Fire and it snaps up (measured: hand from 0.97 m to 1.4 m within 0.2 s); the shot
+  itself never waits. Reload, melee and pulse keep their own arms. (Replaces the two-handed low-ready jog and the
+  always-aiming idle.) Crouch and the tac sprint keep their own arms.
+- **Straight back, lean from the ankles** (`game/player.js`, `world/style.js`): the old running "hunch" is gone. The whole
+  body tilts as one line from the feet (about 3 deg at a jog, 6 at a sprint, up to 7 more while speeding up), and a
+  posture controller measures the back each frame and keeps it straight (lower and upper back within a degree or two),
+  head in line. At a sprint, hips-to-neck lean 50 deg (folded at the waist) -> 15 deg, with the back itself straight at 7 deg. The hips ride ~3.5 cm higher at a run (run tall).
+- **Arm pump** (`world/style.js` arm controller): both arms are placed by angle and 2-bone aim: the upper arm swings from
+  the shoulder, front to back; elbow ~90 deg in front, opening on the backswing; the hand travels from the hip to about
+  chin height and never crosses the body (stays 12-21 cm out from the middle). Measured: arms swing in opposition to the
+  legs (left hand peak 190 deg from the left foot's; 180 = perfect). The old pump swung the forearm behind the hips.
+- **Knees always bend forward** (`world/feet.js`): at toe-off the IK could flick a knee backwards for 2 frames. Fixed;
+  foot slide also dropped (walk 0.08 -> 0.02 m/s, stop-and-go 0.24 -> 0.17).
+- New test `tests/stance.py` (rest, stop, jog, sprint, fire; fixed 60 FPS clock on the open map, scenery hidden):
+  ankle gap, weight foot, gun height, gun-up time, hand path, arm timing, back lean and straightness.
+- Note: in the test renderer (swiftshader) the picture can turn black for good some time into a session (0.20 does the
+  same); the tests use a fresh page per section. Not seen on real devices so far.
+
 ## 0.20.0 (12 Dec 2026): mouse + camera, tactical sprint, shoes on the ground, snappier
 - **Mouse look fixed** (`game/input.js`): look only comes from a locked mouse (the old fallback read the free cursor, which stops at the screen edge: "I can't look 360"). A CLICK TO PLAY screen shows whenever the mouse is free (first load, Esc, alt-tab); the lock asks for raw mouse movement (no Windows acceleration) and falls back to a normal lock; the first click only locks, it doesn't fire. `[` / `]` change sensitivity (saved on the device). Touch and controllers never see the screen.
 - **Camera**: `X` swaps the camera shoulder (slides smoothly). The spring arm and sprint FOV were already in.

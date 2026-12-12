@@ -32,15 +32,21 @@ const DOWN = .045, UP = .06;          // the toe joint is 'down' under DOWN m ab
 const MAX_ERR = .2;                   // a planted foot this far (m) from where the animation wants it takes a catch-up step
 const STEP_T = .17, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
 const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot over this long (s)
+// 0.21 REST STANCE: where the feet stand when he's at rest (m, from the body's centre: [to his right, forward]).
+// Feet about hip width (the clip's own idle stood at almost twice hip width: nobody stands like that), the left foot a
+// little forward: the relaxed, ready stance of a right-handed fighter. Getting there: SETTLE STEPS, one foot at a time.
+const REST = { l: [-.12, .06], r: [.115, -.02] };
+const SETTLE_ERR = .05, SETTLE_T = .22, SETTLE_LIFT = .045;
 
 export function makeFeet(scene, ch) {
   const nd = n => ch.nodes[n + '_' + ch.tag];
   const pelvis = nd('pelvis');
-  const legs = ['l', 'r'].map(s => ({ hip: nd('thigh_' + s), knee: nd('calf_' + s), ankle: nd('foot_' + s), ball: nd('ball_' + s),
-    mode: 'free', lock: new Vector3(), off0: new Vector3(), lockQ: new Quaternion(), lockW: 0, from: new Vector3(), stepT: 0,
+  const legs = ['l', 'r'].map(s => ({ side: s, hip: nd('thigh_' + s), knee: nd('calf_' + s), ankle: nd('foot_' + s), ball: nd('ball_' + s),
+    mode: 'free', lock: new Vector3(), off0: new Vector3(), lockQ: new Quaternion(), lockW: 0, from: new Vector3(), stepT: 0, stepDur: STEP_T, stepLift: STEP_LIFT,
     anim: new Vector3(), target: new Vector3(), animM: new Matrix(), excess: 0 }));
   if (legs.some(L => !L.hip || !L.knee || !L.ankle)) return null;
-  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, debug: null };   // on/v set by the player each frame; s = stride scale (for tests)
+  // on/v/rest/turning set by the player each frame; s = stride scale (for tests)
+  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, lift: 0, liftE: 0, rest: 0, turning: false, debug: null };
 
   // temporaries (no garbage per frame)
   const tmpM = new Matrix(), mA = new Matrix(), mB = new Matrix(), tq = new Quaternion(), ff = new Vector3(), fs = new Vector3(), inv = new Matrix(), q = new Quaternion(), sc = new Vector3(), tr = new Vector3(), rq = new Quaternion();
@@ -69,6 +75,12 @@ export function makeFeet(scene, ch) {
     if (bend.lengthSquared() < 1e-6) bend.copyFrom(fwd);
     bend.subtractInPlace(dir.scale(Vector3.Dot(bend, dir)));
     if (bend.lengthSquared() < 1e-6) bend.copyFrom(fwd); bend.normalize();
+    // 0.21 knees bend FORWARD. At toe-off the clip's leg is almost straight, so the animated knee's direction is
+    // unreliable and could point backwards (a 2-frame knee flick at every sprint step). Pull it smoothly toward the body's
+    // forward, squared to the leg line, whenever it drifts back past ~60 degrees off forward.
+    t.copyFrom(fwd).subtractInPlace(dir.scale(Vector3.Dot(fwd, dir)));
+    if (t.lengthSquared() > 1e-6) { t.normalize(); const d0 = Vector3.Dot(bend, t);
+      if (d0 < .5) { bend.addInPlace(t.scale((.5 - d0) * 2)); bend.subtractInPlace(dir.scale(Vector3.Dot(bend, dir))); bend.normalize(); } }
     const cosA = Math.max(-1, Math.min(1, (a * a + dist * dist - b * b) / (2 * a * dist))), sinA = Math.sqrt(1 - cosA * cosA);
     K.copyFrom(H).addInPlace(dir.scale(a * cosA)).addInPlace(bend.scale(a * sinA));
     aim(L.hip, L.knee, K);
@@ -101,7 +113,9 @@ export function makeFeet(scene, ch) {
     const u = st.u || 0, s = u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1;
     f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
     const P = pelvis.getAbsolutePosition(), pivot = P.x * fwd.x + P.z * fwd.z;   // (pivot under the hips, like Unreal's stride warping)
-    const standing = f.v < .8;
+    const standing = f.v < .8, resting = standing && f.rest > .5 && !f.turning;
+    f.liftE += ((f.lift || 0) - f.liftE) * (1 - Math.exp(-dt / .15));
+    const rp = ch.root.position;
     for (const L of legs) {
       refresh(L.ball);
       L.animM.copyFrom(L.ankle.getWorldMatrix());
@@ -109,6 +123,9 @@ export function makeFeet(scene, ch) {
       // the warped spot: the whole foot shifted along the body's forward by (its forward offset from under the hips) x
       // (stride scale - 1). Ankle and toe get the SAME shift, so the foot keeps its length.
       const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1));
+      // 0.21 at rest the foot's spot is the rest stance (body-relative), not the clip's wide idle
+      if (resting) { const [rr, rf] = REST[L.side];
+        shift.x += rp.x + fwd.z * rr + fwd.x * rf - L.anim.x; shift.z += rp.z - fwd.x * rr + fwd.z * rf - L.anim.z; }
       // shorter strides also lift the foot less (a short quick step doesn't knee-raise like a long bound)
       shift.y = Math.max(0, L.anim.y - groundY - ANKLE_FLAT) * (Math.min(1, .3 + .7 * f.s) - 1);
       // 0.20 GROUND UNDER EACH FOOT: the body stands at the ground height under its centre; on a slope or bump each foot
@@ -127,12 +144,17 @@ export function makeFeet(scene, ch) {
       else if (L.mode === 'free' && down) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
       else if (L.mode === 'lock' && !down) L.mode = 'free';
       const errXZ = Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z);
-      if (L.mode === 'lock' && errXZ > MAX_ERR) {
+      const other = legs[L.side === 'l' ? 1 : 0];
+      if (L.mode === 'lock' && errXZ > MAX_ERR && !resting) {
         // 4. left behind. Standing / turning: take a catch-up step. On the move the foot is about to lift anyway: let go
-        if (standing) { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; } else L.mode = 'free'; }
+        if (standing) { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = STEP_T; L.stepLift = STEP_LIFT; } else L.mode = 'free'; }
+      else if (L.mode === 'lock' && resting && errXZ > SETTLE_ERR && other.mode !== 'step' && !(other.lockW > 0 && other.lockW < 1)) {
+        // 0.21 SETTLE STEP: come to rest in the rest stance, one foot after the other (never both at once: that's a hop),
+        // a small calm step; a bigger gap (stopping from a run) gets a slightly longer, higher step
+        L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = errXZ > MAX_ERR ? STEP_T * 1.2 : SETTLE_T; L.stepLift = errXZ > MAX_ERR ? STEP_LIFT : SETTLE_LIFT; }
       if (L.mode === 'step') {
-        L.stepT += dt / STEP_T; const k = Math.min(1, L.stepT), e = k * k * (3 - 2 * k);
-        L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += Math.sqrt(Math.sin(Math.PI * k)) * STEP_LIFT;   // (lifts first, then travels: no dragging)
+        L.stepT += dt / L.stepDur; const k = Math.min(1, L.stepT), e = k * k * (3 - 2 * k);
+        L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += Math.sqrt(Math.sin(Math.PI * k)) * L.stepLift;   // (lifts first, then travels: no dragging)
         if (k >= 1) { L.mode = 'free'; L.lockW = 0; }                             // (plants again on the next frame)
       } else {
         if (L.mode === 'free') L.lockW = Math.max(0, L.lockW - dt / UNLOCK_T);
@@ -147,15 +169,17 @@ export function makeFeet(scene, ch) {
       }
       // ease the whole system in / out (air, dash, slide...)
       if (f.w < 1) L.target.copyFrom(Vector3.Lerp(L.anim, L.target, f.w));
-      // 3. how far past full reach this leg's spot is (for the hip drop)
+      // 3. how far past full reach this leg's spot is (for the hip drop), with the hips raised by the run-tall lift
       const reach = Vector3.Distance(L.hip.getAbsolutePosition(), L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim);
-      L.excess = Math.max(0, Vector3.Distance(L.hip.getAbsolutePosition(), L.target) - reach * .985);
+      v1.copyFrom(L.hip.getAbsolutePosition()); v1.y += f.liftE * f.w;
+      L.excess = Math.max(0, Vector3.Distance(v1, L.target) - reach * .985);
     }
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
     f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
-    if (f.drop > .001) {
-      pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(-f.drop), inv, v1);
+    const net = f.liftE * f.w - f.drop;          // (0.21: net of the run-tall lift and the hip drop)
+    if (Math.abs(net) > .001) {
+      pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(net), inv, v1);
       pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);
     }
     // 2. IK each leg onto its spot, then give the ankle its angle (planted angle while pinned)

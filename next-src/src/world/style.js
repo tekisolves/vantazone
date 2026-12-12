@@ -11,9 +11,14 @@
 //   slide   lean back, free arm trailing, gun arm up: the slide reads as a move, not a crouch
 //   lead    the head turns a little INTO turns before the body (people look where they're going)
 //   coil    knees-and-spine compress on landing, then spring back
-// Cost: about 10 bone rotations per frame for the hero only. Troopers don't get it.
+// 0.21 adds three things that SET a pose instead of nudging it (so they look the same whatever clip is underneath):
+//   rest      the relaxed stand: weight on one leg (contrapposto), breathing, gun down (see player.js for when)
+//   posture   a straight back: measures the trunk line (hips to neck) and bends the spine so it leans by the angle the
+//             player asks for, as ONE line (no hunch). The lean itself comes from the ankles (player.js tilts the body)
+//   arms      both arms placed by angle (upper arm swing + elbow bend) and 2-bone aim, swinging with the stride
+// Cost: about 10 bone rotations + 4 bone aims per frame for the hero only. Troopers don't get it.
 import { Space } from '@babylonjs/core/Maths/math.axis';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 const SPINE = ['spine_01', 'spine_02', 'spine_03'];
 // 0.15 ANIME KEY POSES: hand-made poses layered on top of the clips, the way anime animators work: strong, clear
@@ -38,25 +43,74 @@ export const POSES = {
   akira: [['spine_01', 'R', -.32], ['spine_02', 'R', -.3], ['spine_03', 'R', -.2], ['neck_01', 'R', .35], ['Head', 'R', .3],
     ['spine_02', 'F', .25], ['upperarm_r', 'R', .55], ['upperarm_l', 'R', 1.35], ['upperarm_l', 'F', -.45], ['lowerarm_l', 'R', -.2]],
   // TACTICAL SPRINT (0.20, replaces the Naruto run; Call of Duty's tac sprint): gun hand up by the shoulder, muzzle at
-  // the sky, elbow tucked; the free arm bent ~90 degrees and PUMPING in time with the legs (added live, below); chest
-  // a touch forward, eyes up. Shooting mid-sprint drops straight into the aim (player.js), with wider spread.
-  tac: [['spine_01', 'R', .1], ['spine_02', 'R', .1], ['neck_01', 'R', -.08], ['Head', 'R', -.12],
-    ['upperarm_r', 'R', 1.25], ['upperarm_r', 'F', .25], ['lowerarm_r', 'R', -1.7], ['hand_r', 'R', -.3],
-    ['upperarm_l', 'R', 2.3], ['upperarm_l', 'F', -.15], ['lowerarm_l', 'R', -1.0]],
-  // COOL IDLE: weight on one hip, gun hand resting by the shoulder, head tilted a touch
-  chill: [['pelvis', 'F', .06], ['spine_02', 'F', -.08], ['Head', 'F', .08], ['Head', 'U', .12]],
+  // the sky, elbow tucked. Shooting mid-sprint drops straight into the aim (player.js), with wider spread.
+  // (0.21: the back line and the free arm's pump now come from the posture and arm controllers below, not from here)
+  tac: [['upperarm_r', 'R', 1.25], ['upperarm_r', 'F', .25], ['lowerarm_r', 'R', -1.7], ['hand_r', 'R', -.3]],
 };
+// 0.21 ARM CONTROLLER presets: [centre angle of the upper arm (rad, + = forward of the trunk line), swing size,
+// elbow bend at the front of the swing, elbow bend at the back, how far the upper arm sits out from the body, how far
+// the forearm comes back in toward the chest (rad)].
+// Bend = 0 is a straight arm, PI/2 a right angle. Sources: sprint coaching (arms swing front to back from the shoulder,
+// never across the body; hand rises to just in front of the chin and inside the shoulder; elbow about 90 degrees or a
+// little less in front, opening on the backswing so the hand passes the hip, next to the thigh) and the classic
+// relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
+const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.8, [-.05, .78, 1.8, 1.2, .1, .3]]];
+const GUN_ARM = [[0, [.08, 0, .45, .45, .06, 0]], [1.6, [.1, .1, .6, .5, .06, .08]], [4.4, [.12, .18, 1.0, .85, .08, .2]], [6.8, [.12, .2, 1.0, .85, .08, .2]]];
+const AIR_ARM = [.3, 0, .9, .9, .35, 0];   // in the air: arms a little up and out, for balance
+function preset(table, v) {
+  if (v <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) if (v <= table[i][0]) { const [a, A] = table[i - 1], [b, B] = table[i], t = (v - a) / (b - a); return A.map((x, j) => x + (B[j] - x) * t); }
+  return table[table.length - 1][1];
+}
 export function makeStyle(scene, ch) {
   const n = name => ch.nodes[name + '_' + ch.tag];
-  const spine = SPINE.map(n).filter(Boolean), neck = n('neck_01'), head = n('Head'),
-    armL = n('upperarm_l'), armR = n('upperarm_r'), foreR = n('lowerarm_r'), clavL = n('clavicle_l');
+  const spine = SPINE.map(n).filter(Boolean), neck = n('neck_01'), head = n('Head'), pelvis = n('pelvis'),
+    armL = n('upperarm_l'), armR = n('upperarm_r'), foreR = n('lowerarm_r'), clavL = n('clavicle_l'), clavR = n('clavicle_r');
+  const ARM = { l: [armL, n('lowerarm_l'), n('hand_l')], r: [armR, foreR, n('hand_r')] };
   const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
-    pose: {}, want: {}, tau: {} };   // pose = current weights, want = targets (player sets), tau = snap time per pose
+    pose: {}, want: {}, tau: {},   // pose = current weights, want = targets (player sets), tau = snap time per pose
+    // 0.21 (player.js sets these each frame; the weights are eased here)
+    rest: 0, restW: 0, side: 1, sideE: 1,          // relaxed stand weight; which leg carries the weight (+1 right, -1 left)
+    trunk: 0, straight: 0, straightW: 0, curve: 0, // posture: wanted trunk angle from vertical (rad, + forward), weight, back-straightening
+    carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
+    freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0 }; // free arm placed by the controller; speed for the swing presets; in the air
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
-  let last = performance.now();
-  const R = new Vector3(), F = new Vector3(), U = new Vector3(0, 1, 0);
+  let last = performance.now(), breath = 0;
+  const R = new Vector3(), F = new Vector3(), U = new Vector3(0, 1, 0), Fh = new Vector3(), Ut = new Vector3(), Ft = new Vector3();
   const rot = (node, axis, a) => { if (node && Math.abs(a) > 1e-4) node.rotate(axis, a, Space.WORLD); };
+  // world matrices are only recomputed once a frame by Babylon; after we turn bones we refresh the chain we read from
+  const refresh = x => { const chain = []; while (x) { chain.unshift(x); x = x.parent; } for (const y of chain) y.computeWorldMatrix(true); };
+  const inv = new Matrix(), tv = new Vector3(), dv = new Vector3(), qq = new Quaternion(), qI = Quaternion.Identity(), v1 = new Vector3();
+  // turn `bone` so its child points at world point P, by weight w (worked out in the bone's PARENT space, so the
+  // model's glTF mirror flip can't flip the answer; same method as world/feet.js)
+  function aimBone(bone, child, P, w) {
+    bone.parent.getWorldMatrix().invertToRef(inv);
+    Vector3.TransformNormalToRef(P.subtract(bone.getAbsolutePosition()), inv, tv); tv.normalize();
+    child.position.rotateByQuaternionToRef(bone.rotationQuaternion, dv); dv.normalize();
+    Quaternion.FromUnitVectorsToRef(dv, tv, qq);
+    if (w < .999) Quaternion.SlerpToRef(qI, qq, w, qq);
+    qq.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion);
+    refresh(child);
+  }
+  // angle of the line a -> b from vertical, in the body's forward plane (+ = leaning forward)
+  const lineAng = (a, b) => { b.subtractToRef(a, v1); return Math.atan2(Vector3.Dot(v1, Fh), v1.y); };
+  // ARM CONTROLLER: place one arm. side +1 right / -1 left; pr = preset; phi = swing phase (sin > 0 = arm forward)
+  function placeArm(side, pr, phi, w) {
+    const [up, lo, ha] = ARM[side > 0 ? 'r' : 'l']; if (!up || !lo || !ha || w < .002) return;
+    const S = up.getAbsolutePosition().clone(), Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
+    const s = Math.sin(phi), th = pr[0] + pr[1] * s, bend = pr[3] + (pr[2] - pr[3]) * (s + 1) / 2;
+    // upper arm: down the trunk line, swung forward by th, a little out from the body
+    const d1 = Ut.scale(-Math.cos(th)).addInPlace(Ft.scale(Math.sin(th))).addInPlace(R.scale(side * Math.sin(pr[4]))).normalize();
+    const E = S.add(d1.scale(Lu));
+    // forearm: the same swing plane, bent forward at the elbow by `bend`
+    const a2 = th + bend, d2 = Ut.scale(-Math.cos(a2)).addInPlace(Ft.scale(Math.sin(a2))).addInPlace(R.scale(side * (Math.sin(pr[4]) * .4 - Math.sin(pr[5]) * Math.max(0, Math.sin(a2))))).normalize();
+    const H = E.add(d2.scale(Lf));
+    // never across the body: keep the hand at least 9 cm out from the body's midline, on its own side
+    const mid = spine[2].getAbsolutePosition(), lat = Vector3.Dot(H.subtract(mid), R) * side;
+    if (lat < .09) H.addInPlace(R.scale(side * (.09 - lat)));
+    aimBone(up, lo, E, w); aimBone(lo, ha, H, w);
+  }
   // (SIGN: +a about the body's RIGHT axis tips the bone FORWARD in this rig; measured by tests/pose.py)
   scene.onAfterAnimationsObservable.add(() => {
     if (!p.enabled || ch.state.F === 'Death01') return;
@@ -78,10 +132,64 @@ export function makeStyle(scene, ch) {
     // key poses on top, by weight
     const ax = { R, F, U };
     for (const k in POSES) { const w = p.pose[k]; if (w < .002) continue; for (const [b, a, ang] of POSES[k]) rot(bones[b], ax[a], ang * w); }
-    // tac sprint: the free arm swings with the stride (opposite the left leg), driven by the legs' own stride clock
-    if (p.pose.tac > .002) rot(armL, R, Math.sin((ch.state.phase || 0) * Math.PI * 2) * .75 * p.pose.tac * SIGN);
+
+    // ---- 0.21 weights (eased: rest and the weight shift are slow and calm, the gun coming UP is a snap)
+    const ez = (k, v, tau) => { p[k] += (v - p[k]) * (1 - Math.exp(-dt / tau)); };
+    ez('restW', p.rest, .3); ez('sideE', p.side, .35); ez('straightW', p.straight, .1);
+    ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1);
+    Fh.set(F.x, 0, F.z).normalize();
+    const pel = pelvis && pelvis.parent ? pelvis : null;
+
+    // ---- REST: CONTRAPPOSTO, the natural stand of classical sculpture (Michelangelo's David) and every figure-drawing
+    // book: weight on one leg, that hip UP and the hips shifted over that foot; the shoulders tilt the other way and the
+    // neck ends up over the standing foot. The legs follow by themselves: the feet stay planted and the leg IK
+    // (world/feet.js) straightens the standing leg and bends the free knee.
+    if (pel && p.restW > .002) {
+      const w = p.restW, sd = p.sideE;
+      pel.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(R.scale(sd * .055 * w), inv, v1); pel.position.addInPlace(v1);
+      rot(pel, Fh, sd * .08 * w);                       // (+ about forward lifts the right hip)
+      rot(spine[0], Fh, -sd * .14 * w);                 // shoulders the other way (more than undoes the hips: the S-curve)
+      rot(head, Fh, sd * .04 * w);                      // head nearly level, a slight tilt
+      // breathing: about 15 breaths a minute at rest (normal adult range 12-20), chest rises, shoulders lift a hair
+      breath += dt * Math.PI * 2 / 4;
+      const b = Math.sin(breath) * w;
+      rot(spine[2], R, -.018 * b * SIGN); rot(clavL, Fh, .012 * b); rot(clavR, Fh, -.012 * b);
+    }
+
+    // ---- POSTURE: a straight back, leaning by p.trunk. Sprint coaching: "run tall", head, neck and shoulders in line
+    // with the hips; at top speed the trunk is close to upright, it leans more only while speeding up (sprint
+    // biomechanics studies: the forward lean of acceleration rises to upright as speed builds). So: measure the trunk
+    // (hips -> neck) after the clips, straighten the upper back against the lower, then turn the whole spine from its
+    // base to the wanted angle. The head keeps the eyes level.
+    if (pel && neck && p.straightW > .002) {
+      const w = p.straightW;
+      refresh(neck);
+      if (p.curve > .001) {    // straighten: the upper back (mid-spine -> neck) bent more than the lower (hips -> mid-spine)?
+        const lo = lineAng(spine[0].getAbsolutePosition(), spine[1].getAbsolutePosition()), hi = lineAng(spine[1].getAbsolutePosition(), neck.getAbsolutePosition());
+        rot(spine[1], R, -(hi - lo) * p.curve * w * SIGN); refresh(neck);
+      }
+      const now2 = lineAng(spine[0].getAbsolutePosition(), neck.getAbsolutePosition());   // (the back: base of the spine to the neck)
+      rot(spine[0], R, (p.trunk - now2) * w * SIGN);
+      rot(neck, R, -p.trunk * .5 * w * SIGN);          // eyes up toward level
+      refresh(neck);
+    }
+
+    // ---- ARMS: placed by angle, swinging opposite the legs on the legs' own stride clock (chars.js state.phase)
+    if (p.freeW > .002 || p.carryW > .002) {
+      refresh(neck);
+      neck.getAbsolutePosition().subtractToRef(pel.getAbsolutePosition(), Ut); Ut.normalize();
+      Ft.copyFrom(Fh).subtractInPlace(Ut.scale(Vector3.Dot(Fh, Ut))).normalize();
+      const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
+      const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+      const free = mix(preset(FREE_ARM, p.v), AIR_ARM, p.airW), gun = mix(preset(GUN_ARM, p.v), AIR_ARM, p.airW * .6);
+      placeArm(-1, free, phi, p.freeW);
+      placeArm(1, gun, phi + Math.PI, p.carryW);
+    }
   });
   return p;
 }
+// which point of the stride clock the arms swing from: the LEFT arm is forward while the RIGHT leg is forward
+// (arms work in opposition to the legs). Measured by tests/stance.py (hand vs foot timing).
+const PHASE_OFF = .75;
 export let SIGN = 1;   // set once by the pose test if the rig turns out the other way
 export function setStyleSign(s) { SIGN = s; }
