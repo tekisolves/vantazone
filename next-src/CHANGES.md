@@ -1,5 +1,18 @@
 # VANTA ZONE NEXT: changes
 
+## 0.31.0 (14 Dec 2026): King of Hearts undertones
+- **The island plays a card game with you** (Alice in Borderland's feel, our own look, kept subtle). New `explore/cards.js`.
+- **A card over every beacon:** it floats and turns above the pillar. Card back (vanta black, Signal-teal lattice, thin
+  heart-red edge, hollow heart) until you find the beacon, then it flips over (0.5 s) to a hearts card. The 8 beacons
+  hold A, 2, 3, 5, 7, 9, J, Q of hearts. Two small canvas textures + two planes per card: cheap on phones.
+- **Find banner** shows the card (e.g. "RELAY HILL · 1/8 · A♥"). **All 8 found:** the missing card, "KING OF HEARTS ·
+  THE ISLAND WANTS TO PLAY" (ハートのキング), replacing "ALL SIGNALS FOUND".
+- **Rule card** when you arrive: a playing card "GAME · SIGNAL HUNT", a heart, "FIND EVERY SIGNAL. THE ISLAND IS
+  WATCHING." (ゲーム開始). Starts once the loading screen is gone, holds 4 s (real time), smaller on short phone screens.
+- **Signal Hour (dusk):** a faint deep heart-red vignette at the screen edges, fading in and out over 6 s.
+- New colour `INK.heart` (#B3243B) in `style/identity.js`, words `WORDS.game` / `WORDS.king`.
+- Tests PASS: smoke, explore, play; screenshots checked (rule card at phone and laptop size, card back, flip to A♥, dusk).
+
 ## 0.30.0 (14 Dec 2026): he runs faster
 - **Faster run (Maruf's feedback: too slow):** jog 4.4 -> 5.0 m/s, sprint 6.8 -> 8.0 m/s (`game/player.js`). The sprint
   build-up is quicker too (ACC_SPRINT 9 -> 12), so full speed still arrives in about a quarter of a second.

@@ -12,6 +12,7 @@ export const INK = {
   signal: '#6FF2DE',   // SIGNAL: objectives, beacons, the thing to go to. The only cool accent
   ember:  '#FF5A36',   // EMBER: danger, HALCYON, enemies, low stamina, north on the compass
   halo:   '#FFD36A',   // HALO: the hero's own colour: you on the map, headshots, a rare reward
+  heart:  '#B3243B',   // HEART (0.31): deep card red. The King of Hearts undertone: cards, the Signal Hour vignette. Use sparingly
 };
 export const TYPE = {
   display: "'VZ Display','Saira Condensed',system-ui,sans-serif",   // tall, condensed, a little sharp: titles, zone names, big numbers
@@ -38,6 +39,8 @@ export const WORDS = {
   found: '発見',           // hakken: found / discovered
   all: '全信号',           // zen shingō: all signals
   loading: '起動中',       // kidōchū: starting up
+  game: 'ゲーム開始',      // gēmu kaishi: game start
+  king: 'ハートのキング',  // hāto no kingu: King of Hearts
 };
 
 // CSS custom properties + the fonts, injected once (index.html and every HUD use var(--vz-...))
