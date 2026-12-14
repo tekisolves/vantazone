@@ -7,13 +7,13 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
-const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 4.4, SPRINT = 6.8, ACC = 14;
+const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 8.0, ACC = 14;   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
 // harder braking. This is the walk -> run ramp: a tap of W is a step, holding it walks into a run in about half a second.
 const KNEEL = .45;   // where in the kneeling clip the hero-landing key pose sits (picked by eye with tests/pose.py)
 // 0.23 aim down sights: field of view while aiming (rad; hip is 1.0, so ~1.4x zoom) and the top speed while aiming
 const ADS_FOV = .72, ADS_SPEED = 2.2;
-const ACC_START = 18, ACC_RUN = 14, ACC_SPRINT = 9, BRAKE = 22, TURN_BRAKE = 26;   // 0.20: snappier (run in ~0.3 s, was ~0.65; Khaya: 'blocky and slow')
+const ACC_START = 18, ACC_RUN = 14, ACC_SPRINT = 12, BRAKE = 22, TURN_BRAKE = 26;   // 0.30: sprint build-up 9 -> 12 so the faster top speed still arrives in ~0.25 s   // 0.20: snappier (run in ~0.3 s, was ~0.65; Khaya: 'blocky and slow')
 const FACE = 0;                                                 // (the body model already faces +z after loading)
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
@@ -289,7 +289,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // RUN TALL (sprint coaching): the hips ride a little higher at a run, so the legs straighten under him instead of
       // the clips' crouched, knees-bent jog. The leg IK takes it back where a leg can't reach.
       // (0.26: no more run-tall lift (stiff, stilted legs); a slightly lower centre at a sprint, the driving, Sasuke-like line)
-      const sprK0 = Math.min(1, Math.max(0, (speed - 4.4) / 2.4));
+      const sprK0 = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));   // 0.30: 0 at a jog, 1 at a full sprint
       ch.feet.lift = onFoot ? (rest ? .012 : -.015 * sprK0) : 0;   // (0.27 rest: knees soft, ready, not locked)    // (at rest: stand tall, the standing leg near straight)
       ch.feet.bobKeep = 1 - .6 * Math.min(1, Math.max(0, (speed - 1.2) / 2)); }   // keep only 40% of the clips' hip bounce at a run
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
@@ -335,7 +335,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const keyPose = P.rollT > 0 || sliding || P.kneelT > 0 || P.brakeT > 0;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
-      const runK = Math.min(1, Math.max(0, (speed - 1.2) / 3.2)), sprK = Math.min(1, Math.max(0, (speed - 4.4) / 2.4));
+      const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));
       const leanFwd = onFoot && dir > 0 && !P.aiming ? .157 * runK + .122 * sprK + Math.max(-.05, Math.min(.1, aF * .012)) : 0;
       sty.trunk = leanFwd + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)

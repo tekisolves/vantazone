@@ -1,5 +1,14 @@
 # VANTA ZONE NEXT: changes
 
+## 0.30.0 (14 Dec 2026): he runs faster
+- **Faster run (Maruf's feedback: too slow):** jog 4.4 -> 5.0 m/s, sprint 6.8 -> 8.0 m/s (`game/player.js`). The sprint
+  build-up is quicker too (ACC_SPRINT 9 -> 12), so full speed still arrives in about a quarter of a second.
+- Run lean, counter-twist and the sprint hip lift now follow the JOG / SPRINT numbers instead of hard-coded 4.4 / 6.8,
+  so they still peak at a full sprint. The clips' measured speeds (GAIT in `world/chars.js`) are unchanged; the feet
+  system's stride warping lengthens the stride to match (x1.18 at a sprint, inside its 1.5 limit).
+- Side effect: a full-sprint jump now covers ~7.2 m (was ~6.1 m).
+- Tests PASS: smoke, move, freerun, anime, aim, play.
+
 ## 0.29.1 (12 Dec 2026): jump while sprinting, on every device
 - **Sprint latch (toggle sprint, as in CoD / Apex / Fortnite):** one press of Shift (either Shift) or one click of L3 and
   he sprints until you stop pushing forward (0.35 s) or aim. Holding still works. Why: many laptop keyboards can't
