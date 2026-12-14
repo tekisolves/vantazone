@@ -2,6 +2,15 @@
 
 
 
+
+## 0.35.0 (14 Dec 2026): trees with character
+- Round trees (`explore/puffs.js` round template) now come in **5 personalities**, still fluffy, still procedural:
+  PROUD (tall, upright, narrow crown held high, a stacked top knot), SLEEPY (wide heavy crown drooping low at the rim,
+  trunk leaning back), OLD (thick gnarled twisting trunk, big roots, extra crooked branches), CURIOUS (the whole tree
+  leans out to one side, crown pushed out, peeking at the path), LITTLE (short trunk, big round head).
+- `explore/nature.js`: leaf trees pick from 5 variants (was 4). Same number of meshes per variant, same thin-instance
+  batching, so the cost on the Motorola is unchanged (one more template mesh at most).
+- Checked with a lineup screenshot of all five.
 ## 0.34.0 (14 Dec 2026): playable on the phone, with the original game's touch controls
 - **Phone bug fixed:** the CLICK TO PLAY screen covered the game on phones and swallowed every touch, so the touch
   controls never started (Khaya: "click to play doesn't work"). Phones / tablets now get touch controls straight away

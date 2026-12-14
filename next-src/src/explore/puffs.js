@@ -119,17 +119,37 @@ function fringe(R, ps, cx, cy, cz, rx, ry, n, seed) {   // little clumps on the 
 
 // ---------- templates (height in metres at scale 1; nature.js rescales). lod 0 = near, 1 = far
 const TEMPLATES = {
-  round: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], n = 4 + (R() * 3 | 0), vein = R() < .3;
-    const ox = (R() - .5) * 1.2, oz = (R() - .5) * 1.2;                         // the crown sits a little off the trunk
-    ps.push(puff(2.1 + R() * .5, sub, ox, 6.2 + R() * .6, oz, .82, seed));
+  // 0.35 TREES WITH CHARACTER: round trees come in 5 personalities (v = which one), each a different silhouette, so a
+  // field of trees reads like a cast, not copies. (nature.js scales every tree to the same height, so the character is
+  // in the PROPORTIONS: where the crown sits, how wide, how it hangs, how the trunk stands.)
+  //   0 PROUD   tall and upright, crown held high and narrow, a little top knot
+  //   1 SLEEPY  wide, heavy crown that droops low at the edges, trunk leaning back as if dozing
+  //   2 OLD     thick gnarled twisting trunk, big roots, extra crooked branches, a lopsided crown
+  //   3 CURIOUS the whole tree leans out to one side, crown pushed forward, like it's peeking at the path
+  //   4 LITTLE  short trunk, big round head: cute proportions, the youngster
+  round: (seed, lod, v = 0) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .3;
+    const C = [{ cy: 6.8, w: .78, lean: .2, droop: 0, tk: 1, tw: 1, br: 1, top: 2 },     // proud
+               { cy: 5.4, w: 1.28, lean: .9, droop: 1, tk: 1, tw: 1.2, br: 1, top: 0 },   // sleepy
+               { cy: 6.1, w: 1.1, lean: .6, droop: .3, tk: 1.5, tw: 2.8, br: 3, top: 1 }, // old
+               { cy: 6.0, w: .95, lean: 2.2, droop: 0, tk: .9, tw: .8, br: 1, top: 1 },   // curious
+               { cy: 3.9, w: 1.0, lean: .15, droop: 0, tk: .78, tw: .6, br: 0, top: 1 }   // little
+             ][v % 5];
+    const la = R() * 6.283, ox = Math.cos(la) * C.lean + (R() - .5) * .4, oz = Math.sin(la) * C.lean + (R() - .5) * .4;   // where the crown sits off the trunk
+    const little = v % 5 === 4, r0 = (little ? 2.3 : 2.1 + R() * .5) * Math.max(.85, C.w), n = little ? 4 : 4 + (R() * 3 | 0);
+    ps.push(puff(r0, sub, ox, C.cy + R() * .4, oz, little ? .9 : .82, seed));
     for (let i = 0; i < n; i++) { if (R() < .15) continue;                       // a gap now and then
-      const a = i / n * 6.283 + R() * .8, d = 1.4 + R() * .9; ps.push(puff(1.1 + R() * .9, sub, ox + Math.cos(a) * d, 5.2 + R() * 2.2, oz + Math.sin(a) * d, .7 + R() * .3, seed + i)); }
-    if (!lod) { ps.push(puff(1.2 + R() * .4, sub, ox + (R() - .5) * 1.5, 7.8 + R() * .6, oz + (R() - .5) * 1.5, .9, seed + 9)); fringe(R, ps, ox, 6.3, oz, 2.8, 1.8, 10, seed + 20); }
-    const parts = [], br = lod ? 1 : 2 + (R() * 2 | 0);                          // branches poking out, each with a tuft
-    for (let i = 0; i < br; i++) { const a = R() * 6.283, y0 = 3.6 + R() * 1.2, len = 2.6 + R() * 1.2, tip = [Math.cos(a) * len, y0 + 1.4 + R(), Math.sin(a) * len];
-      parts.push(limb([0, y0, 0], tip, .14, .06, 5, { twist: .6, seed: seed + i }));
+      const a = i / n * 6.283 + R() * .8, d = (1.4 + R() * .9) * C.w;
+      ps.push(puff((1.1 + R() * .9) * (little ? .9 : 1), sub, ox + Math.cos(a) * d, C.cy - 1 + R() * 2.2 - C.droop * 1.1, oz + Math.sin(a) * d, .7 + R() * .3, seed + i)); }
+    if (C.droop) for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + R(), d = 2.5 * C.w;   // SLEEPY: heavy clumps hanging low round the rim
+      ps.push(puff(.9 + R() * .4, sub, ox + Math.cos(a) * d, C.cy - 2.1 - R() * .5, oz + Math.sin(a) * d, .75, seed + 60 + i)); }
+    for (let k = 0; k < C.top; k++)                                              // top knot(s): PROUD stacks two
+      ps.push(puff((1.2 + R() * .4) * (k ? .7 : 1), lod && k ? 0 : sub, ox + (R() - .5) * 1.2, C.cy + 1.6 + k * 1.3 + R() * .4, oz + (R() - .5) * 1.2, .9, seed + 9 + k));
+    if (!lod) fringe(R, ps, ox, C.cy + .1, oz, 2.8 * C.w, 1.8, 10, seed + 20);
+    const parts = [], br = lod ? Math.min(1, C.br) : C.br + (R() * 2 | 0);       // branches poking out, each with a tuft
+    for (let i = 0; i < br; i++) { const a = R() * 6.283, y0 = (C.cy - 2.6) + R() * 1.2, len = 2.6 + R() * 1.2, tip = [Math.cos(a) * len, y0 + 1.4 + R() * (C.tw > 2 ? -.8 : 1), Math.sin(a) * len];
+      parts.push(limb([ox * .3, y0, oz * .3], tip, .14 * C.tk, .06, 5, { twist: .6 * C.tw, seed: seed + i }));
       ps.push(puff(.6 + R() * .3, lod ? 0 : 1, tip[0] * 1.05, tip[1] + .2, tip[2] * 1.05, .8, seed + 40 + i)); }
-    parts.push(limb([0, 0, 0], [ox * .5, 5.6, oz * .5], .34, .2, lod ? 6 : 9, { twist: 1.4, roots: 1.3, vein, seed }));
+    parts.push(limb([0, 0, 0], [ox * .7, C.cy - .6, oz * .7], .34 * C.tk, .2 * C.tk, lod ? 6 : 9, { twist: 1.4 * C.tw, roots: 1.3 * C.tk, vein, seed }));
     return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
   pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .2;
     const tiers = lod ? 3 : 4 + (R() * 2 | 0);
@@ -189,8 +209,8 @@ const TEMPLATES = {
 };
 
 // one template mesh, ready for thin instances. Returns { mesh, lo, hi } (height range, for scaling)
-export function makePuffTree(scene, kind, seed, lod, material) {
-  const vd = merge(TEMPLATES[kind](seed, lod)), m = new Mesh(`puff_${kind}_${seed}_${lod}`, scene);
+export function makePuffTree(scene, kind, seed, lod, material, v = 0) {
+  const vd = merge(TEMPLATES[kind](seed, lod, v)), m = new Mesh(`puff_${kind}_${seed}_${lod}`, scene);
   vd.applyToMesh(m); m.material = material; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true;
   m.useVertexColors = true; m.hasVertexAlpha = true;   // (alpha = the Signal glow mask; the material stays opaque)
   let lo = 1e9, hi = -1e9; for (let i = 1; i < vd.positions.length; i += 3) { lo = Math.min(lo, vd.positions[i]); hi = Math.max(hi, vd.positions[i]); }

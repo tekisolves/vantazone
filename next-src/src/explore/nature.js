@@ -64,13 +64,13 @@ export async function buildNature(scene, tier, world) {
     fm.Fragment_Before_FragColor('color.a=1.;');     // (the leaf flag in the vertex alpha must not reach the screen)
     return fm; }
   // 0.17 BUBBLY TREES (puffs.js): round trees, pines, the grove and bushes are procedural puff crowns, near and far
-  const PUFF = { leaf: ['round', 4], pine: ['pine', 3], twisted: ['grove', 2], bush: ['bush', 3], fern: ['bush', 3], rock: ['rock', 6] };   // 0.18: rocks are procedural too (moss, pebbles, Signal crystals)
+  const PUFF = { leaf: ['round', 5],   /* 0.35: 5 personalities (puffs.js round) */ pine: ['pine', 3], twisted: ['grove', 2], bush: ['bush', 3], fern: ['bush', 3], rock: ['rock', 6] };   // 0.18: rocks are procedural too (moss, pebbles, Signal crystals)
   let pmat = null; setPuffDetail(tier.name === 'LOW' || tier.phone ? 2 : 3);
   function prepPuff(k, v, lod, target) {
     const [kind, nv] = PUFF[k], seed = 101 + (v % nv) * 37 + (kind.length * 13), id = `P:${kind}:${seed}:${lod}`;
     if (prepared.has(id)) return prepared.get(id);
     pmat = pmat || puffMaterial(scene);
-    const { mesh, lo, hi } = makePuffTree(scene, kind, seed, lod, pmat);
+    const { mesh, lo, hi } = makePuffTree(scene, kind, seed, lod, pmat, v % nv);
     mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); mesh.thinInstanceCount = 0;
     const e = { ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
   }
