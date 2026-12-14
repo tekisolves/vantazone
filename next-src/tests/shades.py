@@ -1,4 +1,4 @@
-# renders the hero's head from 4 angles (front, 3/4, side, top-ish) + the normal game camera, one sheet
+# SHADES test (0.37): the fitted glasses must not touch his head anywhere (fit.minGap >= 0). Also renders the hero's head from 4 angles (front, 3/4, side, top-ish) + the normal game camera, one sheet
 from playwright.sync_api import sync_playwright
 from PIL import Image
 import sys
@@ -8,6 +8,7 @@ with sync_playwright() as p:
     pg=b.new_page(viewport={'width':480,'height':360});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(2500)
     pg.add_style_tag(content='#hud,#hud2,#xhud,#help{display:none!important}')
+    fit=pg.evaluate('VZN.scene.hero.shades.fit'); print('fit',fit)
     pg.screenshot(path='/home/claude/shots/s_game.png')
     pg.evaluate("(()=>{const s=VZN.scene;s.combat.update=()=>{};s.player.update=()=>{};})()")
     tiles=['/home/claude/shots/s_game.png']
@@ -21,3 +22,4 @@ with sync_playwright() as p:
 sh=Image.new('RGB',(240*5,180))
 for i,f in enumerate(tiles): sh.paste(Image.open(f).resize((240,180)),(i*240,0))
 sh.save(f'/home/claude/shots/{out}.png');print('errors',errs[:2])
+print('RESULT','PASS' if fit and fit['minGap']>=0 and not errs else 'FAIL')

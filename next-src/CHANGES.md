@@ -8,6 +8,22 @@
 
 
 
+
+## 0.37.0 (14 Dec 2026): glasses FITTED to his real head (nothing pierces him)
+- How games do it: glasses are a rigid prop on a head-bone socket, fitted to the head by an artist (Unreal docs:
+  skeletal mesh sockets). We do the artist's fitting with maths, once, on the first posed frame (`world/shades.js`):
+  1. the hero's skinned mesh, as posed, is taken into the glasses' frame (triangles round the head);
+  2. lens centres = the centres of the eye-mesh vertex clusters (on his pupils);
+  3. rays over each lens area find the brow / cheeks / nose; the front sits 4 mm clear; the keyhole bridge rests on the nose;
+  4. rays map the side of the head; the EAR is found as a bump (sticks out 5 mm+ past the surface 2.2 cm in front and
+     behind): top y ~1.6-1.9 cm above the eye line, back edge ~12.4 cm behind the lenses;
+  5. arms: a 5 mm point chain from the hinge, back along the temple, resting on the top of the ear, then hooked down
+     behind it; every point pushed out until it's arm radius + 1.5 mm from the nearest head triangle (exact
+     point-triangle distance, Ericson 5.1.5), then smoothed without going back in;
+  6. check: rims, lenses and arms sampled against every head triangle: smallest gap 1.1 mm (`fit.minGap`).
+- Look per the reference: near-round lenses 3.9 x 3.7 cm, thick round champagne rims, keyhole bridge, hinge blocks with
+  two rivets, temples thick at the hinge and thinner behind. All merged into 2 meshes (2 draw calls).
+- `tests/shades.py` now FAILS if any part touches the head (minGap < 0).
 ## 0.36.4 (14 Dec 2026): the glasses rest on the head like real glasses
 - **Bug:** the frame sat about 1 cm too low (lenses over the cheeks) and the arms sloped down onto the ear canal.
   Measured with a marker grid on a side render: the lenses now sit on the eyes (1 cm higher), the arms leave the rims
