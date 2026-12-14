@@ -70,7 +70,11 @@ export const POSES = {
 const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.8, [-.05, .78, 1.8, 1.2, .1, .3]]];
 const GUN_ARM = [[0, [.1, 0, .5, .5, .2, 0]],   // (0.23 rest: out .2 so the pistol clears the thigh; it went into the leg)
    [1.6, [.1, .1, .6, .5, .15, .04]], [4.4, [.12, .18, 1.0, .85, .14, .12]], [6.8, [.12, .2, 1.0, .85, .14, .12]]];   // (0.23: out from the leg)
-const AIR_ARM = [.3, 0, .9, .9, .35, 0];   // in the air: arms a little up and out, for balance
+const AIR_ARM = [.3, 0, .9, .9, .35, 0];
+// 0.36 SWAGGER free arm (the hero's own walk, gun down): standing, the free hand rests at the front pocket (upper arm a
+// little back, elbow bent, hand in at the hip); walking, a long, loose, unhurried swing with an almost straight elbow,
+// a touch out from the body. Blends back to the normal run arm by a jog.
+const SWAG_ARM = [[0, [-.14, 0, .85, .85, .24, .22]], [1.6, [0, .4, .32, .12, .17, .04]], [4.4, [-.04, .55, 1.5, 1.1, .1, .28]]];   // in the air: arms a little up and out, for balance
 function preset(table, v) {
   if (v <= table[0][0]) return table[0][1];
   for (let i = 1; i < table.length; i++) if (v <= table[i][0]) { const [a, A] = table[i - 1], [b, B] = table[i], t = (v - a) / (b - a); return A.map((x, j) => x + (B[j] - x) * t); }
@@ -85,7 +89,8 @@ export function makeStyle(scene, ch) {
   const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
     pose: {}, want: {}, tau: {},   // pose = current weights, want = targets (player sets), tau = snap time per pose
     // 0.21 (player.js sets these each frame; the weights are eased here)
-    rest: 0, restW: 0, side: 1, sideE: 1,          // relaxed stand weight; which leg carries the weight (+1 right, -1 left)
+    rest: 0, restW: 0, side: 1, sideE: 1, swag: 0, swagW: 0,   // swag (0.36): the hero's own walk / stand with the gun down
+             // relaxed stand weight; which leg carries the weight (+1 right, -1 left)
     trunk: 0, straight: 0, straightW: 0, curve: 0, // posture: wanted trunk angle from vertical (rad, + forward), weight, back-straightening
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
@@ -157,7 +162,7 @@ export function makeStyle(scene, ch) {
 
     // ---- 0.21 weights (eased: rest and the weight shift are slow and calm, the gun coming UP is a snap)
     const ez = (k, v, tau) => { p[k] += (v - p[k]) * (1 - Math.exp(-dt / tau)); };
-    ez('restW', p.rest, .3); ez('sideE', p.side, .8);   // (0.27: weight shifts slow and calm, no sway)
+    ez('restW', p.rest, .3); ez('swagW', p.swag, .35); ez('sideE', p.side, .8);   // (0.27: weight shifts slow and calm, no sway)
     ez('straightW', p.straight, .1);
     ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1); ez('supportW', p.support, .05);
     Fh.set(F.x, 0, F.z).normalize();
@@ -224,10 +229,24 @@ export function makeStyle(scene, ch) {
       const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
       // 0.28 in a leap the arms hold the stride's opposition: the arm opposite the lead leg forward and bent, the other back
       const air = [AIR_ARM[0], AIR_ARM[1] + .55 * p.leapK, AIR_ARM[2] + .5 * p.leapK, AIR_ARM[3] - .4 * p.leapK, AIR_ARM[4], AIR_ARM[5]];
-      const free = mix(preset(FREE_ARM, p.v), air, p.airW), gun = mix(preset(GUN_ARM, p.v), air, p.airW * .6);
+      const free = mix(mix(preset(FREE_ARM, p.v), preset(SWAG_ARM, p.v), p.swagW), air, p.airW), gun = mix(preset(GUN_ARM, p.v), air, p.airW * .6);
       const aphi = p.leapK > .01 ? phi + (((p.leapSide > 0 ? Math.PI / 2 : -Math.PI / 2) - phi + Math.PI * 3) % (Math.PI * 2) - Math.PI) * p.airW : phi;
       placeArm(-1, free, aphi, p.freeW);
       placeArm(1, gun, aphi + Math.PI, p.carryW);
+    }
+
+    // ---- 0.36 SWAGGER: the hero's own calm, confident carriage whenever the gun is down (not aiming, not sprinting).
+    // An original take on a "cool, unhurried, in control" character: chest up and open, chin a touch high; walking, the
+    // chest turns WITH the stride more than a normal walk and the leading shoulder rolls up (the shoulder roll), while the
+    // head turns back the other way so the eyes stay level and forward, with a small nod on each step. Fades out by a
+    // sprint (the tac sprint has its own pose). Small angles on purpose: confident, never cartoonish.
+    if (p.swagW > .002 && spine[2]) {
+      const w = p.swagW, k = Math.min(1, p.v / 1.2) * Math.max(0, Math.min(1, 1 - (p.v - 4.4) / 1.2)), s = Math.sin(phi);
+      rot(spine[2], R, -.04 * w * SIGN); rot(head, R, -.05 * w * SIGN);               // chest up, chin up
+      if (k > .002) { const kw = k * w;
+        rot(spine[2], U, s * .09 * kw * TWIST_DIR);                                  // chest turns with the stride
+        rot(clavL, Fh, .045 * Math.max(0, s) * kw); rot(clavR, Fh, -.045 * Math.max(0, -s) * kw);   // the shoulder roll
+        rot(head, U, -s * .06 * kw * TWIST_DIR); rot(head, R, .02 * Math.sin(2 * phi) * kw * SIGN); }   // eyes level, a small nod
     }
 
     // ---- 0.23 AIM DOWN SIGHTS: the gun comes up to the eye line and the head dips to the sights (cheek toward the gun)

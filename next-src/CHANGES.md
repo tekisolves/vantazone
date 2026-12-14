@@ -3,6 +3,19 @@
 
 
 
+
+## 0.36.0 (14 Dec 2026): the hero's own swagger + dark glasses
+- An ORIGINAL character take on "calm, sharp, cool, unhurried, in control" (no real actor's likeness, no copied
+  character designs).
+- **Swagger** (`world/style.js`, fed by `game/player.js` whenever the gun is down and he's on his feet): chest up and
+  open, chin a touch high; walking, the chest turns with the stride more than a normal walk and the leading shoulder rolls
+  up while the head turns back so the eyes stay level, with a small nod per step. Fades out by a sprint.
+- **Free arm:** standing, the free hand rests at the front pocket; walking, a long loose unhurried swing with an almost
+  straight elbow; back to the normal run arm by a jog (`SWAG_ARM`).
+- **Dark glasses** (`world/shades.js`, explore): slim near-black lenses with a faint teal sheen, thin bridge and arms,
+  parented to the head bone (fitted once from the first posed frame). A few dozen triangles.
+- Not yet: the outfit (long tailored coat etc.) needs a free clothing asset that fits this rig.
+- Tests PASS: smoke, move, anime, stance, explore, play, touch, freerun. Face and full-body renders checked.
 ## 0.35.0 (14 Dec 2026): trees with character
 - Round trees (`explore/puffs.js` round template) now come in **5 personalities**, still fluffy, still procedural:
   PROUD (tall, upright, narrow crown held high, a stacked top knot), SLEEPY (wide heavy crown drooping low at the rim,

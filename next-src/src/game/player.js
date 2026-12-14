@@ -341,6 +341,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .1 * runK + .05 * sprK : 0, .15);   // counter-twist (rad)
       sty.curve = speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
+      sty.swag = carry && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
       // 0.23 two-handed grip whenever the gun is up (hip fire and aiming); not while reloading, punching or pulsing

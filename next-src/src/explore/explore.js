@@ -13,6 +13,7 @@ import { makeSky } from '../world/sky.js';
 import { loadCharKit } from '../world/chars.js';
 import { makeInput } from '../game/input.js';
 import { makeGear } from '../world/fx.js';
+import { makeShades } from '../world/shades.js';
 import { makePlayer } from '../game/player.js';
 import { makeCombat } from '../game/combat.js';
 import { makeDayCycle } from '../style/daycycle.js';
@@ -67,6 +68,7 @@ export async function explore(engine, tier) {
   const kit = await loadCharKit(scene, ASSETS);
   const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark' });   // 0.22: dark skin by default (?skin=light for the lighter tone; a menu option later)
   hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
+  hero.shades = makeShades(scene, hero);   // 0.36: his dark glasses (world/shades.js)
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
