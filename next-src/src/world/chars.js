@@ -160,7 +160,7 @@ export async function loadCharKit(scene, assets) {
     // jump a clip to a key pose (through the blend: useWeight) and hold it there; the weights fade it in smoothly
     const jumpTo = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
     const restart = (c, from = 0, sp = 1) => { c.poseAt = null; c.g.stop(); c.g.start(true, sp, c.f0, c.f1); c.g.weight = c.w < .002 ? 0 : c.w; if (from > 0) c.g.goToFrame(c.f0 + (c.f1 - c.f0) * from, true); c.t = from * c.dur; };   // (0.28: from = where in the clip to start, 0..1; a fresh stop/start: a clip held frozen for a long time otherwise jumped on by the time it was held (one-shots started part-way through), and reset() left its rotations stuck)   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
-    const ch = { root, meshes, tag, state, nodes, runner: null,
+    const ch = { root, meshes, tag, state, nodes, runner: null, regions, heroMat: opts.npc ? null : heroMat,   // (regions: the body part of every vertex: 13 = hair; hair.js uses it)
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1, from = 0) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c, from, speed); else c.g.speedRatio = speed; state.L = name; },   // (0.28: speed set BEFORE the jump to the start frame; changing it after moved the clip on: it started mid-way)
       // upper body: 'aim' (aim pose blend by pitch) or a clip; one-shot clips (shoot, reload) fall back to aim afterwards

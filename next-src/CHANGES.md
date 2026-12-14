@@ -10,6 +10,21 @@
 
 
 
+
+## 0.38.0 (14 Dec 2026): hair: sponge twists with a burst fade (Arcane / Fortnite cel look)
+- New `world/hair.js`, built and fitted to the posed head once (same head frame as the glasses), then carried by the
+  head bone every frame:
+  1. SCALP = exactly the triangles painted as hair on his mesh (body region 13; `chars.js` now keeps `ch.regions`).
+  2. BURST FADE: a shell over the scalp along smoothed (area-weighted) normals. A fade value per point: a half-circle
+     round each ear + down the nape. Shell 3.2 mm thick on full hair down to 0.6 mm at the fade; colour blends into
+     his skin, so the fade reads as shorter hair, not a hard line. Thin by the ears, so it never meets the glasses arms.
+  3. TWISTS: roots by POISSON-DISK sampling (area-weighted random points, each kept only if >= 1.05 cm from all others;
+     1.3 cm on LOW): even coverage, no clumps, no grid. ~300 twists, each a 5-sided tapered tube (1.3-2.3 cm,
+     longest on the crown), leaning back with a soft droop, roots sunk 1.5 mm into the scalp. Painted shading baked into
+     vertex colours: a spiral light/dark band round each twist (the coil), warm highlight toward the tip, darker roots.
+  4. The hero's own cel shader + a thin inked outline; one merged mesh (~14.6k triangles).
+- Bug caught on the way: our triangle winding was the opposite of Babylon's, so the outline's inflated back faces
+  showed as a pale film over the hair. Fixed by swapping two corners of every triangle.
 ## 0.37.1 (14 Dec 2026): lenses closer together
 - The gap between the rims at the nose was ~3.1 cm (the lenses followed this head's wide-set eye centres). Now a fixed
   1.8 cm bridge (`SHADES.bridge`, real frames are about 16-22 mm), lenses symmetric about the middle of the eyes.
