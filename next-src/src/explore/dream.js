@@ -14,7 +14,13 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { INK } from '../style/identity.js';
-import { heartPath } from './cards.js';
+
+// a heart drawn with two curves (no font needed, so it looks the same on every device)
+function heartPath(g, cx, cy, s) {
+  g.beginPath(); g.moveTo(cx, cy + s * .35);
+  g.bezierCurveTo(cx - s * .9, cy - s * .2, cx - s * .45, cy - s * .85, cx, cy - s * .35);
+  g.bezierCurveTo(cx + s * .45, cy - s * .85, cx + s * .9, cy - s * .2, cx, cy + s * .35); g.closePath();
+}
 
 // mote colour per mood (r, g, b, strength). Night is the brightest: that's when the island "dreams".
 const MOTE = { morning: [1, .86, .62, .5], day: [1, .93, .70, .5], dusk: [1, .62, .55, .6], night: [.55, 1, .9, .85] };
