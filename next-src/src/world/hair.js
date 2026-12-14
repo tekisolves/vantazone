@@ -22,12 +22,12 @@ import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { SHADES } from './shades.js';
 
 export const HAIRSTYLE = {
-  spacing: .0105,        // Poisson-disk minimum distance between twist roots (m); LOW tier uses 1.25x
-  len: [.013, .023],     // twist length range (m), longest on the crown (sponge twists are short and chunky)
-  rad: [.0044, .0058],   // twist radius at the root (m): thick enough that neighbours bundle into clumps
+  spacing: .0145,        // Poisson-disk minimum distance between loc roots (m); LOW tier uses 1.25x
+  len: [.02, .036],      // loc length range (m), longest on the crown
+  rad: [.0068, .0088],   // loc radius at the root (m): thick, chunky strands (0.38.1)
   sides: 5, rings: 4,    // tube detail
   shell: [.0006, .0032], // fade shell thickness: fully faded .. full hair (m)
-  hair: '#141011', tipLight: '#4a3226', // base colour; the warm painted highlight at the tips
+  hair: '#0a0a0c', tipLight: '#2a2f3a', // black; a cool painted sheen toward the tips (0.38.1: no brown)
 };
 
 // small seeded random, so his hair is the same every time the game loads
@@ -102,26 +102,27 @@ export function makeHair(scene, ch, tier, skin = 'dark') {
       const L = (H.len[0] + (H.len[1] - H.len[0]) * crown * (.75 + .25 * rnd())) * (1 - f * 1.5);
       const r0 = H.rad[0] + (H.rad[1] - H.rad[0]) * rnd();
       // direction: out from the scalp, leaning a little back, with a little random wander (no two the same)
-      let d = [nx + (rnd() - .5) * .45, ny + .05 + (rnd() - .5) * .3, nz - .32 + (rnd() - .5) * .4]; const dl = Math.hypot(...d); d = d.map(k => k / dl);
+      // 0.38.1 the classic short spiky locs: they stand UP and splay OUT from the head (more up, a little back, each its own way)
+      let d = [nx * 1.15 + (rnd() - .5) * .4, ny + .45 + (rnd() - .5) * .25, nz * .9 - .12 + (rnd() - .5) * .35]; const dl = Math.hypot(...d); d = d.map(k => k / dl);
       // a frame round the direction (two perpendicular axes) for the tube's rings
       const up = Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
       let s1 = [d[1] * up[2] - d[2] * up[1], d[2] * up[0] - d[0] * up[2], d[0] * up[1] - d[1] * up[0]]; const s1l = Math.hypot(...s1); s1 = s1.map(k => k / s1l);
       const s2 = [d[1] * s1[2] - d[2] * s1[1], d[2] * s1[0] - d[0] * s1[2], d[0] * s1[1] - d[1] * s1[0]];
       const base = pos.length / 3, spin = rnd() * 6.283, coils = 2.2 + rnd();
       for (let k = 0; k <= RG; k++) {
-        const t = k / RG, droop = L * .3 * t * t;                       // a soft droop toward the tip (weight)
+        const t = k / RG, droop = L * .06 * t * t;                       // a soft droop toward the tip (weight)
         const c = [x + d[0] * L * t - nx * .0015, y + d[1] * L * t - droop - ny * .0015, z + d[2] * L * t - nz * .0015];   // (root sunk 1.5 mm into the scalp: no gap)
-        const rr = r0 * (1 - .4 * t);
+        const rr = r0 * (1 - .22 * t);                                   // (only a little taper: blunt, chunky locs)
         for (let j = 0; j < S; j++) {
           const a = j / S * 6.283 + spin, ca = Math.cos(a), sa = Math.sin(a), n = [s1[0] * ca + s2[0] * sa, s1[1] * ca + s2[1] * sa, s1[2] * ca + s2[2] * sa];
-          const band = .5 + .5 * Math.sin(a + t * coils * 6.283);         // the coil: a light / dark spiral round the twist
+          const band = .5 + .5 * Math.sin(a + t * coils * 6.283);         // the twist: a light / dark spiral round each loc
           const c0 = Color3.Lerp(hairC, tipC, Math.max(0, t - .45) * 1.5 * (.5 + .5 * band));   // warm painted highlight toward the tip
-          vert([c[0] + n[0] * rr, c[1] + n[1] * rr, c[2] + n[2] * rr], n, c0.scale(.82 + .3 * band), .55 + .4 * t);   // roots darker (AO)
+          vert([c[0] + n[0] * rr, c[1] + n[1] * rr, c[2] + n[2] * rr], n, c0.scale(.85 + .2 * band), .55 + .4 * t);   // roots darker (AO)
         }
       }
       for (let k = 0; k < RG; k++) for (let j = 0; j < S; j++) { const a = base + k * S + j, b = base + k * S + (j + 1) % S, c2 = a + S, d2 = b + S; idx.push(a, c2, b, b, c2, d2); }
       // rounded tip: one point just past the end
-      const tt = [x + d[0] * L * 1.12 - nx * .0015, y + d[1] * L * 1.12 - L * .18 - ny * .0015, z + d[2] * L * 1.12 - nz * .0015]; tt[1] -= L * .12;
+      const tt = [x + d[0] * (L + r0 * .55) - nx * .0015, y + d[1] * (L + r0 * .55) - L * .06 - ny * .0015, z + d[2] * (L + r0 * .55) - nz * .0015];   // a blunt round end
       const tip = vert(tt, d, Color3.Lerp(hairC, tipC, .6), .95), lr = base + RG * S;
       for (let j = 0; j < S; j++) idx.push(lr + j, tip, lr + (j + 1) % S);
     }

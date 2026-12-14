@@ -11,6 +11,13 @@
 
 
 
+
+## 0.38.1 (14 Dec 2026): black hair, thick short locs standing up
+- All his hair is black now, brows included, for both skin tones (`chars.js` HAIR; hair.js base + a cool sheen at the
+  tips instead of the warm brown).
+- The classic short spiky-locs look: each strand much thicker (6.8-8.8 mm radius, was 4.4-5.8), fewer and spaced
+  1.45 cm apart (~170), 2-3.6 cm long, standing UP and splaying OUT from the head instead of lying back, barely drooping,
+  only a little taper, blunt round ends. Lighter on the phone too: ~8.9k triangles (was ~14.6k).
 ## 0.38.0 (14 Dec 2026): hair: sponge twists with a burst fade (Arcane / Fortnite cel look)
 - New `world/hair.js`, built and fitted to the posed head once (same head frame as the glasses), then carried by the
   head bone every frame:

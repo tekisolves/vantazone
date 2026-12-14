@@ -24,7 +24,7 @@ const hex = h => Color3.FromHexString(h);
 //  3. the hero shows a FACE: skin, eyes, brows and hair (hero_m.glb, tools/build_char.mjs FACE=1), and bare hands
 // Regions 13-16 (hero only): hair / brows, eye white, iris, pupil.
 export const SKINS = { light: '#e9bd96', dark: '#4a2e22' };
-export const HAIR = { light: '#3a2a1f', dark: '#141011' };
+export const HAIR = { light: '#0a0a0c', dark: '#0a0a0c' };   // 0.38.1: black hair and brows for both skins (Khaya)
 const FACE = ['#141011', '#c9c0b4', '#2e1d12', '#070708'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
 export const SCHEMES = {
   VANGUARD: ['#12151b', '#2b3850', '#17191d', '#bfb39a', '#16181c', '#e2dfd8', '#5b84b8', '#2a2c30', '#2b3850'],
