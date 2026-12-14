@@ -6,6 +6,14 @@
 
 
 
+
+## 0.36.3 (14 Dec 2026): round sunglasses, from Khaya's reference
+- Rebuilt `world/shades.js` as classic ROUND shades (Khaya didn't like the square 0.36.2 pair): oval black glossy lenses
+  (4.6 x 4 cm) in thick rounded champagne acetate rims (a torus squashed to the lens oval), a small keyhole bridge
+  (a raised arch), sturdy arms from the top outer corner back to the ear, hooked down behind it. Round bars now
+  (6-sided cylinders), so the arms read as round, not flat.
+- Our own model of a common eyewear style. ~15 small parts, 2 materials.
+- Checked with `tests/shades.py` (front, 3/4, side, back).
 ## 0.36.2 (14 Dec 2026): bigger, defined glasses that sit behind the ear
 - Lenses bigger: 6 x 3.4 cm (were 5 x 2.4), set 5 mm lower so the eyes sit in the middle.
 - Defined frame: a full rim round each lens, heavier along the top (the brow line), plus the bridge.
