@@ -1,7 +1,7 @@
 // SHADES (0.36, reworked 0.36.1): the hero's dark glasses, part of his own look (calm, sharp, unreadable eyes).
 // Original design: slim, sharp near-black lenses that wrap a little round the face, a straight brow bar along the top,
 // thin hinges and arms that run back along the head to the ears, a faint teal Signal sheen on the glass.
-// A dozen tiny boxes (~150 triangles). Placement is measured once from the head bone (face = the body's forward).
+// ~25 tiny boxes (~300 triangles). Placement is measured once from the head bone (face = the body's forward).
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -10,32 +10,42 @@ import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 
 // where the eyes sit from the head bone, in metres (up, forward), the lens size and the head's half-width at the temples.
 // Tuned on close-up renders (front, 3/4, side, back: tests/shades.py).
-export const SHADES = { up: .095, fwd: .124, gap: .031, w: .05, h: .024, wrap: .16, temple: .079 };
+export const SHADES = { up: .09, fwd: .124, gap: .036, w: .06, h: .034, wrap: .14, temple: .083,
+  ear: .108,       // how far behind the lenses the top of the ear is (side render)
+  hook: [.03, .03] // the tip bends down behind the ear: back, down (m)
+};
 
 export function makeShades(scene, ch) {
   const head = ch.nodes['Head_' + ch.tag]; if (!head) return null;
-  const frame = new StandardMaterial('shadesFrame', scene); frame.diffuseColor = new Color3(.035, .035, .04); frame.specularColor = new Color3(.35, .35, .35);
+  const frame = new StandardMaterial('shadesFrame', scene); frame.diffuseColor = new Color3(.03, .03, .035); frame.specularColor = new Color3(.4, .4, .4);
   const lens = new StandardMaterial('shadesLens', scene); lens.diffuseColor = new Color3(.015, .02, .025);
   lens.specularColor = new Color3(1, 1, 1); lens.specularPower = 128; lens.emissiveColor = new Color3(.015, .06, .06);   // glossy, a hint of teal
   const g = new TransformNode('shades', scene), parts = [];
   const add = (m, mat) => { m.material = mat; m.parent = g; m.isPickable = false; parts.push(m); return m; };
+  // a frame piece from point A to point B (x right, y up, z forward, metres), t = thickness
+  const seg = (A, B, t) => { const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], L = Math.hypot(dx, dy, dz);
+    const m = add(CreateBox('frame', { width: t, height: t, depth: 1 }, scene), frame);
+    m.position.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2); m.scaling.z = L + t;
+    m.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0); return m; };
+  const W = SHADES.w / 2, H = SHADES.h / 2, c = Math.cos(SHADES.wrap), sn = Math.sin(SHADES.wrap);
   for (const sd of [-1, 1]) {
-    // LENS: slim and sharp (a thin box, a little wider than tall), turned back slightly to wrap round the face
+    // a point on this lens's plane: u across (outward), v up; the lens turns back by `wrap` toward the outer edge
+    const P = (u, v) => [sd * (SHADES.gap + u * c), v, -u * sn];
+    // LENS: bigger, a bit taller than before
     const l = add(CreateBox('lens', { width: SHADES.w, height: SHADES.h, depth: .004 }, scene), lens);
     l.position.set(sd * SHADES.gap, 0, 0); l.rotation.y = -sd * SHADES.wrap;
-    // BROW BAR: a thin straight line along the top of each lens (the sharp, tailored look)
-    const brow = add(CreateBox('brow', { width: SHADES.w + .004, height: .005, depth: .006 }, scene), frame);
-    brow.position.set(sd * SHADES.gap, SHADES.h / 2, 0); brow.rotation.y = -sd * SHADES.wrap;
-    // HINGE: from the lens's outer corner back to the side of the head
-    const ox = sd * (SHADES.gap + Math.cos(SHADES.wrap) * SHADES.w / 2), oz = -Math.sin(SHADES.wrap) * SHADES.w / 2;
-    const hx = sd * SHADES.temple, hz = oz - .02, hinge = add(CreateBox('hinge', { width: .005, height: .005, depth: 1 }, scene), frame);
-    hinge.position.set((ox + hx) / 2, SHADES.h / 2 - .003, (oz + hz) / 2); hinge.scaling.z = Math.hypot(hx - ox, hz - oz); hinge.rotation.y = Math.atan2(hx - ox, hz - oz);
-    // ARM: straight back along the side of the head to the ear, dipping a little at the end
-    const arm = add(CreateBox('arm', { width: .004, height: .005, depth: .1 }, scene), frame);
-    arm.position.set(hx, SHADES.h / 2 - .006, hz - .05); arm.rotation.x = .08;
+    // FULL RIM: a clearly drawn frame all round each lens, heavier along the top (the brow line)
+    seg(P(-W, H), P(W, H), .008);                 // top (brow)
+    seg(P(-W, -H), P(W, -H), .005);               // bottom
+    seg(P(-W, -H), P(-W, H), .005);               // inner side (by the nose)
+    seg(P(W, -H), P(W, H), .006);                 // outer side
+    // HINGE -> ARM -> EAR HOOK: out to the temple, straight back along the head to the top of the ear, then the tip
+    // bends down BEHIND the ear (that's what holds real glasses on)
+    const o = P(W, H * .6), hg = [sd * SHADES.temple, H * .6, o[2] - .012], top = [sd * (SHADES.temple + .002), H * .6 - .01, -SHADES.ear];
+    const tip = [sd * (SHADES.temple - .008), top[1] - SHADES.hook[1], -SHADES.ear - SHADES.hook[0]];
+    seg(o, hg, .006); seg(hg, top, .005); seg(top, tip, .005);
   }
-  const bridge = add(CreateBox('bridge', { width: SHADES.gap * 2 - SHADES.w + .004, height: .005, depth: .005 }, scene), frame);
-  bridge.position.set(0, SHADES.h / 2 - .004, .002);
+  seg([-SHADES.gap + W * c, H * .55, -W * sn * 0], [SHADES.gap - W * c, H * .55, 0], .005);   // bridge
   g.setEnabled(false);
   // FOLLOW THE HEAD: the glasses' place relative to the head bone is measured once (first posed frame); after that,
   // every frame, glasses = that offset x the head bone's world matrix. (Not parented to the bone: this rig's bones carry

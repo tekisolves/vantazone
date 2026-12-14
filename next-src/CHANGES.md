@@ -5,6 +5,13 @@
 
 
 
+
+## 0.36.2 (14 Dec 2026): bigger, defined glasses that sit behind the ear
+- Lenses bigger: 6 x 3.4 cm (were 5 x 2.4), set 5 mm lower so the eyes sit in the middle.
+- Defined frame: a full rim round each lens, heavier along the top (the brow line), plus the bridge.
+- Arms run back to the top of the ear (10.8 cm behind the lenses, measured on the side render), then the tip HOOKS
+  DOWN BEHIND THE EAR, like real glasses. Every piece is built by one small helper (`seg`: a bar from point A to B).
+- Checked with `tests/shades.py` (front, 3/4, side, back).
 ## 0.36.1 (14 Dec 2026): the glasses, done properly
 - **Bug:** the glasses were on BACKWARDS: `Quaternion.FromLookDirectionLH` builds a view rotation (the inverse), so the
   frame faced the back of the head and the arms stuck out in front / sideways. Fixed (now checked in numbers: the
