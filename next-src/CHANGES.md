@@ -4,6 +4,17 @@
 
 
 
+
+## 0.36.1 (14 Dec 2026): the glasses, done properly
+- **Bug:** the glasses were on BACKWARDS: `Quaternion.FromLookDirectionLH` builds a view rotation (the inverse), so the
+  frame faced the back of the head and the arms stuck out in front / sideways. Fixed (now checked in numbers: the
+  glasses' forward = the body's forward, the arms sit ~7 cm behind the lenses at the temples).
+- **No longer parented to the head bone:** the offset to the head is measured once, then every frame (just before the
+  camera draws, after the player and the animation layers) glasses = offset x head. Follows every move, no lag.
+- **New design** (`world/shades.js`): slim sharp lenses (5 x 2.4 cm) that wrap a little round the face, a straight brow
+  bar along the top, hinges out to the temples and arms back along the head to the ears. Sits a touch further out so
+  the far lens never sinks into the face. ~150 triangles.
+- New `tests/shades.py` style check: front, 3/4, side and back renders of the head + the game view.
 ## 0.36.0 (14 Dec 2026): the hero's own swagger + dark glasses
 - An ORIGINAL character take on "calm, sharp, cool, unhurried, in control" (no real actor's likeness, no copied
   character designs).
