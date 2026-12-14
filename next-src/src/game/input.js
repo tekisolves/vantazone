@@ -1,6 +1,6 @@
 // INPUT: one set of numbers for every device, read by the player each frame.
 //   move (x right, y forward, -1..1), look (dx, dy in radians this frame), fire / jump / sprint (held).
-// Keyboard + mouse (pointer lock), touch (left half = move stick, right half = look, FIRE + JUMP buttons),
+// Keyboard + mouse (pointer lock), touch (the original game's controls: see TOUCH below),
 // and gamepads (Xbox / PlayStation: left stick move, right stick look, RT fire, A / Cross jump, L3 sprint).
 // 0.23 AIM (aim down sights), the industry-standard binding on each device: RIGHT MOUSE held (Call of Duty, Fortnite,
 // Apex default 'hold'), LT / L2 held on a controller, and an AIM toggle button on touch (CoD Mobile / PUBG Mobile style:
@@ -30,18 +30,23 @@ export function makeInput(canvas, hud) {
   gate.innerHTML = '<b>CLICK TO PLAY</b><span>mouse to look \u00b7 Esc to free the mouse \u00b7 [ ] sensitivity \u00b7 X shoulder</span>';
   gate.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(8,14,20,.45);color:#eaf6f2;font:700 22px/1.2 ui-sans-serif,system-ui;letter-spacing:.12em;cursor:pointer;z-index:20';
   gate.lastChild && (gate.lastChild.style.cssText = 'font:500 12px/1.4 ui-sans-serif,system-ui;letter-spacing:.06em;opacity:.8');
-  gate.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') lock(); });
+  // 0.34: a finger on this screen = a phone: start the touch controls (before, the screen swallowed every touch, so
+  // phones were stuck on it). A mouse click locks; if the browser refuses the lock within 0.8 s we fall back to FREE
+  // MOUSE look (the mouse still turns you, the cursor is hidden) instead of leaving you stuck on this screen.
+  gate.addEventListener('pointerdown', e => { e.preventDefault();
+    if (e.pointerType !== 'mouse') { touchUI(); return; }
+    lock(); setTimeout(() => { if (document.pointerLockElement !== canvas) { I.free = true; document.body.classList.add('mfree'); showGate(); I.toast?.('MOUSE LOOK (NO LOCK)'); } }, 800); });
   document.body.appendChild(gate);
   const AUTO = navigator.webdriver;   // (automated tests can't lock the mouse: no gate, clicks fire)
-  const showGate = () => { gate.style.display = (AUTO || I.touch || document.pointerLockElement === canvas || I.pad) ? 'none' : 'flex'; I.locked = document.pointerLockElement === canvas; };
-  document.addEventListener('pointerlockchange', showGate); document.addEventListener('pointerlockerror', showGate);
+  const showGate = () => { gate.style.display = (AUTO || I.touch || I.free || document.pointerLockElement === canvas || I.pad) ? 'none' : 'flex'; I.locked = document.pointerLockElement === canvas; };
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { I.free = false; document.body.classList.remove('mfree'); } showGate(); }); document.addEventListener('pointerlockerror', showGate);
   setTimeout(showGate, 0); I.showGate = showGate;
   const toast = document.createElement('div'); toast.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#eaf6f2;font:700 13px ui-sans-serif,system-ui;letter-spacing:.1em;opacity:0;transition:opacity .3s;pointer-events:none;z-index:21';
   document.body.appendChild(toast); let toastT = 0;
   I.toast = msg => { toast.textContent = msg; toast.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => toast.style.opacity = 0, 1200); };
   // (0.23) mouse BUTTONS come from mousedown / mouseup, which fire for every button even while another is held. Pointer
   // events don't: with right mouse held to aim, a left click sends no second pointerdown, so aim-then-fire never fired.
-  canvas.addEventListener('mousedown', e => { if (document.pointerLockElement !== canvas) { lock(); if (!AUTO) return; } if (e.button === 0) { I.mfire = true; I.pending = true; } if (e.button === 2) I.maim = true; });
+  canvas.addEventListener('mousedown', e => { if (document.pointerLockElement !== canvas && !I.free) { lock(); if (!AUTO) return; } if (e.button === 0) { I.mfire = true; I.pending = true; } if (e.button === 2) I.maim = true; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());   // (right mouse is AIM: no browser menu)
   addEventListener('mouseup', e => { if (e.button === 0) I.mfire = false; if (e.button === 2) I.maim = false; });
   addEventListener('blur', () => { I.mfire = false; I.maim = false; keys.clear(); });
@@ -52,47 +57,100 @@ export function makeInput(canvas, hud) {
     sens = Math.max(.2, Math.min(5, sens * (e.code === 'BracketRight' ? 1.25 : .8))); try { localStorage.setItem('vz_sens', sens); } catch (err) {}
     I.toast?.('SENSITIVITY ' + sens.toFixed(2)); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && !e.repeat) tap.shoulder = 1; });   // X: swap the camera shoulder
-  addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas) return;
+  addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas && !I.free) return;
     I.look.dx += e.movementX * SENS * sens; I.look.dy += e.movementY * SENS * sens; });
 
-  // touch: the first finger on the left half is the move stick (it starts where you touch), right half = look
-  const stick = { id: null, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, TS = .0055;
-  const btn = (label, cls) => { const b = document.createElement('div'); b.className = 'tbtn ' + cls; b.textContent = label; hud.appendChild(b); return b; };
-  let fireB, jumpB, knob;
+  // ---- TOUCH (0.34: the controls from the original VANTA ZONE, ported). Pointer events, so it also works with a pen.
+  //  LEFT thumb: a floating move stick (it appears where you touch). Push it PAST its ring, roughly forward = sprint;
+  //    hold it there for 0.6 s = AUTO-RUN locks (let go and he keeps running; touch the stick again to stop).
+  //  RIGHT thumb: swipe anywhere to look. A 2nd finger on the right side = fire, so your look thumb keeps aiming.
+  //  Buttons on a thumb arc round FIRE (Apple 44pt / Material 48dp minimum, 8px+ gaps). Drag from FIRE or AIM = look
+  //    while you hold them. AIM: quick tap = on/off, hold = only while held. A 2nd FIRE on the left for the other thumb.
+  const TS = .0055;                                               // look speed: radians per pixel of swipe
+  const joy = { id: null, x: 0, y: 0, run: 0, runT: 0 }, look = { id: null, x: 0, y: 0 };
+  let fireId = null, ring, knob, runl;
+  // [side, x, y, size]: the button's CENTRE in px from that side's edge and from the bottom, on a 390px-tall screen
+  const LAYOUT = { fire: ['r', 72, 72, 96], jump: ['r', 140, 140, 66], crouch: ['r', 194, 38, 62], aim: ['r', 40, 194, 62], reload: ['r', 240, 132, 54],
+    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], fire2: ['l', 72, 205, 64] };
+  const ICON = { fire: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', fire2: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    jump: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6"/>', crouch: '<path d="M6 5l6 6 6-6M5 18h14"/>', reload: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
+    aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/>', roll: '<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
+    pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>' };
+  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'DASH', pulse: 'PULSE', melee: 'MELEE' };
+  const B = {};
+  function placeButtons() {                                       // scale the layout to the screen height (small phones smaller)
+    const k = Math.max(.82, Math.min(1.15, innerHeight / 390));
+    for (const id in LAYOUT) { const [sd, x, y, d] = LAYOUT[id], el = B[id], D = Math.max(48, d * k); if (!el) continue;
+      el.style.width = el.style.height = D + 'px'; el.style.bottom = `calc(${(y * k - D / 2).toFixed(1)}px + env(safe-area-inset-bottom,0px))`;
+      const h = `calc(${(x * k - D / 2).toFixed(1)}px + env(safe-area-inset-${sd === 'r' ? 'right' : 'left'},0px))`;
+      if (sd === 'r') { el.style.right = h; el.style.left = 'auto'; } else { el.style.left = h; el.style.right = 'auto'; } }
+  }
+  // a button: down / up handlers; 'drag' = moving your thumb on it also looks around
+  function button(id, down, up, drag) {
+    const el = document.createElement('div'); el.className = 'vbtn ' + id; B[id] = el;
+    el.innerHTML = '<svg viewBox="0 0 24 24">' + ICON[id] + '</svg>' + (LABEL[id] ? '<i>' + LABEL[id] + '</i>' : '');
+    document.body.appendChild(el); let pid = null, lx = 0, ly = 0;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      pid = e.pointerId; lx = e.clientX; ly = e.clientY; el.classList.add('on'); down && down(); });
+    if (drag) el.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; I.look.dx += (e.clientX - lx) * TS; I.look.dy += (e.clientY - ly) * TS; lx = e.clientX; ly = e.clientY; });
+    const off = e => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('on'); up && up(); };
+    el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
+    return el;
+  }
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
-    fireB = btn('FIRE', 'fire'); jumpB = btn('JUMP', 'jump');
-    // AIM: a toggle on touch (holding a second thumb on a button while also looking and firing is not how phone shooters work)
-    const aimB = btn('AIM', 'aim'); aimB.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I.taim = !I.taim; aimB.classList.toggle('on', I.taim); }, { passive: false });
-    for (const [l, c, a] of [['RELOAD', 'reload', 'reload'], ['CROUCH', 'crouch', 'crouch'], ['DASH', 'roll', 'roll'], ['PULSE', 'pulse', 'pulse'], ['MELEE', 'melee', 'melee']]) { const b = btn(l, c);
-      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); tap[a] = 1; }, { passive: false }); }
-    knob = document.createElement('div'); knob.className = 'knob'; hud.appendChild(knob);
-    for (const [b, k] of [[fireB, 'tfire'], [jumpB, 'tjump']]) {
-      b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); I[k] = true; if (k === 'tfire') I.pending = true; if (k === 'tjump') tap.jump = 1; b.classList.add('on'); }, { passive: false });
-      b.addEventListener('touchend', e => { e.preventDefault(); I[k] = false; b.classList.remove('on'); }, { passive: false });
-    }
+    button('fire', () => { I.tfire = true; I.pending = true; }, () => { I.tfire = false; }, true);
+    button('fire2', () => { I.tfire2 = true; I.pending = true; }, () => { I.tfire2 = false; });
+    button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
+    let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
+      () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
+    for (const a of ['crouch', 'reload', 'roll', 'pulse', 'melee']) button(a, () => { tap[a] = 1; });
+    ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
+    runl = document.createElement('div'); runl.className = 'vrun'; document.body.append(ring, knob, runl);
+    placeButtons(); addEventListener('resize', placeButtons);
   }
-  canvas.addEventListener('touchstart', e => { touchUI(); e.preventDefault();
-    for (const t of e.changedTouches) {
-      if (t.clientX < innerWidth * .45 && stick.id === null) { stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY; knob.style.display = 'block'; knob.style.left = t.clientX + 'px'; knob.style.top = t.clientY + 'px'; }
-      else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
-    } }, { passive: false });
-  canvas.addEventListener('touchmove', e => { e.preventDefault();
-    for (const t of e.changedTouches) {
-      if (t.identifier === stick.id) { const R = 55, dx = t.clientX - stick.ox, dy = t.clientY - stick.oy, l = Math.hypot(dx, dy), k = Math.min(1, l / R) / (l || 1);
-        I.tmove = { x: dx * k, y: -dy * k }; if (l > R * 1.6) { stick.ox += dx * (1 - R * 1.6 / l); stick.oy += dy * (1 - R * 1.6 / l); }   // the stick follows your thumb
-        I.tsprint = l > R * 1.3; knob.style.left = stick.ox + 'px'; knob.style.top = stick.oy + 'px'; }
-      if (t.identifier === look.id) { I.look.dx += (t.clientX - look.x) * TS; I.look.dy += (t.clientY - look.y) * TS; look.x = t.clientX; look.y = t.clientY; }
-    } }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) { if (t.identifier === stick.id) { stick.id = null; I.tmove = null; I.tsprint = false; knob.style.display = 'none'; } if (t.identifier === look.id) look.id = null; } };
-  canvas.addEventListener('touchend', end); canvas.addEventListener('touchcancel', end);
+  const showStick = () => { ring.style.cssText = `display:block;left:${joy.x - 50}px;top:${joy.y - 50}px`; };
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); touchUI();
+    if (e.clientX < innerWidth * .45 && joy.id === null) {          // left: the move stick
+      joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY; joy.run = joy.runT = 0; I.autoRun = false; showStick();
+      knob.style.cssText = `display:block;left:${joy.x - 22}px;top:${joy.y - 22}px`; }
+    else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }   // right: look
+    else if (fireId === null) { fireId = e.pointerId; I.tfire3 = true; I.pending = true; }      // 2nd finger on the right: fire
+  });
+  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') return;
+    if (e.pointerId === joy.id) { let dx = e.clientX - joy.x, dy = e.clientY - joy.y, d = Math.hypot(dx, dy);
+      if (d > 140) { joy.x += dx - dx * 140 / d; joy.y += dy - dy * 140 / d; dx *= 140 / d; dy *= 140 / d; d = 140; showStick(); }   // thumb wandered far: the ring catches up
+      joy.run = d > 72 && dy < -.6 * d ? 1 : 0;                    // pushed PAST the ring, roughly forward = sprint
+      const c = Math.min(1, 50 / Math.max(d, 1)); I.tmove = { x: dx * c / 50, y: -dy * c / 50 };
+      knob.style.left = joy.x - 22 + dx * c * .8 + 'px'; knob.style.top = joy.y - 22 + dy * c * .8 + 'px'; }
+    else if (e.pointerId === look.id) { I.look.dx += (e.clientX - look.x) * TS; I.look.dy += (e.clientY - look.y) * TS; look.x = e.clientX; look.y = e.clientY; }
+  });
+  const end = e => { if (e.pointerType === 'mouse') return;
+    if (e.pointerId === fireId) { fireId = null; I.tfire3 = false; }
+    if (e.pointerId === joy.id) { if (joy.run && joy.runT > .6) I.autoRun = true;   // let go while locked = keep running
+      joy.id = null; joy.run = joy.runT = 0; I.tmove = null; ring.style.display = knob.style.display = 'none'; }
+    if (e.pointerId === look.id) look.id = null; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  // the RUN / AUTO-RUN label above the stick
+  function runHint(dt) {
+    if (!I.touch) return;
+    if (joy.id !== null && joy.run) joy.runT += dt; else joy.runT = 0;
+    const lock = (joy.run && joy.runT > .6) || (I.autoRun && joy.id === null), on = (joy.id !== null && joy.run) || lock;
+    if (!on) { runl.style.display = 'none'; return; }
+    runl.style.display = 'block'; runl.textContent = lock ? 'AUTO-RUN' : 'RUN'; runl.classList.toggle('on', lock);
+    runl.style.left = (joy.id !== null ? joy.x : 90) + 'px'; runl.style.top = (joy.id !== null ? joy.y - 120 : innerHeight - 170) + 'px';
+  }
+  // phones and tablets get the touch controls straight away (no CLICK TO PLAY screen in the way)
+  if (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer:fine)').matches)) setTimeout(touchUI, 0);
 
   // called once per frame: combine everything into I.move / fire / jump / sprint
   I.poll = function (dt) {
     let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     let y = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    let fire = !!I.mfire || !!I.tfire, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!I.tsprint, aim = !!I.maim || !!I.taim;
+    let fire = !!I.mfire || !!I.tfire || !!I.tfire2 || !!I.tfire3, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!joy.run, aim = !!I.maim || !!I.taim;
+    runHint(dt);
     if (I.tmove) { x = I.tmove.x; y = I.tmove.y; }
+    else if (I.autoRun) { x = 0; y = 1; sprint = true; }            // touch AUTO-RUN (stops when you touch the stick again)
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const g of pads) { if (!g) continue;
       if (!I.pad && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > .3))) { I.pad = true; showGate(); }   // (a controller in use: no click-to-play screen)

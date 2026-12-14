@@ -1,6 +1,21 @@
 # VANTA ZONE NEXT: changes
 
 
+
+## 0.34.0 (14 Dec 2026): playable on the phone, with the original game's touch controls
+- **Phone bug fixed:** the CLICK TO PLAY screen covered the game on phones and swallowed every touch, so the touch
+  controls never started (Khaya: "click to play doesn't work"). Phones / tablets now get touch controls straight away
+  (pointer:coarse), and a finger on that screen also starts them.
+- **Laptop safety net:** if the browser refuses the mouse lock (some browsers, embedded views), after 0.8 s you drop into
+  FREE MOUSE look (the mouse still turns you, cursor hidden) instead of being stuck. A later successful lock takes over.
+- **Touch controls ported from the original VANTA ZONE** (`game/input.js`, pointer events):
+  - Left thumb: floating move stick with a ring. Past the ring, roughly forward = sprint ("RUN"); hold it there 0.6 s =
+    AUTO-RUN (let go and keep running; touch the stick to stop).
+  - Right thumb: swipe to look. A 2nd finger on the right side fires while the first keeps aiming.
+  - Round icon buttons on a thumb arc round a big FIRE: JUMP, CROUCH, AIM (tap = on/off, hold = while held), RELOAD, plus
+    our DASH, PULSE, MELEE, and a 2nd FIRE on the left. Drag from FIRE / AIM to look. 48 px minimum, scaled to the
+    screen height, safe-area aware. "Turn your phone sideways" in portrait. Ammo moved under the signals panel.
+- New `tests/touch.py` (real touch events): no gate, 9 buttons, stick moves + sprints, swipe turns, FIRE fires, AIM. PASS.
 ## 0.33.0 (14 Dec 2026): King of Hearts removed
 - Khaya meant Kingdom Hearts, not King of Hearts. Removed: the playing cards over the beacons (`explore/cards.js`), the
   game-rule card at the start, the card in the find banner, the King of Hearts finale and the dusk heart vignette.
