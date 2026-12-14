@@ -36,6 +36,7 @@ export const SHADES = {
   up: .095, fwd: .11,   // first guess of the point between the eyes, from the head bone (the fit corrects it)
   w: .039, h: .037,     // lens (the glass inside the rim)
   rim: .0058,           // rim thickness (round acetate)
+  bridge: .018,         // gap between the two rims at the nose (real frames: about 16-22 mm)
   armR: .0024,          // arm radius
   clear: .0015,         // the smallest gap we allow between any part and the skin
   faceGap: .004,        // lens glass in front of the brow / cheeks
@@ -93,6 +94,10 @@ function fitShades(head) {
     plan.lens.push({ sd, x: c.length ? c.reduce((a, p) => a + p[0], 0) / n : sd * .036, y: c.length ? c.reduce((a, p) => a + p[1], 0) / n : 0 });
   }
   const cy = (plan.lens[0].y + plan.lens[1].y) / 2; for (const L of plan.lens) L.y = cy;   // keep the frame level
+  // 0.37.1 the eye centres of this stylised head are wide apart, which left a 3 cm gap at the nose: the lenses now sit
+  // a fixed bridge gap apart (symmetric about the middle of the eyes), like a real frame
+  const mid = (plan.lens[0].x + plan.lens[1].x) / 2, half = S.bridge / 2 + S.rim + S.w / 2;
+  for (const L of plan.lens) L.x = mid + L.sd * half;
   // 3. FRONT: the highest face point behind each lens + rim (9 x 9 grid), then the rim plane a few mm in front of it
   let face = -1;
   for (const L of plan.lens) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {

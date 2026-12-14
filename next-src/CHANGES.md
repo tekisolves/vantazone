@@ -9,6 +9,11 @@
 
 
 
+
+## 0.37.1 (14 Dec 2026): lenses closer together
+- The gap between the rims at the nose was ~3.1 cm (the lenses followed this head's wide-set eye centres). Now a fixed
+  1.8 cm bridge (`SHADES.bridge`, real frames are about 16-22 mm), lenses symmetric about the middle of the eyes.
+  Fit check still passes (closest point 1.1 mm from the skin).
 ## 0.37.0 (14 Dec 2026): glasses FITTED to his real head (nothing pierces him)
 - How games do it: glasses are a rigid prop on a head-bone socket, fitted to the head by an artist (Unreal docs:
   skeletal mesh sockets). We do the artist's fitting with maths, once, on the first posed frame (`world/shades.js`):
