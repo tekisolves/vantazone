@@ -42,7 +42,7 @@ export function setupPost(scene, camera, tier) {
   if (!lo) {
     p.sharpenEnabled = true; p.sharpen.edgeAmount = hi ? .25 : .35; p.sharpen.colorAmount = 1;
     // 0.16: a SOFT GLOW on bright things (sky, sun, beacons, lit windows, the Signal): the dreamy anime finish, gentle
-    p.bloomEnabled = true; p.bloomThreshold = 1.5; p.bloomWeight = .15; p.bloomKernel = 64; p.bloomScale = .5;
+    p.bloomEnabled = true; p.bloomThreshold = 1.3; p.bloomWeight = .2; p.bloomKernel = 64; p.bloomScale = .5;   // (0.32 dream mood: a touch more glow)
     ip.vignetteEnabled = false;                                   // (0.16: the dark vignette made the whole screen feel dim)
   }
   // 0.8.1 COLOUR GRADE, every tier (it's a few multiplies inside the final pass): ONE grade over everything, so the

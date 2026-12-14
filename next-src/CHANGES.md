@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.32.0 (14 Dec 2026): dream mood (Kingdom Hearts-style undertones, very subtle, our own designs)
+- **Heart motes** (`explore/dream.js`): a few tiny glowing hearts drift slowly up around you, like dust in a sunbeam.
+  Warm gold by day, coral at Signal Hour, Signal-teal at night (brightest at night). 14 / 28 / 40 on LOW / MID / HIGH.
+  One quad drawn as thin instances, moved in plain JS, additive glow (no particle system: no extra engine code).
+- **Glass circles:** a faint round stained-glass pattern on the ground under each beacon (Signal colours, a heart in
+  the middle, dark lead lines). Pulses softly until found, then stays lit; glows more at night. Tilted to the slope.
+  One shared texture and material.
+- **Storybook skies** (`style/daycycle.js`): rosier morning horizon, creamier day clouds, warmer sun glow. Small changes.
+- **A touch more glow** (`style/post.js`, laptop tiers only): bloom threshold 1.5 -> 1.3, weight .15 -> .2.
+- The 0.31 playing cards stay for now (Khaya to decide).
+- Tests PASS: smoke, explore, play. Day / dusk / night screenshots checked.
+
 ## 0.31.0 (14 Dec 2026): King of Hearts undertones
 - **The island plays a card game with you** (Alice in Borderland's feel, our own look, kept subtle). New `explore/cards.js`.
 - **A card over every beacon:** it floats and turns above the pillar. Card back (vanta black, Signal-teal lattice, thin

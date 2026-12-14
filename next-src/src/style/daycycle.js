@@ -8,6 +8,7 @@
 // haze takes the horizon's colour so far hills melt into the sky.
 // Everything the mood drives: sky dome colours + clouds + aurora + stars, sun/moon direction, colour and strength, sky
 // fill light, haze colour and distance, the painted shadow tone, exposure and colour grade, PBR environment light.
+// 0.32 dream mood: a slightly rosier morning horizon, creamier day clouds and a warmer sun glow (storybook skies).
 // Time: one loop is ~17.5 min (morning 2.5, midday 7, Signal Hour 2, night 2.5, plus the blends between).
 // URL: ?tod=morning|day|dusk|night locks a mood (tests, screenshots); ?cycle=60 makes a loop take 60 s.
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -20,12 +21,12 @@ const H = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) /
 const DIR = (el, az) => { const e = el * Math.PI / 180, a = az * Math.PI / 180; return [-Math.cos(e) * Math.sin(a), -Math.sin(e), Math.cos(e) * Math.cos(a)]; };
 
 export const MOODS = {
-  morning: { horizon: H('#FFE3A8'), mid: H('#CDEFE3'), top: H('#7CC3E6'), glow: H('#FFD08A'), ground: H('#B9B48E'),
+  morning: { horizon: H('#FFDDB0'), mid: H('#CDEFE3'), top: H('#7CC3E6'), glow: H('#FFD08A'), ground: H('#B9B48E'),
     cloudLit: H('#FFF4E2'), cloudShade: H('#C9D6E4'), aurora: 0, stars: 0, disc: 1,
     sunDir: DIR(16, 105), sunCol: H('#FFE2B4'), sunI: 2.3, fillTop: H('#CFE6F2'), fillBottom: H('#C7B58C'), fillI: 1.25,
     shadow: H('#9FB2BE'), light: [1.34, 1.16, .92], amb: .95, exposure: 1.1, sat: 6, shadowHue: 190, hiHue: 40, hiDen: 12, fog: [90, 330] },
-  day: { horizon: H('#E7F5F0'), mid: H('#B5E3F4'), top: H('#5DB2E2'), glow: H('#FFF0CC'), ground: H('#A9B98C'),
-    cloudLit: H('#FFFFFF'), cloudShade: H('#C3D3E2'), aurora: 0, stars: 0, disc: 1,
+  day: { horizon: H('#EEF6EE'), mid: H('#B5E3F4'), top: H('#5AAFE4'), glow: H('#FFE9C6'), ground: H('#A9B98C'),
+    cloudLit: H('#FFFDF6'), cloudShade: H('#C8D4E6'), aurora: 0, stars: 0, disc: 1,
     sunDir: DIR(58, 150), sunCol: H('#FFF6E6'), sunI: 2.6, fillTop: H('#C2E4F4'), fillBottom: H('#B4BC92'), fillI: 1.35,
     shadow: H('#A4BAC4'), light: [1.30, 1.18, 1.0], amb: 1, exposure: 1.08, sat: 4, shadowHue: 190, hiHue: 45, hiDen: 6, fog: [110, 380] },
   dusk: { horizon: H('#FFC27A'), mid: H('#FF7A59'), top: H('#14505C'), glow: H('#FF9A5A'), ground: H('#8E6E62'),

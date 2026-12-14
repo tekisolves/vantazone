@@ -25,6 +25,7 @@ import { buildTown } from './town.js';
 import { buildLandmarks } from './landmarks.js';
 import { makeExploreHud } from './hud.js';
 import { buildCards } from './cards.js';
+import { buildDream } from './dream.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { painterly } from '../style/painterly.js';
 import { SIGNAL } from './puffs.js';
@@ -83,6 +84,7 @@ export async function explore(engine, tier) {
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, day);   // (0.31: day, for the Signal Hour heart vignette)
   const cards = buildCards(scene, marks.beacons);            // 0.31 KING OF HEARTS: a card over each beacon (explore/cards.js)
+  const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
@@ -98,8 +100,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); cards.update(dt); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
+    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); cards.update(dt); dream.update(dt, player.pos, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { day, player, hero, combat, input, nature, grass, land, town, marks, cards, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { day, player, hero, combat, input, nature, grass, land, town, marks, cards, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }
