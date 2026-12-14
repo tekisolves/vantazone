@@ -7,6 +7,14 @@
 
 
 
+
+## 0.36.4 (14 Dec 2026): the glasses rest on the head like real glasses
+- **Bug:** the frame sat about 1 cm too low (lenses over the cheeks) and the arms sloped down onto the ear canal.
+  Measured with a marker grid on a side render: the lenses now sit on the eyes (1 cm higher), the arms leave the rims
+  near the top and run back almost LEVEL to the top of the ear (where it joins the head, ~11 cm back), rest there, and
+  the tip hooks down behind the ear, as in Khaya's reference.
+- More in proportion: lenses 4 x 3.6 cm, a touch closer together; slight forward tilt of the front (bottom of the
+  lenses toward the cheeks); sits a little closer to the face.
 ## 0.36.3 (14 Dec 2026): round sunglasses, from Khaya's reference
 - Rebuilt `world/shades.js` as classic ROUND shades (Khaya didn't like the square 0.36.2 pair): oval black glossy lenses
   (4.6 x 4 cm) in thick rounded champagne acetate rims (a torus squashed to the lens oval), a small keyhole bridge

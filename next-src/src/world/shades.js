@@ -12,9 +12,13 @@ import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 
 // where the eyes sit from the head bone, in metres (up, forward), the lens size and the head's half-width at the temples.
 // Tuned on close-up renders (front, 3/4, side, back: tests/shades.py).
-export const SHADES = { up: .09, fwd: .122, gap: .032, w: .046, h: .04, rim: .0055, temple: .08,
-  ear: .108,       // how far behind the lenses the top of the ear is (side render)
-  hook: [.028, .03] // the tip bends down behind the ear: back, down (m)
+export const SHADES = { up: .098, fwd: .113, gap: .029, w: .04, h: .036, rim: .005,   // (0.36.4: up 1 cm so the lenses sit on the eyes, not the cheeks)
+  tilt: .14,       // pantoscopic tilt (rad): the bottom of the lenses leans in toward the cheeks, like real glasses
+  temple: .074,    // half-width of the head at the temples: the arms hug the side of the head
+  ear: .11,        // how far behind the lenses the top of the ear is (measured with a marker grid on a side render)
+  earY: .008,      // the top of the ear (where it joins the head) is about level with the top of the lenses: the arms run
+                   // back almost level and REST there, well above the ear canal
+  hook: [.024, .028] // then the tip bends down behind the ear: back, down (m)
 };
 
 export function makeShades(scene, ch) {
@@ -32,22 +36,27 @@ export function makeShades(scene, ch) {
     m.position.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2); m.scaling.y = L;
     // the cylinder runs along Y: tip it onto the A->B line
     m.rotationQuaternion = Quaternion.FromUnitVectorsToRef(Vector3.Up(), new Vector3(dx / L, dy / L, dz / L), new Quaternion()); return m; };
+  // the FRONT (lenses, rims, bridge) is one group, tilted so the bottom sits closer to the face
+  const front = new TransformNode('shadesFront', scene); front.parent = g; front.rotation.x = SHADES.tilt;
+  const inFront = m => { m.parent = front; return m; };
   for (const sd of [-1, 1]) {
     const cx = sd * SHADES.gap;
     // LENS: a flat oval disc, a touch wider than tall
     const l = add(CreateCylinder('lens', { diameter: 1, height: .003, tessellation: 20 }, scene), lens);
-    l.rotation.x = Math.PI / 2; l.scaling.set(SHADES.w, 1, SHADES.h); l.position.set(cx, 0, 0);
+    l.rotation.x = Math.PI / 2; l.scaling.set(SHADES.w, 1, SHADES.h); l.position.set(cx, 0, 0); inFront(l);
     // RIM: a thick rounded ring round the lens (a torus squashed into the same oval)
     const r = add(CreateTorus('rim', { diameter: 1, thickness: SHADES.rim / SHADES.w, tessellation: 20 }, scene), frame);
-    r.rotation.x = Math.PI / 2; r.scaling.set(SHADES.w + SHADES.rim * .6, SHADES.w, SHADES.h + SHADES.rim * .6); r.position.set(cx, 0, .001);
+    r.rotation.x = Math.PI / 2; r.scaling.set(SHADES.w + SHADES.rim * .6, SHADES.w, SHADES.h + SHADES.rim * .6); r.position.set(cx, 0, .001); inFront(r);
     // ARM: from the top outer corner of the rim, back along the head to the top of the ear, then hooked down behind it
-    const o = [cx + sd * SHADES.w / 2, SHADES.h * .22, -.002], t0 = [sd * SHADES.temple, SHADES.h * .22, -.016];
-    const top = [sd * (SHADES.temple + .002), SHADES.h * .22 - .008, -SHADES.ear], tip = [sd * (SHADES.temple - .008), top[1] - SHADES.hook[1], -SHADES.ear - SHADES.hook[0]];
-    seg(o, t0, .006); seg(t0, top, .0045); seg(top, tip, .0045);
+    // (end piece at the rim's mid-height, a short step back to the side of the head, then straight back, dipping a
+    //  little, to rest on the top of the ear; the tip curls down behind the ear and in toward the skull)
+    const o = [cx + sd * (SHADES.w / 2 + SHADES.rim * .3), SHADES.h * .28, -.003], t0 = [sd * SHADES.temple, SHADES.h * .28, -.014];
+    const top = [sd * (SHADES.temple + .003), SHADES.earY, -SHADES.ear], tip = [sd * (SHADES.temple - .006), SHADES.earY - SHADES.hook[1], -SHADES.ear - SHADES.hook[0]];
+    seg(o, t0, .0055); seg(t0, top, .0045); seg(top, tip, .0045);
   }
   // KEYHOLE BRIDGE: a small raised arch between the lenses (sits on the nose)
   const bx = SHADES.gap - SHADES.w / 2, by = SHADES.h * .1;
-  seg([-bx, by, 0], [-bx * .45, by + .008, .002], .0045); seg([-bx * .45, by + .008, .002], [bx * .45, by + .008, .002], .0045); seg([bx * .45, by + .008, .002], [bx, by, 0], .0045);
+  for (const b of [seg([-bx, by, 0], [-bx * .45, by + .007, .002], .0045), seg([-bx * .45, by + .007, .002], [bx * .45, by + .007, .002], .0045), seg([bx * .45, by + .007, .002], [bx, by, 0], .0045)]) inFront(b);
   g.setEnabled(false);
   // FOLLOW THE HEAD: the glasses' place relative to the head bone is measured once (first posed frame); after that,
   // every frame, glasses = that offset x the head bone's world matrix. (Not parented to the bone: this rig's bones carry
