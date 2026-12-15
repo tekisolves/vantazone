@@ -44,7 +44,9 @@ with sync_playwright() as p:
     def view(a, d=2.2, h=1.0, th=.95): E(f"H.view.off=false;H.view.a={a};H.view.d={d};H.view.h={h};H.view.th={th}")
     E("H.step(300)"); g = E(GEO); print('REST  pistol to thigh line %.3f m (>= .07) | gun %.2f m up' % (g['thigh'], g['gunY'])); ok &= g['thigh'] >= .07
     view(.6, 1.6, .9, .85); tiles.append(('rest: gun off the leg', img(E("H.shot()"))))
-    E("H.inp.fire=true"); E("H.step(1)"); fl = E(GEO); E("H.inp.fire=false"); E("H.step(17)"); g = E(GEO)
+    E("H.inp.fire=true"); E("H.step(1)"); fl = E(GEO); E("H.inp.fire=false")
+    for _ in range(6): E("H.step(3)"); pg.wait_for_timeout(50)   # (the arm easing in style.js runs on the real clock: give it real time, 0.3 s)
+    g = E(GEO)
     print('HIP (0.3 s after the shot)  flash %.2f m from the gun (< .25) | left hand %.3f m from its place (< .06) | upper %s' % (fl['flash'], g['onGun'], g['U'])); ok &= 0 <= fl['flash'] < .25 and g['onGun'] < .06
     view(-.6, 2.0, 1.3, 1.25); tiles.append(('hip fire: two hands', img(E("H.shot()")))); view(-1.5708, 1.7, 1.35, 1.3); tiles.append(('hip fire: side', img(E("H.shot()"))))
     E("H.inp.aim=true"); E("H.step(30)"); g = E(GEO)

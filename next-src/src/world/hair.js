@@ -20,6 +20,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { SHADES } from './shades.js';
+import { ink } from '../style/toon.js';
+import { SKINS, HAIR } from './chars.js';
 
 export const HAIRSTYLE = {
   spacing: .0145,        // Poisson-disk minimum distance between loc roots (m); LOW tier uses 1.25x
@@ -27,7 +29,7 @@ export const HAIRSTYLE = {
   rad: [.0068, .0088],   // loc radius at the root (m): thick, chunky strands (0.38.1)
   sides: 5, rings: 4,    // tube detail
   shell: [.0006, .0032], // fade shell thickness: fully faded .. full hair (m)
-  hair: '#0a0a0c', tipLight: '#2a2f3a', // black; a cool painted sheen toward the tips (0.38.1: no brown)
+  tipLight: '#3d3737',   // 0.41: the tips are only a little lighter than the roots, matte (the colour itself: HAIR in chars.js)
 };
 
 // small seeded random, so his hair is the same every time the game loads
@@ -65,9 +67,12 @@ export function makeHair(scene, ch, tier, skin = 'dark') {
       const nape = (1 - smooth(-.07, -.025, p[1])) * smooth(-.11, -.15, p[2]);
       return Math.min(1, Math.max(burst, nape));
     };
-    const skinC = Color3.FromHexString(skin === 'light' ? '#e9bd96' : '#4a2e22'), hairC = Color3.FromHexString(H.hair), tipC = Color3.FromHexString(H.tipLight);
-    const pos = [], col = [], nor = [], idx = [];
-    const vert = (p, n, c, ao = .8) => { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(c.r, c.g, c.b, ao * .45); return pos.length / 3 - 1; };
+    const lin = h => Color3.FromHexString(h).toLinearSpace(), skinC = lin(SKINS[skin]), hairC = lin(HAIR[skin]), tipC = lin(H.tipLight);
+    // 0.41 HAIR IS ONE MASS: the light sees mostly the round shape of the whole head of hair (an egg round `cen`) and only a
+    // little of each lock, so it goes from light on top to shade underneath in one sweep instead of sparkling on every lock
+    const pos = [], col = [], nor = [], idx = [], lit = [], mass = (p, n) => { const d = [(p[0] - cen[0]) / .085, (p[1] - cen[1]) / .10, (p[2] - cen[2]) / .10], l = Math.hypot(...d) || 1, k = .72;
+      const o = [0, 1, 2].map(i => d[i] / l * k + n[i] * (1 - k)), m = Math.hypot(...o) || 1; return o.map(x => x / m); };
+    const vert = (p, n, c, ao = .8, type = 2) => { pos.push(p[0], p[1], p[2]); lit.push(...mass(p, n), type); nor.push(n[0], n[1], n[2]); col.push(c.r, c.g, c.b, ao * .45); return pos.length / 3 - 1; };
     // the shell: every scalp vertex, pushed out by the local thickness, coloured hair -> skin through the fade
     const map = new Map();
     for (const [k, n] of NRM) {
@@ -117,7 +122,7 @@ export function makeHair(scene, ch, tier, skin = 'dark') {
           const a = j / S * 6.283 + spin, ca = Math.cos(a), sa = Math.sin(a), n = [s1[0] * ca + s2[0] * sa, s1[1] * ca + s2[1] * sa, s1[2] * ca + s2[2] * sa];
           const band = .5 + .5 * Math.sin(a + t * coils * 6.283);         // the twist: a light / dark spiral round each loc
           const c0 = Color3.Lerp(hairC, tipC, Math.max(0, t - .45) * 1.5 * (.5 + .5 * band));   // warm painted highlight toward the tip
-          vert([c[0] + n[0] * rr, c[1] + n[1] * rr, c[2] + n[2] * rr], n, c0.scale(.85 + .2 * band), .55 + .4 * t);   // roots darker (AO)
+          vert([c[0] + n[0] * rr, c[1] + n[1] * rr, c[2] + n[2] * rr], n, c0.scale(.78 + .3 * band), .30 + .65 * t);   // roots darker (AO)
         }
       }
       for (let k = 0; k < RG; k++) for (let j = 0; j < S; j++) { const a = base + k * S + j, b = base + k * S + (j + 1) % S, c2 = a + S, d2 = b + S; idx.push(a, c2, b, b, c2, d2); }
@@ -132,7 +137,8 @@ export function makeHair(scene, ch, tier, skin = 'dark') {
     // ---- 4. one mesh, the hero's cel material and inked outline
     const vd = new VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col;
     const m = new Mesh('hairMesh', scene); vd.applyToMesh(m); m.parent = g; m.isPickable = false; m.hasVertexAlpha = true;
-    m.material = ch.heroMat || body.material; m.renderOutline = true; m.outlineWidth = .0018; m.outlineColor = Color3.FromHexString('#16131d');
+    m.setVerticesData('lightN', lit, false, 4);
+    m.material = ch.heroMat || body.material; m.renderOutline = true; m.outlineWidth = .0011; m.outlineColor = ink(scene, '#0d0b0c');
     m.receiveShadows = true;
     self.mesh = m; self.stats = { scalpTris: tris.length, twists: roots.length, tris: idx.length / 3 };
   }

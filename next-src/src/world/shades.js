@@ -26,7 +26,6 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 
@@ -141,11 +140,9 @@ function fitShades(head) {
 export function makeShades(scene, ch) {
   const head = ch.nodes['Head_' + ch.tag]; if (!head) return null;
   const S = SHADES;
-  // champagne acetate (pale warm gold, soft sheen) and black glossy lenses with a faint teal glint
-  const frame = new StandardMaterial('shadesFrame', scene); frame.diffuseColor = new Color3(.66, .6, .44);
-  frame.specularColor = new Color3(.55, .52, .44); frame.specularPower = 40; frame.emissiveColor = new Color3(.05, .045, .03);
-  const lens = new StandardMaterial('shadesLens', scene); lens.diffuseColor = new Color3(.01, .012, .015);
-  lens.specularColor = new Color3(1, 1, 1); lens.specularPower = 160; lens.emissiveColor = new Color3(.01, .03, .035);
+  // 0.41 MATTE, in the same light as the rest of him (style/toon.js). Champagne acetate; smoked lenses, the soft gradient is
+  // painted on (dark at the top, a little lighter at the bottom, like tinted sunglasses) instead of a mirror flash.
+  const FRAME = Color3.FromHexString('#cdb98c').toLinearSpace(), TOP = Color3.FromHexString('#161317').toLinearSpace(), LOW = Color3.FromHexString('#3a3034').toLinearSpace();
   const g = new TransformNode('shades', scene); g.rotationQuaternion = new Quaternion(); g.setEnabled(false);
   const self = { node: g, parts: [], fit: null };
   let off = null; const tmp = new Matrix(), sc = new Vector3(), q = new Quaternion(), tr = new Vector3();
@@ -179,8 +176,10 @@ export function makeShades(scene, ch) {
     }
     // two meshes = two draw calls
     const F = Mesh.MergeMeshes(fr, true, true), Lm = Mesh.MergeMeshes(ln, true, true);
-    F.material = frame; Lm.material = lens;
-    for (const m of [F, Lm]) { m.parent = g; m.isPickable = false; }
+    for (const m of [F, Lm]) { m.parent = g; m.isPickable = false; m.material = ch.heroMat; m.hasVertexAlpha = true; m.receiveShadows = true;
+      const p = m.getVerticesData('position'), n = m.getVerticesData('normal'), c = [], l = [], k = m === Lm ? .8 : .35;   // (light normals lean forward: thin bars read as one front)
+      for (let i = 0; i < p.length; i += 3) { const t = Math.max(0, Math.min(1, .5 + (p[i + 1] - plan.lens[0].y) / S.h)), q = m === F ? FRAME : Color3.Lerp(LOW, TOP, t); c.push(q.r, q.g, q.b, .45); l.push(n[i] * (1 - k), n[i + 1] * (1 - k), n[i + 2] * (1 - k) + k, 3); }
+      m.setVerticesData('color', c, false, 4); m.setVerticesData('lightN', l, false, 4); }
     self.parts = [F, Lm];
     // 6. CHECK: sample the rims, the lenses and the arms, measure the gap to the head (negative = it pierces him)
     let minGap = 1e9, worst = '';

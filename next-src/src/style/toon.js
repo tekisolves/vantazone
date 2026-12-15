@@ -1,57 +1,98 @@
-// CHARACTER LOOK (0.9.0): anime cel shading, done the way the good ones do it (Guilty Gear Xrd, GDC 2015), not the cheap way.
-// The cheap way is a hard 2-tone step on raw normals: jagged, blotchy shadows that crawl over every fold and polygon.
-// Ours:
-//  - the light falls on SMOOTHED normals, with a ROUNDED face (baked offline: tools/bake_toon.py), so shadows come
-//    in big, clean, readable shapes
-//  - ONE crisp light/shadow edge, anti-aliased with the screen-space derivative (fwidth): sharp at any distance, never
-//    jagged, never blurry
-//  - the baked AO mask FORCES shadow into folds, armpits, under the collar: the shapes an artist would paint
-//  - shadow colour is a HUE, not black: skin shadows go warm rose (light scattering in skin), cloth shadows go cool
-//    violet (the sky). A thin warm band where light meets shadow on skin, like anime and Arcane
-//  - a clean rim of light on the lit side of the silhouette: the character always separates from the background
-//    (Riot's VALORANT clarity rule)
-// Vertex colours: rgb = the character's real colours (made from the region scheme in chars.js),
-//                 alpha = AO packed with a skin flag: skin .55 + ao * .45, everything else ao * .45.
-// Cost: about the same as the painted world shader. No textures. Same on every tier.
+// CHARACTER LIGHT (0.41): one MATTE light for everything on a character: skin, clothes, hair, glasses. No shine anywhere.
+// What the big stylised shooters do, and what we take from each:
+//  - A SOFT PAINTED RAMP, not a hard cartoon step. Riot's VALORANT calls it "Gradient Lambert": take how much the surface
+//    faces the light, stretch it to 0..1 (so the light reaches a little round the corner) and read the tone off a ramp
+//  - SKIN: light sinks into skin and comes out redder and further round. So red gets its own, wider ramp that turns
+//    into shadow later than green and blue (the idea of Penner's pre-integrated skin, SIGGRAPH 2011, as 3 smoothsteps)
+//  - SKY AND GROUND LIGHT: what the sun doesn't reach is lit by the sky from above and the ground from below, in the
+//    time of day's own colours. This is what makes shade look like shade and not like black paint
+//  - LIGHT NORMALS: light doesn't fall on the model's small triangles but on a smoothed copy of its shape
+//    (style/lightnormals.js), so it comes in big clean masses, as in Guilty Gear Xrd (GDC 2015)
+//  - BAKED FOLDS push the ramp toward shadow (also Xrd): armpits, under the chin, between the fingers
+//  - a CHARACTER KEY: the sun is lowered a bit and leans toward the camera, so the side you look at always has form
+//  - he catches shadows from the WORLD (trees, walls) but not from himself: his hair and glasses no longer smear
+//    blotches over his face. Trick: for him the shadow lookup starts 0.7 m nearer the sun, outside his own body
+//  - the edge light is now only a breath of sky on faces that point up. (It used to be a bright hard band, which lit up
+//    the edges of his polygons: that was most of the "shine")
+// The sums are done in linear light (so light adds up the way it does in life). Vertex colour: rgb = colour, alpha = baked AO packed with the old skin flag
+// (skin .55 + ao * .45, the rest ao * .45). Attribute lightN: xyz = light normal, w = material: 0 cloth, 1 skin, 2 hair, 3 prop.
+// Cost: no textures, about 30 lines of maths, no loops. Cheaper than before on phones; same look on every tier.
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+
+const SELF = .7;                                                       // (m) how far toward the sun the shadow lookup starts
+const shadowLift = X => { const depth = i => ` #ifdef USE_REVERSE_DEPTHBUFFER
+ vDepthMetric${X}${i}=(-vPositionFromLight${X}${i}.z+light${X}.depthValues.x)/light${X}.depthValues.y;
+ #else
+ vDepthMetric${X}${i}=(vPositionFromLight${X}${i}.z+light${X}.depthValues.x)/light${X}.depthValues.y;
+ #endif
+`, from = `vec4(worldPos.xyz-cSun*${SELF.toFixed(2)},1.)`; return `
+#if defined(SHADOWCSM${X})
+ for(int i=0;i<SHADOWCSMNUM_CASCADES${X};i++){vPositionFromLight${X}[i]=lightMatrix${X}[i]*${from};
+${depth('[i]')} }
+#elif defined(SHADOW${X}) && !defined(SHADOWCUBE${X})
+ vPositionFromLight${X}=lightMatrix${X}*${from};
+${depth('')}#endif
+`; };
+const VERT = `
+ vLit=dot(lightN.xyz,lightN.xyz)<.01?vec4(vNormalW,lightN.w):vec4(normalize(mat3(finalWorld)*lightN.xyz),lightN.w);
+${shadowLift(0)}${shadowLift(1)}`;
 
 const SHADE = `
-{vec3 alb=baseColor.rgb*diffuseColor;
- float a=vColor.a, skin=step(.5,a), ao=skin>.5?(a-.55)/.45:a/.45;
- vec3 db=diffuseBase*tLScale;
- float L=dot(db,vec3(.299,.587,.114));                          // how lit this pixel is (sun x shadow + sky)
- float e=min(L,mix(.15,1.6,smoothstep(.4,.75,ao)));               // folds are forced into shadow
-#if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
- float w=max(fwidth(e)*.9,.012);                                  // anti-aliased edge: exactly one pixel wide at any distance
-#else
- float w=.03;
-#endif
- float band=smoothstep(tEdge-w,tEdge+w,e);
- float core=smoothstep(tEdge-.32,tEdge,e)*(1.-band);              // a soft lift just inside the shadow edge (depth, not flatness)
- vec3 tint=mix(tShadowCloth,tShadowSkin,skin);
- float amb=clamp(L/.38,.35,1.1);                                  // in a dark place the shadow side gets darker too
- vec3 sh=alb*tint*amb*(1.+core*.18);
- vec3 li=alb*tLit*clamp(L,.75,1.25);
- vec3 c=mix(sh,li,band);
- c+=alb*vec3(.30,.07,.0)*skin*(1.-abs(band*2.-1.))*.35;            // warm skin band at the light edge
- float f=1.-clamp(dot(normalW,viewDirectionW),0.,1.);
- c+=tRim*smoothstep(.58,.70,f)*mix(.4,1.,band)*(alb*.8+.12);      // rim light: full on the lit side, softer in shadow, so a character in shade still has an edge (silhouette first)
- c*=mix(.82,1.,ao);                                               // a whisper of the AO everywhere, so folds have weight even in sun
- color.rgb=c;}
+{vec3 alb=baseColor.rgb*diffuseColor, N=normalize(vLit.xyz);
+ float a=vColor.a, ao=a>.5?(a-.55)/.45:a/.45; ao=clamp(ao,0.,1.);
+ float skin=1.-min(1.,abs(vLit.w-1.)), hair=1.-min(1.,abs(vLit.w-2.));
+ float sun=clamp(1.-numLights*(1.-aggShadow),0.,1.);                   // the world's shadow on him (1 = in the sun)
+ float h=dot(N,cKey)*.5+.5-(1.-ao)*.30;                                // facing the light, 0..1, folds pushed toward shade
+ vec3 edge=mix(vec3(.60),vec3(.55,.60,.615),skin), wide=mix(vec3(.17),vec3(.25,.19,.17),skin);   // red reaches further on skin
+ wide=mix(wide,vec3(.30),hair);                                        // hair: the softest ramp, one mass
+ vec3 key=smoothstep(edge-wide,edge+wide,vec3(h))*sun;
+ key*=mix(.66,1.08,smoothstep(.58,1.,h));                                // a little more light where it faces the sun square on
+ float up=N.y*.5+.5;
+ vec3 amb=mix(cGround,cSky,up*up*(3.-2.*up));
+ vec3 fold=pow(vec3(max(ao,.02)),mix(vec3(.85),vec3(.55,.9,1.),skin)); // light bouncing inside a fold of skin stays red
+ vec3 c=alb*(amb*mix(vec3(.45),vec3(1.),fold)+cSunCol*key);
+ float f=1.-clamp(dot(N,viewDirectionW),0.,1.);
+ c+=cSky*(alb*.5+.012)*f*f*f*clamp(N.y+.25,0.,1.)*.35*(1.-.6*hair);    // a breath of sky on the top edges, never a line
+ color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}                           // back to screen values, which is what the rest of the game's shaders hand on
 `;
-// opts: shadowCloth / shadowSkin / lit / rim (Color3), edge (where light turns to shadow), lscale (light normaliser, as painterly.js)
-export function toon(scene, name, opts = {}) {
+// the light every character shares, worked out once per frame from the world's own sun, sky and camera
+const L = { sun: new Vector3(0, -1, 0), key: new Vector3(0, 1, 0), sunCol: new Color3(1, 1, 1), sky: new Color3(1, 1, 1), ground: new Color3(1, 1, 1) };
+const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// keep a light's hue at `keep` strength and set its brightness
+function tone(out, c, keep, level) { const y = luma(c) || 1; out.set((1 + (c.r / y - 1) * keep) * level, (1 + (c.g / y - 1) * keep) * level, (1 + (c.b / y - 1) * keep) * level); }
+export function updateCharacterLight(scene) {
+  const cam = scene.activeCamera; if (!cam) return;
+  for (const l of scene.lights) {
+    if (l.getClassName() === 'DirectionalLight') {
+      L.sun.copyFrom(l.direction).normalize();
+      const f = cam.getForwardRay ? cam.getDirection(Vector3.Forward()) : L.sun;
+      L.key.set(-L.sun.x - f.x * .3, -L.sun.y * .72 - f.y * .1, -L.sun.z - f.z * .3).normalize();
+      tone(L.sunCol, l.diffuse, .4, .78 * clamp(l.intensity / 2.6, .22, 1));
+    } else if (l.getClassName() === 'HemisphericLight') {
+      const b = clamp(luma(l.diffuse) * l.intensity / 1.1, .42, 1);     // (never darker than .42: you can always read a character, VALORANT's clarity rule)
+      tone(L.sky, l.diffuse, .55, .40 * b); tone(L.ground, l.groundColor, .55, .25 * b);
+    }
+  }
+}
+export const LIGHT_VERT = 'attribute vec4 lightN; varying vec4 vLit;';
+const seen = new WeakSet();
+export function toon(scene, name) {
   const m = new CustomMaterial(name, scene);
   m.diffuseColor = new Color3(1, 1, 1); m.specularColor = new Color3(0, 0, 0);
-  m.AddUniform('tShadowCloth', 'vec3', opts.shadowCloth || new Color3(.56, .58, .78));
-  m.AddUniform('tShadowSkin', 'vec3', opts.shadowSkin || new Color3(.84, .68, .68));
-  m.AddUniform('tLit', 'vec3', opts.lit || new Color3(1.06, 1.02, .95));
-  m.AddUniform('tRim', 'vec3', opts.rim || new Color3(1.0, .86, .66));
-  m.AddUniform('tEdge', 'float', opts.edge ?? .62);
-  m.AddUniform('tLScale', 'float', opts.lscale ?? .34);
-  m.Fragment_Before_Fog(SHADE);
-  m.Fragment_Before_FragColor('color.a=1.;');   // (the AO/skin data in the vertex alpha must never reach the screen)
+  for (const [n, v] of [['cSun', L.sun], ['cKey', L.key], ['cSunCol', L.sunCol], ['cSky', L.sky], ['cGround', L.ground]]) m.AddUniform(n, 'vec3', v);
+  m.AddAttribute('lightN');
+  m.Vertex_Definitions(LIGHT_VERT); m.Vertex_MainEnd(VERT);
+  m.Fragment_Definitions('varying vec4 vLit;'); m.Fragment_Before_Fog(SHADE);
+  m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
   m.transparencyMode = 0;                       // OPAQUE. Vertex alpha used to make Babylon draw characters as see-through (alpha-blended)
+  if (!seen.has(scene)) { seen.add(scene); scene.onBeforeCameraRenderObservable.add(() => updateCharacterLight(scene)); }
   return m;
 }
+// INK: the outline's colour. 0.41: on laptops the picture is brightened for the screen at the very end, and Babylon's
+// outlines skipped the step that prepares for it: near-black ink came out pale violet, a glow round him and every lock
+// of hair. So there we hand it over already prepared. (Phones finish each material on its own: plain colour.)
+// (Characters are made before the laptop's screen pass exists, so this waits for the first frame to know which it is.)
+export function ink(scene, hex = '#1a1517') { const c = Color3.FromHexString(hex);
+  scene.onBeforeRenderObservable.addOnce(() => { if (scene.imageProcessingConfiguration.applyByPostProcess) c.toLinearSpaceToRef(c); }); return c; }

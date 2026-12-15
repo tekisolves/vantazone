@@ -15,7 +15,7 @@ import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { toon } from '../style/toon.js';
+import { toon, ink, LIGHT_VERT } from '../style/toon.js';
 import { INK } from '../style/identity.js';
 
 export const RUNNER = {
@@ -65,7 +65,7 @@ export function dressRunner(scene, ch, heroMat, opts = {}) {
   const crim = hex(RUNNER.crimson), jk = hex(RUNNER.jacket), metal = hex(RUNNER.metal), gold = hex(RUNNER.gold);
   const parts = [];
   const attach = (m, node, mat = heroMat, outline = 1) => { m.material = mat; m.setParent(N(node)); m.receiveShadows = true;
-    if (outline) { m.renderOutline = true; m.outlineWidth = .0065 * outline; m.outlineColor = hex('#16131D'); } parts.push(m); return m; };
+    if (outline) { m.renderOutline = true; m.outlineWidth = .0065 * outline; m.outlineColor = ink(scene); } parts.push(m); return m; };
   const deg = Math.PI / 180;
 
   // ---- 1. SCARF LOOP: a chunky rolled band around the neck, lower at the front (drapes), lumpy like real cloth
@@ -101,10 +101,10 @@ export function dressRunner(scene, ch, heroMat, opts = {}) {
     const m = attach(sheet('runner_mantle_' + tag, scene, rows, crim), 'clavicle_l'); m.material = heroMat; }
 
   // ---- 4. TAILS: two scarf ends from the knot at the back-right, hanging down the back, streaming when you move
-  const tailMat = toon(scene, 'runnerTail_' + tag, { shadowCloth: new Color3(.64, .60, .80), rim: new Color3(1.1, .92, .70) });
+  const tailMat = toon(scene, 'runnerTail_' + tag);
   tailMat.backFaceCulling = false; tailMat.twoSidedLighting = true;
   tailMat.AddUniform('tailVel', 'vec3'); tailMat.AddUniform('tailT', 'float');
-  tailMat.Vertex_Definitions('float swayW;');
+  tailMat.Vertex_Definitions(LIGHT_VERT + ' float swayW;');   // (keep the character light's own line)
   tailMat.Vertex_Before_PositionUpdated('swayW=clamp(-position.y/.8,0.,1.);');   // (the tail mesh is built hanging down its own -y)
   tailMat.Vertex_After_WorldPosComputed(`
     {float w=pow(swayW,1.5); vec3 v=tailVel; float sp=length(v.xz);

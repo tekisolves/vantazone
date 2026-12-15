@@ -13,6 +13,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/loaders/glTF';
 import { gunPaint } from '../style/gunpaint.js';
+import { ink } from '../style/toon.js';
 
 // the numbers the gun hold (world/style.js) needs, in hand space (metres)
 export const HOLD = {
@@ -33,7 +34,7 @@ export async function makeGun(scene, hand) {
   for (const m of box.meshes) { if (!m.getTotalVertices || !m.getTotalVertices()) continue;
     m.parent = root; m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
     m.material = mat; m.isPickable = false; m.receiveShadows = true;
-    m.renderOutline = true; m.outlineWidth = .0016; m.outlineColor = Color3.FromHexString('#16131d');   // (thinner than his body's: small parts)
+    m.renderOutline = true; m.outlineWidth = .0016; m.outlineColor = ink(scene);   // (thinner than his body's: small parts)
     part[/slide/.test(m.name) ? 'slide' : 'frame'] = m; }
   box.meshes.find(m => m.name === '__root__')?.dispose(true);
   const muzzle = new TransformNode('muzzle', scene); muzzle.parent = root; muzzle.position.set(...MUZZLE);

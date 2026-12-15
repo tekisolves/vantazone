@@ -6,7 +6,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Rendering/outlineRenderer';
-import { toon } from '../style/toon.js';
+import { toon, ink } from '../style/toon.js';
+import { lightNormals } from '../style/lightnormals.js';
 import { dressRunner, RUNNER } from './runner.js';
 import { makeStyle } from './style.js';
 import { makeFeet, SOLE } from './feet.js';
@@ -23,9 +24,11 @@ const hex = h => Color3.FromHexString(h);
 //     the Valorant clarity rule: a character's darkest value still separates from a dark wall
 //  3. the hero shows a FACE: skin, eyes, brows and hair (hero_m.glb, tools/build_char.mjs FACE=1), and bare hands
 // Regions 13-16 (hero only): hair / brows, eye white, iris, pupil.
-export const SKINS = { light: '#e9bd96', dark: '#4a2e22' };
-export const HAIR = { light: '#0a0a0c', dark: '#0a0a0c' };   // 0.38.1: black hair and brows for both skins (Khaya)
-const FACE = ['#141011', '#c9c0b4', '#2e1d12', '#070708'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
+// 0.41: the hero's colours are now the colours you SEE in full light (they used to come out much brighter and more orange
+// than written). A deep, neutral brown; the light does the warming.
+export const SKINS = { light: '#d9ad8c', dark: '#6f4b3f' };
+export const HAIR = { light: '#2b2626', dark: '#2b2626' };   // 0.38.1: black hair and brows for both skins (Khaya)
+const FACE = ['#141011', '#d8d0c6', '#4a3020', '#15110f'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
 export const SCHEMES = {
   VANGUARD: ['#12151b', '#2b3850', '#17191d', '#bfb39a', '#16181c', '#e2dfd8', '#5b84b8', '#2a2c30', '#2b3850'],
   STREET:   ['#141619', '#9a9ea4', '#2f3237', '#3f4246', '#18191b', '#e6e2d9', '#4f8f86', '#3a3d42', '#3a3d40'],   // (values lifted for the hero: grey sweater, charcoal cargos and carrier, off-white sneakers)
@@ -35,7 +38,7 @@ export const SCHEMES = {
   // 0.10: THE SIGNAL RUNNER (the hero): black hood-and-short-jacket (the old vest becomes the jacket's bulky body panel),
   // warm charcoal cargos, black boots, crimson accents. The scarf, cape and gauntlet are added by world/runner.js
   // 0.24: on the plain body, region 1 = the T-shirt (his crimson) and 2 = the shorts (near-black): his red + black palette
-  RUNNER:   ['#141619', '#7a1622', '#1d1d22', RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],
+  RUNNER:   ['#141619', '#8c3039', '#34353c', RUNNER.panel, '#18191b', RUNNER.boots, RUNNER.crimson, '#2f3138', '#2f3138'],
 };
 // ANIMATION LAYERS (the way shooters do it): the LOWER body (legs, hips) runs the locomotion, the UPPER body (spine up,
 // arms, head) aims / shoots / reloads, independently. FULL-body clips (death, hit, roll) take over both for a moment.
@@ -78,9 +81,9 @@ export async function loadCharKit(scene, assets) {
   const animsX2 = await LoadAssetContainerAsync('./anims_x2.glb', scene);
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
-  // Troopers: colder shadow, no warm rim, so the hero is always the warmest, brightest read on screen.
-  const mat = toon(scene, 'char', { shadowCloth: new Color3(.50, .53, .72), rim: new Color3(.62, .70, .86) });
-  const heroMat = toon(scene, 'hero', { shadowCloth: new Color3(.64, .64, .78), rim: new Color3(1.1, .92, .70) });
+  // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
+  const mat = toon(scene, 'char'), heroMat = toon(scene, 'hero');
+  const smooth = new Map();   // light normals per body model (worked out once, shared by every trooper)
   let n = 0;
   function make(scheme, opts = {}) {
     const tag = 'c' + (n++);
@@ -94,7 +97,8 @@ export async function loadCharKit(scene, assets) {
     const meshes = gl.getChildMeshes();
     const pal = SCHEMES[scheme].map(hex);
     if (!opts.npc) { const sk = opts.skin || 'light'; pal[0] = hex(SKINS[sk]); pal[4] = hex(SKINS[sk]);   // face + bare hands
-      for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = pal[17] = hex(opts.hair || HAIR[sk]); }   // (17 = eyebrows, split from hair by tools/bake_toon.py)
+      for (let i = 0; i < 4; i++) pal[13 + i] = hex(FACE[i]); pal[13] = pal[17] = hex(opts.hair || HAIR[sk]);}
+    for (let i = 0; i < pal.length; i++) if (pal[i]) pal[i] = pal[i].toLinearSpace();   // (17 = eyebrows, split from hair by tools/bake_toon.py)
     let regions = null;
     for (const m of meshes) {
       m.makeGeometryUnique?.();
@@ -104,17 +108,25 @@ export async function loadCharKit(scene, assets) {
       // blue = the baked AO (0..1); alpha carries AO + a skin flag for the toon shader (see style/toon.js)
       // OUTLINE WIDTH per part: Babylon's outline pushes the copy out along the normal, so the normal's LENGTH is the
       // width (lighting re-normalises, so shading doesn't change). Eyes 0 (no rings), face thin, hair and hands medium.
-      const N = m.getVerticesData(VertexBuffer.NormalKind); regions = regions || Array.from({ length: C.length / 4 }, (_, i) => Math.round(C[i * 4] * 255));
+      const N = m.getVerticesData(VertexBuffer.NormalKind), P0 = m.getVerticesData(VertexBuffer.PositionKind); regions = regions || Array.from({ length: C.length / 4 }, (_, i) => Math.round(C[i * 4] * 255));
+      // 0.41 LIGHT NORMALS: clothes and limbs smooth over ~3.5 cm, the face ~1 cm, the hands ~6 mm (so fingers stay fingers)
+      const rg = v => Math.round(C[v * 4] * 255), key = (opts.npc ? 'npc' : 'hero') + m.name.replace(/_c\d+$/, '');
+      if (!smooth.has(key)) { const Ps = m.getVerticesData(VertexBuffer.PositionKind), S = lightNormals(Ps, N, m.getIndices(), v => { const r = rg(v); return r === 4 ? .006 : Ps[v * 3 + 1] > 1.58 ? .012 : .035; }, v => rg(v) === 4 ? .35 : .15);
+        const L = new Float32Array(C.length); for (let v = 0; v < C.length / 4; v++) { L[v * 4] = S[v * 3]; L[v * 4 + 1] = S[v * 3 + 1]; L[v * 4 + 2] = S[v * 3 + 2]; const r = rg(v); L[v * 4 + 3] = opts.npc ? 0 : r === 0 || r === 4 ? 1 : r === 13 || r === 17 ? 2 : r > 13 ? 3 : 0; }
+        smooth.set(key, L); }
+      m.setVerticesData('lightN', smooth.get(key), false, 4);
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
         const r = Math.round(C[v] * 255), c = pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
+        // 0.41 a painter's gradient from head to foot (Team Fortress 2, Overwatch): the eye goes to the face, the legs sit back
+        const gy = P0[j + 1], gr = .74 + .30 * Math.min(1, Math.max(0, gy / 1.55));
         const skin = !opts.npc && (r === 0 || r === 4);
-        out[v] = c.r * s; out[v + 1] = c.g * s; out[v + 2] = c.b * s; out[v + 3] = skin ? .55 + ao * .45 : ao * .45;
+        out[v] = c.r * s * gr; out[v + 1] = c.g * s * gr; out[v + 2] = c.b * s * gr; out[v + 3] = skin ? .55 + ao * .45 : ao * .45;
         const ow = opts.npc ? 1 : r >= 14 ? 0 : r === 13 ? .55 : r === 0 ? .4 : r === 4 ? .7 : 1;   // (14-17: eyes and brows: none)
         if (N) { N[j] *= ow; N[j + 1] *= ow; N[j + 2] *= ow; }
       }
       m.setVerticesData(VertexBuffer.ColorKind, out, false, 4); if (N) m.setVerticesData(VertexBuffer.NormalKind, N, false, 3);
       m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
-      m.material = opts.npc ? mat : heroMat; m.renderOutline = true; m.outlineWidth = opts.npc ? .008 : .0065; m.outlineColor = hex('#16131d');
+      m.material = opts.npc ? mat : heroMat; m.renderOutline = true; m.outlineWidth = opts.npc ? .006 : .0034; m.outlineColor = ink(scene);
       m.isPickable = false; m.receiveShadows = true;
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;

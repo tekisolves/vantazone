@@ -1,5 +1,25 @@
 # VANTA ZONE NEXT: changes
 
+## 0.41.0 (15 Dec 2026): matte character light: no more shine on skin, clothes, hair or glasses
+- What the shine was: (1) a bright hard rim light that lit up the edges of his polygons, (2) shiny glasses that flashed white
+  at dusk, (3) the outline: near-black ink came out PALE VIOLET on laptops, a glow round his body and every lock of hair
+  (Babylon's outlines skip a colour step the other materials do), (4) glow from the bright grass spilling over his
+  shoulders, (5) shadows of his own hair and glasses smeared over his face.
+- `style/toon.js` rewritten: one matte light for hero and troopers. Soft painted ramp (VALORANT's "Gradient Lambert"); on skin
+  the red reaches a little further into the shade (the idea of Penner's pre-integrated skin, SIGGRAPH 2011); sky light
+  from above, bounce from the ground, both following the time of day; folds pushed into shade (Guilty Gear Xrd, GDC 2015);
+  zero specular; only a breath of sky on the top edges. The sums are done in linear light.
+- New `style/lightnormals.js`: the light falls on a smoothed copy of his shape (directions spread over the surface like heat:
+  3.5 cm on the body, 1.2 cm on the face, 6 mm on the hands), so it comes in big clean shapes instead of triangles.
+- Hair: lit as one round mass, roots darker than tips, all matte. Glasses: matte champagne frame, smoked lenses with a painted
+  gradient; same light as the rest of him.
+- The world still casts shadows on him; his own hair, glasses and arms don't (works with both kinds of shadow map).
+- Head-to-foot gradient painted in (a little darker toward the feet), thinner outline, outline now really dark.
+- Colours: the hero's and troopers' hex colours are now what you see in full light. Skin, shirt and shorts re-picked to match.
+- Screen glow (laptop only) .2 -> .12, so it's a bit calmer everywhere.
+- New `tests/light.py`. `tests/aim.py`: its hip check gave a different answer each run (it ran faster than the real clock the arm
+  easing uses); it now waits real time.
+- Known: speed on the Motorola not measured. The shader has no textures or loops on phones.
 ## 0.40.0 (15 Dec 2026): a real painted pistol (Arcane / Fortnite look), held the right way up
 - FOUND: since 0.39 he held the old pistol UPSIDE DOWN and through his hand. The hold guessed which side was "up" from the
   gun's bounding box and got it wrong; the old tests only checked where the barrel pointed. Now the gun says which way is up.
