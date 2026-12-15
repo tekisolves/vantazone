@@ -1,19 +1,25 @@
 # VANTA ZONE NEXT: changes
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+## 0.40.0 (15 Dec 2026): a real painted pistol (Arcane / Fortnite look), held the right way up
+- FOUND: since 0.39 he held the old pistol UPSIDE DOWN and through his hand. The hold guessed which side was "up" from the
+  gun's bounding box and got it wrong; the old tests only checked where the barrel pointed. Now the gun says which way is up.
+- New pistol, our own design (`tools/gun/`, replaces the Kenney one): chunky slide with big chamfers, slash-cut grooves
+  (the game's 12-degree slash), brass rib, inlay and muzzle ring, wine-red grip, glowing sight dots. Every edge is
+  bevelled, with face-weighted normals. 5,013 triangles, 2 meshes, one 1024 texture; 367 KB in total.
+- Painted texture: light, shade and brush strokes are in the paint, like Arcane's models. Ray-traced corners, Hertzmann's
+  curved brush strokes (SIGGRAPH 98) in 3 brush sizes along the metal, worn bright edges, a few chips.
+- New shader `style/gunpaint.js`, after Valve's Team Fortress 2 paper: painted light ramp, highlights broken up by the
+  paint, sky rim light, simple sky reflection that follows the time of day. Same on every tier.
+- Built around his real hand: the grip fills the gap between his palm and fingers, the trigger is where his finger bends.
+  The left hand now has an exact place and angle on the gun (solved by `support_hand.py`), so it wraps the gun hand.
+- The slide kicks back on every shot and stays open while he reloads an empty gun. The flash is a drawn flame at the real
+  end of the barrel (was a yellow ball). Thinner tracer.
+- Gun down: the grip swings out past his thigh, and at a jog the muzzle comes up, so it never goes into his leg.
+- New `tests/gun.py`. `tests/aim.py` hip check now measures the left hand against its place on the gun. PASS: gun, hold, aim,
+  smoke, play, stance, move, anime, explore, touch, freerun, shades. `fire.py` and `flash.py` FAIL, not because of this
+  change: `fire.py` fails the same way on 0.39.1; `flash.py` looks for `hero_m.glb`, which is no longer in the game.
+- Known: his fingers are part of the body mesh (no finger bones), so the left thumb tip slightly overlaps the right hand.
+  Speed on the Motorola not measured yet.
 ## 0.39.1 (15 Dec 2026): left hand down when he stands still
 - Standing (gun down), his free left arm now hangs relaxed instead of the hand-in-pocket: just in front of the trunk
   line, elbow softly bent (~13 deg), a little out so the hand rests by the thigh (`SWAG_ARM` at 0 m/s, style.js).

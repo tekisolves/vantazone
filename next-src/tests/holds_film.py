@@ -2,7 +2,7 @@
 import re,sys,base64,io
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
-src=open('/home/claude/vz2/next-src/tests/aim.py').read()
+src=open(__file__.replace('holds_film.py','aim.py')).read()
 HARNESS=re.search(r'HARNESS = """(.*?)"""',src,re.S).group(1)
 img=lambda s: Image.open(io.BytesIO(base64.b64decode(s.split(',')[1])))
 out=sys.argv[1] if len(sys.argv)>1 else 'holds'

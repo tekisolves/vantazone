@@ -1,7 +1,7 @@
 # AIM test (0.23): aim down sights on every device, the two-handed grip, shots from the real barrel, and the resting pistol
 # clear of the thigh. Fixed 60 FPS clock on the open map (see stance.py). Shots -> shots/aim_<tag>.png
 #   rest:  pistol centre must sit >= 7 cm from the thigh bone line (it used to sink into the leg)
-#   hip:   one shot without aiming: gun up, left hand on the gun (hands < 12 cm apart), flash at the gun (< 25 cm)
+#   hip:   one shot without aiming: gun up, left hand on its way to its place on the gun (< 6 cm off after 0.3 s; 0.40: was hand-to-hand distance), flash at the gun (< 25 cm)
 #   ADS:   held aim -> zoom (FOV < 0.8), camera pulled in, speed capped at a walk even with sprint held, crosshair tight
 #   input: a real right-mouse press sets aim through the game's own input code (mouse); LT and the touch AIM toggle are
 #          wired the same way in input.js
@@ -31,7 +31,8 @@ GEO = """(()=>{const P=VZN.scene.player,ch=P.ch,b=n=>ch.nodes[n+'_'+ch.tag].getA
  const A=b('thigh_r'),B=b('calf_r'),ab=B.subtract(A),t=Math.max(0,Math.min(1,c.subtract(A).dot?0:0));
  const tt=Math.max(0,Math.min(1,((c.x-A.x)*ab.x+(c.y-A.y)*ab.y+(c.z-A.z)*ab.z)/(ab.x*ab.x+ab.y*ab.y+ab.z*ab.z))),q={x:A.x+ab.x*tt-c.x,y:A.y+ab.y*tt-c.y,z:A.z+ab.z*tt-c.z};
  const hl=b('hand_l'),hr=b('hand_r'),fl=VZN.scene.getMeshByName('flash');
- return {thigh:Math.hypot(q.x,q.y,q.z),hands:Math.hypot(hl.x-hr.x,hl.y-hr.y,hl.z-hr.z),gunY:c.y-P.pos.y,ads:P.ads||0,fov:VZN.scene.activeCamera.fov,arm:P.arm,speed:Math.hypot(P.vx,P.vz),
+ const S=ch.gear.hold.support.pos,w=S.constructor.TransformCoordinates(S,ch.nodes['hand_r_'+ch.tag].getWorldMatrix());
+ return {onGun:Math.hypot(w.x-hl.x,w.y-hl.y,w.z-hl.z),thigh:Math.hypot(q.x,q.y,q.z),hands:Math.hypot(hl.x-hr.x,hl.y-hr.y,hl.z-hr.z),gunY:c.y-P.pos.y,ads:P.ads||0,fov:VZN.scene.activeCamera.fov,arm:P.arm,speed:Math.hypot(P.vx,P.vz),
    xh:document.getElementById('xh').offsetWidth,U:ch.state.U,flash:fl?Math.hypot(fl.position.x-c.x,fl.position.y-c.y,fl.position.z-c.z):-1}})()"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
@@ -44,7 +45,7 @@ with sync_playwright() as p:
     E("H.step(300)"); g = E(GEO); print('REST  pistol to thigh line %.3f m (>= .07) | gun %.2f m up' % (g['thigh'], g['gunY'])); ok &= g['thigh'] >= .07
     view(.6, 1.6, .9, .85); tiles.append(('rest: gun off the leg', img(E("H.shot()"))))
     E("H.inp.fire=true"); E("H.step(1)"); fl = E(GEO); E("H.inp.fire=false"); E("H.step(17)"); g = E(GEO)
-    print('HIP (0.3 s after the shot)  flash %.2f m from the gun (< .25) | hands %.3f m apart (< .12) | upper %s' % (fl['flash'], g['hands'], g['U'])); ok &= 0 <= fl['flash'] < .25 and g['hands'] < .12
+    print('HIP (0.3 s after the shot)  flash %.2f m from the gun (< .25) | left hand %.3f m from its place (< .06) | upper %s' % (fl['flash'], g['onGun'], g['U'])); ok &= 0 <= fl['flash'] < .25 and g['onGun'] < .06
     view(-.6, 2.0, 1.3, 1.25); tiles.append(('hip fire: two hands', img(E("H.shot()")))); view(-1.5708, 1.7, 1.35, 1.3); tiles.append(('hip fire: side', img(E("H.shot()"))))
     E("H.inp.aim=true"); E("H.step(30)"); g = E(GEO)
     print('ADS   ads %.2f fov %.2f (hip 1.0) arm %.2f m (hip 2.9) crosshair %dpx hands %.3f m' % (g['ads'], g['fov'], g['arm'], g['xh'], g['hands'])); ok &= g['ads'] > .9 and g['fov'] < .8 and g['arm'] < 2.0 and g['hands'] < .12

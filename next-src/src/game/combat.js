@@ -12,14 +12,15 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
+import { makeFlash } from '../world/gun.js';
 import '@babylonjs/core/Culling/ray';
 
 const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
 export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   const OX = opt.origin ? opt.origin.x : 0, OZ = opt.origin ? opt.origin.z : 0;   // where the patrol lanes are (Explore puts them on the map)
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
-  const flash = CreateSphere('flash', { diameter: .22, segments: 4 }, scene); flash.material = glow(new Color3(1, .82, .45)); flash.isPickable = false; flash.setEnabled(false);
-  const tracer = CreateBox('tracer', { width: .025, height: .025, depth: 1 }, scene); tracer.material = glow(new Color3(1, .9, .65)); tracer.isPickable = false; tracer.setEnabled(false);
+  const flash = makeFlash(scene);   // 0.40: a drawn flame shape (world/gun.js), was a yellow ball
+  const tracer = CreateBox('tracer', { width: .012, height: .012, depth: 1 }, scene); tracer.material = glow(new Color3(1, .9, .65)); tracer.isPickable = false; tracer.setEnabled(false);
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
   const hitMat = new StandardMaterial('hb', scene);
 
@@ -75,15 +76,14 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     if (cone) { ray.direction.x += (Math.random() - .5) * cone * 2; ray.direction.y += (Math.random() - .5) * cone * 2; ray.direction.z += (Math.random() - .5) * cone * 2; ray.direction.normalize(); }
     const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
     // muzzle: in front of the right hand, roughly where the pistol is
-    // (0.23: from the real gun in his hand: centre of the pistol, pushed out along the shot to the barrel's end)
-    const gun = player.ch.gear?.gun;
+    // (0.40: the real end of the barrel, wherever his hand is)
+    const gear = player.ch.gear;
     let muzzle;
-    if (gun) { const bb = gun.getHierarchyBoundingVectors(true); muzzle = bb.min.add(bb.max).scale(.5).addInPlace(ray.direction.scale(.11)); }
+    if (gear?.muzzle) { gear.muzzle.computeWorldMatrix(true); muzzle = gear.muzzle.getAbsolutePosition().clone(); gear.fire(); }
     else { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
       muzzle = player.pos.add(new Vector3(0, 1.35, 0)).addInPlace(f.scale(.75)).addInPlace(r.scale(.18)); }
     const end = hit && hit.hit ? hit.pickedPoint : ray.origin.add(ray.direction.scale(RANGE));
-    flash.position.copyFrom(muzzle); flash.setEnabled(true);
-    const d = end.subtract(muzzle), len = d.length();
+    const d = end.subtract(muzzle), len = d.length(); flash.pop(muzzle, d);
     tracer.position.copyFrom(muzzle.add(d.scale(.5))); tracer.scaling.z = len; tracer.lookAt(end); tracer.setEnabled(true); fxT = .05;
     player.kick += player.aiming ? .012 : .018; player.yaw += (Math.random() - .5) * (player.aiming ? .004 : .008);   // (0.23: aimed shots kick less)
     player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
@@ -99,8 +99,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     foes,
     update(dt) {
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
-      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
-      if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; showAmmo(); }
+      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
+      if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; player.ch.gear?.lock(false); showAmmo(); }
       cd -= dt;
       if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
         cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
