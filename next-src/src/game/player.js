@@ -347,6 +347,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // 0.23 two-handed grip whenever the gun is up (hip fire and aiming); not while reloading, punching or pulsing
       const armsBusy = ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
       sty.ads = P.ads;
+      // 0.39 the point the crosshair is on (40 m out along the camera): the gun hold points the gun at it (style.js)
+      sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
       sty.support = !carry && !tac && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
       sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
       ch.gear?.sparks(sliding > 0 && P.ground);

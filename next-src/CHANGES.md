@@ -12,6 +12,29 @@
 
 
 
+
+## 0.39.0 (15 Dec 2026): how he holds the pistol (low ready, ready, ADS), placed by IK
+- Research: the isosceles stance is the first stance taught in NRA / police pistol courses (both arms extended in an
+  A-frame, elbows soft not locked, head erect, the gun brought up to the eyes, not the head down to the gun). Games
+  build aiming the same way engines document it (Unreal aim offsets + hand IK, CryEngine aim IK): place the weapon,
+  then solve the arms, with IK keeping the support hand on the gun.
+- New GUN HOLD in `world/style.js`, three holds blended by the existing weights (raise ~0.15 s, ADS ~0.2 s):
+  - LOW (gun down, carrying): one hand by his side, muzzle ~63 deg down and a little forward, slide facing forward.
+  - READY (hip fire / after a shot): compressed: gun 12 cm under the eye line and 20% closer, pointed at the crosshair.
+  - ADS: sights on the line from between his eyes to the crosshair point, as far out as BOTH arms reach (~98.5%:
+    elbows bent ~20 deg), elbows down and out; support hand wraps the grip; head stays up (old head dip removed).
+  - Recoil now kicks the placed gun back and its muzzle up.
+- How: a 2-bone arm IK (law of cosines, elbow toward a pole), and the hand turned so the gun's barrel and top point
+  where we want (worked out in the parent bone's space, mirror-safe). The gun is CALIBRATED once from its bounding box
+  in the hand's space (longest axis = barrel, the side it sticks up = top, sight point = top middle), so another gun
+  model needs no hand-tuned numbers. The crosshair point comes from the camera (`player.js` sty.aimPt).
+- Aim controls unchanged and industry standard: right mouse (hold), LT / L2 (hold), touch AIM (tap = toggle, hold).
+- Bug avoided: the style object already had a `hold` flag (tests freeze the style with it); the debug output is `holdDbg`.
+- New `tests/hold.py`: LOW muzzle 63 deg down; READY error 0.0 deg, hands 5 cm; ADS error 0.0 deg, sight on target,
+  elbow bend 20 deg, hands 6 cm, gun on the face line. PASS. Also PASS: smoke, play, aim, stance, move, anime, freerun,
+  explore, touch. `tests/holds_film.py` renders the 3 holds from 4 sides.
+- Rifles: the same system takes a rifle (support hand on the handguard instead of the grip), but the game has no rifle
+  model yet.
 ## 0.38.1 (14 Dec 2026): black hair, thick short locs standing up
 - All his hair is black now, brows included, for both skin tones (`chars.js` HAIR; hair.js base + a cool sheen at the
   tips instead of the warm brown).

@@ -115,6 +115,44 @@ export function makeStyle(scene, ch) {
     qq.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion);
     refresh(child);
   }
+  // ---- 0.39 gun-hold helpers
+  // turn `bone` so that its own direction `local` (in the bone's space) points along world direction `dir`, by weight
+  // w (worked out in the PARENT's space, like aimBone, so the glTF mirror can't flip it)
+  function orientBone(bone, local, dir, w) {
+    const cur = Vector3.TransformNormal(local, bone.getWorldMatrix()).normalize();
+    bone.parent.getWorldMatrix().invertToRef(inv);
+    const a = Vector3.TransformNormal(cur, inv).normalize(), b = Vector3.TransformNormal(dir, inv).normalize();
+    Quaternion.FromUnitVectorsToRef(a, b, qq); if (w < .999) Quaternion.SlerpToRef(qI, qq, w, qq);
+    qq.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); refresh(bone);
+  }
+  // 2-bone arm IK: shoulder -> elbow -> hand to T, the elbow bending toward `pole` (law of cosines)
+  function armIK(sd, T, pole, w) {
+    const [up, lo, ha] = ARM[sd], S = up.getAbsolutePosition().clone();
+    const Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
+    const D = T.subtract(S); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = Math.min(d, (Lu + Lf) * .999);
+    const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))).normalize();
+    const cosA = Math.max(-1, Math.min(1, (Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d))), sinA = Math.sqrt(1 - cosA * cosA);
+    aimBone(up, lo, S.add(dir.scale(Lu * cosA)).addInPlace(pl.scale(Lu * sinA)), w); aimBone(lo, ha, S.add(dir.scale(d)), w);
+  }
+  const sightWorld = hand => Vector3.TransformCoordinates(GH.sight, hand.getWorldMatrix());
+  // CALIBRATION (once): measure the pistol in the hand's own space: its longest axis is the barrel (pointing the way
+  // the gun extends past the hand), the axis it sticks up along is the top of the slide; the sight point = the top of
+  // the gun above the middle of the barrel. So any gun model works without hand-tuned numbers.
+  function calibrateGun(gun, hand) {
+    refresh(hand); const bb = gun.getHierarchyBoundingVectors(true), im = hand.getWorldMatrix().clone().invert();
+    const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
+      const l = Vector3.TransformCoordinates(new Vector3(x, y, z), im).asArray(); for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], l[i]); mx[i] = Math.max(mx[i], l[i]); } }
+    const c = [0, 1, 2].map(i => (mn[i] + mx[i]) / 2), ext = [0, 1, 2].map(i => mx[i] - mn[i]);
+    const ib = ext.indexOf(Math.max(...ext)), rest = [0, 1, 2].filter(i => i !== ib), iu = Math.abs(c[rest[0]]) / ext[rest[0]] > Math.abs(c[rest[1]]) / ext[rest[1]] ? rest[0] : rest[1];
+    const ax = (i, sg) => { const a = [0, 0, 0]; a[i] = sg; return Vector3.FromArray(a); };
+    GH.barrel = ax(ib, Math.sign(c[ib]) || 1); GH.up = ax(iu, Math.sign(c[iu]) || 1);
+    const sp = c.slice(); sp[iu] = c[iu] > 0 ? mx[iu] : mn[iu]; GH.sight = Vector3.FromArray(sp);
+    // the same offset in metres along the gun's barrel / up axes (world scale), for placing the hand from the sight
+    const hw = hand.getWorldMatrix(), h0 = hand.getAbsolutePosition(), sw = Vector3.TransformCoordinates(GH.sight, hw).subtract(h0);
+    const bw = Vector3.TransformNormal(GH.barrel, hw).normalize(), uw = Vector3.TransformNormal(GH.up, hw).normalize();
+    GH.sB = Vector3.Dot(sw, bw); GH.sU = Vector3.Dot(sw, uw); GH.cal = true;
+  }
   // angle of the line a -> b from vertical, in the body's forward plane (+ = leaning forward)
   const lineAng = (a, b) => { b.subtractToRef(a, v1); return Math.atan2(Vector3.Dot(v1, Fh), v1.y); };
   // ARM CONTROLLER: place one arm. side +1 right / -1 left; pr = preset; phi = swing phase (sin > 0 = arm forward)
@@ -251,7 +289,53 @@ export function makeStyle(scene, ch) {
 
     // ---- 0.23 AIM DOWN SIGHTS: the gun comes up to the eye line and the head dips to the sights (cheek toward the gun)
     // (shoulder and upper arm lift, the forearm turned back by the same angle: the gun rises level, the muzzle doesn't tip up)
-    if (p.ads > .002) { rot(clavR, R, -.12 * p.ads * SIGN); rot(armR, R, -.18 * p.ads * SIGN); rot(foreR, R, .3 * p.ads * SIGN); rot(head, R, .1 * p.ads * SIGN); }
+    // (0.39: the ADS arm nudges and the head dip are gone: the GUN HOLD below places the gun, and the head stays erect:
+    //  "bring the gun to the head, not the head to the gun", NRA isosceles training)
+
+    // ---- 0.39 GUN HOLD: the gun is PLACED, then the arm reaches it (how shooters do it: Unreal / CryEngine aim IK,
+    // "procedural ADS": put the weapon's sight on the line from the eye to the target, then solve the arms with IK).
+    //   ADS (isosceles, the stance taught first in NRA / police courses): the pistol's sights on the line from between the
+    //     eyes to the crosshair point (gun on the centre line, so both arms extend equally), arms extended to ~98.5% of their reach (elbows soft ~15 deg, never locked), elbows down and out,
+    //     head erect. Support hand wraps the grip (two-handed grip IK below).
+    //   READY (hip fire / gun up): the same line, but compressed: gun ~20% closer and 12 cm lower, so the
+    //     crosshair stays clear and the gun comes up to the eye in one straight push when you aim.
+    //   LOW (gun down, carrying): one hand, arm hanging by the side (arm controller above), muzzle pointed DOWN and a
+    //     little forward, top of the slide facing forward: the classic low-ready / "gun by your side" hold, safe and cool.
+    // Recoil kicks the placed gun back and its muzzle up, then the spring brings it home.
+    const gun = ch.gear && ch.gear.gun, hR = ARM.r[2];
+    if (gun && hR && !GH.cal) calibrateGun(gun, hR);
+    if (GH.cal && p.aimPt) {
+      const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW) * (1 - (p.pose.tac || 0));
+      refresh(hR);
+      const rs = Math.sign(Vector3.Dot(armR.getAbsolutePosition().subtract(neck.getAbsolutePosition()), R)) || 1;
+      if (upW > .002) {
+        const eye = head.getAbsolutePosition().add(U.scale(EYE.up)).addInPlace(F.scale(EYE.fwd)).addInPlace(R.scale(rs * EYE.side));
+        const A = p.aimPt.subtract(eye).normalize(), Ug = U.subtract(A.scale(Vector3.Dot(U, A))).normalize();
+        const S0 = armR.getAbsolutePosition(), reach = (Vector3.Distance(S0, foreR.getAbsolutePosition()) + Vector3.Distance(foreR.getAbsolutePosition(), hR.getAbsolutePosition())) * GH.reach;
+        // sight -> hand offset for a gun pointing along A (from the calibration, in the gun's own axes)
+        const off = A.scale(GH.sB).addInPlace(Ug.scale(GH.sU));
+        // how far along the eye line the sight goes so the hand sits at `reach` from the shoulder (bisection)
+        // (BOTH arms must reach the gun: the isosceles triangle. The support arm crosses further, so it usually decides)
+        const SL = armL.getAbsolutePosition(), reachL = reach - .02;                   // (support hand sits 2 cm back on the grip)
+        let lo = .15, hi = 1.1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, H = eye.add(A.scale(m)).addInPlace(U.scale(-GH.drop)).subtract(off);
+          if (Vector3.Distance(H, S0) > reach || Vector3.Distance(H, SL) > reachL) hi = m; else lo = m; }
+        const Dads = lo, k = p.ads, rec = p.recoil;
+        const T = eye.add(A.scale(Dads * (1 - .2 * (1 - k)))).addInPlace(U.scale(-GH.drop - .12 * (1 - k) + .035 * rec)).addInPlace(A.scale(-.05 * rec));
+        const M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.3 * rec)).normalize(), Uw = U.subtract(M.scale(Vector3.Dot(U, M))).normalize();
+        const H = T.subtract(M.scale(GH.sB)).subtractInPlace(Uw.scale(GH.sU));
+        const pole = U.scale(-1).addInPlace(R.scale(rs * .7)).normalize();    // elbow down and out (isosceles)
+        for (let it = 0; it < 2; it++) {                                       // solve, then correct for the hand-to-sight offset once
+          armIK('r', it ? H.addInPlace(T.subtract(sightWorld(hR))) : H, pole, upW);
+          orientBone(hR, GH.barrel, M, upW); orientBone(hR, GH.up, Uw, upW);
+        }
+        p.holdDbg = { want: M, got: Vector3.TransformNormal(GH.barrel, hR.getWorldMatrix()).normalize(), sightErr: Vector3.Distance(sightWorld(hR), T) };   // (for tests)
+      }
+      if (lowW > .002) {
+        const M = F.scale(.45).addInPlace(U.scale(-.9)).addInPlace(R.scale(rs * .05)).normalize(), Uw = F.subtract(M.scale(Vector3.Dot(F, M))).normalize();
+        orientBone(hR, GH.barrel, M, lowW); orientBone(hR, GH.up, Uw, lowW);
+        p.holdLow = Vector3.TransformNormal(GH.barrel, hR.getWorldMatrix()).normalize();   // (for tests)
+      }
+    }
 
     // ---- 0.23 TWO-HANDED GRIP: whenever the gun is up (hip fire and aiming) the left hand wraps the gun hand, the way a
     // pistol is held in a proper two-handed grip (isosceles stance): support hand on the inside of the grip, a little
@@ -273,6 +357,10 @@ export function makeStyle(scene, ch) {
 // which point of the stride clock the arms swing from: the LEFT arm is forward while the RIGHT leg is forward
 // (arms work in opposition to the legs). Measured by tests/stance.py (hand vs foot timing).
 const PHASE_OFF = .75;
+// 0.39 gun hold: where his right eye is from the head bone (m: up, forward, out to the gun side; from the glasses fit),
+// and how far the arms extend for ADS (fraction of full reach: 'extended but not locked')
+const EYE = { up: .107, fwd: .085, side: 0 };   // (side 0: the isosceles puts the gun on the body's centre line, both arms equal)
+const GH = { cal: false, reach: .985, drop: .055 };   // drop: sights a hair under the eye line (this hero's big stylised head sits high over his shoulders)   // (.985 of full reach = elbows bent ~15 deg: extended, not locked)
 const TWIST_DIR = 1;    // (sign of the counter-twist on this rig; checked by tests/stance.py: the forward arm's shoulder leads)
 export let SIGN = 1;   // set once by the pose test if the rig turns out the other way
 export function setStyleSign(s) { SIGN = s; }
