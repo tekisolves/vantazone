@@ -13,7 +13,7 @@ ok = True
 def check(name, good, text):
     global ok; ok &= bool(good); print(('ok   ' if good else 'FAIL ') + name.ljust(8), text)
 # how deep the gun goes into the leg: nearest skin point (hips + right thigh) for a sample of the gun's points, signed by the skin's normal
-LEG = """(()=>{const P=VZN.scene.player,ch=P.ch,V=P.pos.constructor,me=ch.meshes[0],pos=me.getPositionData(true,true),nor=me.getNormalsData?me.getNormalsData(true,true):null,I=me.getVerticesData('matricesIndices'),W=me.getVerticesData('matricesWeights'),B=me.skeleton.bones.map(b=>/thigh_r|calf_r|pelvis/.test(b.name)),M=me.getWorldMatrix(),idx=me.getIndices(),T=[];
+LEG = """(()=>{const P=VZN.scene.player,ch=P.ch,V=P.pos.constructor,me=ch.meshes[0],pos=me.getPositionData(true,true),nor=me.getNormalsData?me.getNormalsData(true,true):null,I=me.getVerticesData('matricesIndices'),W=me.getVerticesData('matricesWeights'),B=me.skeleton.bones.map(b=>/thigh_r|calf_r|pelvis/.test(b.name)),M=me.getWorldMatrix(),idx=ch.bare.idx,T=[]   /* (0.42: the whole leg, also what the trousers hide) */;
   const on=i=>{let w=0;for(let k=0;k<4;k++)if(B[I[i*4+k]])w+=W[i*4+k];return w>.5},w=i=>V.TransformCoordinates(new V(pos[i*3],pos[i*3+1],pos[i*3+2]),M);
   for(let i=0;i<idx.length;i+=3)if(on(idx[i])&&on(idx[i+1])&&on(idx[i+2])){const a=w(idx[i]),b=w(idx[i+1]),c=w(idx[i+2]);T.push({a,c:a.add(b).add(c).scale(1/3),n:V.Cross(b.subtract(a),c.subtract(a)).normalize()})}
   const mid=T.reduce((s,t)=>s.add(t.c),new V(0,0,0)).scale(1/T.length);let sg=0;for(const t of T)sg+=V.Dot(t.n,t.c.subtract(mid));sg=Math.sign(sg);

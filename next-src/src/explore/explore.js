@@ -12,9 +12,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { makeSky } from '../world/sky.js';
 import { loadCharKit } from '../world/chars.js';
 import { makeInput } from '../game/input.js';
-import { makeGear } from '../world/fx.js';
-import { makeShades } from '../world/shades.js';
-import { makeHair } from '../world/hair.js';
+import { Hero } from '../world/character.js';
 import { makePlayer } from '../game/player.js';
 import { makeCombat } from '../game/combat.js';
 import { makeDayCycle } from '../style/daycycle.js';
@@ -66,11 +64,10 @@ export async function explore(engine, tier) {
   const skyDome = makeSky(scene, sun);
   const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
-  const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark' });   // 0.22: dark skin by default (?skin=light for the lighter tone; a menu option later)
-  hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
-  hero.shades = makeShades(scene, hero);   // 0.36: his dark glasses (world/shades.js)
-  hero.hair = makeHair(scene, hero, tier, new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark');   // 0.38: sponge twists + burst fade (world/hair.js)
+  const kit = await loadCharKit(scene, ASSETS, tier);
+  const light = new URLSearchParams(location.search).get('skin') === 'light';   // (?skin=light: the lighter tone; a menu option later)
+  const hero = new Hero(kit, { skin: light ? 'light' : 'dark' });   // 0.42: world/character.js
+  await hero.arm();
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const sx = SPAWN.x * T, sz = SPAWN.y * T;

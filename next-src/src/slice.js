@@ -7,7 +7,7 @@ import { buildCity } from './world/city.js';
 import { makeSky } from './world/sky.js';
 import { loadCharKit } from './world/chars.js';
 import { makeInput } from './game/input.js';
-import { makeGear } from './world/fx.js';
+import { Hero } from './world/character.js';
 import { makePlayer } from './game/player.js';
 import { makeCombat } from './game/combat.js';
 import { makeDayCycle } from './style/daycycle.js';
@@ -26,9 +26,10 @@ export async function slice(engine, tier) {
   const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
   const skyDome = makeSky(scene, world.sun);
   const env = makeWorldLight(scene, world.sun, { hemi: scene.getLightByName('sky') });   // 0.8.1: same sky light as Explore
-  const kit = await loadCharKit(scene, ASSETS);
-  const hero = kit.make('RUNNER', { idle: 'Pistol_Idle_Loop', skin: new URLSearchParams(location.search).get('skin') === 'light' ? 'light' : 'dark' });   // 0.22: dark skin by default (?skin=light for the lighter tone; a menu option later)
-  hero.gear = await makeGear(scene, hero);   // 0.15: the pistol in his hand, dash smears, slide sparks
+  const kit = await loadCharKit(scene, ASSETS, tier);
+  const light = new URLSearchParams(location.search).get('skin') === 'light';   // (?skin=light: the lighter tone; a menu option later)
+  const hero = new Hero(kit, { skin: light ? 'light' : 'dark' });   // 0.42: world/character.js
+  await hero.arm();
   for (const m of hero.meshes) world.cast(m);
   const input = makeInput(engine.getRenderingCanvas(), hud);
   const player = makePlayer(scene, world, hero, input);

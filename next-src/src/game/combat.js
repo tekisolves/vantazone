@@ -7,7 +7,7 @@ import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
+import { Enemy } from '../world/character.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
@@ -22,21 +22,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   const flash = makeFlash(scene);   // 0.40: a drawn flame shape (world/gun.js), was a yellow ball
   const tracer = CreateBox('tracer', { width: .012, height: .012, depth: 1 }, scene); tracer.material = glow(new Color3(1, .9, .65)); tracer.isPickable = false; tracer.setEnabled(false);
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
-  const hitMat = new StandardMaterial('hb', scene);
-
-  // troopers: a body, an invisible body capsule + head sphere to hit, a patrol lane
+  // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
-  function spawn(f, z) {
-    f.hp = 100; f.dead = 0; f.z = z; f.dir = Math.random() < .5 ? 1 : -1;
-    f.ch.root.position.set(f.x, world.groundAt(f.x, OZ + z), OZ + z); f.ch.clearFull(); f.ch.lower('Walk_Loop'); f.ch.upper('Walk_Loop'); f.ch.state.fallU = 'Walk_Loop'; f.body.isPickable = f.head.isPickable = true;
-  }
-  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) {
-    const ch = kit.make('HALCYON', { lower: 'Walk_Loop', upper: 'Walk_Loop', npc: true });
-    const body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, scene), head = CreateSphere('hitH', { diameter: .34, segments: 6 }, scene);
-    for (const h of [body, head]) { h.isVisible = false; h.material = hitMat; }
-    const f = { ch, body, head, x: x + OX }; body.metadata = { foe: f, part: 'body' }; head.metadata = { foe: f, part: 'head' };
-    spawn(f, z); foes.push(f);
-  }
+  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const f = new Enemy(kit); f.spawn(world, { x: x + OX, z: OZ }, z); foes.push(f); }
+  const scored = () => { kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); };
 
   // ---- 0.14 SIGNATURE MOVES ----
   // SIGNAL PULSE (F / Y / PULSE): the gauntlet throws a cone shockwave. 14 m, ~70 degrees, 60 damage, staggers;
@@ -52,9 +41,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   let pulseCd = 0, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, ringT = 0;
   function hitStop(t) { stopT = t; scene.animationTimeScale = .04; }
   function hurt(fo, dmg, part = 'chest') {
-    fo.hp -= dmg; markT = .12; mark.className = 'on';
-    if (fo.hp <= 0) { fo.dead = 2.6; fo.ch.full('Death01'); fo.body.isPickable = fo.head.isPickable = false; kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); }
-    else { fo.ch.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); fo.hitT = .5; }
+    markT = .12; mark.className = 'on'; if (fo.hurt(dmg, part)) scored();
   }
   // foes in front of the hero, within range and a cone (cos of the half-angle)
   function inFront(range, cosHalf) { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = [];
@@ -90,9 +77,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
-      const fo = md.foe; fo.hp -= md.part === 'head' ? 100 : DMG; markT = .12; mark.className = md.part === 'head' ? 'head' : 'on';
-      if (fo.hp <= 0) { fo.dead = 2.6; fo.ch.full('Death01'); fo.body.isPickable = fo.head.isPickable = false; kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); }
-      else fo.ch.full(md.part === 'head' ? 'Hit_Head' : 'Hit_Chest'), fo.hitT = .5;   // (where you hit them shows)
+      const head = md.part === 'head'; markT = .12; mark.className = head ? 'head' : 'on'; if (md.foe.hurt(head ? 100 : DMG, md.part)) scored();   // (where you hit them shows)
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
@@ -130,13 +115,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       if (meleeT >= 0 && (meleeT -= dt) < 0) { const hit = inFront(2.4, .5); for (const fo of hit) hurt(fo, 50); if (hit.length) { hitStop(.07); player.shake = Math.max(player.shake ?? 0, .25); } }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
       if ((markT -= dt) <= 0) mark.className = '';
-      for (const f of foes) {
-        if (f.dead) { if ((f.dead -= dt) <= 0) spawn(f, 44 + Math.random() * 6); f.ch.update(dt); continue; }
-        if (f.hitT > 0) { f.hitT -= dt; if (f.hitT <= 0) f.ch.clearFull(); }
-        else { f.z += f.dir * 1.3 * dt; if (f.z > 46 || f.z < -6) f.dir *= -1; }
-        const az = OZ + f.z, gy = world.groundAt(f.x, az); f.ch.root.position.set(f.x, gy, az); f.ch.root.rotation.y = f.dir > 0 ? 0 : Math.PI;   // (model faces +z)
-        f.body.position.set(f.x, gy + .78, az); f.head.position.set(f.x, gy + 1.62, az);
-        f.ch.update(dt);
-      }
+      for (const f of foes) f.tick(dt);
     } };
 }

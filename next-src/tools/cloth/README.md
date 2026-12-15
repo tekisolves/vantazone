@@ -1,0 +1,28 @@
+# tools/cloth: how the clothes are made (0.42)
+
+Same recipe as Marvelous Designer -> low poly -> baked maps, as code. Runs offline; the game only loads the result.
+
+    gcc -O3 -march=native -ffast-math -shared -fPIC -o /home/claude/gunwork/sim.so sim.c -lm
+    python3 body.py      # 0a his body out of hero_tee.glb            python3 shades.py   # 0b his glasses (server on :8765)
+    python3 drape.py     # 1  cut the garments, drape them (about 20 s). Or only some: drape.py tee vest
+    python3 hair.py      # 2  fade + dreads
+    python3 finish.py    # 3  simplify, hems, lining, skin weights, straps and pouches, paint, pictures (about 70 s)
+    python3 view.py trousers+tee+vest       # look at raw drapes
+    cd ../.. && npx vite build
+
+needs: numpy scipy scikit-image opencv-python libigl pyvista pymeshlab xatlas trimesh embreex pygltflib (pymeshlab: apt libopengl0)
+
+## Add a new piece
+1. Cloth (shirt, coat, skirt): a function in `drape.py` (a shell round the body, where it is cut open, where it is held, how
+   much bigger the fabric is than the shell). Strap, pouch, wrap, plate: `band()`, `box()` / `pouch()`, `solid()` in `finish.py`.
+   `over=('trousers',)` puts it ON that cloth, so it never floats.
+2. `garment(...)` or `add(...)` in finish.py: which skin weights. Rule: a layer moves with the layer under it.
+3. Trim (piping, stripes, marks): `trims()` in finish.py.
+4. One line in `src/world/looks.js` ITEMS (slot, layer, colour zones). Then anyone can wear it: `hero.wear({ outer: { item: 'x' } })`.
+Shadows between layers, hiding what is covered and tucking under are worked out in the game for any combination (`wardrobe.js`).
+
+## Where the methods come from
+- Cloth: XPBD (Macklin 2016) with many small steps ("Small Steps in Physics Simulation", 2019)
+- Skin weights: Abdrashitov et al., "Robust Skin Weights Transfer via Weight Inpainting" (Epic Games, SIGGRAPH Asia 2023)
+- Merging a whole outfit into one mesh: Epic's docs, "Working with Modular Characters"
+- Pattern that stands still behind the cloth: Gankutsuou. `public/cloth_pattern.webp` is our own tile (chevrons and diamonds)

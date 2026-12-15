@@ -20,6 +20,7 @@
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 
 const SELF = .7;                                                       // (m) how far toward the sun the shadow lookup starts
 const shadowLift = X => { const depth = i => ` #ifdef USE_REVERSE_DEPTHBUFFER
@@ -39,8 +40,22 @@ const VERT = `
  vLit=dot(lightN.xyz,lightN.xyz)<.01?vec4(vNormalW,lightN.w):vec4(normalize(mat3(finalWorld)*lightN.xyz),lightN.w);
 ${shadowLift(0)}${shadowLift(1)}`;
 
+// CLOTH (0.42): two small pictures made by tools/cloth (the real folds of draped cloth, and their paint), plus a pattern.
+// (no semicolons in comments inside shader text: Babylon cuts lines there. No #if __VERSION__ either: Babylon says 200 for WebGL2, so >= 300 quietly removes the code)
+const CLOTH = `
+ if(abs(vLit.w-1.5)>1.){                                               // (cloth and shoes only, hair and scalp skip this)
+  vec2 q=texture2D(clothN,vClothUV).xy*2.-1.;                           // the fold's own direction, turned from texture to world
+  vec3 T=normalize(vClothT.xyz-N*dot(vClothT.xyz,N)), B=cross(N,T)*vClothT.w;
+  N=normalize(N*sqrt(max(.05,1.-dot(q,q)))+(T*q.x+B*q.y)*1.7);
+  vec4 pt=texture2D(clothP,vClothUV); alb=mix(alb,vTrim,smoothstep(.25,.75,(1.-pt.a)*2.));   // piping, stripes and the mark on his back: painted in the item's own trim colour
+  float paint=pt.r/.72; alb*=pow(vec3(paint),vec3(1.75,1.8,1.6));      // valleys go a little cooler
+  // GANKUTSUOU: the weave doesn't follow the folds; it stands still behind the garment, as if he were cut out of it
+  vec3 d=vPositionW-cAnchor; gk=texture2D(clothG,vec2(dot(d,cRight),dot(d,cUp))*2.6).r*vCloth.z;
+ }
+`;
 const SHADE = `
-{vec3 alb=baseColor.rgb*diffuseColor, N=normalize(vLit.xyz);
+{vec3 alb=baseColor.rgb*diffuseColor, N=normalize(vLit.xyz); float gk=0.;
+/*CLOTH*/
  float a=vColor.a, ao=a>.5?(a-.55)/.45:a/.45; ao=clamp(ao,0.,1.);
  float skin=1.-min(1.,abs(vLit.w-1.)), hair=1.-min(1.,abs(vLit.w-2.));
  float sun=clamp(1.-numLights*(1.-aggShadow),0.,1.);                   // the world's shadow on him (1 = in the sun)
@@ -49,6 +64,7 @@ const SHADE = `
  wide=mix(wide,vec3(.30),hair);                                        // hair: the softest ramp, one mass
  vec3 key=smoothstep(edge-wide,edge+wide,vec3(h))*sun;
  key*=mix(.66,1.08,smoothstep(.58,1.,h));                                // a little more light where it faces the sun square on
+ alb*=1.+gk*mix(1.1,.28,key.g);                                        // the pattern glows out of the shade, quiet in the light
  float up=N.y*.5+.5;
  vec3 amb=mix(cGround,cSky,up*up*(3.-2.*up));
  vec3 fold=pow(vec3(max(ao,.02)),mix(vec3(.85),vec3(.55,.9,1.),skin)); // light bouncing inside a fold of skin stays red
@@ -58,12 +74,13 @@ const SHADE = `
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}                           // back to screen values, which is what the rest of the game's shaders hand on
 `;
 // the light every character shares, worked out once per frame from the world's own sun, sky and camera
-const L = { sun: new Vector3(0, -1, 0), key: new Vector3(0, 1, 0), sunCol: new Color3(1, 1, 1), sky: new Color3(1, 1, 1), ground: new Color3(1, 1, 1) };
+const L = { right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0), sun: new Vector3(0, -1, 0), key: new Vector3(0, 1, 0), sunCol: new Color3(1, 1, 1), sky: new Color3(1, 1, 1), ground: new Color3(1, 1, 1) };
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // keep a light's hue at `keep` strength and set its brightness
 function tone(out, c, keep, level) { const y = luma(c) || 1; out.set((1 + (c.r / y - 1) * keep) * level, (1 + (c.g / y - 1) * keep) * level, (1 + (c.b / y - 1) * keep) * level); }
 export function updateCharacterLight(scene) {
   const cam = scene.activeCamera; if (!cam) return;
+  if (cam.getDirection) { L.right.copyFrom(cam.getDirection(Vector3.Right())); L.up.copyFrom(cam.getDirection(Vector3.Up())); }
   for (const l of scene.lights) {
     if (l.getClassName() === 'DirectionalLight') {
       L.sun.copyFrom(l.direction).normalize();
@@ -76,15 +93,28 @@ export function updateCharacterLight(scene) {
     }
   }
 }
+const CLOTH_VERT = '\n#ifndef UV1\nattribute vec2 uv;\n#endif\nattribute vec3 cloth; attribute vec4 clothT; attribute vec3 trimC; varying vec3 vTrim; varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT;';   // cloth: looseness, which spring (-1 left leg, 0 top, 1 right leg), pattern strength
 export const LIGHT_VERT = 'attribute vec4 lightN; varying vec4 vLit;';
 const seen = new WeakSet();
-export function toon(scene, name) {
-  const m = new CustomMaterial(name, scene);
+// opts.cloth: the clothes' version (pictures, pattern, follow-through). One material for every garment, shoe and hair.
+export function toon(scene, name, opts = {}) {
+  const m = new CustomMaterial(name, scene), C = opts.cloth;
   m.diffuseColor = new Color3(1, 1, 1); m.specularColor = new Color3(0, 0, 0);
   for (const [n, v] of [['cSun', L.sun], ['cKey', L.key], ['cSunCol', L.sunCol], ['cSky', L.sky], ['cGround', L.ground]]) m.AddUniform(n, 'vec3', v);
   m.AddAttribute('lightN');
-  m.Vertex_Definitions(LIGHT_VERT); m.Vertex_MainEnd(VERT);
-  m.Fragment_Definitions('varying vec4 vLit;'); m.Fragment_Before_Fog(SHADE);
+  m.Vertex_Definitions(LIGHT_VERT + (C ? CLOTH_VERT : '')); m.Vertex_MainEnd(VERT + (C ? 'vClothUV=uv;vCloth=cloth;vTrim=trimC;vClothT=vec4(mat3(finalWorld)*clothT.xyz,clothT.w*sign(determinant(mat3(finalWorld))));' : ''));
+  if (C) {
+    const tex = (f, wrap) => { const t = new Texture(f, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 4; if (!wrap) t.wrapU = t.wrapV = 0; return t; }, s = C.small ? '_s' : '';
+    m.AddUniform('clothP', 'sampler2D', tex('./cloth_paint' + s + '.webp')); m.AddUniform('clothN', 'sampler2D', tex('./cloth_normal' + s + '.webp')); m.AddUniform('clothG', 'sampler2D', tex('./cloth_pattern.webp', true));
+    m.AddUniform('cRight', 'vec3', L.right); m.AddUniform('cUp', 'vec3', L.up);
+    for (const n of ['lagT', 'lagL', 'lagR', 'cAnchor']) m.AddUniform(n, 'vec3', Vector3.Zero());
+    m.AddAttribute('cloth'); m.AddAttribute('clothT'); m.AddAttribute('trimC'); m.AddAttribute('uv');
+    // FOLLOW-THROUGH: loose cloth (and the hanging dreads) trail behind the body a little: world/wardrobe.js works out how
+    // far for the top and each leg, every point moves by how loose it is there
+    m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;');
+    const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); } };
+  }
+  m.Fragment_Definitions('varying vec4 vLit;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : ''));
   m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
   m.transparencyMode = 0;                       // OPAQUE. Vertex alpha used to make Babylon draw characters as see-through (alpha-blended)
   if (!seen.has(scene)) { seen.add(scene); scene.onBeforeCameraRenderObservable.add(() => updateCharacterLight(scene)); }

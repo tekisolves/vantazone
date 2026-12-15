@@ -16,7 +16,7 @@ ok = True
 def check(name, good, text):
     global ok; ok &= bool(good); print(('ok   ' if good else 'FAIL ') + name.ljust(9), text)
 SHOT = "(()=>{VZN.scene.render();return VZN.engine.getRenderingCanvas().toDataURL('image/png')})()"
-HIDE = "(v=>{const c=VZN.scene.player.ch,S=VZN.scene;for(const m of [...c.meshes,S.hero.hair.mesh,...S.hero.shades.parts,...c.gear.gun.getChildMeshes()])m.visibility=v;})"
+HIDE = "(v=>{const c=VZN.scene.player.ch,S=VZN.scene;for(const m of [...c.meshes,...S.hero.shades.parts,...c.gear.gun.getChildMeshes()])m.visibility=v;})"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     for tod in ('day', 'dusk', 'night'):
@@ -32,12 +32,12 @@ with sync_playwright() as p:
         if tod == 'night':   # (dark sky behind him: a pale outline shows most here)
             o = E("[VZN.scene.imageProcessingConfiguration.applyByPostProcess,VZN.scene.player.ch.meshes[0].outlineColor.asArray()]"); check('INK', max(o[1]) < (.02 if o[0] else .12), f'outline colour handed over {max(o[1]):.3f} (dark on screen)')
         if tod != 'day': pg.close(); continue
-        m = E("""(()=>{const S=VZN.scene,h=S.player.ch.heroMat,all=[S.player.ch.meshes[0],S.hero.hair.mesh,...S.hero.shades.parts];return [all.every(m=>m.material===h),h.specularColor.r+h.specularColor.g+h.specularColor.b]})()""")
+        m = E("""(()=>{const S=VZN.scene,h=S.player.ch.heroMat,w=S.player.ch.outfit.material,all=[S.player.ch.meshes[0],...S.hero.shades.parts];return [all.every(m=>m.material===h)&&w.name==='cloth',[h,w].reduce((a,m)=>a+m.specularColor.r+m.specularColor.g+m.specularColor.b,0)]})()""")
         check('MATTE', m[0] and m[1] == 0, 'skin, clothes, hair and glasses share one light; shine = %g' % m[1])
         # his own hair and glasses: same face with and without them casting
         face = lambda a: a[150:200, 160:196]
         sg = "VZN.scene.lights.find(l=>l.getClassName()==='DirectionalLight').getShadowGenerator()"
-        full = img(E(SHOT)); E(f"(()=>{{const g={sg},L=g.getShadowMap().renderList;window._L=L.slice();for(const m of [VZN.scene.hero.hair.mesh,...VZN.scene.hero.shades.parts]){{const i=L.indexOf(m);if(i>=0)L.splice(i,1)}}}})()"); bare = img(E(SHOT))
+        full = img(E(SHOT)); E(f"(()=>{{const g={sg},L=g.getShadowMap().renderList;window._L=L.slice();for(const m of [...VZN.scene.hero.shades.parts]){{const i=L.indexOf(m);if(i>=0)L.splice(i,1)}}}})()"); bare = img(E(SHOT))
         d = abs(lum(face(full)).mean() / lum(face(bare)).mean() - 1); check('SELF', d < .02, f'his own hair / glasses change the light on his face by {d * 100:.1f}% (< 2)')
         pg.close()
     # in the morning this spot is in a building's shadow: take every shadow caster away and he must get brighter

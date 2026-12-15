@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.42.0 (15 Dec 2026): real layered clothes, one shared character base, outfits you can swap
+- HERO: crimson tee tucked into a wound saffron sash with hanging ends, an open near-black vest with a high collar, gold lining
+  and piping and VANTA's eclipse mark on the back, baggy trousers gathered under the knee, bone wraps on shins and left forearm,
+  leather cuff, thigh pouch, high-tops. A fade with 65 thicker dreads, 9 of them hanging.
+- TROOPERS: closed jacket held in by a duty belt, chest harness, pouches, knee pads, gaiters, hood, mask and visor. Cold and
+  symmetrical where he is warm and uneven. They share his body, moves and light, and not one piece looks the same.
+- CLASSES (`world/character.js`): `Character` is the base, `Hero` and `Enemy` extend it. Everything anyone can wear is a line in
+  `world/looks.js` (slot, layer, colours). `hero.wear({ outer: null })` changes clothes while the game runs: no menu yet.
+- CLOTH (`tools/cloth/`, has a README): every garment is cut and draped in a real cloth simulation once, offline, then baked into
+  light meshes + a painted picture + a fold picture. Edges have thickness, open garments have a lining, straps are laid on the
+  cloth under them.
+- LAYERS, worked out for any combination (`world/wardrobe.js`): what lies on top puts a soft contact shadow on what's below,
+  hides what it covers, tucks in what stands out, and moves together with it.
+- FOLLOW-THROUGH: loose cloth, sash ends and hanging dreads trail a little behind him and swing back.
+- FOUND: the painted folds, stitches and pattern were silently cut out of the shader (Babylon calls WebGL2 "200", the code asked
+  for 300). `tests/clothes.py` now checks they reach the screen.
+- One mesh and one material per outfit. Hero outfit and hair 21,100 triangles; trooper outfit 15,100 (the
+  old trooper was 12,400). Phones load 1024 pictures, laptops 2048.
+- Gone: `world/hair.js`, `trooper_m.glb` (troopers use the hero's body now).
+- New `tests/clothes.py`. `tests/gun.py` measures against the whole leg, `tests/light.py` knows the new clothes.
+- Known: speed on the Motorola not measured. In fast moves a speck of shirt can still show at the armholes (under 2% of the
+  vest). The thigh straps can dip into the trousers when he bends his leg.
 ## 0.41.0 (15 Dec 2026): matte character light: no more shine on skin, clothes, hair or glasses
 - What the shine was: (1) a bright hard rim light that lit up the edges of his polygons, (2) shiny glasses that flashed white
   at dusk, (3) the outline: near-black ink came out PALE VIOLET on laptops, a glow round his body and every lock of hair
