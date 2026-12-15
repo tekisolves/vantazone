@@ -71,10 +71,11 @@ const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08
 const GUN_ARM = [[0, [.1, 0, .5, .5, .2, 0]],   // (0.23 rest: out .2 so the pistol clears the thigh; it went into the leg)
    [1.6, [.1, .1, .6, .5, .15, .04]], [4.4, [.12, .18, 1.0, .85, .14, .12]], [6.8, [.12, .2, 1.0, .85, .14, .12]]];   // (0.23: out from the leg)
 const AIR_ARM = [.3, 0, .9, .9, .35, 0];
-// 0.36 SWAGGER free arm (the hero's own walk, gun down): standing, the free hand rests at the front pocket (upper arm a
-// little back, elbow bent, hand in at the hip); walking, a long, loose, unhurried swing with an almost straight elbow,
+// 0.36 SWAGGER free arm (the hero's own walk, gun down): standing (0.39.1), the arm hangs relaxed: just in front of the
+// trunk line, elbow softly bent (~13 deg, like a relaxed standing arm), a little out so the hand sits by the thigh; walking, a long, loose, unhurried swing with an almost straight elbow,
 // a touch out from the body. Blends back to the normal run arm by a jog.
-const SWAG_ARM = [[0, [-.14, 0, .85, .85, .24, .22]], [1.6, [0, .4, .32, .12, .17, .04]], [4.4, [-.04, .55, 1.5, 1.1, .1, .28]]];   // in the air: arms a little up and out, for balance
+const SWAG_ARM = [[0, [.05, 0, .22, .22, .14, .04]],   // 0.39.1 standing: a relaxed hang (Khaya: hand down, natural), not the pocket
+   [1.6, [0, .4, .32, .12, .17, .04]], [4.4, [-.04, .55, 1.5, 1.1, .1, .28]]];   // in the air: arms a little up and out, for balance
 function preset(table, v) {
   if (v <= table[0][0]) return table[0][1];
   for (let i = 1; i < table.length; i++) if (v <= table[i][0]) { const [a, A] = table[i - 1], [b, B] = table[i], t = (v - a) / (b - a); return A.map((x, j) => x + (B[j] - x) * t); }

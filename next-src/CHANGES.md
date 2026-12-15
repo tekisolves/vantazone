@@ -13,6 +13,11 @@
 
 
 
+
+## 0.39.1 (15 Dec 2026): left hand down when he stands still
+- Standing (gun down), his free left arm now hangs relaxed instead of the hand-in-pocket: just in front of the trunk
+  line, elbow softly bent (~13 deg), a little out so the hand rests by the thigh (`SWAG_ARM` at 0 m/s, style.js).
+  Walking still blends into the loose swagger swing. Tests PASS: stance, aim, hold, smoke.
 ## 0.39.0 (15 Dec 2026): how he holds the pistol (low ready, ready, ADS), placed by IK
 - Research: the isosceles stance is the first stance taught in NRA / police pistol courses (both arms extended in an
   A-frame, elbows soft not locked, head erect, the gun brought up to the eyes, not the head down to the gun). Games
