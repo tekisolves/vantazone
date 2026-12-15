@@ -13,7 +13,7 @@ with sync_playwright() as p:
     shot('idle (proud)')
     k.down('KeyW'); pg.wait_for_timeout(5000); shot('run (low ready)')
     k.down('ShiftLeft'); pg.wait_for_timeout(3500); shot('sprint')
-    k.press('KeyC'); pg.wait_for_timeout(120); print('sliding:',pg.evaluate(f'{S}.slideT')); shot('slide')
+    k.press('KeyQ'); pg.wait_for_timeout(120); print('sliding:',pg.evaluate(f'{S}.rollT')); shot('slide')
     k.up('ShiftLeft'); k.up('KeyW'); pg.wait_for_timeout(2500)
     hp0=pg.evaluate("VZN.scene.combat.foes.map(f=>f.hp).join(',')")
     k.press('KeyV'); pg.wait_for_timeout(260); shot('melee jab')

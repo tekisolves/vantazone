@@ -103,7 +103,10 @@ export async function loadCharKit(scene, assets, tier) {
       if (!smooth.has(key)) { const Ps = m.getVerticesData(VertexBuffer.PositionKind), S = lightNormals(Ps, N, m.getIndices(), v => { const r = rg(v); return r === 4 ? .006 : Ps[v * 3 + 1] > 1.58 ? .012 : .035; }, v => rg(v) === 4 ? .35 : .15);
         const L = new Float32Array(C.length); for (let v = 0; v < C.length / 4; v++) { L[v * 4] = S[v * 3]; L[v * 4 + 1] = S[v * 3 + 1]; L[v * 4 + 2] = S[v * 3 + 2]; const r = rg(v); L[v * 4 + 3] = r < 13 ? 1 : r === 13 || r === 17 ? 2 : r > 13 ? 3 : 0; }
         smooth.set(key, L); }
-      m.setVerticesData('lightN', smooth.get(key), false, 4);
+      // 0.43: w = 1.1 tells the shader "this head has a fade" (style/toon.js paints it on). Gloves and the skin under armour are
+      // cloth (0), so a trooper's hands don't go red in the shade the way real skin does
+      const LN = look.hair || opts.npc ? smooth.get(key).slice() : smooth.get(key); if (LN !== smooth.get(key)) for (let v = 3; v < LN.length; v += 4) if (LN[v] === 1) LN[v] = opts.npc ? 0 : 1.1;
+      m.setVerticesData('lightN', LN, false, 4);
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
         const r = Math.round(C[v] * 255), c = pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
         // 0.41 a painter's gradient from head to foot (Team Fortress 2, Overwatch): the eye goes to the face, the legs sit back
@@ -115,7 +118,7 @@ export async function loadCharKit(scene, assets, tier) {
       }
       m.setVerticesData(VertexBuffer.ColorKind, out, false, 4); if (N) m.setVerticesData(VertexBuffer.NormalKind, N, false, 3);
       m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
-      m.material = heroMat; m.renderOutline = true; m.outlineWidth = .0034; m.outlineColor = ink(scene);
+      m.material = heroMat; m.renderOutline = true; m.outlineWidth = 1.5; m.outlineColor = ink(scene);
       m.isPickable = false; m.receiveShadows = true;
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
@@ -174,6 +177,7 @@ export async function loadCharKit(scene, assets, tier) {
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
       clearFull() { state.F = null; state.posed = false; },
       busy(name) { return state.U === name || state.F === name; },
+      sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
       update(dt) {
         const k = Math.min(1, dt * 12), p = Math.max(-1, Math.min(1, state.pitch));
         const lw = locoWeights(dt);

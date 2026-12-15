@@ -6,6 +6,7 @@
 // Works on every mesh (buildings, props, characters, skinned or not), keeps Babylon's shadows and fog.
 // Cost: a handful of maths per pixel, no textures. Same shader on LOW (no extra passes).
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 const DEFS = `
@@ -23,6 +24,21 @@ float pFade(float freq,float dist){return 1.-smoothstep(.25,.5,freq*dist*pPx);}
 `;
 // at this point the standard shader has: diffuseBase (all light + shadows reaching the pixel), baseColor * diffuseColor
 // (the albedo), normalW, viewDirectionW, vPositionW, and color (its own result, which we replace)
+// 0.43 PHONES: the same noise as ONE texture read instead of 8 hashes and 7 blends (the ground alone used 7 noises = 56 hashes
+// for every pixel on screen). A 64 x 64 random picture, smoothly sampled, IS value noise.
+let LITE = false; export const setPaintLite = on => { LITE = on; };
+const DEFS_LITE = `float pNoise(vec3 x){return texture2D(pTex,(x.xz+x.y*vec2(.73,.41)+.5)/64.).r;}
+float pFade(float freq,float dist){return 1.-smoothstep(.25,.5,freq*dist*pPx);}
+`;
+const noiseTex = new WeakMap();
+export function noise(scene) { if (!noiseTex.has(scene)) { const d = new Uint8Array(64 * 64 * 4); let r = 9; for (let i = 0; i < d.length; i++) { r = r * 16807 % 2147483647; d[i] = r & 255; }
+  const t = RawTexture.CreateRGBATexture(d, 64, 64, scene, false, false, 2); t.wrapU = t.wrapV = 1; noiseTex.set(scene, t); } return noiseTex.get(scene); }
+// 0.43 INK on round things (trees, rocks, hills): the last pixels before a surface turns away from you are drawn in ink. No
+// extra triangles. (A coarse shape can show you a sliver of its far side: ink stops there instead of flooding it black.) Same rules as the pen in ink.js: heavier on the shaded side, finer with distance, lost in the haze.
+const INK = `{float iv=dot(normalW,viewDirectionW),iw=max(fwidth(iv),1e-4),is=.5-.5*dot(normalW,vec3(.32,.82,.47));
+ float ip=mix(4.6,1.5,clamp(pD/55.,0.,1.))*(.45+1.15*is)*(.8+.4*pNoise(vPositionW*3.));
+ color.rgb=mix(color.rgb,color.rgb*vec3(.16,.13,.15),(1.-smoothstep(ip*.55,ip,iv/iw))*smoothstep(-ip*1.3-1.5,-ip*.7,iv/iw)*pInk*(1.-smoothstep(pGround>0.?70.:130.,pGround>0.?120.:220.,pD)));}
+`;
 const REPAINT = `
 {vec3 alb=baseColor.rgb*diffuseColor;
  float pD=distance(vPositionW,vEyePosition.xyz);
@@ -49,7 +65,7 @@ const REPAINT = `
  vec3 lit=mix(tone,real,pReal);
  float rim=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),3.)*smoothstep(.2,.6,L);
  color.rgb=alb*lit+pRim*rim*alb*1.4;
- color.rgb*=1.+(pNoise(vPositionW*26.)-.5)*.05*pFade(26.,pD);}  // paint grain, only up close where it reads as texture
+ /*INK*/}
 `;
 // pixel footprint shared by every painted material: 2*tan(fov/2) / rendered screen height (pixels)
 const PX = { v: .002, mats: [] };
@@ -76,9 +92,10 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pLScale', 'float', opts.lscale ?? .34);  // light normaliser (see REPAINT)    // 1 = ground detail noise (terrain)
   m.AddUniform('pPx', 'float', PX.v); PX.mats.push(m);
   m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
-  m.Fragment_Definitions(DEFS);
+  const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
+  m.Fragment_Definitions(LITE ? DEFS_LITE : DEFS); const PAINT = REPAINT.replace('/*INK*/', inked ? INK : '');
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
-  m.Fragment_Before_Fog(opts.floor ? REPAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : REPAINT);
+  m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);
   return m;
 }

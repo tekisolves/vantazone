@@ -14,8 +14,11 @@ import { loadCharKit } from '../world/chars.js';
 import { makeInput } from '../game/input.js';
 import { Hero } from '../world/character.js';
 import { makePlayer } from '../game/player.js';
+import { makeHud } from '../game/hud.js';
+import { makeMagic } from '../game/magic.js';
 import { makeCombat } from '../game/combat.js';
 import { makeDayCycle } from '../style/daycycle.js';
+import { makeBlobs } from '../world/blob.js';
 import { setupPost } from '../style/post.js';
 import { makeWorldLight } from '../style/light.js';
 import { buildTerrain } from './terrain.js';
@@ -26,18 +29,19 @@ import { buildLandmarks } from './landmarks.js';
 import { makeExploreHud } from './hud.js';
 import { buildDream } from './dream.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { painterly } from '../style/painterly.js';
+import { painterly, setPaintLite } from '../style/painterly.js';
+import { makePerf } from '../perf.js';
 import { SIGNAL } from './puffs.js';
 import { T, SPAWN, heightM, EXW, WATER } from './land.js';
 
 const ASSETS = '../assets/';
 export async function explore(engine, tier) {
+  setPaintLite(!!tier.phone);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(.86, .78, .70, 1);   // (fog + clear colour are set from the sky's horizon by makeWorldLight below)
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = tier.name === 'LOW' ? 55 : tier.name === 'MID' ? 95 : 110; scene.fogEnd = tier.name === 'LOW' ? 180 : tier.name === 'MID' ? 300 : 360;   // (0.8.1: starts further out: the brighter sky-coloured haze was washing out the town)   // the haze hides the draw distance (and gives depth: far = paler)
   scene.skipPointerMovePicking = true;
-  const hud = document.getElementById('hud2');
 
   // light: warm low sun + cool sky fill (golden-hour read, like the slice)
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
@@ -56,12 +60,12 @@ export async function explore(engine, tier) {
 
   const land = buildTerrain(scene, tier);
   const world = { sun, sg, cols: [], groundAt: heightM, cast };
-  const town = await buildTown(scene, world);
+  const town = await buildTown(scene, world, tier);
   const nature = await buildNature(scene, tier, world);
   const marks = buildLandmarks(scene, world);
   const grass = buildGrass(scene, tier);   // (0.8: real grass blades around you)
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
-  const skyDome = makeSky(scene, sun);
+  const skyDome = makeSky(scene, sun, tier);
   const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
   const kit = await loadCharKit(scene, ASSETS, tier);
@@ -69,26 +73,31 @@ export async function explore(engine, tier) {
   const hero = new Hero(kit, { skin: light ? 'light' : 'dark' });   // 0.42: world/character.js
   await hero.arm();
   for (const m of hero.meshes) cast(m);
-  const input = makeInput(engine.getRenderingCanvas(), hud);
+  const input = makeInput(engine.getRenderingCanvas());
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
   const player = makePlayer(scene, world, hero, input, { start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, inWater: (x, z) => world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
   player.cam.maxZ = 700;
   // a HALCYON patrol on the road west of the gate (proper outposts come later in M1)
+  const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
   const combat = makeCombat(scene, world, kit, player, input, hud, { origin: { x: 96 * T, z: 52 * T - 20 } });
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
+  const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
   const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier });
   // the glider: a painted canopy over the hero, shown while gliding
   const glider = CreateBox('glider', { width: 3.4, height: .08, depth: 1.3 }, scene); glider.material = painterly(scene, 'glider', Color3.FromHexString('#e8743b'));
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
-  const hud2 = makeExploreHud(marks.beacons, player);
+  const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
+  const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;   // (switched off: game/magic.js)
+  player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => { hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => player.vitals.reset(), 2600); };
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
+  const perf = makePerf(scene, tier, player);
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
-    player.update(dt); combat.update(dt); day.update(dt);
+    player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
@@ -99,8 +108,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); dream.update(dt, player.pos, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
+    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

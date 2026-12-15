@@ -67,17 +67,23 @@ def on_arm(P):
 
 # ---------- the garments ----------
 def trousers(D):
-    """baggy, low crotch, gathered into a band just under the knee so the cloth puffs over it (the shape in Khaya's references:
-    anime fighters' trousers). The bare stretch and the wraps below it are what make the legs read as layers"""
-    top, cuff, crotch = 1.035, .325, .80
-    off0 = lambda y: prof(y, [(cuff - .05, .010), (cuff + .015, .011), (.38, .036), (.46, .050), (.58, .046), (.74, .050), (.88, .034), (top - .04, .012), (top + .1, .010)])
-    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); D2 = np.maximum(gaussian_filter(D, 1.6) - off0(G[..., 1]), np.where(G[..., 1] < crotch, (.007 - np.abs(G[..., 0])), -1)).astype(np.float32)
+    """tapered cargo joggers (0.43): clean and slim, a little room at the thigh, narrowing to a ribbed cuff at the ankle where
+    the cloth stacks in two or three soft folds. (0.42's were gathered under the knee and far too baggy)"""
+    top, cuff, crotch = 1.035, .118, .835
+    off0 = lambda y: prof(y, [(cuff - .05, .008), (cuff + .035, .0085), (.20, .017), (.32, .018), (.46, .018), (.58, .022), (.74, .025), (.88, .020), (top - .04, .010), (top + .1, .008)])
+    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); D2 = np.maximum(gaussian_filter(D, 1.4) - off0(G[..., 1]), np.where(G[..., 1] < crotch, (.0055 - np.abs(G[..., 0])), -1)).astype(np.float32)
     D2 = np.where(np.abs(G[..., 0]) > .34, 1, D2)                        # (no hands)
-    V, F = shell_from(D2, lambda x, y, z: np.minimum(top - y, y - cuff), .0115)
-    pin = (V[:, 1] > top - .030) | (V[:, 1] < cuff + .010)
+    V, F = shell_from(D2, lambda x, y, z: np.minimum(top - y, y - cuff), .0105)
+    pin = (V[:, 1] > top - .030) | (V[:, 1] < cuff + .034)
     def ease(m):
-        y = m[:, 1]; c = prof(y, [(cuff, 1.75), (.40, 1.22), (.50, 1.10), (.80, 1.10), (.95, 1.18), (top, 1.10)]); l = prof(y, [(cuff, 1.22), (.42, 1.24), (.55, 1.10), (.72, 1.04), (top, 1.02)]); return c, l, np.tile([0, 1., 0], (len(m), 1))
-    X = drape(V, F, D, pin, ease, bend=1.6e-4, frames=170); return X, F, V, pin
+        y = m[:, 1]; c = prof(y, [(cuff, 1.02), (.18, 1.10), (.30, 1.05), (.48, 1.03), (.80, 1.04), (.95, 1.04), (top, 1.02)]); l = prof(y, [(cuff + .03, 1.02), (.17, 1.15), (.27, 1.10), (.40, 1.03), (.50, 1.05), (.62, 1.01), (top, 1.0)]); return c, l, np.tile([0, 1., 0], (len(m), 1))
+    X = drape(V, F, D, pin, ease, bend=2.2e-4, frames=150); return X, F, V, pin
+def suit(D):
+    """a second skin: a long-sleeved, high-necked base layer that follows the body exactly. Nothing to drape: it IS the shell"""
+    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1).reshape(-1, 3); t = arm_coord(G)[0].reshape(SH); y = G[:, 1].reshape(SH); pit = np.minimum(.0045 - np.abs(PARM - PTRUNK) * .7, 1.318 - 1.6 * np.maximum(G[:, 2].reshape(SH) + .015, 0) - y)
+    f = np.maximum(gaussian_filter(D, .9) - .0062, pit); nk = JP[B['neck_01']]
+    def cut(x, y, z): P = np.stack([x, y, z], 1); t, d, A = on_arm(P); return np.minimum(np.minimum(1.548 - (y + (z - nk[2]) * .30), np.where(A, .488 - t, 1.)), np.where(~A, y - .965, 1.))
+    V, F = shell_from(f, cut, .0112); return V, F, V, np.ones(len(V), bool)
 def shell_from(f, cut, edge):
     v, t, _, _ = marching_cubes(f.astype(np.float32), 0, spacing=(CELL,) * 3); v += LO
     m = pv.PolyData(v, np.c_[np.full(len(t), 3), t]); m['c'] = cut(v[:, 0], v[:, 1], v[:, 2]); m = m.clip_scalar(scalars='c', value=0., invert=False).triangulate().connectivity('largest').clean()
@@ -96,34 +102,34 @@ def top(D, sleeve, hem, loose, collar, cuffed, bend, stack=1., held=None):
     V, F = shell_from(f, cut, .0112); t, d, on = on_arm(V)
     c0 = cut(*V.T); neckv = (c0 < .012) & (V[:, 1] > 1.40) & (np.abs(V[:, 0]) < .14); pin = neckv | (cuffed & on & (t > sleeve - .012)) | ((~on & (np.abs(V[:, 1] - held) < .016)) if held else False)      # (held: the height where a sash or belt squeezes it)
     def ease(m):
-        t, d, a = on_arm(m); y = m[:, 1]; c = np.where(a, np.interp(t, [0, .1, sleeve * .7, sleeve], [1.03, 1.08, 1.10, 1.6 if cuffed else 1.05]), prof(y, [(hem, 1.10), (1.0, 1.22), (1.08, 1.08), (1.2, 1.05), (1.38, 1.04), (1.5, 1.)] if held else [(hem, 1.03), (1.2, 1.05), (1.38, 1.04), (1.5, 1.)])); l = np.where(a, np.interp(t, [0, sleeve * .4, sleeve], [1.03, 1.05 * stack, 1.08 * stack]), prof(y, [(hem, 1.0), (1.0, 1.10), (1.12, 1.14), (1.25, 1.06), (1.45, 1.0)] if held else [(hem, 1.0), (1.25, 1.02), (1.45, 1.0)]))
+        t, d, a = on_arm(m); y = m[:, 1]; c = np.where(a, np.interp(t, [0, .1, sleeve * .7, sleeve], [1.03, 1.08, 1.10, 1.6 if cuffed else 1.05]), prof(y, [(hem, 1.02), (1.0, 1.06), (1.08, 1.04), (1.2, 1.03), (1.38, 1.03), (1.5, 1.)] if held else [(hem, 1.03), (1.2, 1.05), (1.38, 1.04), (1.5, 1.)])); l = np.where(a, np.interp(t, [0, sleeve * .4, sleeve], [1.03, 1.05 * stack, 1.08 * stack]), prof(y, [(hem, 1.0), (1.0, 1.04), (1.12, 1.06), (1.25, 1.03), (1.45, 1.0)] if held else [(hem, 1.0), (1.25, 1.02), (1.45, 1.0)]))
         return c, l, np.where(a[:, None], d, [0, 1., 0])
     X = drape(V, F, D, pin, ease, bend=bend, frames=150); return X, F, V, pin
 
 def vest(D):
     """the outer layer: a cropped, sleeveless vest in heavy cloth, worn open, with a collar that stands away from the neck. It is
     cut open at the front so you see the layer below, and it hangs over what he already wears (D includes the tee)"""
-    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); x, y, z = G[..., 0], G[..., 1], G[..., 2]; t = arm_coord(G.reshape(-1, 3))[0].reshape(SH); hem, high = 1.045, 1.605
-    g = gaussian_filter(D, 2.4) - prof(y, [(hem - .05, .034), (1.15, .026), (1.30, .015), (1.45, .010), (1.6, .010)]); sm = lambda a, b, k: np.minimum(a, b) - np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
+    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); x, y, z = G[..., 0], G[..., 1], G[..., 2]; t = arm_coord(G.reshape(-1, 3))[0].reshape(SH); hem, high = 1.030, 1.585
+    g = gaussian_filter(D, 2.4) - prof(y, [(hem - .05, .021), (1.15, .017), (1.30, .012), (1.45, .009), (1.6, .009)]); sm = lambda a, b, k: np.minimum(a, b) - np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
     SIDE = gaussian_filter(PARM - PTRUNK, 3.)
-    col = np.maximum(np.hypot(x * .98, (z + .040) * .95) - (.106 + .38 * np.maximum(y - 1.485, 0)), np.abs(y - 1.54) - .12); f = sm(np.where(y > 1.535, 1., g), col, .045)
+    col = np.maximum(np.hypot(x * .98, (z + .040) * .95) - (.100 + .34 * np.maximum(y - 1.485, 0)), np.abs(y - 1.54) - .12); f = sm(np.where(y > 1.535, 1., g), col, .045)
     gap = lambda y: np.interp(y, [1.03, 1.20, 1.40, 1.50, 1.60], [.066, .074, .060, .054, .098])
     def cut(x, y, z):
         P = np.stack([x, y, z], 1); t, d, A = on_arm(P); arm = np.maximum(sample(SIDE, P) - .006, np.where(P[:, 1] > 1.38, .050 - t, -1)); return np.minimum(np.minimum(np.where(z > -.03, np.abs(x) - gap(y), 1.), np.minimum(arm, high - .35 * np.maximum(z + .02, 0) - y)), y - hem - .018 * np.cos(np.clip(x / .20, -1, 1) * np.pi / 2) * (z < 0))
     V, F = shell_from(f, cut, .0112); pin = V[:, 1] > 1.435
-    def ease(m): y = m[:, 1]; return prof(y, [(hem, 1.07), (1.2, 1.06), (1.40, 1.02), (1.5, 1.)]), np.full(len(m), 1.01), np.tile([0, 1., 0], (len(m), 1))
-    X = drape(V, F, D, pin, ease, bend=1.5e-5, thick=.009, frames=130); return X, F, V, pin
+    def ease(m): y = m[:, 1]; return prof(y, [(hem, 1.02), (1.2, 1.02), (1.40, 1.01), (1.5, 1.)]), np.full(len(m), 1.01), np.tile([0, 1., 0], (len(m), 1))
+    X = drape(V, F, D, pin, ease, bend=1.2e-5, thick=.008, frames=110); return X, F, V, pin
 
 if __name__ == '__main__':
     import time; t0 = time.time(); D = sdf(BODY, BF, 'body_sdf'); print('body grid', SH, round(time.time() - t0)); out = {}
-    which = sys.argv[1:] or ['trousers', 'tee', 'jacket', 'vest']
+    which = sys.argv[1:] or ['trousers', 'suit', 'tee', 'vest']
     if 'trousers' in which: X, F, V, pin = trousers(D); np.savez(W + 'g_trousers.npz', X=X, F=F, V=V, pin=pin); print('trousers', len(X), round(time.time() - t0))
     tr = np.load(W + 'g_trousers.npz')
     if set(which) - {'trousers'}:
         # tops hang over the trousers: the trousers' top part joins the body as something to lie on
         P = np.stack(np.meshgrid(*AX, indexing='ij'), -1); m = (P[..., 1] > .78) & (P[..., 1] < 1.06); d2 = D.copy(); q = P[m]; d2[m] = np.minimum(d2[m], np.asarray(igl.signed_distance(q.astype(np.float64), tr['X'].astype(np.float64), tr['F'].astype(np.int64), igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER)[0])); print('trousers joined', round(time.time() - t0))
-    if 'tee' in which: X, F, V, pin = top(d2, .215, .972, .026, 1.515, False, 2.5e-4, held=1.0); np.savez(W + 'g_tee.npz', X=X, F=F, V=V, pin=pin); print('tee', len(X), round(time.time() - t0))
-    if 'jacket' in which: X, F, V, pin = top(d2, .475, .885, .030, 1.555, True, 2.5e-4, 1.10, held=1.0); np.savez(W + 'g_jacket.npz', X=X, F=F, V=V, pin=pin); print('jacket', len(X), round(time.time() - t0))
+    if 'tee' in which: X, F, V, pin = top(d2, .205, .972, .013, 1.515, False, 2.5e-4, held=1.0); np.savez(W + 'g_tee.npz', X=X, F=F, V=V, pin=pin); print('tee', len(X), round(time.time() - t0))
+    if 'suit' in which: X, F, V, pin = suit(D); np.savez(W + 'g_suit.npz', X=X, F=F, V=V, pin=pin); print('suit', len(X), round(time.time() - t0))
     if 'vest' in which:
         te = np.load(W + 'g_tee.npz'); m = (np.abs(P[..., 0]) < .34) & (P[..., 1] > .94) & (P[..., 1] < 1.60); q = P[m]; d3 = D.copy(); d3[m] = np.minimum(d3[m], np.sqrt(igl.point_mesh_squared_distance(q.astype(np.float64), te['X'].astype(np.float64), te['F'].astype(np.int64))[0]) - .004)
         X, F, V, pin = vest(d3); np.savez(W + 'g_vest.npz', X=X, F=F, V=V, pin=pin); print('vest', len(X), round(time.time() - t0))

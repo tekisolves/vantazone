@@ -12,31 +12,34 @@ import { paintKit } from '../style/paintkit.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
+import { inkStrokes } from '../style/ink.js';
 import { T, CITY } from './land.js';
 
 const B = [['Building_Medium_2', 15.1, .57, 12.5], ['Building_Large_2', 20.7, .32, 16.3], ['Building_Small_1', 12.5, 2.31, 12.2]];   // [piece, width, front inset, depth] (m)
-export async function buildTown(scene, world) {
+export async function buildTown(scene, world, tier = {}) {
   const H = CITY.h * T, X0 = CITY.x0 * T, X1 = CITY.x1 * T, Z0 = CITY.y0 * T, Z1 = CITY.y1 * T;
   const CX = 148 * T, CZ = 50 * T, PLAZA = 15;                    // street centre lines (the old roads) and the plaza half-size (m)
-  const kit = await LoadAssetContainerAsync('./city.glb', scene); kit.addAllToScene();
+  const kit = await LoadAssetContainerAsync(tier.phone ? './city_lo.glb' : './city.glb', scene)   /* (phones: a third of the triangles) */; kit.addAllToScene();
   const src = {};
   for (const m of kit.meshes) {
     if (!m.getTotalVertices || !m.getTotalVertices()) continue;
     const name = m.name.replace(/_primitive\d+$/, '').replace(/\.\d+$/, '');   // (strip '_primitiveN' first, then Blender's '.001': 'Building_Medium_2.001_primitive0' was missed, so those 16 buildings were invisible)
-    m.setParent(null); m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
+    m.setParent(null); m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.set(1, 1, -1); m.computeWorldMatrix(true);   // (0.43: mirrored like its copies. Babylon only draws copies together if they're all mirrored the same way as the original; they weren't, so every wall and paving slab was a draw of its own)
+   
     m.isVisible = false; m.receiveShadows = true; m.isPickable = false; m.useVertexColors = false;   // (kit colours = a wear mask)
     if (m.material && m.material.getClassName() === 'PBRMaterial') m.material.metallic = 0;
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
-  paintKit(scene, kit.materials, { detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
+  paintKit(scene, kit.materials, { walls: true, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
   const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }
   for (const mat of kit.materials) if (/Decal/i.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -2; }
+  const inked = [];                                              // (where the ink strokes go, below)
   const put = (name, x, z, ry = 0, { shadow = true, y = 0 } = {}) => (src[name] || []).map(p => {
     const i = p.createInstance(name); i.position.set(x, H + y, z); i.rotation.y = ry; i.scaling.set(1, 1, -1);   // (kit is right-handed: mirror)
-    i.isPickable = true; i.freezeWorldMatrix(); if (shadow) world.cast(i); return i; });
+    i.isPickable = true; i.freezeWorldMatrix(); if (shadow) world.cast(i); if (name.startsWith('Building') && p === src[name][0]) inked.push([name, i.getWorldMatrix().clone(), i.position]); return i; });
   const solid = (x0, x1, z0, z1, top) => world.cols.push({ x0, x1, z0, z1, top: H + top });
 
   // STREETS: 6 m slices; skip the plaza; sidewalk rows either side
@@ -73,6 +76,12 @@ export async function buildTown(scene, world) {
   for (const [axis, c, sd, mid, u0, u1] of [['z', X0 + 17, -1, CZ, Z0, Z1], ['z', X1 - 17, 1, CZ, Z0, Z1], ['x', Z0 + 17, -1, CX, X0, X1], ['x', Z1 - 17, 1, CX, X0, X1]]) {
     row(axis, c, u0 + 20, mid - 14, sd, 0); row(axis, c, mid + 14, u1 - 20, sd, 0);
   }
+
+  // 0.43 INK: pen strokes along the edges of every building (style/ink.js; the edges come from tools/ink_edges.py)
+  try { const E = await (await fetch('./city_ink.json')).json();
+    for (const nm in E) { const at = inked.filter(q => q[0] === nm); if (!at.length) continue; const n = tier.phone ? 130 : 420;   // (longest strokes first: phones draw the main ones)
+      const m = inkStrokes(scene, 'ink_' + nm, Float32Array.from(E[nm].slice(0, n * 6)), tier.phone ? 90 : 150); const buf = new Float32Array(at.length * 16); at.forEach((q, i) => q[1].copyToArray(buf, i * 16)); m.thinInstanceSetBuffer('matrix', buf, 16, true); m.thinInstanceRefreshBoundingInfo?.(true); }
+  } catch (e) { console.warn('no ink for the city', e); }
 
   // courtyards: worn paving at asphalt level (the terrain is sunk under the town)
   const yard = CreateGround('yard', { width: X1 - X0, height: Z1 - Z0 }, scene); yard.position.set((X0 + X1) / 2, H - .16, (Z0 + Z1) / 2);

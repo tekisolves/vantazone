@@ -9,7 +9,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { makeGear } from './fx.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
-import { LOOKS } from './looks.js';
+import { LOOKS, ITEMS } from './looks.js';
 export { LOOKS };
 
 export class Character {
@@ -22,6 +22,8 @@ export class Character {
   // change clothes, any time: hero.wear({ outer: null }) takes the vest off, hero.wear({ top: { item: 'tee', base: '#e8dfc8' } })
   // swaps or recolours one slot. `me.look` is plain data, so a saved outfit is just JSON (looks.js lists every item)
   wear(slots) { for (const [s, w] of Object.entries(slots)) { if (w) this.look.wears[s] = { ...(this.look.wears[s]?.item === w.item || !w.item ? this.look.wears[s] : {}), ...w }; else delete this.look.wears[s]; } this.dress(); return this; }
+  // what his equipment can do, from looks.js: gear('holds') -> ['sidearm'], gear('armour') -> [50, 15, 10]. For holsters, armour and magic later
+  gearOf(what) { return Object.values(this.look.wears).map(w => ITEMS[w.item]?.gear?.[what]).filter(Boolean); }
   get ch() { return this; }                                              // (combat.js says foe.ch.something)
   place(x, y, z, yaw) { this.root.position.set(x, y, z); if (yaw !== undefined) this.root.rotation.y = yaw; }
 }
@@ -36,7 +38,7 @@ export class Hero extends Character {
 
 export class Enemy extends Character {
   constructor(kit, look = LOOKS.halcyon) {
-    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' });
+    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' }); const k = look.scale || 1; this.root.scaling.setAll(k); this.k = k;
     // what bullets hit: an invisible capsule and head
     this.body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, this.scene); this.head = CreateSphere('hitH', { diameter: .34, segments: 6 }, this.scene);
     for (const [m, part] of [[this.body, 'body'], [this.head, 'head']]) { m.isVisible = false; m.metadata = { foe: this, part }; }
@@ -56,11 +58,13 @@ export class Enemy extends Character {
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.clearFull(); }
     else { this.z += this.dir * 1.3 * dt; if (this.z > 46 || this.z < -6) this.dir *= -1; }
     const az = this.lane.z + this.z, x = this.lane.x, y = this.world.groundAt(x, az); this.place(x, y, az, this.dir > 0 ? 0 : Math.PI);
-    this.body.position.set(x, y + .78, az); this.head.position.set(x, y + 1.62, az);
+    this.body.position.set(x, y + .78 * this.k, az); this.head.position.set(x, y + 1.62 * this.k, az);
   }
   // one frame: patrol, flinch, or lie there until the next one walks in
   tick(dt) {
+    // beyond the haze nobody sees him: no animation, no bones (perf.js)
+    const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
     if (this.dead) { if ((this.dead -= dt) <= 0) this.spawn(this.world, this.lane, 44 + Math.random() * 6); } else this.walk(dt);
-    this.update(dt);
+    if (!off) this.update(dt);
   }
 }

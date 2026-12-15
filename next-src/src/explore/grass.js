@@ -37,7 +37,7 @@ function grassy(x, y) {
 export function buildGrass(scene, tier) {
   const R = tier.name === 'HIGH' ? 30 : tier.name === 'MID' ? 22 : 14, SP = tier.name === 'HIGH' ? .55 : tier.name === 'MID' ? .68 : 1.0;   // radius, spacing (m)
   const mesh = new Mesh('grass', scene); clump().applyToMesh(mesh);
-  const mat = painterly(scene, 'grass', null, { stroke: .1, real: .55 }); mat.backFaceCulling = false;
+  const mat = painterly(scene, 'grass', null, { stroke: .1, real: .55, ink: 0 }); mat.backFaceCulling = false;
   // wind: the higher up the blade (position.y), the more it moves; a slow gust band rolls across the field
   mat.AddUniform('gTime', 'float', 0);
   const gP = new Vector3(0, -999, 0); mat.AddUniform('gPlayer', 'vec3', gP);   // 0.18: grass parts around you as you move through it

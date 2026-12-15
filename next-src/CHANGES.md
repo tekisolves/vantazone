@@ -1,5 +1,37 @@
 # VANTA ZONE NEXT: changes
 
+## 0.43.0 (15 Dec 2026): ink lines on everything, a new HUD, a sky that hints at space, sleeker clothes, tactical gear, a faster phone
+- INK (`style/ink.js`, `style/painterly.js`, `style/paintkit.js`): the whole world is outlined like a manga page, and the line is never
+  one width. Thicker on the shaded and lower side, finer with distance, gone in the haze. People: a pen-line shell whose width is set
+  per point. Trees, rocks, hills: ink where a surface turns away from you (no extra triangles). Buildings: pen strokes along their real
+  edges (`tools/ink_edges.py`), broken lines at each floor, a few patches of brick instead of bricks everywhere.
+- SKY (`world/sky.js`): a huge pale ringed world behind the clouds, a hair of light standing on the horizon with something climbing it
+  now and then, a star that isn't fixed, a faint galaxy band, an aurora that hangs in folds. Deeper blues by day.
+- HUD (`game/hud.js`): one for phone, laptop and controller. Health + shield, rounds, SLIDE and PULSE cooldowns, a locked magic slot,
+  small round map, nearest signal, hit / headshot / kill marks, a short kill feed, where damage came from, low-health edge, prompts that
+  name the key or button you're holding. Goes faint when nothing happens. On phones the numbers sit on the buttons. O / the dots / START
+  opens options: size, strength, parts on or off, speed readout, all controls. Remembered on the device.
+  Ready for enemies that shoot: `player.vitals.hurt(amount, from)` (`game/vitals.js`).
+- VANTIC (`LANGUAGE.md`, `tools/vantic/font.py`): the start of the island's own language: 12 consonants, 5 vowels, its own letters, five
+  grammar rules, 30 words. Replaces every Japanese character in the game.
+- SLIDE: Q (RB, the SLIDE button) is the slide. The crouch-while-sprinting slide is gone.
+- HERO: sleeker: crimson vest over a second-skin suit with light lines, tapered cargo joggers, belt, drop-leg holster, focus cuff. Lower
+  taper, painted straight onto his skin (no more separate layer that could lift or tear), 46 thicker dreads, glasses sit on nose and ears.
+- TACTICAL GEAR (`world/looks.js`): duty belt, hip holster, drop-leg holster, thigh pouch, chest armour, shoulder, forearm, knee and shin
+  plates, sealed helmet. Each piece says what it's for (`gear: { holds, armour, carry, focus }`), read with `character.gearOf()`.
+- ENEMIES: HALCYON armour, our own design: bone faceplate, one amber slit, the broken ring. Every second one is a bigger heavy.
+- MAGIC (`game/magic.js`): the frame only, switched off: spell list, Signal cost, cooldowns, key E / LB, HUD slot.
+- LAYERS bend with the bones of what lies over them now, so a shirt can't cross the vest at a sprint (3.1% -> 0.3%).
+- WATER (`explore/water.js`): painted. FOUND: a misplaced comment had switched the river's material off since 0.9; it was plain white.
+- FASTER on phones (measured as work per frame, not on the phone itself): phones with 8 cores were wrongly given laptop-like
+  graphics. Now the graphics chip decides. 748 -> under 90 draws at worst, script time down about a third, half the city's triangles, far
+  fighters wear a light version, noise is one picture read. FOUND: the city's copies were mirrored differently from their originals,
+  so Babylon drew every wall and paving slab on its own. Soft ink shadows under people on phones (`world/blob.js`).
+- New tests: `hud.py`, `perf.py`. Changed: clothes, anime, explore, style, stance (its "gun is up" limit measured leftover frames).
+- Known: not measured on the Motorola. The trooper's visor slit is a little ragged up close. Nobody shoots back yet, so the health
+  bar only moves in tests.
+- Read for this: Tom Richmond and Clip Studio on line weight; Arc System Works' Guilty Gear Xrd talk (GDC 2015); the Blue Eye Samurai team
+  on 2D-looking 3D; York University on where players read health, ammo and maps best; Babylon.js optimisation docs.
 ## 0.42.0 (15 Dec 2026): real layered clothes, one shared character base, outfits you can swap
 - HERO: crimson tee tucked into a wound saffron sash with hanging ends, an open near-black vest with a high collar, gold lining
   and piping and VANTA's eclipse mark on the back, baggy trousers gathered under the knee, bone wraps on shins and left forearm,

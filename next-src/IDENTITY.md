@@ -21,7 +21,7 @@ The feel is grounded realism with a hint of the future in every object and a hin
 ## 2. Three principles
 1. **Silhouette first.** If you can't read it as a black shape, it isn't finished: a player, a doorway, an icon, a word. Riot's VALORANT rule: the darkest value of a character still separates from a dark wall. This is why characters have outlines, rim light and the warmest colours on screen.
 2. **Light is earned.** Colour is a signal, not decoration. About 90% of any screen is vanta, bone and the world's own muted colours, 8% is ash, and at most 2% is accent. When everything glows, nothing does.
-3. **Ma, then the cut.** 間 (*ma*) is the Japanese idea of the meaningful pause. Things arrive fast, like a blade stroke, then **hold**, then leave slowly. In motion, layout and sound. Empty space is a design element, not a gap to fill.
+3. **Ma, then the cut.** *Ma* is the Japanese idea of the meaningful pause. Things arrive fast, like a blade stroke, then **hold**, then leave slowly. In motion, layout and sound. Empty space is a design element, not a gap to fill.
 
 ## 3. Colour
 
@@ -41,27 +41,10 @@ The feel is grounded realism with a hint of the future in every object and a hin
 ## 4. Type
 Three roles, all SIL Open Font License, self-hosted and cut down to the characters we use (`tools/subset_fonts.py`, 8–18 KB each):
 - **Display: Saira Condensed** 600/700/800. Tall and condensed, slightly sharp, like stencils on equipment. Titles, zone names, big numbers. Upper case, letter-spacing .06–.16em.
-- **Japanese: Zen Kaku Gothic New** 500/700. A clean gothic. One short line **under** an English title, letter-spacing .4–.6em, smaller and quieter than the English. Never replaces English, never used as random decoration. Every phrase is real and means what the English says (table below).
+- **Vantic** (0.43, `LANGUAGE.md`): the island's own invented language, in its own letters (`public/fonts/vantic.woff2`). One short line **under** an English title, smaller and quieter. Never replaces English, never random decoration: every phrase is real and is in the word list. (It replaced the Japanese line.)
 - **Data: JetBrains Mono** 500/700. Distances, counts, versions, small labels. Letter-spacing .14–.3em.
 
-This is the anime angle done well: the way *Persona*, *Zenless Zone Zero* or *Arknights* set type. Disciplined bilingual titling, not stickers or fake kanji.
-
-| English | Japanese | Reading | Meaning |
-|---|---|---|---|
-| VANTA ZONE | ヴァンタ・ゾーン | vanta zōn | the name in katakana |
-| THE CITY | 都市 | toshi | city |
-| RELAY HILL | 中継の丘 | chūkei no oka | relay hill |
-| TWISTED GROVE | ねじれの森 | nejire no mori | forest of twists |
-| FARMLAND | 農地 | nōchi | farmland |
-| SOLAR FIELD | 陽の原 | hi no hara | field of the sun |
-| TURBINE RIDGE | 風車の尾根 | fūsha no one | windmill ridge |
-| RIVER VALLEY | 渓谷 | keikoku | river valley, ravine |
-| THE FOREST | 森 | mori | forest |
-| HIGHLANDS | 高地 | kōchi | highlands |
-| OPEN COUNTRY | 原野 | gen'ya | open wild land |
-| SIGNAL / FOUND | 信号・発見 | shingō / hakken | signal / discovered |
-| ALL SIGNALS | 全信号 | zen shingō | all signals |
-| LOADING | 起動中 | kidōchū | starting up |
+Word list, letters and grammar: `LANGUAGE.md`.
 
 ## 5. Shape: the slash
 Teki / Solves cuts a corner. VANTA ZONE **slashes**: panels are parallelograms whose sides lean forward at about 12°, like a single blade stroke (`slash(k)` in identity.js, k = the cut in px).
@@ -73,7 +56,7 @@ Teki / Solves cuts a corner. VANTA ZONE **slashes**: panels are parallelograms w
 - **Cut in:** `cubic-bezier(.16,1,.3,1)` in about 220 ms. A wipe from the left (clip-path), a line drawing outward.
 - **Hold:** about 2.2 s for a zone name. Nothing moves while it holds.
 - **Leave:** fade only, about 700 ms, `cubic-bezier(.4,0,.6,1)`.
-- **Japanese line:** arrives about 140 ms after the English, a beat behind, like a subtitle.
+- **Vantic line:** arrives about 140 ms after the English, a beat behind, like a subtitle.
 - **No bounces, no wobble, no constant pulsing.** The only looping motion is the loading signal line, which is searching.
 
 ## 7. Characters (anime finish, not a cheap toon filter)
@@ -108,5 +91,5 @@ The mascot: a courier who hunts signals in the vanta.
 - **Neon everywhere.** It's cyberpunk's cliché and breaks "light is earned".
 - **Pure black and pure white.**
 - **Rounded friendly bubbles.** Borderlands-style thick ink and hatching.
-- **Fake or meaningless Japanese.**
+- **Meaningless Vantic**, or any real language used as decoration.
 - **Effects a low-end phone can't afford.** The phone gets the same identity at lower cost: everything in sections 3–8 is free except a few CSS transitions.

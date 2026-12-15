@@ -5,8 +5,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly } from '../style/painterly.js';
+import { waterMaterial } from './water.js';
 import { T, EXW, WATER, TH, groundCol, tileToM, CITY } from './land.js';
 
 export function buildTerrain(scene, tier) {
@@ -35,7 +35,6 @@ export function buildTerrain(scene, tier) {
   // the river: one plane at water height (the valley floor is below it, the banks above)
   const water = CreateGround('water', { width: tileToM(EXW + 40), height: tileToM(EXW + 40) }, scene);
   water.position.set(tileToM(EXW / 2), WATER, tileToM(EXW / 2));
-  const wm = new StandardMaterial('water', scene); wm.diffuseColor = new Color3(.22, .40, .48); wm.specularColor = new Color3(.5, .55, .6); wm.specularPower = 48;
-  wm.alpha = tier.name === 'LOW' ? 1 : .82;   // (0.9.0: LOW draws the water solid: no blending over the riverbed, cheaper on phones; the sky reflection still sells it) wm.emissiveColor = new Color3(.05, .09, .12); water.material = wm; water.isPickable = false; water.freezeWorldMatrix();
+  water.material = waterMaterial(scene); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
   return { chunks, water };
 }

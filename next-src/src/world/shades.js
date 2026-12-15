@@ -92,7 +92,8 @@ function fitShades(head) {
     const c = head.pts.filter(p => p[0] * sd > .012 && p[0] * sd < .075 && p[1] > -.03 && p[1] < .045 && p[2] > -.07), n = c.length || 1;
     plan.lens.push({ sd, x: c.length ? c.reduce((a, p) => a + p[0], 0) / n : sd * .036, y: c.length ? c.reduce((a, p) => a + p[1], 0) / n : 0 });
   }
-  const cy = (plan.lens[0].y + plan.lens[1].y) / 2; for (const L of plan.lens) L.y = cy;   // keep the frame level
+  const cy = (plan.lens[0].y + plan.lens[1].y) / 2 - .0095;   // 0.43: that cluster includes his brows, so the lenses sat on the BROWS, not the eyes. Now the pupils are behind the middle of the glass and the bridge lands on the nose, not the forehead
+  for (const L of plan.lens) L.y = cy;   // keep the frame level
   // 0.37.1 the eye centres of this stylised head are wide apart, which left a 3 cm gap at the nose: the lenses now sit
   // a fixed bridge gap apart (symmetric about the middle of the eyes), like a real frame
   const mid = (plan.lens[0].x + plan.lens[1].x) / 2, half = S.bridge / 2 + S.rim + S.w / 2;

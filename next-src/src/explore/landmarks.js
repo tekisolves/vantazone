@@ -14,6 +14,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { ink } from '../style/toon.js';
 import { painterly } from '../style/painterly.js';
 import { T, heightM, BRIDGE, RELAY, SOLAR, FARM, TURBINES, BEACONS, ROADS, RIVER, CITY, polyD, rectD } from './land.js';
 
@@ -108,6 +109,7 @@ export function buildLandmarks(scene, world) {
     const beam = CreateCylinder('beam', { diameterTop: .6, diameterBottom: 1.6, height: 120, tessellation: 10, cap: 0 }, scene);
     beam.position.set(x + 1, y + 60, z); beam.material = glow('#7ff0e0', .18).clone('beam' + i); beam.isPickable = false; beam.applyFog = false;
     return { ...b, i, x, z, y, beam }; });
+  for (const p of parts) if (p.getTotalVertices?.() > 8 && p.getTotalIndices() < 20000 && p.material && /^lm/.test(p.material.name)) { p.renderOutline = true; p.outlineWidth = 1.2; p.outlineColor = ink(scene); }   // 0.43: the pen line (style/ink.js)
   for (const p of parts) { p.isPickable = true; if (!p.parent) p.freezeWorldMatrix(); }
 
   let t = 0;

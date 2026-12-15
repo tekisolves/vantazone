@@ -9,7 +9,7 @@ export function makeInput(canvas, hud) {
   const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false, aim: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tap.sprint = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; }
+  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { I.device = 'kbm'; if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyE') tap.magic = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tap.sprint = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; }
     keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
@@ -26,10 +26,11 @@ export function makeInput(canvas, hud) {
   const lock = () => { if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }); }
     catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } };
+  I.lock = lock;
   const gate = document.createElement('div'); gate.id = 'clickplay';
-  gate.innerHTML = '<b>CLICK TO PLAY</b><span>mouse to look \u00b7 Esc to free the mouse \u00b7 [ ] sensitivity \u00b7 X shoulder</span>';
-  gate.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(8,14,20,.45);color:#eaf6f2;font:700 22px/1.2 ui-sans-serif,system-ui;letter-spacing:.12em;cursor:pointer;z-index:20';
-  gate.lastChild && (gate.lastChild.style.cssText = 'font:500 12px/1.4 ui-sans-serif,system-ui;letter-spacing:.06em;opacity:.8');
+  gate.innerHTML = '<b>CLICK TO PLAY</b><span>Esc frees the mouse \u00b7 O for options and controls</span>';
+  gate.style.cssText = 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(8,14,20,.45);color:#eaf6f2;font:800 30px/1.2 var(--vz-display);letter-spacing:.1em;cursor:pointer;z-index:20';
+  gate.lastChild && (gate.lastChild.style.cssText = 'font:600 14px/1.4 var(--vz-display);letter-spacing:.08em;opacity:.85');
   // 0.34: a finger on this screen = a phone: start the touch controls (before, the screen swallowed every touch, so
   // phones were stuck on it). A mouse click locks; if the browser refuses the lock within 0.8 s we fall back to FREE
   // MOUSE look (the mouse still turns you, the cursor is hidden) instead of leaving you stuck on this screen.
@@ -41,7 +42,7 @@ export function makeInput(canvas, hud) {
   const showGate = () => { gate.style.display = (AUTO || I.touch || I.free || document.pointerLockElement === canvas || I.pad) ? 'none' : 'flex'; I.locked = document.pointerLockElement === canvas; };
   document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { I.free = false; document.body.classList.remove('mfree'); } showGate(); }); document.addEventListener('pointerlockerror', showGate);
   setTimeout(showGate, 0); I.showGate = showGate;
-  const toast = document.createElement('div'); toast.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#eaf6f2;font:700 13px ui-sans-serif,system-ui;letter-spacing:.1em;opacity:0;transition:opacity .3s;pointer-events:none;z-index:21';
+  const toast = document.createElement('div'); toast.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#EDE7DC;font:700 16px var(--vz-display);-webkit-text-stroke:3px #0B0A10;paint-order:stroke fill;letter-spacing:.1em;opacity:0;transition:opacity .3s;pointer-events:none;z-index:21';
   document.body.appendChild(toast); let toastT = 0;
   I.toast = msg => { toast.textContent = msg; toast.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => toast.style.opacity = 0, 1200); };
   // (0.23) mouse BUTTONS come from mousedown / mouseup, which fire for every button even while another is held. Pointer
@@ -58,7 +59,7 @@ export function makeInput(canvas, hud) {
     I.toast?.('SENSITIVITY ' + sens.toFixed(2)); });
   addEventListener('keydown', e => { if (e.code === 'KeyX' && !e.repeat) tap.shoulder = 1; });   // X: swap the camera shoulder
   addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas && !I.free) return;
-    I.look.dx += e.movementX * SENS * sens; I.look.dy += e.movementY * SENS * sens; });
+    I.device = 'kbm'; I.look.dx += e.movementX * SENS * sens; I.look.dy += e.movementY * SENS * sens; });
 
   // ---- TOUCH (0.34: the controls from the original VANTA ZONE, ported). Pointer events, so it also works with a pen.
   //  LEFT thumb: a floating move stick (it appears where you touch). Push it PAST its ring, roughly forward = sprint;
@@ -71,15 +72,16 @@ export function makeInput(canvas, hud) {
   let fireId = null, ring, knob, runl;
   // [side, x, y, size]: the button's CENTRE in px from that side's edge and from the bottom, on a 390px-tall screen
   const LAYOUT = { fire: ['r', 72, 72, 96], jump: ['r', 140, 140, 66], crouch: ['r', 194, 38, 62], aim: ['r', 40, 194, 62], reload: ['r', 240, 132, 54],
-    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], fire2: ['l', 72, 205, 64] };
+    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], magic: ['r', 250, 206, 56], fire2: ['l', 72, 205, 64] };
   const ICON = { fire: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', fire2: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     jump: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6"/>', crouch: '<path d="M6 5l6 6 6-6M5 18h14"/>', reload: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
     aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/>', roll: '<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
-    pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>' };
-  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'DASH', pulse: 'PULSE', melee: 'MELEE' };
+    pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>', magic: '<path d="M12 3l4 9-4 9-4-9zM3 12h3M18 12h3"/>' };
+  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'SLIDE', pulse: 'PULSE', melee: 'MELEE', magic: 'MAGIC' };
   const B = {};
   function placeButtons() {                                       // scale the layout to the screen height (small phones smaller)
     const k = Math.max(.82, Math.min(1.15, innerHeight / 390));
+    document.documentElement.style.setProperty('--rb', (LAYOUT.pulse[1] * k + Math.max(48, LAYOUT.pulse[3] * k) / 2 + 12).toFixed(0) + 'px');   // (how far the right thumb's buttons reach: the HUD's health bar stays clear of it)
     for (const id in LAYOUT) { const [sd, x, y, d] = LAYOUT[id], el = B[id], D = Math.max(48, d * k); if (!el) continue;
       el.style.width = el.style.height = D + 'px'; el.style.bottom = `calc(${(y * k - D / 2).toFixed(1)}px + env(safe-area-inset-bottom,0px))`;
       const h = `calc(${(x * k - D / 2).toFixed(1)}px + env(safe-area-inset-${sd === 'r' ? 'right' : 'left'},0px))`;
@@ -105,6 +107,7 @@ export function makeInput(canvas, hud) {
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
     for (const a of ['crouch', 'reload', 'roll', 'pulse', 'melee']) button(a, () => { tap[a] = 1; });
+    if (I.magicOn) button('magic', () => { tap.magic = 1; });   // (only once magic is switched on, game/magic.js)
     ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
     runl = document.createElement('div'); runl.className = 'vrun'; document.body.append(ring, knob, runl);
     placeButtons(); addEventListener('resize', placeButtons);
@@ -153,12 +156,13 @@ export function makeInput(canvas, hud) {
     else if (I.autoRun) { x = 0; y = 1; sprint = true; }            // touch AUTO-RUN (stops when you touch the stick again)
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const g of pads) { if (!g) continue;
-      if (!I.pad && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > .3))) { I.pad = true; showGate(); }   // (a controller in use: no click-to-play screen)
+      if (!I.pad && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > .3))) { I.pad = true; showGate(); }
+      if (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > .3)) I.device = 'pad';   // (the HUD names the buttons of whatever you used last)   // (a controller in use: no click-to-play screen)
       const dz = v => Math.abs(v) < .15 ? 0 : (v - Math.sign(v) * .15) / .85;            // dead zone
       if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
-      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee');   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 roll
+      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map');   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
       const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed); edge(10, 'sprint');
     }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
@@ -175,8 +179,8 @@ export function makeInput(canvas, hud) {
     I.noFwd = y > .3 ? 0 : (I.noFwd ?? 0) + dt;                    // (a short gap is fine: Shift pressed just before W, a quick dodge)
     if (I.noFwd > .35 || aim) I.sprintLatch = false;
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = (sprint || !!I.sprintLatch) && y > .3 && !aim;
-    I.crouchTap = !!tap.crouch;                                   // (the player turns a crouch tap while sprinting into a slide)
-    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.shoulder = !!tap.shoulder; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
+    I.crouchTap = !!tap.crouch;                                   // (lets go of a wall, closes the glider)
+    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
   };
   I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };

@@ -21,14 +21,14 @@ const H = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) /
 const DIR = (el, az) => { const e = el * Math.PI / 180, a = az * Math.PI / 180; return [-Math.cos(e) * Math.sin(a), -Math.sin(e), Math.cos(e) * Math.cos(a)]; };
 
 export const MOODS = {
-  morning: { horizon: H('#FFDDB0'), mid: H('#CDEFE3'), top: H('#7CC3E6'), glow: H('#FFD08A'), ground: H('#B9B48E'),
+  morning: { horizon: H('#FFDDB0'), mid: H('#A6DEE2'), top: H('#4FA3D8'), glow: H('#FFD08A'), ground: H('#B9B48E'),
     cloudLit: H('#FFF4E2'), cloudShade: H('#C9D6E4'), aurora: 0, stars: 0, disc: 1,
     sunDir: DIR(16, 105), sunCol: H('#FFE2B4'), sunI: 2.3, fillTop: H('#CFE6F2'), fillBottom: H('#C7B58C'), fillI: 1.25,
-    shadow: H('#9FB2BE'), light: [1.34, 1.16, .92], amb: .95, exposure: 1.1, sat: 6, shadowHue: 190, hiHue: 40, hiDen: 12, fog: [90, 330] },
-  day: { horizon: H('#EEF6EE'), mid: H('#B5E3F4'), top: H('#5AAFE4'), glow: H('#FFE9C6'), ground: H('#A9B98C'),
+    shadow: H('#9FB2BE'), light: [1.2, 1.05, .86], amb: .95, exposure: 1.02, sat: 12, shadowHue: 190, hiHue: 40, hiDen: 12, fog: [90, 330] },
+  day: { horizon: H('#EEF6EE'), mid: H('#7FCDF2'), top: H('#2C86D2'), glow: H('#FFE9C6'), ground: H('#A9B98C'),
     cloudLit: H('#FFFDF6'), cloudShade: H('#C8D4E6'), aurora: 0, stars: 0, disc: 1,
     sunDir: DIR(58, 150), sunCol: H('#FFF6E6'), sunI: 2.6, fillTop: H('#C2E4F4'), fillBottom: H('#B4BC92'), fillI: 1.35,
-    shadow: H('#A4BAC4'), light: [1.30, 1.18, 1.0], amb: 1, exposure: 1.08, sat: 4, shadowHue: 190, hiHue: 45, hiDen: 6, fog: [110, 380] },
+    shadow: H('#A4BAC4'), light: [1.14, 1.05, .92], amb: 1, exposure: .98, sat: 14, shadowHue: 190, hiHue: 45, hiDen: 6, fog: [110, 380] },
   dusk: { horizon: H('#FFC27A'), mid: H('#FF7A59'), top: H('#14505C'), glow: H('#FF9A5A'), ground: H('#8E6E62'),
     cloudLit: H('#FFC59A'), cloudShade: H('#5E6F86'), aurora: .25, stars: .15, disc: 1.2,
     sunDir: DIR(7, 255), sunCol: H('#FFB27A'), sunI: 2.1, fillTop: H('#6FA2B0'), fillBottom: H('#B98068'), fillI: 1.15,

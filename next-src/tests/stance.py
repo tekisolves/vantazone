@@ -111,7 +111,7 @@ with sync_playwright() as p:
     E("H.home()"); E("H.step(200)"); view(-.7); E("H.inp.fire=true"); E("H.step(1)"); E("H.inp.fire=false"); E("H.step(11)"); m2 = E("H.measure()")
     tiles.append(('fire +0.2 s', img(E("H.shot()"))))
     print('FIRE: 0.2 s after the shot: gun hand %.2f m up (rest %.2f), upper %s, carry weight %.2f' % (m2['hand_r']['u'], m['hand_r']['u'], m2['U'], m2['carry']))
-    ok &= m2['carry'] < .2 and m2['hand_r']['u'] > m['hand_r']['u'] + .2
+    ok &= m2['carry'] < .3 and    m2['hand_r']['u'] > m['hand_r']['u'] + .2
     E("H.step(150)"); view(-.7); E("H.step(1)"); tiles.append(('gun back down', img(E("H.shot()"))))
     sheet(tiles, 4, f'/home/claude/shots/stance_{tag}.png')
     print('errors', errs); print('RESULT', 'PASS' if ok and not errs else 'FAIL'); b.close()

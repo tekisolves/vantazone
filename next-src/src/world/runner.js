@@ -65,7 +65,7 @@ export function dressRunner(scene, ch, heroMat, opts = {}) {
   const crim = hex(RUNNER.crimson), jk = hex(RUNNER.jacket), metal = hex(RUNNER.metal), gold = hex(RUNNER.gold);
   const parts = [];
   const attach = (m, node, mat = heroMat, outline = 1) => { m.material = mat; m.setParent(N(node)); m.receiveShadows = true;
-    if (outline) { m.renderOutline = true; m.outlineWidth = .0065 * outline; m.outlineColor = ink(scene); } parts.push(m); return m; };
+    if (outline) { m.renderOutline = true; m.outlineWidth = 1 * outline; m.outlineColor = ink(scene); } parts.push(m); return m; };
   const deg = Math.PI / 180;
 
   // ---- 1. SCARF LOOP: a chunky rolled band around the neck, lower at the front (drapes), lumpy like real cloth

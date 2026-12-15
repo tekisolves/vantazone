@@ -1,0 +1,68 @@
+// INK (0.43): the drawn outline, one pen for the whole world. What manga and comic inkers do, as rules:
+//   - the line is THIN where the light falls and HEAVY on the shaded underside (that alone makes a shape feel solid)
+//   - close things get a bold line, far things a fine one, and the haze eats it in the end (depth)
+//   - no ruler: the weight wanders a little along the line, like a nib
+// How it's drawn (Guilty Gear Xrd's way for characters, so it's free to vary at every point):
+//   characters, gear, landmarks: a slightly bigger dark copy, seen only where it sticks out behind (an "inverted hull")
+//   trees, rocks, hills:         the paint shader itself darkens the last pixels before a round shape turns away (painterly.js)
+//   buildings:                   drawn strokes along their edges, crossing a little at the corners like an architect's sketch
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
+import '@babylonjs/core/Shaders/outline.vertex';
+import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Effect } from '@babylonjs/core/Materials/effect';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+
+// the pen: how wide (m) the line is, for a surface facing `n`, at distance `d` from the camera. `p` = any point on the model (for the wander)
+export const PEN = `
+float inkPen(vec3 n,float d,vec3 p){
+ float shade=.5-.5*dot(n,vec3(.32,.82,.47));
+ float wander=.88+.24*fract(sin(dot(floor(p*23.),vec3(12.99,78.23,37.72)))*43758.5);
+ return min(.0032*pow(clamp(d,.35,60.),.80),.034)*(.45+1.05*shade)*wander;}
+`;
+// Babylon's own outline (used by the body, the gun, landmarks) draws with the same pen. mesh.outlineWidth = 1 is the normal line
+{ const K = 'outlineVertexShader', s = ShaderStore.ShadersStore[K];
+  if (!s.includes('inkPen')) ShaderStore.ShadersStore[K] = s.replace('void main(void)', PEN + 'void main(void)')
+    .replace('vec4 worldPos=finalWorld*vec4(offsetPosition,1.0);gl_Position=viewProjection*worldPos;',
+      `vec4 worldPos=finalWorld*vec4(positionUpdated,1.0);vec3 inkN=mat3(finalWorld)*normalUpdated;float inkL=length(inkN);inkN/=max(inkL,1e-5);
+worldPos.xyz+=inkN*inkPen(inkN,(viewProjection*worldPos).w,positionUpdated)*offset*min(1.,length(normalUpdated));gl_Position=viewProjection*worldPos;`); }
+
+// the outline of clothes: same pen, and it swings with the cloth (toon.js FOLLOW-THROUGH)
+export function inkCloth(scene) {
+  const m = new CustomMaterial('inkCloth', scene); m.disableLighting = true; m.diffuseColor = m.specularColor = Color3.Black(); m.emissiveColor = Color3.FromHexString('#0a0a0e').toLinearSpace(); m.sideOrientation = 0;   // (the copy shows its far walls only)
+  for (const n of ['lagT', 'lagL', 'lagR']) m.AddUniform(n, 'vec3', Vector3.Zero());
+  m.AddAttribute('cloth'); m.AddAttribute('lightN'); m.Vertex_Definitions('attribute vec3 cloth;attribute vec4 lightN;' + PEN);
+  m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x; vec3 ikN=normalize(mat3(finalWorld)*lightN.xyz+1e-6); worldPos.xyz+=ikN*inkPen(ikN,(viewProjection*worldPos).w,position)*(lightN.w<.5||lightN.w>1.985?1.:0.);');   // (the thin part of the fade is skin: no line round it)
+  const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); } };
+  return m;
+}
+
+// INK STROKES along edges (buildings). data: Float32Array of segments [ax,ay,az, bx,by,bz] in the model's own space.
+// Each stroke = 2 quads: it starts thin, swells, and ends thin, a little past the corner.
+Effect.ShadersStore.inkStrokeVertexShader = `precision highp float;attribute vec3 position;attribute vec3 other;attribute vec3 pen;
+#include<instancesDeclaration>
+uniform mat4 viewProjection;uniform vec3 eye;uniform float far;uniform vec2 res;varying float vFog;
+void main(){
+#include<instancesVertex>
+ vec3 a=(finalWorld*vec4(position,1.)).xyz,b=(finalWorld*vec4(other,1.)).xyz,v=eye-a;float d=length(v);
+ a+=v/d*(.03+d*.004);b+=normalize(eye-b)*(.03+d*.004);                 // a touch toward you, so the wall never swallows the line
+ vec4 A=viewProjection*vec4(a,1.),B=viewProjection*vec4(b,1.);vec2 s=normalize((B.xy/max(B.w,.05)-A.xy/max(A.w,.05))*res+1e-5);
+ float px=mix(2.6,1.1,clamp(d/45.,0.,1.))*pen.y;                        // pixels on a 720-high screen
+ A.xy+=vec2(-s.y,s.x)*pen.x*pen.z*px/res*A.w*(res.y/720.);gl_Position=A;vFog=clamp(1.-d/far,0.,1.);}`;
+Effect.ShadersStore.inkStrokeFragmentShader = `precision highp float;varying float vFog;uniform vec3 ink;void main(){gl_FragColor=vec4(ink,smoothstep(0.,.5,vFog)*.82);}`;
+let strokeMat = null;
+export function inkStrokes(scene, name, data, far = 130) {
+  if (!strokeMat || strokeMat.getScene() !== scene) { strokeMat = new ShaderMaterial('inkStroke', scene, { vertex: 'inkStroke', fragment: 'inkStroke' }, { attributes: ['position', 'other', 'pen'], uniforms: ['world', 'viewProjection', 'eye', 'far', 'res', 'ink'], needAlphaBlending: true });
+    strokeMat.backFaceCulling = false; strokeMat.disableDepthWrite = true; strokeMat.setVector3('ink', new Vector3(.055, .045, .055));
+    strokeMat.onBindObservable.add(() => { const e = strokeMat.getEffect(), g = scene.getEngine(); e.setVector3('eye', scene.activeCamera.globalPosition); e.setFloat('far', far); e.setFloat2('res', g.getRenderWidth(), g.getRenderHeight()); }); }
+  const P = [], O = [], W = [], I = []; let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < data.length; i += 6) { const a = [data[i], data[i + 1], data[i + 2]], b = [data[i + 3], data[i + 4], data[i + 5]], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, u = [0, 1, 2].map(k => (b[k] - a[k]) / L), over = Math.min(.22, L * .06) * (.4 + rnd()), fat = .75 + rnd() * .6;
+    const at = t => [0, 1, 2].map(k => a[k] + u[k] * (t * L) + (t === 0 ? -u[k] * over : t === 1 ? u[k] * over : 0)), q = [at(0), at(.35 + rnd() * .3), at(1)], o = P.length / 3;
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { P.push(...q[k]); O.push(...(k < 2 ? q[k + 1] : q[1])); W.push(k < 2 ? s : -s, fat, k === 1 ? 1 : .3); }
+    I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4, o + 3, o + 5, o + 4); }
+  const m = new Mesh(name, scene), v = new VertexData(); v.positions = P; v.indices = I; v.applyToMesh(m); m.setVerticesData('other', O, false, 3); m.setVerticesData('pen', W, false, 3);
+  m.material = strokeMat; m.isPickable = false; m.noInk = true; return m;
+}

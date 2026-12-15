@@ -1,4 +1,4 @@
-# tools/cloth: how the clothes are made (0.42)
+# tools/cloth: how the clothes are made (0.42, 0.43)
 
 Same recipe as Marvelous Designer -> low poly -> baked maps, as code. Runs offline; the game only loads the result.
 
@@ -11,6 +11,11 @@ Same recipe as Marvelous Designer -> low poly -> baked maps, as code. Runs offli
     cd ../.. && npx vite build
 
 needs: numpy scipy scikit-image opencv-python libigl pyvista pymeshlab xatlas trimesh embreex pygltflib (pymeshlab: apt libopengl0)
+
+0.43: what's packed now is trousers (cargo), suit, tee, vest, plus the gear made in finish.py (belt, hip, drop, cuirass, pauldrons,
+helmet, forearms, focus, greaves). The 0.42 jacket, harness, hood, gaiters and pads are still in the code, not in the file. hair.py's
+scalp only places the dreads' roots: the fade itself is painted by `src/style/toon.js` (FADE). Every piece also carries a light version
+(`lod()`, `lo` in the glb). City: `tools/ink_edges.py` (pen strokes), `tools/city_lo.py` (phones' lighter city).
 
 ## Add a new piece
 1. Cloth (shirt, coat, skirt): a function in `drape.py` (a shell round the body, where it is cut open, where it is held, how

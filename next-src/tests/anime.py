@@ -18,7 +18,7 @@ with sync_playwright() as p:
     pg.evaluate(f"{S}.pos.set(-3,0,-15);{S}.yaw=3.1416;{S}.bodyYaw=3.1416"); sim(.3)
     k.down("KeyW"); k.down("ShiftLeft"); sim(2.5)
     w=pg.evaluate(f"{S}.ch.style.pose.tac"); print('tac sprint weight at sprint',round(w,2)); ok&=w>.8; shot('tac sprint')
-    k.press('KeyC'); sim(.5); w=pg.evaluate(f"{S}.ch.style.pose.akira"); print('akira weight in slide',round(w,2),'slideT',pg.evaluate(f'{S}.slideT'),'L',pg.evaluate(f'{S}.ch.state.L')); ok&=w>.5; shot('akira slide'); shot('akira (front)',a=-0.6)
+    k.press('KeyC'); sim(.3); c=pg.evaluate(f"[{S}.ch.style.pose.akira||0,{S}.crouch?1:0,{S}.slideT??'gone']"); print('C while sprinting: no slide pose',c); ok&=c[0]<.05 and c[2]=='gone'; sim(.4)
     k.up('ShiftLeft'); k.up('KeyW'); sim(1.5)
     pg.evaluate(f"{S}.pos.set(0,0,-12);{S}.yaw=0;{S}.vx=0;{S}.vz=0"); sim(.3)
     x0=pg.evaluate(f"{S}.pos.z"); k.press('KeyQ'); sim(.06); shot('flash step',d=4.5); sim(.6); x1=pg.evaluate(f"{S}.pos.z")

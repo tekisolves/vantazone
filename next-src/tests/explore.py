@@ -15,8 +15,8 @@ with sync_playwright() as p:
         if name=='laptop':
             pg.mouse.click(640,320);pg.keyboard.down('KeyW');pg.keyboard.down('ShiftLeft');pg.wait_for_timeout(2500)
             p0=pg.evaluate(f"[...{S}.player.pos.asArray()].map(v=>+v.toFixed(1))")
-            pg.keyboard.press('KeyC');pg.wait_for_timeout(350)
-            sl=pg.evaluate(f"({{slide:+{S}.player.slideT.toFixed(2),v:+Math.hypot({S}.player.vx,{S}.player.vz).toFixed(1),fov:+{S}.player.cam.fov.toFixed(2)}})");pg.screenshot(path=f'/home/claude/shots/explore_{name}_slide.png')
+            pg.keyboard.press('KeyQ');pg.wait_for_timeout(350)
+            sl=pg.evaluate(f"({{slideWait:+{S}.player.flashCd.toFixed(2),v:+Math.hypot({S}.player.vx,{S}.player.vz).toFixed(1),fov:+{S}.player.cam.fov.toFixed(2)}})");pg.screenshot(path=f'/home/claude/shots/explore_{name}_slide.png')
             pg.wait_for_timeout(1500);pg.keyboard.up('KeyW');pg.keyboard.up('ShiftLeft')
             print(' after sprint',p0,'slide',sl,'ground',pg.evaluate(f"{S}.player.ground"))
             pg.evaluate(f"{S}.player.yaw-=2.2;{S}.player.pitch=-.05");pg.wait_for_timeout(1500);pg.screenshot(path=f'/home/claude/shots/explore_{name}_b.png')

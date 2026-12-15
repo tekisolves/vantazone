@@ -175,6 +175,80 @@ def pads():
     a = band(lo, hi, .0042, ('trousers',), .016, lambda x, y, z: .012 + .016 * np.clip(1 - rr(x, y) ** 2, 0, 1) - .004 * np.exp(-((y - ky) / .008) ** 2), lambda x, y, z: np.maximum((rr(x, y) - 1) * .058, -.02 - z + p[2] - .07), 260)
     return both([a] + [band(lo, hi, .0046, ('trousers',), .016, lambda x, y, z: .0080 + 0 * x, lambda x, y, z, q=q: np.abs(y - q) - .009, 150, 'second') for q in (ky + .048, ky - .046)])
 
+# ---------- 0.43: tactical gear and light armour ----------
+def cargo():
+    """cargo pockets: a padded patch lying on the outside of each thigh, with its flap"""
+    lo, hi = np.array([.04, .48, -.18]), np.array([.28, .76, .16]); z0 = -.030; edge = lambda x, y, z, yc, hy, hz: np.maximum(np.maximum(np.abs(y - yc) - hy, np.abs(z - z0) - hz), .11 - x)
+    return both([band(lo, hi, .0044, ('trousers',), .010, lambda x, y, z: .0095 - .004 * ss(.030, .052, np.abs(z - z0)), lambda x, y, z: edge(x, y, z, .600, .078, .054), 150), band(lo, hi, .0044, ('trousers',), .010, lambda x, y, z: .0135 + 0 * x, lambda x, y, z: edge(x, y, z, .664, .022, .058), 90)])
+def slimbelt():
+    """a flat duty belt with a low-profile buckle, a pouch pair on the left hip and one behind"""
+    over = ('trousers', 'suit', 'tee'); lo, hi = np.array([-.24, .93, -.22]), np.array([.24, 1.07, .18]); a = band(lo, hi, .0042, over, .012, lambda x, y, z: .0065 + .0016 * ss(.015, .019, np.abs(y - 1.0)), lambda x, y, z: np.abs(y - 1.0) - .021, 380)
+    p = surf(over, 0, 1.0); o = [a, solid(box(p + [0, 0, .009], [.030, .024, .008], .003), p - .05, p + .05, 100, 'third')]
+    for an, hw in ((62, .026), (100, .026), (150, .032)): n = np.array([np.sin(np.radians(an)), 0, np.cos(np.radians(an))]); q = around(over, n, .985); o += pouch(q + n * .015, [hw, .036, .016], an, 150)
+    return o
+def around(over, n, y):
+    """a point on the cloth at height y, in compass direction n from the middle of him"""
+    P = np.array([0, y, -.03]) + n * np.linspace(.34, 0, 170)[:, None]; d = sum_sd(over, P); return P[np.nonzero(d < .001)[0][0]]
+def gunshape(c, a):
+    """a holster: follows a pistol, muzzle down: narrow at the bottom, the mouth open at an angle"""
+    R = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+    def fn(x, y, z): q = np.stack([x - c[0], y - c[1], z - c[2]], -1) @ R; qx, qy, qz = q[..., 0], q[..., 1], q[..., 2]; w = .026 + .014 * ss(-.05, .05, qy); return np.maximum(np.maximum(np.abs(qx) - .015, np.abs(qz + .004) - w), np.maximum(-(qy + .082), qy - .062 - .45 * qz)) - .004
+    return fn
+def drop():
+    """drop-leg holster on the gun side: hangs off the belt, two straps round the thigh"""
+    lo, hi = np.array([-.28, .52, -.20]), np.array([.012, .98, .18]); p = surf(('trousers',), -.34, .70, z0=-.045, dirn=(1., 0, 0)); c = p + [-.020, 0, 0]
+    o = [band(lo, hi, .0044, ('trousers',), .014, lambda x, y, z: .0080 + 0 * x, lambda x, y, z, q=q: np.maximum(np.abs(y - q) - .012, x + .018), 150) for q in (.742, .652)]
+    o += [solid(box(p + [-.006, -.004, 0], [.006, .072, .046], .004), p - .1, p + .1, 80), solid(gunshape(c + [-.006, 0, 0], -.16), c - .12, c + .12, 240, 'second'), solid(box(c + [-.010, .048, -.004], [.019, .008, .030], .004), c - .09, c + .09, 70, 'third')]
+    return o + [band(np.array([-.26, .74, -.12]), np.array([-.08, 1.02, .04]), .0044, ('trousers',), .012, lambda x, y, z: .0075 + 0 * x, lambda x, y, z: np.maximum(np.maximum(np.abs(z + .040) - .013, np.abs(y - .875) - .112), x + .10), 80)]
+def hip():
+    """hip holster: high on the belt, behind the gun hand"""
+    an = np.radians(-112); n = np.array([np.sin(an), 0, np.cos(an)]); p = around(('trousers', 'suit', 'tee'), n, .955); c = p + n * .026
+    return [solid(gunshape(c, -.10), c - .12, c + .12, 240), solid(box(p + n * .012 + [0, .040, 0], [.010, .020, .030], .004), p - .08, p + .08, 70, 'second')]
+TLO, THI = np.array([-.26, .98, -.26]), np.array([.26, 1.60, .24]); trunk_ = lambda x, y, z: sample_(D.PTRUNK, x, y, z) - sample_(D.PARM, x, y, z)
+def cuirass():
+    """chest and back plates: hard panels standing off the suit, split down the middle and at the ribs so he can still bend"""
+    groove = lambda d, w=.004: .0045 * np.exp(-(d / w) ** 2); ov = ('suit',)
+    chest = lambda x, y, z: smax(smax(np.abs(y - 1.345 - .030 * ss(.02, .15, np.abs(x))) - .098, np.abs(x) - .170 + .25 * np.maximum(1.30 - y, 0), .02), trunk_(x, y, z) + .016, .01)
+    off = lambda x, y, z: .016 + .012 * np.exp(-((y - 1.36) / .07) ** 2) * (z > 0) - groove(np.abs(x)) - groove(y - 1.285 - .10 * np.abs(x)) - groove(np.abs(x) - .085 - .5 * np.maximum(y - 1.36, 0), .0035)
+    o = [band(TLO, THI, .0052, ov, .016, off, chest, 900)] + [band(TLO, THI, .0052, ov, .014, lambda x, y, z: .0115 - groove(np.abs(x)), lambda x, y, z, q=q, w=w: smax(np.maximum(np.abs(y - q) - .024, np.abs(x) - w), -z, .01), 130) for q, w in ((1.205, .115), (1.145, .105), (1.085, .098))]
+    p = surf(ov, 0, 1.36); o.append(solid(lambda x, y, z: np.maximum(np.abs(np.hypot(x, y - 1.372) - .019) - .0045, np.abs(z - p[2] - .034) - .010), p - .06, p + .06, 130, 'third')); return o
+SHJ = {s_: (D.POSE[B['upperarm_' + s_]] @ np.r_[D.JP[B['upperarm_' + s_]], 1])[:3] for s_ in 'lr'}
+def pauldrons():
+    """shoulder plates: two overlapping shells, rounded, cut low at the front so the gun comes up freely"""
+    s = SHJ['l']; ad = np.array([np.cos(np.radians(48)), -np.sin(np.radians(48)), 0]); al = lambda x, y, z: (x - s[0]) * ad[0] + (y - s[1]) * ad[1]; ow = lambda x, y, z: (x - s[0]) * -ad[1] + (y - s[1]) * ad[0]
+    def shell(c, rad, cut, th): return lambda x, y, z: smax(np.abs((np.sqrt(((x - c[0]) / rad[0]) ** 2 + ((y - c[1]) / rad[1]) ** 2 + ((z - c[2]) / rad[2]) ** 2) - 1) * min(rad)) - th, cut(x, y, z), .006)
+    a = solid(shell(s + [.020, -.004, 0], (.086, .084, .092), lambda x, y, z: np.maximum(np.maximum(-ow(x, y, z) - .022, al(x, y, z) - .070), -al(x, y, z) - .060), .0052), s - .14, s + .14, 330, 'base', .0046)
+    b = solid(shell(s + ad * .075 + [.006, 0, 0], (.072, .074, .076), lambda x, y, z: np.maximum(np.maximum(-ow(x, y, z) - .012, al(x, y, z) - .128), .058 - al(x, y, z)), .0045), s - .10 + ad * .06, s + .12 + ad * .08, 220, 'second', .0044); return both([a, b])
+def helmet():
+    """our own sealed helmet: a dark shell, a bone faceplate cut low over one slit, a sensor on one side only"""
+    skull = D.H['F'][(H['R'][H['F']] < 13).all(1)]; lo, hi, c = (-.17, 1.50, -.22), (.17, 1.92, .18), .0050; g_ = lambda d, c: gaussian_filter(d, .015 / c); slit = lambda x, y: np.abs(y - 1.694 + .20 * np.abs(x)) - .0065; neck = lambda y, z: 1.560 + .35 * np.maximum(z, 0) - y
+    def sh(d, x, y, z, c): g = g_(d, c); face = np.maximum(np.abs(x) - .064 - .10 * (y - 1.66), np.maximum(y - 1.765, .028 - z)); a = g - (.021 + .007 * ss(1.72, 1.84, y) - .0035 * np.exp(-((np.abs(x) - .052) / .004) ** 2) * (y > 1.75)); return np.maximum(np.maximum(smax(a, -face, .004), -(g - .009)), neck(y, z))
+    def fp(d, x, y, z, c):
+        g = g_(d, c); a = g - (.0185 + .010 * ss(1.64, 1.58, y) * ss(.05, 0, np.abs(x)) + .006 * np.exp(-(x / .010) ** 2) * ss(1.60, 1.68, y)) + .0035 * np.exp(-((np.abs(x) - .030 - .5 * np.maximum(1.66 - y, 0)) / .0028) ** 2) * (y < 1.675)
+        a = smax(a, np.maximum(np.maximum(np.abs(x) - .068 - .10 * (y - 1.66), np.maximum(y - 1.770, .022 - z)), 1.572 - y), .004); return np.maximum(smax(a, -np.maximum(slit(x, y), np.abs(x) - .060), .002), -(g - .004))
+    def ey(d, x, y, z, c): g = g_(d, c); return np.maximum(np.maximum(g - .0135, -(g - .006)), np.maximum(np.maximum(slit(x, y) - .006, np.abs(x) - .064), .02 - z))
+    o = []
+    for fn, tg, z in ((sh, 900, 'base'), (fp, 520, 'second'), (ey, 90, 'third')): h = field(lo if fn is sh else (-.11, 1.53, -.02), hi if fn is sh else (.11, 1.82, .19), c if fn is sh else .0034, fn, V0, skull); o.append((*simplify(*h, tg), z, h))
+    for s_ in (1, -1): o.append(solid(lambda x, y, z, s_=s_: np.maximum(np.hypot(y - 1.688, z + .020) - .030, np.abs(x - s_ * .103) - .012), np.array([s_ * .103 - .04, 1.64, -.07]), np.array([s_ * .103 + .04, 1.74, .03]), 110))
+    for rd, zc, hz, tg, zn in ((.0115, .035, .040, 100, 'base'), (.0080, .076, .003, 50, 'third')): o.append(solid(lambda x, y, z, rd=rd, zc=zc, hz=hz: np.maximum(np.hypot(x + .104, y - 1.722) - rd, np.abs(z - zc) - hz), np.array([-.13, 1.69, -.02]), np.array([-.08, 1.75, .09]), tg, zn))
+    return o
+def forearms():
+    """forearm plates (both arms, measured straight out): a ridged outer shell over a cuff"""
+    w = JR['hand_l']; x1 = w[0] - .006; x0 = x1 - .165; m = (x0 + x1) / 2; lo, hi = np.array([x0 - .03, w[1] - .11, w[2] - .11]), np.array([x1 + .03, w[1] + .11, w[2] + .11]); up = lambda y, z: (y - w[1]) * .75 - (z - w[2]) * .65
+    a = band(lo, hi, .0040, (), .008, lambda x, y, z: .0155 + .006 * np.exp(-((up(y, z) - .045) / .02) ** 2) - .003 * np.exp(-((x - m + .03) / .003) ** 2), lambda x, y, z: smax(np.abs(x - m) - .078 + .3 * np.maximum(.02 - up(y, z), 0), -up(y, z) - .006, .008), 260, Vb=V0)
+    return both([a] + [band(lo, hi, .0038, (), .008, lambda x, y, z: .0105 + 0 * x, lambda x, y, z, q=q: np.abs(x - q) - .011, 100, 'second', Vb=V0) for q in (x0 + .03, x1 - .025)])
+def focus():
+    """THE FOCUS (the magic hand, not switched on yet): a slim cuff with a ring set in it, worn on the left forearm"""
+    w = JR['hand_l']; x1 = w[0] - .004; x0 = x1 - .110; m = (x0 + x1) / 2; lo, hi = np.array([x0 - .03, w[1] - .10, w[2] - .10]), np.array([x1 + .03, w[1] + .10, w[2] + .10])
+    return [band(lo, hi, .0034, (), .007, lambda x, y, z: .0098 + .0022 * ss(.044, .050, np.abs(x - m)) - .0025 * np.exp(-((np.abs(x - m) - .030) / .0026) ** 2), lambda x, y, z: np.abs(x - m) - .055, 300, Vb=V0),
+            band(lo, hi, .0030, (), .009, lambda x, y, z: .0150 + 0 * x, lambda x, y, z: np.maximum(np.abs(np.hypot(x - m, z - w[2]) - .0165) - .0038, w[1] - y), 130, 'third', Vb=V0)]
+def greaves():
+    """shin plates over the joggers, with a raised knee"""
+    ky = JR['calf_l'][1] + .010; lo, hi = np.array([.005, .12, -.18]), np.array([.24, ky + .13, .20]); front = lambda y, z: CALF(np.minimum(y, .47))[1] - .004 - z; cx = lambda y: CALF(np.minimum(y, .47))[0]; tr = ('trousers',)
+    a = band(lo, hi, .0044, tr, .012, lambda x, y, z: .0105 + .008 * np.exp(-((x - cx(y)) / .014) ** 2) - .003 * np.exp(-((y - .24 - .4 * np.abs(x - cx(y))) / .003) ** 2), lambda x, y, z: smax(np.maximum(np.abs(y - .285) - .118, front(y, z) + .012), np.abs(x - cx(y)) - .052, .010), 330)
+    k = band(lo, hi, .0044, tr, .014, lambda x, y, z: .0125 + .010 * np.clip(1 - (((x - cx(y)) / .050) ** 2 + ((y - ky) / .062) ** 2), 0, 1) - .003 * np.exp(-((y - ky) / .004) ** 2), lambda x, y, z: np.maximum((np.sqrt(((x - cx(y)) / .052) ** 4 + ((y - ky) / .066) ** 4) ** .5 - 1) * .05, front(y, z) + .02), 200, 'second')
+    return both([a, k] + [band(lo, hi, .0042, tr, .012, lambda x, y, z: .0070 + 0 * x, lambda x, y, z, q=q: np.abs(y - q) - .009, 100) for q in (.345, .215)])
+
 # ---------- build every item ----------
 SD = D.sdf(D.BODY, D.BF, 'body_sdf'); ITEMS = {}
 LEGS = ['pelvis', 'spine_01', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r']; JR = {n: D.JP[B[n]] for n in D.NAMES}; V1 = D.BODY; TORSO = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'thigh_l', 'thigh_r']
@@ -191,8 +265,8 @@ def garment(name, target, bones, dist, lined=0., thick=.005):
         wa = np.zeros_like(wv); wa[:, ar] = wv[:, ar]; wa += up; wa /= wa.sum(1, keepdims=True); wt = np.zeros_like(wv); wt[:, tr_] = wv[:, tr_]; wt += mid; wt /= wt.sum(1, keepdims=True); wv = wv * (1 - ka - kt) + wa * ka + wt * kt
         Ad = igl.adjacency_matrix(f.astype(np.int64)).astype(float); dg = np.asarray(Ad.sum(1)).ravel()
         for _ in range(8): wv = .4 * wv + .6 * (Ad @ wv) / dg[:, None]
-    near = cKDTree(v).query(lv)[1]; w = wv[near]; gap = D.sample(SD, v); sway = (ss(.018, .060, gap) * (ss(.03, .12, np.abs(v[:, 1] - 1.0)) if name in ('tee', 'jacket') else 1))[near]      # (no swing where the sash or belt holds it)
-    if name in ('tee', 'jacket'):                                       # the hem of a top rides on the trousers: there it takes THEIR weights, so a lifted thigh pushes it along
+    near = cKDTree(v).query(lv)[1]; w = wv[near]; gap = D.sample(SD, v); sway = (ss(.018, .060, gap) * (ss(.03, .12, np.abs(v[:, 1] - 1.0)) if name == 'tee' else 0 if name == 'suit' else 1))[near]      # (no swing where the sash or belt holds it)
+    if name in ('tee', 'suit'):                                       # the hem of a top rides on the trousers: there it takes THEIR weights, so a lifted thigh pushes it along
         tr = ITEMS['trousers']; dq, q = cKDTree(tr['v']).query(v, k=6); iq = 1 / (dq + .004) ** 2; tw = (tr['w'][q] * iq[..., None]).sum(1) / iq.sum(1)[:, None]; m = ss(1.17, 1.045, v[:, 1])[:, None] * (~D.on_arm(v)[2])[:, None]; wv = wv * (1 - m) + tw * m; Ad = igl.adjacency_matrix(f.astype(np.int64)).astype(float); dg = np.asarray(Ad.sum(1)).ravel()
         for _ in range(3): wv = .5 * wv + .5 * (Ad @ wv) / dg[:, None]
         w = wv[near]
@@ -202,7 +276,7 @@ def near_w(P, w, v, k=8): d, q = cKDTree(P).query(v, k=k); i = 1 / (d + .004) **
 def add(name, pieces, how, posed, rigid=()):
     """how(v, zone) -> skin weights. rigid: pieces that must not bend (a pouch, a buckle) get one weight for all their points"""
     for i, (v, f, z, h) in enumerate(pieces):
-        f = np.asarray(f).astype(np.int64); w = how(v, z); w = np.repeat(w.mean(0)[None], len(v), 0) if i in rigid else w; ls = loops(f, 3); op = np.clip(cKDTree(v[np.concatenate(ls)]).query(v)[0] / .06, 0, 1) if ls and name in ('sash', 'belt') else np.zeros(len(v))      # (only wide bands may hide what is under them)
+        f = np.asarray(f).astype(np.int64); w = how(v, z); w = np.repeat(w.mean(0)[None], len(v), 0) if i in rigid else w; ls = loops(f, 3); op = np.clip(cKDTree(v[np.concatenate(ls)]).query(v)[0] / .06, 0, 1) if ls and name in ('sash', 'belt', 'cuirass') else np.zeros(len(v))      # (only wide bands may hide what is under them)
         ITEMS[f'{name}.{i}'] = dict(v=v, f=f, n=igl.per_vertex_normals(v, f), w=w, sway=np.zeros(len(v)), zone=np.full(len(v), ZONE[z]), hi=(h[0], np.asarray(h[1]).astype(np.int64)), edge=None, inside=np.zeros(len(v), bool), posed=posed, soft=False, open=op, stitch=False, lined=False)
     print(name, [len(p[1]) for p in pieces])
 def w_foot(v, z): sd = 'l' if v[:, 0].mean() > 0 else 'r'; w = np.zeros((len(v), len(D.NAMES))); t = ss(-.005, .060, v[:, 2]) * ss(.09, .04, v[:, 1]); c = ss(.085, .150, v[:, 1]) * .75; w[:, B['ball_' + sd]] = t; w[:, B['foot_' + sd]] = (1 - t) * (1 - c); w[:, B['calf_' + sd]] = (1 - t) * c; return w
@@ -211,31 +285,47 @@ def leg_of(v, z): t = ITEMS['trousers']; k = np.sign(t['v'][:, 0]) == np.sign(v[
 of = lambda *names: lambda v, z: near_w(np.concatenate([ITEMS[n]['v'] for n in names]), np.concatenate([ITEMS[n]['w'] for n in names]), v)      # moves exactly like the cloth it lies on
 skin_w = lambda v, z: near_w(V0, AB, v, 6)
 def one(bone): w = np.zeros(len(D.NAMES)); w[B[bone]] = 1; return w
-garment('trousers', 2500, LEGS, .055); garment('tee', 2100, TORSO, .05); garment('jacket', 2900, TORSO, .05)
+garment('trousers', 2300, LEGS, .055); garment('suit', 2000, TORSO, .05, thick=.003); garment('tee', 1700, TORSO, .05)
 garment('vest', 1200, ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r'], .07, lined=.0085)
 i = ITEMS['vest']; t = ITEMS['tee']; k = ~(D.on_arm(t['v'])[2] & (D.arm_coord(t['v'])[0] > .10)); i['w'] = near_w(t['v'][k], t['w'][k], i['v'], 12); Ad = igl.adjacency_matrix(i['f'].astype(np.int64)).astype(float); dg = np.asarray(Ad.sum(1)).ravel()
+_p = i['v']; _x = np.abs(_p[:, 0]); _k = ss(.045, .075, _x) * ss(.21, .15, _x) * ss(1.43, 1.48, _p[:, 1]); _o = np.stack([np.sign(_p[:, 0]) * .45, np.full(len(_p), .85), np.where(_p[:, 2] < -.04, -.45, .1)], 1); i['v'] = _p + _o * (.0075 * _k)[:, None]      # (0.43: a finger's room where the shirt's neckline runs under it, or its corner pokes out by the collar)
 for _ in range(18): i['w'] = .4 * i['w'] + .6 * (Ad @ i['w']) / dg[:, None]                # a layer moves with the layer under it, or they would cut through each other
 ar = [B[b] for b in ('clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r')]; c_ = ss(.17, .09, np.abs(i['v'][:, 0])) * ss(1.44, 1.36, i['v'][:, 1]); t_ = i['w'][:, ar].sum(1) * c_; i['w'][:, ar] *= (1 - c_)[:, None]; i['w'][:, B['spine_03']] += t_     # (the middle of the back moves as one piece, so the mark on it stays round)
-add('shoes', shoes(), w_foot, False); add('hood', hood(), w_head, False)
-add('wraps', wraps(), skin_w, False); add('gaiters', gaiters(), skin_w, False); add('wristwrap', wristwrap(), skin_w, False); add('bracer', bracer(), skin_w, False, (1,))
-add('sash', sash(), of('trousers'), True, (1,)); add('belt', belt(), of('trousers'), True, range(1, 99)); add('harness', harness(), of('jacket'), True, range(2, 99)); add('thighstrap', thighstrap(), leg_of, True, range(2, 99)); add('pads', pads(), leg_of, True, (0, 3))
+add('shoes', shoes(), w_foot, False); add('helmet', helmet(), lambda v, z: np.repeat(one('Head')[None], len(v), 0), False)
+add('wraps', wraps(), skin_w, False); add('wristwrap', wristwrap(), skin_w, False); add('bracer', bracer(), skin_w, False, (1,)); add('forearms', forearms(), skin_w, False); add('focus', focus(), skin_w, False)
+TR_ = ~D.on_arm(ITEMS['suit']['v'])[2]
+def stiff(v, z):
+    """plates ride on the ribcage: raising an arm hardly bends them"""
+    w = near_w(ITEMS['suit']['v'][TR_], ITEMS['suit']['w'][TR_], v, 10); a = [B[n] for n in ('clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'neck_01')]; s = w[:, a].sum(1) * .8; w[:, a] *= .2; w[:, B['spine_03']] += s; return w
+def shoulder(v, z): sd = 'l' if v[:, 0].mean() > 0 else 'r'; return np.repeat((one('upperarm_' + sd) * (.62 if z == 'base' else .9) + one('clavicle_' + sd) * (.38 if z == 'base' else .1))[None], len(v), 0)
+add('cuirass', cuirass(), stiff, True); add('pauldrons', pauldrons(), shoulder, True)
+add('sash', sash(), of('trousers'), True, (1,)); add('belt', slimbelt(), of('trousers'), True, range(1, 99)); add('hip', hip(), of('trousers'), True, range(0, 99)); add('drop', drop(), leg_of, True, (2, 3, 4)); add('thighstrap', thighstrap(), leg_of, True, range(2, 99)); add('trousers', cargo(), leg_of, True); add('greaves', greaves(), leg_of, True, (1, 5))
 for k in ('sash.2', 'sash.3'):                                          # the hanging ends: held by the knot, then they lean on the thigh, and they swing
-    i = ITEMS[k]; v = i['v']; s = ss(0, .20, v[:, 1].max() - v[:, 1]); i['w'] = i['w'] * (1 - s)[:, None] * 0 + one('pelvis') * (1 - .88 * s)[:, None] + one('thigh_l') * (.88 * s)[:, None]; i['sway'] = s * .95
+    i = ITEMS[k]; v = i['v']; s = ss(0, .20, v[:, 1].max() - v[:, 1]); i['w'] = one('pelvis') * (1 - .88 * s)[:, None] + one('thigh_l') * (.88 * s)[:, None]; i['sway'] = s * .95
 for k, i in ITEMS.items():                                               # straps swing with the cloth they lie on, or they would sink into it
-    on = {'harness': 'jacket', 'thighstrap': 'trousers', 'pads': 'trousers'}.get(k.split('.')[0])
-    if on: i['sway'] = near_w(ITEMS[on]['v'], ITEMS[on]['sway'][:, None], i['v'])[:, 0]; i['sway'] = i['sway'] if not i['open'].size or len(i['v']) > 150 else np.full(len(i['v']), i['sway'].mean())
+    if k.split('.')[0] in ('thighstrap', 'greaves', 'drop') or k.startswith('trousers.'): i['sway'] = near_w(ITEMS['trousers']['v'], ITEMS['trousers']['sway'][:, None], i['v'])[:, 0]; i['sway'] = i['sway'] if len(i['v']) > 130 else np.full(len(i['v']), i['sway'].mean())
 for k in ITEMS:
     if k.startswith('thighstrap') and int(k[-1]) > 1: ITEMS[k]['w'][:] = one('thigh_l')
+    if k in ('drop.2', 'drop.3', 'drop.4'): ITEMS[k]['w'][:] = one('thigh_r'); ITEMS[k]['sway'][:] = 0
 
 def trims(k, p, n, dd):
     """where the second paint goes: bands, piping, stripes and the mark on his back. 0..1, sharp to about 1 mm"""
     x, y, z = p.T; line = lambda d, w: np.clip((w - np.abs(d)) / .0010 + .5, 0, 1); o = np.zeros(len(p))
     if k == 'tee': o = np.where(y > 1.38, line(dd, .013), np.where(np.abs(x) > .20, line(dd - .010, .0045), 0))
-    if k == 'trousers': side = (np.abs(n[:, 0]) > .35) & (y < .94); o = np.maximum(np.where(y < .40, line(dd, .027), 0), np.where(side & (y > .37), np.maximum(line(z + .035 - .013, .0035), line(z + .035 + .013, .0035)), 0))
+    if k == 'trousers': side = (np.abs(n[:, 0]) > .30) & (y < .96); o = np.where(side & (y > .19), line(z + .035, .0034), 0)      # one clean line down the side seam
+    if k == 'suit':
+        # LIGHT LINES: our own drawing: one line falls from each collarbone, steps in at the game's 12-degree slash and runs down
+        # the ribs; one down each arm, broken at the elbow; one up the spine; the eclipse on the breastbone
+        ax = np.abs(x); ta, _, A = D.on_arm(p); fr = (z > -.02) & ~A; step = y - 1.300 - .21 * (ax - .07); xl = np.where(step > 0, .112, .084 + .05 * np.maximum(1.18 - y, 0)); fall = np.where(fr & (y > 1.06) & (y < 1.435), line(ax - xl, .0036), 0)
+        slash = np.where(fr & (ax > .082) & (ax < .1145), line(step, .0034), 0); r_ = np.hypot(x, y - 1.372); gap = np.abs((np.degrees(np.arctan2(y - 1.372, x)) - 52 + 180) % 360 - 180) < 24; ring = np.where(fr & ~gap, line(r_ - .0235, .0030), 0); spine = np.where((z < -.06) & ~A & (y > 1.08) & (y < 1.47) & (np.abs(y - 1.30) > .012), line(x, .0034), 0)
+        arm_ = np.where(A & (ta > .085) & (ta < .455) & (np.abs(ta - .255) > .010) & (n[:, 1] > -.2), line(z - SHJ['l'][2] + .018, .0032), 0); o = np.maximum.reduce([fall, slash, ring, spine, arm_])
+    if k == 'helmet.1': r_ = np.hypot(x - .022, y - 1.738); gap = np.abs((np.degrees(np.arctan2(y - 1.738, x - .022)) - 52 + 180) % 360 - 180) < 26; o = np.maximum(np.where(gap, 0, line(r_ - .0105, .0026)), line(r_, .0040))       # HALCYON's ring, small, off-centre
+    if k == 'cuirass.0': o = np.where(z > 0, np.maximum(line(y - 1.405 + .10 * np.abs(x), .0028) * (x > .060) * (x < .125), line(y - 1.393 + .10 * np.abs(x), .0028) * (x > .060) * (x < .100)), 0)
+    if k in ('pauldrons.0', 'pauldrons.2'): o = line(z * .6 + (y - SHJ['l'][1]) * .4 - .020, .0035)
+    if k == 'focus.0': o = line(np.abs(x - JR['hand_l'][0] + .059) - .030, .0016)
     if k == 'vest':                                                     # piping along every edge, and VANTA's mark on the back: an eclipse, a broken ring round a disc
         r_, a = np.hypot(x, y - 1.285), np.degrees(np.arctan2(y - 1.285, x)); gap = np.abs((a - 52 + 180) % 360 - 180) < 20; ring = np.where(gap, 0, line(r_ - .062, .0065)); cut = line((x + (y - 1.285) * .0) - 0, .0055) * (y < 1.285) * line(r_ - .048, .030)
         o = np.maximum(line(dd, .0085), np.where(z < -.06, np.maximum.reduce([ring, line(r_, .026), np.where(r_ > .030, cut, 0)]), 0))
-    if k == 'jacket': ta, _, A = D.on_arm(p); o = np.maximum(0, np.where(A & (np.abs(n[:, 1]) < 2), np.maximum(line(ta - .150, .008), line(ta - .178, .008)) * (x > 0), 0)); o = np.maximum(o, np.where((z > 0) & ~A & (y > 1.02), line(x, .0055), 0))
     if k in ('shoes.0', 'shoes.2'): o = np.maximum.reduce([line(y - .124, .010), ss(.100, .102, z), line(z - .045, .009) * (y > .045)])      # ankle band, toe cap, strap over the laces
     return o
 
@@ -259,7 +349,7 @@ for q, k in enumerate(keys):
         trim[m] = np.where(insd, 0, trims(k, p, n[m], dd))
         R = RayMeshIntersector(trimesh.Trimesh(np.vstack([X, D.BODY]) * 100, np.vstack([XF, D.BF + len(X)]), process=False)) if i['soft'] else RayMeshIntersector(trimesh.Trimesh(X * 100, XF, process=False))
         if k == 'trousers': side = np.abs(n[m][:, 0]) > .5; zz = np.abs(p[:, 2] + .035); seam[m] = np.maximum(seam[m], np.where(side & ~insd, np.exp(-(zz / .0016) ** 2), 0))
-        elif k in ('tee', 'jacket'): ta, _, A = D.on_arm(p); seam[m] = np.maximum(seam[m], np.where(~insd & (np.abs(p[:, 0]) > .15), np.exp(-((ta - .062) / .0018) ** 2) * (p[:, 1] > 1.25), 0))
+        elif k in ('tee', 'suit'): ta, _, A = D.on_arm(p); seam[m] = np.maximum(seam[m], np.where(~insd & (np.abs(p[:, 0]) > .15), np.exp(-((ta - .062) / .0018) ** 2) * (p[:, 1] > 1.25), 0))
     rng = np.random.default_rng(3); nm = hn[m]; oc = np.zeros(len(p), np.float32); RN = 26
     for _ in range(RN): d = rng.normal(size=p.shape).astype(np.float32); d /= np.linalg.norm(d, axis=1)[:, None]; d += nm; d /= np.linalg.norm(d, axis=1)[:, None] + 1e-6; h = R.intersects_location((p + n[m] * .004) * 100, d, multiple_hits=False); dist = np.linalg.norm(h[0] / 100 - p[h[1]], axis=1); oc[h[1]] += np.clip(1 - dist / .16, 0, 1)
     ao[m] = np.where(inside[m], .95, 1 - oc / RN)                            # (insides are darkened per point, not in the picture: dark patches in the atlas bled over the seams from far away)
@@ -269,7 +359,7 @@ ao = blur(img(ao), 3.5)[y, x]; hard = np.array([not ITEMS[k]['soft'] for k in ke
 # 5. PAINT (a grey picture: each character multiplies it by his own colours). .72 = the cloth's own colour
 val = .72 + .08 * up + .20 * np.tanh(curv * 1.1) + .05 * (GP.noise(P * 100, .16, 1) - .5) + .04 * (GP.noise(P * 100, .6, 2) - .5); val *= .42 + .58 * ss(.12, .90, ao)
 val = np.clip(val, .05, 1); gray = np.repeat(img(val)[..., None], 3, 2).astype(np.float32); _, cc = cv2.connectedComponents(ins.astype(np.uint8), connectivity=4)
-tri = F; u = UV * N; e1, e2 = V[tri[:, 1]] - V[tri[:, 0]], V[tri[:, 2]] - V[tri[:, 0]]; u1, u2 = u[tri[:, 1]] - u[tri[:, 0]], u[tri[:, 2]] - u[tri[:, 0]]; J = np.stack([e1, e2], 2); c3 = V[tri].mean(1); ta, dr, A = D.on_arm(c3); along = np.where(A[:, None] & np.isin(IT, [keys.index('tee'), keys.index('jacket')])[:, None], dr, [0, 1., 0])
+tri = F; u = UV * N; e1, e2 = V[tri[:, 1]] - V[tri[:, 0]], V[tri[:, 2]] - V[tri[:, 0]]; u1, u2 = u[tri[:, 1]] - u[tri[:, 0]], u[tri[:, 2]] - u[tri[:, 0]]; J = np.stack([e1, e2], 2); c3 = V[tri].mean(1); ta, dr, A = D.on_arm(c3); along = np.where(A[:, None] & np.isin(IT, [keys.index('tee'), keys.index('suit')])[:, None], dr, [0, 1., 0])
 ab = np.linalg.solve(np.einsum('nki,nkj->nij', J, J) + np.eye(2) * 1e-12, np.einsum('nki,nk->ni', J, along)[:, :, None])[:, :, 0]; fl = ab[:, :1] * u1 + ab[:, 1:] * u2; fl /= np.linalg.norm(fl, axis=1)[:, None] + 1e-6
 fx, fy = np.zeros((2, N, N), np.float32); fx[y, x], fy[y, x] = fl[t, 0], fl[t, 1]; can = GP.stroke_paint(gray, cc, fx, fy, ins)[..., 0]; v = (can * .62 + gray[..., 0] * .38)[y, x]
 v += .10 * ss(.25, .9, curv) * ~hard; v *= 1 - .34 * seam; v += (.95 - v) * .55 * stitch; edge_ = np.abs(trim - blur(img(trim), 1.6)[y, x]); v *= 1 - .45 * np.clip(edge_ * 1.6, 0, 1)                                  # (a trim is a strip sewn on: a fine dark line round it)
@@ -287,20 +377,25 @@ nx, ny = np.nan_to_num((hn * tx).sum(1)), np.nan_to_num((hn * by).sum(1)); nx = 
 # 6. what each item covers on the body (by place: everything between the openings, 1.5 cm in from each edge; sleeves 3 cm in)
 cover = {k: np.zeros(len(V0), bool) for k in dict.fromkeys(k.split('.')[0] for k in keys)}; yb = D.BODY[:, 1]; tb, _, arm = D.on_arm(D.BODY); xr = V0[:, 0]; handy = H['R'] == 4
 lim = lambda n_: cKDTree(ITEMS[n_]['edge'][:, 0]).query(D.BODY)[0]
-cover['trousers'] = (yb < 1.0) & (yb > .375) & ~arm
-for n_, sl, hem in (('tee', .215, 1.0), ('jacket', .475, .93)): cover[n_] = np.where(arm, tb < sl - .030, (yb > hem) & ((yb < 1.40) | (yb < 1.56) & (lim(n_) > .010) & ((D.ring(D.BODY[:, 0], D.BODY[:, 2]) > 1.10) if n_ == 'tee' else (yb < 1.52)) & ((yb < 1.50) | (D.BODY[:, 2] < -.04))))
-xb = np.abs(D.BODY[:, 0]); cover['vest'] = (yb > 1.30) & (yb < 1.55) & (xb > .088) & (xb < .235) & ~(arm & (tb > .05)); cover['shoes'] = V0[:, 1] < .105; cover['hood'] = (V0[:, 1] > 1.60) & (np.abs(V0[:, 0]) < .14); cover['dreads'] = H['R'] == 13
-cover['wraps'] = cover['gaiters'] = (V0[:, 1] > .130) & (V0[:, 1] < .256) & (np.abs(V0[:, 0]) < .3); print({k: int(c.sum()) for k, c in cover.items()})
+cover['trousers'] = (yb < 1.0) & (yb > .165) & ~arm
+for n_, sl, hem in (('tee', .205, 1.0), ('suit', .488, .99)): cover[n_] = np.where(arm, tb < sl - (.030 if n_ == 'tee' else .004), (yb > hem) & ((yb < 1.40) | (yb < 1.56) & (lim(n_) > .010) & ((D.ring(D.BODY[:, 0], D.BODY[:, 2]) > 1.10) if n_ == 'tee' else (yb < 1.535)) & ((yb < 1.50) | (D.BODY[:, 2] < -.04) | (n_ == 'suit'))))
+xb = np.abs(D.BODY[:, 0]); cover['vest'] = (yb > 1.30) & (yb < 1.55) & (xb > .088) & (xb < .235) & ~(arm & (tb > .05)) | (yb > 1.40) & (yb < 1.545) & (xb > .050) & (xb < .14) & (D.BODY[:, 2] < .0); cover['shoes'] = V0[:, 1] < .105; cover['helmet'] = (V0[:, 1] > 1.585) & (np.abs(V0[:, 0]) < .14); cover['dreads'] = H['R'] == 13
+cover['wraps'] = (V0[:, 1] > .130) & (V0[:, 1] < .256) & (np.abs(V0[:, 0]) < .3); print({k: int(c.sum()) for k, c in cover.items()})
 
 # ---------- write ----------
 blob = b''; gl = G.GLTF2(); gl.asset = G.Asset(version='2.0', generator='VANTA ZONE tools/cloth'); gl.scene = 0; gl.scenes = [G.Scene(nodes=[])]
 def acc(a, target, typ, comp, mm=False, norm=None):
     global blob
     b = a.tobytes(); gl.bufferViews.append(G.BufferView(buffer=0, byteOffset=len(blob), byteLength=len(b), target=target)); blob += b + b'\0' * (-len(b) % 4); gl.accessors.append(G.Accessor(bufferView=len(gl.bufferViews) - 1, componentType=comp, normalized=norm, count=a.size if typ == 'SCALAR' else len(a), type=typ, min=a.min(0).tolist() if mm else None, max=a.max(0).tolist() if mm else None)); return len(gl.accessors) - 1
+def lod(v, f, keep=.28):
+    """the same points, about a quarter of the triangles: for characters further away (meshoptimizer, the usual tool for this)"""
+    import meshoptimizer as mo
+    pos = np.ascontiguousarray(v.astype(np.float32)); u, inv = np.unique(pos.round(6), axis=0, return_inverse=True); first = np.zeros(len(u), np.uint32); first[inv.ravel()[::-1]] = np.arange(len(pos))[::-1]; src = np.ascontiguousarray(first[inv.ravel()[f.astype(int).ravel()]]); dst = np.zeros_like(src)
+    k = mo.simplify(dst, src, pos, target_index_count=int(len(src) * keep) // 3 * 3, target_error=.06); k = k[0] if isinstance(k, tuple) else k; return base64.b64encode(dst[:k].astype(np.uint16).tobytes()).decode()
 def write(name, v, n, uv, j, w, extra, f, cov):
     """extra: which of its colours, distance from its edges (hair: how much hair), occlusion, sway"""
     A = G.Attributes(POSITION=acc(v.astype(np.float32), 34962, 'VEC3', 5126, True), NORMAL=acc(n.astype(np.float32), 34962, 'VEC3', 5126), TEXCOORD_0=acc(uv.astype(np.float32), 34962, 'VEC2', 5126), JOINTS_0=acc(j.astype(np.uint8), 34962, 'VEC4', 5121), WEIGHTS_0=acc((w * 255).round().astype(np.uint8), 34962, 'VEC4', 5121, False, True), COLOR_0=acc((extra * 255).round().clip(0, 255).astype(np.uint8), 34962, 'VEC4', 5121, False, True))
-    gl.meshes.append(G.Mesh(name=name, primitives=[G.Primitive(attributes=A, indices=acc(f.astype(np.uint16).ravel(), 34963, 'SCALAR', 5123))])); gl.nodes.append(G.Node(name=name, mesh=len(gl.meshes) - 1, extras={'cover': base64.b64encode(np.packbits(cov, bitorder='little').tobytes()).decode()})); gl.scenes[0].nodes.append(len(gl.nodes) - 1); print('wrote', name, len(f), 'tris', len(v), 'verts')
+    gl.meshes.append(G.Mesh(name=name, primitives=[G.Primitive(attributes=A, indices=acc(f.astype(np.uint16).ravel(), 34963, 'SCALAR', 5123))])); gl.nodes.append(G.Node(name=name, mesh=len(gl.meshes) - 1, extras={'lo': lod(v, f), 'cover': base64.b64encode(np.packbits(cov, bitorder='little').tobytes()).decode()})); gl.scenes[0].nodes.append(len(gl.nodes) - 1); print('wrote', name, len(f), 'tris', len(v), 'verts')
 for name in [k for k in cover if k != 'dreads']:
     parts = [k for k in keys if k.split('.')[0] == name]; a = {k: [] for k in 'vnuwef'}; o = 0
     for k in parts:
@@ -308,8 +403,9 @@ for name in [k for k in cover if k != 'dreads']:
         if i['posed']: vv, nn = unpose(vv, i['w'][vm], nn)
         nn = nn / np.linalg.norm(nn, axis=1)[:, None]; zone = i['zone'][vm].astype(float); a['v'].append(vv); a['n'].append(nn); a['u'].append(i['uv']); a['w'].append(i['w'][vm]); a['e'].append(np.stack([zone / 255, i['open'][vm], np.where(i['inside'][vm], .55 if i['lined'] else .25, 1.), i['sway'][vm]], 1)); a['f'].append(i['idx'][:, ::-1] + o); o += len(vm)      # (the game draws the other winding as the front)
     a = {k: np.concatenate(q) for k, q in a.items()}; j, w = top4(a['w']); write(name, a['v'], a['n'], a['u'], j, w, a['e'], a['f'], cover[name])
-h = np.load(W + 'hair.npz'); sv, tv = h['sv'], h['tv']; v = np.r_[sv, tv]; n = np.r_[h['sn'], h['tn']]; f = np.r_[h['sf'], h['tf'] + len(sv)]; cen = np.array([0, 1.735, -.03]); mass = (v - cen) / [.085, .10, .10]; mass /= np.linalg.norm(mass, axis=1)[:, None]; tw = np.r_[np.zeros(len(sv)), np.ones(len(tv))]; n = n * (1 - .62 * tw)[:, None] + mass * (.62 * tw)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]
-e = np.stack([np.r_[np.full(len(sv), ZONE['scalp']), np.full(len(tv), ZONE['hair'])] / 255, np.r_[h['sa'], np.ones(len(tv))], np.r_[np.full(len(sv), 1.), h['tao']], np.r_[np.zeros(len(sv)), h['tsw']]], 1); w = np.zeros((len(v), len(D.NAMES))); w[:, B['Head']] = 1; j, w = top4(w); write('dreads', v, n, np.zeros((len(v), 2)), j, w, e, f, cover['dreads'])
+h = dict(np.load(W + 'hair.npz')); h.update(sv=h['sv'][:0], sf=h['sf'][:0], sn=h['sn'][:0], sa=h['sa'][:0]); sv, tv = h['sv'], h['tv'];   # (0.43: the fade is painted on his skin by style/toon.js; the scalp mesh is only used to place the roots)
+v = np.r_[sv, tv]; n = np.r_[h['sn'], h['tn']]; f = np.r_[h['sf'], h['tf'] + len(sv)]; cen = np.array([0, 1.735, -.03]); mass = (v - cen) / [.085, .10, .10]; mass /= np.linalg.norm(mass, axis=1)[:, None]; tw = np.r_[np.zeros(len(sv)), np.ones(len(tv))]; n = n * (1 - .62 * tw)[:, None] + mass * (.62 * tw)[:, None]; n /= np.linalg.norm(n, axis=1)[:, None]
+e = np.stack([np.r_[np.full(len(sv), ZONE['scalp']), np.full(len(tv), ZONE['hair'])] / 255, np.r_[h['sa'], np.ones(len(tv))], np.r_[np.full(len(sv), 1.), h['tao']], np.r_[np.zeros(len(sv)), h['tsw']]], 1); w = np.zeros((len(v), len(D.NAMES))); w[:, B['Head']] = 1; j, w = top4(w); write('dreads', v, n, np.zeros((len(v), 2)), j, w, e, f[:, ::-1], cover['dreads'])      # (0.43: wound like everything else. They were inside out: you saw the far walls of every lock, and the fade not at all)
 gl.buffers = [G.Buffer(byteLength=len(blob))]; gl.set_binary_blob(blob); gl.save_binary(PUB + 'wardrobe.glb')
 for nm, q in (('cloth_paint', 84), ('cloth_normal', 88)):
     im = cv2.imread(W + nm + '.png', cv2.IMREAD_UNCHANGED); cv2.imwrite(PUB + nm + '.webp', im, [cv2.IMWRITE_WEBP_QUALITY, q]); cv2.imwrite(PUB + nm + '_s.webp', cv2.resize(im, (1024, 1024), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, q])

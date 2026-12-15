@@ -98,7 +98,7 @@ export async function lookScene(engine, tier) {
       const P = pal.map(hex), out = new Float32Array(C.length);
       for (let v = 0; v < C.length; v += 4) { const c = P[Math.round(C[v] * 255)] || P[1], sh = Math.min(1.15, C[v + 1]); out[v] = c.r * sh; out[v + 1] = c.g * sh; out[v + 2] = c.b * sh; out[v + 3] = 1; }
       m.setVerticesData(VertexBuffer.ColorKind, out, false, 4);
-      m.material = charMat; m.renderOutline = true; m.outlineWidth = .007; m.outlineColor = hex('#14121a');   // inked silhouette
+      m.material = charMat; m.renderOutline = true; m.outlineWidth = 1; m.outlineColor = hex('#14121a');   // inked silhouette
       cast(m); m.receiveShadows = true;
     }
     const nodes = {}; for (const n of root.getChildTransformNodes(false)) nodes[n.name] = n;

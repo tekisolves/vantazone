@@ -44,4 +44,4 @@ vUV=vec2(diffuseMatrix*vec4(uv2Updated,1.0,0.0));
 #include<clipPlaneVertex>
 #include<logDepthVertex>
 }
-`;e.ShadersStore[h]||(e.ShadersStore[h]=g);var _=[i,n,c,o,u,f,p,t,r,s,a,l,d,m];for(let t of _)e.IncludesShadersStore[t.name]||(e.IncludesShadersStore[t.name]=t.shader);var v={name:h,shader:g};export{v as outlineVertexShader};
+`;e.ShadersStore[h]||(e.ShadersStore[h]=g);var _=[i,n,c,o,u,f,p,t,r,s,a,l,d,m];for(let t of _)e.IncludesShadersStore[t.name]||(e.IncludesShadersStore[t.name]=t.shader);var v={name:h,shader:g};export{v as t};

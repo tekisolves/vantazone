@@ -21,6 +21,19 @@ const SIMPLIFY = (detail, blur, sat) => `
  baseColor.rgb=mix(vec3(dot(c,vec3(.299,.587,.114))),c,${sat.toFixed(2)});}
 #endif
 `;
+// 0.43 WALLS, the way a manga background is drawn: a big plain wall isn't covered in bricks, it gets a line at each floor and a
+// few bricks here and there, and your eye does the rest. Lighter toward the roof, dirtier at the foot, so it isn't one flat brown.
+const WALL = `
+{vec3 wn=normalize(vNormalW);float up=1.-smoothstep(.25,.5,abs(wn.y));float wd=distance(vPositionW,vEyePosition.xyz);
+ if(up>.01&&wd<150.){vec2 w=vec2(abs(wn.x)>abs(wn.z)?vPositionW.z:vPositionW.x,vPositionW.y);float aa=max(fwidth(w.y),.001);
+  baseColor.rgb*=mix(1.,mix(1.02,1.75,smoothstep(0.,26.,w.y))*(.90+.22*pNoise(vec3(w*.16,3.))),up);
+  float fy=abs(fract(w.y/3.4+.5)-.5)*3.4;float fl=(1.-smoothstep(.022,.022+aa*1.3,fy))*smoothstep(.34,.56,pNoise(vec3(w.x*.22,floor(w.y/3.4+.5)*7.,1.)));                                        // a line at each floor, broken like a pen running dry
+  vec2 cell=floor(w/vec2(3.1,1.7));float ro=fract(sin(dot(cell,vec2(12.99,78.23)))*43758.5);
+  vec2 b=vec2(w.x/.52+.5*mod(floor(w.y/.24),2.),w.y/.24);vec2 f=abs(fract(b)-.5),in2=smoothstep(.5,.30,abs(fract(w/vec2(3.1,1.7)+.0*ro)-.5));
+  float br=max(smoothstep(.42,.47,f.y),smoothstep(.455,.48,f.x))*step(.80,ro)*step(.45,fract(sin(dot(floor(b),vec2(3.1,7.7)))*917.3)+in2.x*in2.y*.45);   // a patch of bricks, broken at its edge
+  float ink=max(fl*.55,br*.50*(1.-smoothstep(.04,.11,aa)))*up*(1.-smoothstep(60.,150.,wd));
+  baseColor.rgb*=mix(vec3(1.),vec3(.30,.27,.32),ink);}}
+`;
 // opts per kit: detail (0 = flat colour, 1 = full texture), blur (mip bias), sat (1 = texture's own saturation), stroke, real (see painterly.js)
 export function paintKit(scene, materials, opts = {}) {
   const map = new Map();
@@ -29,9 +42,9 @@ export function paintKit(scene, materials, opts = {}) {
     if (/Glass/i.test(src.name)) continue;                                  // glass stays glossy PBR (blended)
     const leaf = /Leaves|Flower|Fern|Grass|Plant/i.test(src.name), decal = /Decal/i.test(src.name);
     const m = painterly(scene, 'paint_' + src.name, src.albedoColor ? src.albedoColor.clone() : new Color3(1, 1, 1),
-      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
+      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
     m.diffuseTexture = src.albedoTexture;
-    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85));
+    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? WALL : ''));
     const gain = (opts.gain || {})[Object.keys(opts.gain || {}).find(k => src.name.includes(k))] || 1;   // per-material brightness (dark source textures)
     if (gain !== 1) m.diffuseColor.scaleInPlace(gain);
     m.foliage = leaf;                                                        // (nature.js: foliage doesn't take shadows from itself)

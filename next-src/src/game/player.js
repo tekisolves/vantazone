@@ -1,6 +1,7 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { makeVitals } from './vitals.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
@@ -18,7 +19,7 @@ const FACE = 0;                                                 // (the body mod
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
   const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
-  const P = { mode: 'walk', stam: 1, wall: null, prevJump: false, pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, slideT: 0, wasCrouch: false, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
+  const P = { mode: 'walk', stam: 1, wall: null, prevJump: false, pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
@@ -61,26 +62,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.23 AIM DOWN SIGHTS (input.aim: right mouse / LT / touch AIM). P.ads eases 0 -> 1 in ~0.2 s (a pistol's ADS time in
     // CoD-style shooters). Can't aim while dashing, sliding or in the hero-landing pose. While aiming, look sensitivity
     // scales with the zoom (tan of half the FOV, the usual 'same feel at any zoom' rule), so the aim doesn't feel faster.
-    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0);
+    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0);
     P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / .07)); P.aiming = canAim;
     const sensK = 1 - (1 - Math.tan(ADS_FOV / 2) / Math.tan(.5)) * P.ads;
     P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
-    // SLIDE (CoD / Apex style): crouch while sprinting = a fast low slide that bleeds speed; downhill keeps it going
-    const crouchPressed = input.crouchTap;
-    if (crouchPressed && P.ground && Math.hypot(P.vx, P.vz) > 5 && P.slideT <= 0 && P.rollT <= 0) {
-      const l = Math.hypot(P.vx, P.vz); P.slideT = 1.0; P.slideV = { x: P.vx / l * 9.5, z: P.vz / l * 9.5 }; }
-    if (P.slideT > 0) {
-      P.slideT -= dt;
-      const gx = (world.groundAt(P.pos.x + .5, P.pos.z) - world.groundAt(P.pos.x - .5, P.pos.z)), gz = (world.groundAt(P.pos.x, P.pos.z + .5) - world.groundAt(P.pos.x, P.pos.z - .5));
-      const drop = -(gx * P.slideV.x + gz * P.slideV.z) / 9.5;          // >0 when sliding downhill
-      if (drop > .08) P.slideT = Math.max(P.slideT, .25);                // keeps going down a slope
-      { const v0 = Math.hypot(P.slideV.x, P.slideV.z), v1 = Math.max(0, v0 - (drop > .08 ? .5 : 6.5) * dt), f = v0 > 1e-4 ? v1 / v0 : 0; P.slideV.x *= f; P.slideV.z *= f; }   // 0.15: steady friction, a longer, smoother glide (was a fast exponential stop)
-      P.slideV.x -= gx * 8 * dt; P.slideV.z -= gz * 8 * dt;
-      P.vx = P.slideV.x; P.vz = P.slideV.z;
-      if (input.jump && P.ground) { P.slideT = 0; input.crouch = false; }   // slide-jump keeps the speed
-      if (P.slideT <= 0 || Math.hypot(P.vx, P.vz) < 3) { P.slideT = 0; if (input.sprint) input.crouch = false; }
-    }
+    // 0.43: no crouch-slide any more. The flash step (Q / RB / SLIDE button, below) IS this game's slide: same job as the one in
+    // CoD or Fortnite, done our way. Crouching at a run just drops him into a crouch.
     // TARGET SPEED: walk toggle or a half-pushed stick = walk; full = run; sprint key = sprint; crouch halves it;
     // moving backwards is 30% slower (like most shooters). Direction is relative to where you aim.
     const mag = input.mag ?? Math.min(1, Math.hypot(input.move.x, input.move.y));
@@ -91,7 +79,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
     const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
-    if (P.slideT <= 0 && P.mode === 'walk' && P.rollT <= 0) {
+    if (P.mode === 'walk' && P.rollT <= 0) {
       // ACCELERATION LIMIT: the velocity moves toward the target by at most a·dt, a depends on what you're doing
       const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz), dot = cs > .1 && ts > .1 ? (P.vx * tx + P.vz * tz) / (cs * ts) : 1;
       let a = ts < cs - .05 ? BRAKE : cs < WALK ? ACC_START : cs < JOG - .2 ? ACC_RUN : ACC_SPRINT;
@@ -133,7 +121,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // the air. Climbing and gliding use STAMINA (the ring by the crosshair), which refills on the ground.
     const jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
     const wall = P.wall; P.wall = null;
-    if (P.mode === 'walk' && opt.traversal && wall && input.move.y > .5 && P.stam > .05 && P.slideT <= 0 && P.rollT <= 0
+    if (P.mode === 'walk' && opt.traversal && wall && input.move.y > .5 && P.stam > .05 && P.rollT <= 0
         && (-wall.nx * fwd.x - wall.nz * fwd.z) > .55 && wall.c.top - P.pos.y > 1.1) { P.mode = 'climb'; P.climbWall = wall; ch.full('Sprint_Loop', .55); }
     if (P.mode === 'climb') {
       const w = P.climbWall; P.vx = -w.nx * 1.5; P.vz = -w.nz * 1.5;                  // press into the wall
@@ -165,7 +153,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
       const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
       P.rollT = .13; P.flashCd = .6; P.rollV = { x: dx * 36, z: dz * 36 }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground;
-      if (!P.ground) P.vy = Math.max(P.vy, 1.5); P.slideT = 0;
+      if (!P.ground) P.vy = Math.max(P.vy, 1.5);
       ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15);
     }
     if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z;
@@ -195,9 +183,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
-    else if (speed > .6 || !P.ground || P.slideT > 0) {
-      // AKIRA SLIDE (0.15): the body swings side-on to the slide (~55 degrees), like Kaneda's bike skid
-      const want = P.slideT > 0 ? Math.atan2(P.vx, P.vz) + .95 : P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
+    else if (speed > .6 || !P.ground) {
+      const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
     } else {
       const d = wrap(P.yaw - P.bodyYaw);
@@ -218,7 +205,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     //    Plus a knee DIP when you land, deeper the harder you land. Small angles: it reads as weight, not as a wobble.
     const ax = (P.vx - (P.pvx ?? P.vx)) / Math.max(dt, 1e-3), az = (P.vz - (P.pvz ?? P.vz)) / Math.max(dt, 1e-3); P.pvx = P.vx; P.pvz = P.vz;
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
-    const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0 && P.slideT <= 0;
+    const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0;
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-.12, Math.min(.12, aR * .01)) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
@@ -238,7 +225,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     P.dip = Math.max(-.18, Math.min(.05, P.dip)); ch.root.position.y += P.dip;
 
     // 3. Legs.
-    const crouch = (input.crouch || P.slideT > 0) && P.ground;
+    const crouch = input.crouch && P.ground;
     // in the air: only show the jump pose for a real jump or a real fall, not for a kerb or a bump (0.13)
     const airPose = !P.ground && (P.jumped || P.vy > .5 || P.sinceGround > .16);
     if (P.jumped) {
@@ -263,21 +250,20 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.ground) P.air = 0;
       // one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT); turning on
       // the spot plays a few slow steps
-      const ls = P.slideT > 0 ? 0 : Math.max(speed, turnStep);
+      const ls = Math.max(speed, turnStep);
       P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .06));
-      if (P.slideT > 0 && ch.lowerPose) ch.lowerPose('Fixing_Kneeling', .3);   // SLIDE legs (0.14): lead leg out, back knee down
-      else if (st.L !== 'NinjaJump_Land' || speed > 1) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
+      if (st.L !== 'NinjaJump_Land' || speed > 1) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
     // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
     // about; off (eased out) in the air, dashing, sliding, kneeling, climbing and gliding
-    if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.slideT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
+    if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
     // 0.21 GUN AT REST: not firing for 1.5 s -> the gun comes down (carried by his side, muzzle low; at a run it swings
     // with the stride). Firing snaps it up at once (the shot itself never waits). Crouched, sprinting (tac sprint),
     // climbing or gliding keep their own arms.
     P.shotT = (P.shotT ?? 9) + dt;
-    const sliding0 = P.slideT > 0, special = P.rollT > 0 || sliding0 || P.kneelT > 0 || P.mode !== 'walk';
-    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !sliding0 && !(P.rollT > 0) && !P.aiming;
+    const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk';
+    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
     const carry = P.shotT > 1.5 && !crouch && !special && !tac && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
@@ -296,15 +282,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const sty = ch.style;
     if (sty && !sty.hold) {
       const ease = (k, v, tau) => { sty[k] += (v - sty[k]) * (1 - Math.exp(-dt / tau)); };
-      const sliding = P.slideT > 0 ? 1 : 0;
       // (0.21: the running hunch is gone: the posture controller keeps the back straight and the lean comes from the
       //  ankles. Hunch is left for the crouch and the glide)
       // (0.28: in the ninja tuck the chest folds over the knees, compact; upright it read as sitting cross-legged)
       const tuckAir = !P.ground && P.mode === 'walk' && /NinjaJump_(Idle|Start)/.test(st.L);
-      ease('hunch', (crouch && !sliding ? .08 : 0) + (P.mode === 'glide' ? .25 : 0) + (tuckAir ? .3 : 0), .1);
-      ease('proud', P.ground && speed < 2.5 && !sliding && !rest ? .15 : 0, .25);   // (at rest the heroic stand in style.js does the chest)
+      ease('hunch', (crouch ? .08 : 0) + (P.mode === 'glide' ? .25 : 0) + (tuckAir ? .3 : 0), .1);
+      ease('proud', P.ground && speed < 2.5 && !rest ? .15 : 0, .25);   // (at rest the heroic stand in style.js does the chest)
       ease('bank', P.leanS * 1.4, .12);
-      ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.15: the slide is now the 'akira' key pose)
+      ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.43: no crouch-slide; the flash step does that job)
       // ANIME KEY POSES (world/style.js POSES): targets here, the style layer snaps to them smoothly
       // 0.20 TACTICAL SPRINT (replaces the Naruto run): at a sprint the gun goes up by the shoulder and the free arm pumps.
       // Fire and it drops straight back to the aim (shotT resets), so you can run-and-gun; it comes back 0.6 s after the last shot.
@@ -312,7 +297,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.ninja = 0; W.tac = tac ? 1 : 0; T.tac = tac ? .12 : .06;   // (snaps out fast when you fire)
       W.dash = P.rollT > 0 ? 1 : 0; T.dash = .03;
       W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
-      W.akira = sliding; T.akira = sliding ? .06 : .12;
+      
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
       const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
@@ -332,7 +317,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       else { P.glance = 0; P.glanceT = 4; }
       ease('look', rest ? Math.max(-.75, Math.min(.75, -P.legOff * .45 + (P.glance ?? 0))) : 0, P.glance ? .35 : .2);
       ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
-      const keyPose = P.rollT > 0 || sliding || P.kneelT > 0 || P.brakeT > 0;
+      const keyPose = P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
       const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));
@@ -351,7 +336,6 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
       sty.support = !carry && !tac && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
       sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
-      ch.gear?.sparks(sliding > 0 && P.ground);
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6);
@@ -370,8 +354,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12);
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.slideT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
-    P.eye = (P.eye ?? 1.6) + ((P.slideT > 0 ? .95 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
+    cam.fov += ((P.rollT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
+    P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 ? 1.2 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
     // eases back out, so it doesn't jitter along walls.
@@ -395,6 +379,6 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
-  P.cam = cam; P.ch = ch;
+  P.cam = cam; P.ch = ch; P.vitals = makeVitals(); P.glides = !!opt.traversal;
   return P;
 }

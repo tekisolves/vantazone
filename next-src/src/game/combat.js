@@ -7,7 +7,7 @@ import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Enemy } from '../world/character.js';
+import { Enemy, LOOKS } from '../world/character.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
@@ -24,8 +24,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
   // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
-  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const f = new Enemy(kit); f.spawn(world, { x: x + OX, z: OZ }, z); foes.push(f); }
-  const scored = () => { kills++; kc.textContent = kills + (kills === 1 ? ' KILL' : ' KILLS'); };
+  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const f = new Enemy(kit, foes.length % 2 ? LOOKS.heavy : LOOKS.halcyon); f.spawn(world, { x: x + OX, z: OZ }, z); foes.push(f); }
+  const scored = head => { kills++; hud.kill(kills, head); };
 
   // ---- 0.14 SIGNATURE MOVES ----
   // SIGNAL PULSE (F / Y / PULSE): the gauntlet throws a cone shockwave. 14 m, ~70 degrees, 60 damage, staggers;
@@ -34,27 +34,21 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   // Nintendo's Sakurai and every fighting game): the hit reads as solid. Physics and input keep running.
   const ring = CreateTorus('pulse', { diameter: 1, thickness: .08, tessellation: 40 }, scene);
   ring.material = glow(new Color3(.37, .95, .85)); ring.material.alpha = .9; ring.isPickable = false; ring.setEnabled(false);
-  // pulse ready indicator (laptop: a small chip; phone: the PULSE button dims while it recharges)
-  const chip = document.createElement('div'); chip.id = 'pulsechip';
-  chip.style.cssText = 'position:fixed;right:14px;bottom:56px;font:700 11px system-ui;letter-spacing:.14em;padding:4px 8px;border-radius:4px;background:rgba(10,14,20,.5);color:#bff8ee;border:1px solid #5ff2d8;pointer-events:none;z-index:6';
-  chip.textContent = 'F PULSE'; document.body.appendChild(chip);
   let pulseCd = 0, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, ringT = 0;
   function hitStop(t) { stopT = t; scene.animationTimeScale = .04; }
   function hurt(fo, dmg, part = 'chest') {
-    markT = .12; mark.className = 'on'; if (fo.hurt(dmg, part)) scored();
+    hud.mark('on'); if (fo.hurt(dmg, part)) scored();
   }
   // foes in front of the hero, within range and a cone (cos of the half-angle)
   function inFront(range, cosHalf) { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = [];
     for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length();
       if (l < range && l > .01 && Vector3.Dot(d.scale(1 / l), f) > cosHalf) out.push(fo); } return out; }
-  let cd = 0, kills = 0, fxT = 0, markT = 0, ammo = MAG, rel = 0;
+  let cd = 0, kills = 0, fxT = 0, ammo = MAG, rel = 0;
   // 0.23 SPREAD: hip fire is a little loose (wider when moving, ~3 deg at a sprint); aiming down sights is dead-on
   // standing and nearly so walking. The crosshair opens and closes with it, so you can see your accuracy.
   function coneNow() { const sp = Math.hypot(player.vx, player.vz), a = player.ads || 0;
     const hip = sp > 5.6 ? .05 : sp > 3 ? .02 : sp > .5 ? .012 : .006, ads = sp > .5 ? .003 : 0; return hip + (ads - hip) * a; }
-  const xh = document.getElementById('xh');
-  const ammoEl = hud.querySelector('#ammo'), showAmmo = () => ammoEl && (ammoEl.textContent = rel > 0 ? 'RELOADING' : ammo + ' / ' + MAG);
-  const kc = hud.querySelector('#kills'), mark = hud.querySelector('#mark');
+  const showAmmo = () => hud.ammo(ammo, MAG, rel > 0); showAmmo();
   function shoot() {
     const cam = player.cam, ray = cam.getForwardRay(RANGE);
     // 0.20 RUN-AND-GUN: shooting at a sprint works (no forced stop), but the shots spread wider (~3 degrees); a little
@@ -77,7 +71,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
-      const head = md.part === 'head'; markT = .12; mark.className = head ? 'head' : 'on'; if (md.foe.hurt(head ? 100 : DMG, md.part)) scored();   // (where you hit them shows)
+      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); if (md.foe.hurt(head ? 100 : DMG, md.part)) scored(head);   // (where you hit them shows)
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
@@ -90,11 +84,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
         cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
-      if (xh) { const px = Math.round(14 + coneNow() * 520); if (xh._px !== px) { xh._px = px; xh.style.width = xh.style.height = px + 'px'; } }
+      hud.spread(Math.round(14 + coneNow() * 520));
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;
       pulseCd -= dt; meleeCd -= dt;
-      const ready = pulseCd <= 0; if (chip._r !== ready) { chip._r = ready; chip.style.opacity = ready ? 1 : .35; const pb = document.querySelector('.tbtn.pulse'); if (pb) pb.style.opacity = ready ? 1 : .35; }
-      if (input.touch && chip.textContent !== 'PULSE') chip.style.display = 'none';
+      hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
       if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = .2; player.ch.upper('Spell_Simple_Shoot'); player.shotT = 0; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0 && (pulseT -= dt) < 0) {           // the release frame: shockwave out of the gauntlet
@@ -114,7 +107,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       }
       if (meleeT >= 0 && (meleeT -= dt) < 0) { const hit = inFront(2.4, .5); for (const fo of hit) hurt(fo, 50); if (hit.length) { hitStop(.07); player.shake = Math.max(player.shake ?? 0, .25); } }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
-      if ((markT -= dt) <= 0) mark.className = '';
       for (const f of foes) f.tick(dt);
     } };
 }
