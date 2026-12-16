@@ -134,7 +134,7 @@ def coat(D, hem=.335, waist=None):
     gap = lambda y: np.interp(y, [.33, .70, 1.00, 1.20, 1.40, 1.50, 1.61], [.098, .064, .046, .052, .054, .052, .100]) if not waist else np.interp(y, [.45, 1.0], [.150, .105])
     # 2. where the cloth is cut: front opening, back split, cuffs, collar, hem (a little longer at the back)
     def cut(x, y, z):
-        P = np.stack([x, y, z], 1); ta, _, A = on_arm(P); c = np.where(z > -.03, np.abs(x) - gap(y), 1.); c = np.minimum(c, np.where((z < -.05) & (y < .86), np.abs(x) - .0045 - .010 * np.maximum(.86 - y, 0), 1.)); c = np.minimum(c, y - hem - .030 * ss(-.05, .15, z))
+        P = np.stack([x, y, z], 1); ta, _, A = on_arm(P); c = np.where(z > -.03, np.abs(x) - gap(y), 1.); c = np.minimum(c, np.where((z < -.05) & (y < .86), np.abs(x) - .0125 - .014 * np.maximum(.86 - y, 0), 1.)); c = np.minimum(c, y - hem - .030 * ss(-.05, .15, z))
         return np.minimum(c, np.minimum(np.where(A, SLV - ta, 1.), high - .30 * np.maximum(z + .02, 0) - y) if not waist else waist - y)
     V, F = shell_from(f, cut, .0135); ta, _, on = on_arm(V); pin = (V[:, 1] > 1.44) | (on & (ta > SLV - .014)) if not waist else V[:, 1] > waist - .03
     if not waist: pin |= ~on & (np.abs(V[:, 1] - 1.045) < .014) & (np.abs(V[:, 0]) > .07)                                              # (gathered a little at the waist, so it has a shape)

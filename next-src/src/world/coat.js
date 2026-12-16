@@ -41,11 +41,13 @@ export function makeTails(ch, skeleton, mesh, kind) {
   const rest = [], pos = [], old = [], goal = []; for (let c = 0; c < C; c++) { const s = c < SIDE ? 1 : -1, a = angleOf(c % SIDE); rest.push(R.map(y => new Vector3(s * Math.sin(a) * lerpT(A, y), y, ZC + Math.cos(a) * lerpT(B, y)))); for (const L of [pos, old, goal]) L.push(R.map(() => new Vector3())); }
   const len = rest.map(q => q.map((p, r) => r ? Vector3.Distance(p, q[r - 1]) : 0)), link = []; for (let c = 0; c < C; c++) if (c % SIDE < SIDE - 1) link.push([c, c + 1]); link.push([SIDE - 1, C - 1]);   // (the last one ties the two back strings together, at the hip only: below that the split is open)
   const wide = link.map(([a, b]) => R.map((_, r) => Vector3.Distance(rest[a][r], rest[b][r])));
-  const legs = ['l', 'r'].map(s => [n('thigh_' + s), n('calf_' + s), n('foot_' + s)]), fat = kind === 'coat' ? [[.100, .078, .060], [.128, .082, .060]] : [[.108, .086, .06], [.130, .086, .06]], LP = legs.map(l => l.map(() => new Vector3()));
-  const W = new Matrix(), Wi = new Matrix(), M = new Matrix(), Mi = new Matrix(), T1 = new Matrix(), T2 = new Matrix(), Qm = new Matrix(), q = new Quaternion(), d0 = new Vector3(), d1 = new Vector3(), v = new Vector3(), hip0 = new Vector3(1e9, 0, 0), fwd = new Vector3(), side = new Vector3();
+  const legs = ['l', 'r'].map(s => [n('thigh_' + s), n('calf_' + s), n('foot_' + s)]), fat = kind === 'coat' ? [[.158, .124, .104], [.158, .124, .104]] : [[.166, .124, .09], [.180, .124, .09]], LP = legs.map(l => l.map(() => new Vector3()));
+  const W = new Matrix(), Wi = new Matrix(), M = new Matrix(), Mi = new Matrix(), T1 = new Matrix(), T2 = new Matrix(), Qm = new Matrix(), q = new Quaternion(), d0 = new Vector3(), d1 = new Vector3(), v = new Vector3(), hip0 = new Vector3(1e9, 0, 0), fwd = new Vector3(), side = new Vector3(), mid = new Vector3(), OUT = rest.map(() => new Vector3());
   let acc = 0, calm = true;
-  // keep a point out of one leg bone (a capsule: a line with a thickness)
-  function out(p, a, b, ra, rb) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz))), x = p.x - a.x - abx * t, y = p.y - a.y - aby * t, z = p.z - a.z - abz * t, r = ra + (rb - ra) * t, d = Math.sqrt(x * x + y * y + z * z); if (d < r && d > 1e-5) { const k = r / d - 1; p.x += x * k; p.y += y * k; p.z += z * k; } }
+  // keep a point OUTSIDE one leg bone (a capsule: a line with a thickness). Not just 'out by the shortest way', which can leave the cloth
+  // on the wrong side of the leg: always out in the string's own direction (ox, oz: front strings forward, side strings sideways..)
+function out(p, a, b, ra, rb, ox, oz) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz))), x = p.x - a.x - abx * t, y = p.y - a.y - aby * t, z = p.z - a.z - abz * t, r = ra + (rb - ra) * t, o = x * ox + z * oz, s2 = x * x + y * y + z * z - o * o;
+    if (s2 >= r * r) return 0; const need = Math.sqrt(r * r - s2) - o; return need > 0 && need < r * 2.6 ? need : 0; }
   function step(h, speed) { const K = 1 - FEEL.air;
     for (let c = 0; c < C; c++) { const e = c % SIDE, flutter = Math.sin(windT * 9 + c * 1.7) * .5 + Math.sin(windT * 5.3 + c * .9) * .5, sgn = c < SIDE ? 1 : -1;
       for (let r = 1; r < 4; r++) { const p = pos[c][r], o = old[c][r], g = goal[c][r], w = r / 3, s = FEEL.shape[r - 1] * (kind === 'kama' ? 1.7 : 1);
@@ -55,7 +57,9 @@ export function makeTails(ch, skeleton, mesh, kind) {
     for (let it = 0; it < FEEL.rounds; it++) {
       for (let l = 0; l < link.length; l++) { const [a, b] = link[l], back = l === link.length - 1; for (let r = 1; r < 4; r++) { if (back && r > 1) break; const p = pos[a][r], s = pos[b][r], w = wide[l][r], dx = s.x - p.x, dy = s.y - p.y, dz = s.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, lo = w * .72, hi = back ? w * 1.02 : w * 1.22, t = d < lo ? lo : d > hi ? hi : d; if (t !== d) { const k = (d - t) / d * .5; p.x += dx * k; p.y += dy * k; p.z += dz * k; s.x -= dx * k; s.y -= dy * k; s.z -= dz * k; } } }
       for (let c = 0; c < C; c++) for (let r = 1; r < 4; r++) { const p = pos[c][r], a = pos[c][r - 1];
-        for (let k = 0; k < 2; k++) { out(p, LP[k][0], LP[k][1], fat[k][0], fat[k][1]); out(p, LP[k][1], LP[k][2], fat[k][1], fat[k][2]); }
+        const ox = OUT[c].x, oz = OUT[c].z; mid.copyFrom(p).addInPlace(a).scaleInPlace(.5); let push = 0;       // (checked at the point and halfway up to the one above it)
+        for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) push = Math.max(push, out(p, LP[k][j], LP[k][j + 1], fat[k][j], fat[k][j + 1], ox, oz), r > 1 || j ? 1.6 * out(mid, LP[k][j], LP[k][j + 1], fat[k][j], fat[k][j + 1], ox, oz) : 0);
+        p.x += ox * push; p.z += oz * push;
         const top = pos[c][0].y + .10 - r * .02; if (p.y > top) p.y = top;                                     // (it may stream out flat behind him, never over his head)
         const dx = p.x - a.x, dy = p.y - a.y, dz = p.z - a.z, k = len[c][r] / (Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6); p.set(a.x + dx * k, a.y + dy * k, a.z + dz * k); } } }
   // called by Babylon right before it works out this skeleton (every other layer of his animation is done by then)
@@ -65,6 +69,7 @@ export function makeTails(ch, skeleton, mesh, kind) {
     for (let c = 0; c < C; c++) for (let r = 0; r < 4; r++) Vector3.TransformCoordinatesToRef(rest[c][r], W, goal[c][r]);
     if (far || jump > 4 || calm) { for (let c = 0; c < C; c++) for (let r = 0; r < 4; r++) { pos[c][r].copyFrom(goal[c][r]); old[c][r].copyFrom(goal[c][r]); } calm = far; acc = 0; }   // (far away, or he was just put somewhere else: simply wear the tailored shape)
     else { const speed = Math.sqrt(jump) / Math.max(dt, .004); fwd.set(hip.x - hip0.x, 0, hip.z - hip0.z); if (fwd.lengthSquared() > 1e-7) fwd.normalize(); ch.root.getDirectionToRef(Vector3.Right(), side); legs.forEach((l, i) => l.forEach((b, j) => { b.computeWorldMatrix(true); LP[i][j].copyFrom(b.getAbsolutePosition()); }));
+      const mx = (goal[0][0].x + goal[SIDE][0].x + goal[SIDE - 1][0].x + goal[C - 1][0].x) / 4, mz = (goal[0][0].z + goal[SIDE][0].z + goal[SIDE - 1][0].z + goal[C - 1][0].z) / 4; for (let c = 0; c < C; c++) { OUT[c].set(goal[c][1].x - mx, 0, goal[c][1].z - mz); OUT[c].normalize(); }
       const sx = Math.sign(Vector3.Dot(goal[0][0].subtract(goal[SIDE][0]), side)) || 1; side.scaleInPlace(sx);
       acc = Math.min(acc + dt, FEEL.step * 3); const steps = Math.floor(acc / FEEL.step); for (let s = 0; s < steps; s++) { const t = (s + 1) / steps; for (let c = 0; c < C; c++) { const p = pos[c][0]; p.x += (goal[c][0].x - p.x) * t; p.y += (goal[c][0].y - p.y) * t; p.z += (goal[c][0].z - p.z) * t; } step(FEEL.step, Math.min(9, speed)); } acc -= steps * FEEL.step;
       for (let c = 0; c < C; c++) pos[c][0].copyFrom(goal[c][0]); }

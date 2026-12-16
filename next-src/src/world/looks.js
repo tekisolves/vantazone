@@ -17,6 +17,7 @@ export const ITEMS = {
   cuirass:    { slot: 'outer',     layer: 5, name: 'Chest armour', zones: ['base', 'third', 'trim'], gear: { armour: 50 } },
   pauldrons:  { slot: 'shoulders', layer: 6, name: 'Shoulder plates', zones: ['base', 'second', 'trim'], gear: { armour: 15 } },
   belt:       { slot: 'waist',     layer: 4, name: 'Duty belt', zones: ['base', 'second', 'third'], gear: { carry: 2 } },
+  cinch:      { slot: 'waist',     layer: 6, name: 'Coat belt', zones: ['base', 'second', 'third'], gear: { carry: 2 } },               // 0.44: the same belt, worn over the coat
   kama:       { slot: 'skirt',     layer: 4.5, name: 'War skirt', zones: ['base', 'second', 'trim'], lined: true },    // 0.44: the heavies' open half-skirt
   trousers:   { slot: 'legs',      layer: 1, name: 'Cargo joggers', zones: ['base', 'trim'] },
   drop:       { slot: 'thighR',    layer: 3, name: 'Drop-leg holster', zones: ['base', 'second', 'third'], gear: { holds: 'sidearm' } },
@@ -35,11 +36,10 @@ export const LOOKS = {
   hero: { gloves: '#2a2a31', wears: {
     hair: { item: 'dreads' },
     top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'] },
-    outer: { item: 'coat', base: '#3a3d55', second: '#a12c3a', trim: '#c9b48a' },
+    outer: { item: 'coat', base: '#34333d', second: '#a12c3a', trim: '#c9b48a' },
     hands: { item: 'gloves', base: '#2a2a31' },
-    waist: { item: 'belt', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
+    waist: { item: 'cinch', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
     legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },
-    thighR: { item: 'drop', base: '#2c2a2c', second: '#3d3531', third: '#c79a45' },
     feet: { item: 'shoes', base: '#c9c1b2', second: '#d8d0c2', third: '#a12c3a', trim: '#8ff5e4', glow: ['trim'] },
     wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },
   } },

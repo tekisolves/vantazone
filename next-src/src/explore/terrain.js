@@ -19,9 +19,9 @@ const WOODLIGHT = `{vec2 q=(w.xz/${T.toFixed(1)}-${G(WOODS.x, WOODS.y)})/${G(WOO
 // 0.44 MOUNTAIN PAINT: carved planes (each face catches the light as one facet, softened), and its own air: the haze never hides it, it
 // turns the far side blue and lets the snow stand out over it, the way painters push a mountain back
 function mountainMaterial(scene) {
-  const m = painterly(scene, 'mountain', null, { stroke: .10, real: .5, ink: 1 }); const c = { x: 0, y: 0, z: 0 };
+  const m = painterly(scene, 'mountain', null, { stroke: .10, real: .5, ink: 0 }); const c = { x: 0, y: 0, z: 0 };
   m.AddUniform('mHaze', 'vec3', null); m.AddUniform('mFog', 'vec3', null);
-  m.Fragment_Before_Lights?.('vec3 fN=normalize(cross(dFdx(vPositionW),dFdy(vPositionW)));if(dot(fN,normalW)<0.)fN=-fN;normalW=normalize(mix(normalW,fN,.62));');
+  m.Fragment_Before_Lights?.('vec3 fN=normalize(cross(dFdx(vPositionW),dFdy(vPositionW)));if(dot(fN,normalW)<0.)fN=-fN;normalW=normalize(mix(normalW,fN,.38));');
   m.Fragment_Before_FragColor('{float md=distance(vPositionW,vEyePosition.xyz);float a=smoothstep(mFog.x,mFog.y*2.6,md)*mix(.86,.42,smoothstep(6.,95.,vPositionW.y));color.rgb=mix(color.rgb,mHaze,a);}');
   m.onBindObservable.add(() => { const e = m.getEffect(), f = scene.fogColor; if (!e) return; e.setFloat3('mHaze', f.r, f.g, f.b); e.setFloat3('mFog', scene.fogStart * .6, scene.fogEnd, 0); });
   return m;

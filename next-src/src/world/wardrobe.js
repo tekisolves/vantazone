@@ -49,13 +49,14 @@ export async function loadWardrobe(scene, tier) {
       for (const [from, to] of [[it.idx, tri], [it.lo, triLo]]) for (let t = 0; t < from.length; t += 3) if (seen(from[t], from[t + 1], from[t + 2])) to.push(from[t] + base, from[t + 1] + base, from[t + 2] + base);
       // 0.44 COAT TAILS: below the waist the cloth follows the strings of world/coat.js, not his legs
       for (let v = 0; v < it.position.length / 3; v++) { const t = ROWS[w.item] && bindTail(w.item, it.position[v * 3], it.position[v * 3 + 1], it.position[v * 3 + 2], nBones); o.tail.push(t ? 1 : 0); if (t) for (let k = 0; k < 4; k++) { o.ji[(base + v) * 4 + k] = t[k] ? (t[k][0] < 0 ? hipBone : t[k][0]) : 0; o.jw[(base + v) * 4 + k] = t[k] ? t[k][1] : 0; } }
+      const outer = v => o.tail[base + v] && it.position[v * 3 + 1] < .95 && Math.round(it.color[v * 4] * 255) === 0;                                             // (the outside of a tail: see toon.js, 'nearer to you')
       const G = w.glow || [], gT = G.includes('trim') ? 1 : 0;
       for (let v = 0, n = it.position.length / 3; v < n; v++) { const C = it.color, z = Math.round(C[v * 4] * 255), amount = C[v * 4 + 1], ao = C[v * 4 + 2], sway = C[v * 4 + 3], x = it.position[v * 3], y = it.position[v * 3 + 1];
         const scalp = z === 10, hair = z === 9, c = scalp ? Color3.Lerp(skin, hairC, amount) : hair ? hairC : col[z], g = .74 + .30 * Math.min(1, Math.max(0, y / 1.55));   // (the same head-to-foot gradient as his body, chars.js)
         o.c.push(c.r * g, c.g * g, c.b * g, (scalp && amount < .5 ? .55 : 0) + ao * .45); o.t.push(tc.r * g, tc.g * g, tc.b * g);
         o.l.push(it.normal[v * 3], it.normal[v * 3 + 1], it.normal[v * 3 + 2], scalp ? 1 + amount : hair ? 2 : 0);     // material: 0 cloth, 1 skin, 2 hair
         const leg = ['legs', 'thigh', 'knees'].includes(def.slot) && y < .80;
-        o.s.push(sway * (hair ? .5 : 1), leg ? (x > 0 ? -1 : 1) : 0, z === 0 ? w.pattern || 0 : 0); o.layer.push(def.layer); o.zone.push(z); o.glow.push(1 + gT + (G.includes(['base', 'second', 'third'][z]) ? 2 : 0)); o.open.push(scalp || hair ? 0 : amount); } }
+        o.s.push(sway * (hair ? .5 : 1), outer(v) ? .25 : leg ? (x > 0 ? -1 : 1) : 0, z === 0 ? w.pattern || 0 : 0); o.layer.push(def.layer); o.zone.push(z); o.glow.push(1 + gT + (G.includes(['base', 'second', 'third'][z]) ? 2 : 0)); o.open.push(scalp || hair ? 0 : amount); } }
     // LAYERS: for every point, look at what lies on top of it. Deep under a higher layer: don't draw it. Next to its edge:
     // a soft contact shadow. This is what stops clothes looking like stickers, or like they float on top of each other.
     const CELL = .05, grid = new Map(), id = (a, b, c) => (a + 64) * 16384 + (b + 8) * 128 + c + 64, cell = x => Math.floor(x / CELL);

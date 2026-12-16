@@ -18,6 +18,7 @@ import { makeHud } from '../game/hud.js';
 import { makeMagic } from '../game/magic.js';
 import { makeCombat } from '../game/combat.js';
 import { makeDayCycle } from '../style/daycycle.js';
+import { blow } from '../world/coat.js';
 import { makeBlobs } from '../world/blob.js';
 import { setupPost } from '../style/post.js';
 import { makeWorldLight } from '../style/light.js';
@@ -101,7 +102,7 @@ export async function explore(engine, tier) {
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
-    player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
+    blow(dt); player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);

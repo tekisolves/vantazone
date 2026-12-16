@@ -204,11 +204,11 @@ def cargo():
     """cargo pockets: a padded patch lying on the outside of each thigh, with its flap"""
     lo, hi = np.array([.04, .48, -.18]), np.array([.28, .76, .16]); z0 = -.030; edge = lambda x, y, z, yc, hy, hz: np.maximum(np.maximum(np.abs(y - yc) - hy, np.abs(z - z0) - hz), .11 - x)
     return both([band(lo, hi, .0044, ('trousers',), .010, lambda x, y, z: .0095 - .004 * ss(.030, .052, np.abs(z - z0)), lambda x, y, z: edge(x, y, z, .600, .078, .054), 150), band(lo, hi, .0044, ('trousers',), .010, lambda x, y, z: .0135 + 0 * x, lambda x, y, z: edge(x, y, z, .664, .022, .058), 90)])
-def slimbelt():
-    """a flat duty belt with a low-profile buckle, a pouch pair on the left hip and one behind"""
-    over = ('trousers', 'suit', 'tee'); lo, hi = np.array([-.24, .93, -.22]), np.array([.24, 1.07, .18]); a = band(lo, hi, .0042, over, .012, lambda x, y, z: .0110 + .0026 * ss(.017, .022, np.abs(y - 1.0)), lambda x, y, z: np.abs(y - 1.0) - .025, 380, sm=.008)
-    p = surf(over, 0, 1.0); o = [a, solid(box(p + [0, 0, .013], [.034, .028, .010], .005), p - .05, p + .05, 100, 'third')]
-    for an, hw in ((62, .029), (100, .029), (150, .035)): n = np.array([np.sin(np.radians(an)), 0, np.cos(np.radians(an))]); q = around(over, n, .985); o += pouch(q + n * .020, [hw, .039, .020], an, 150)
+def slimbelt(over=('trousers', 'suit', 'tee'), yb=1.0, sm_=.012, up_=0.):
+    """a flat duty belt with a low-profile buckle, a pouch pair on the left hip and one behind. over = what it is buckled round, yb = how high"""
+    lo, hi = np.array([-.27, yb - .07, -.25]), np.array([.27, yb + .07, .20]); a = band(lo, hi, .0042, over, sm_, lambda x, y, z: .0110 + up_ + .0026 * ss(.017, .022, np.abs(y - yb)), lambda x, y, z: np.abs(y - yb) - .025, 380, sm=.008)
+    p = surf(over, 0, yb); o = [a, solid(box(p + [0, 0, .013], [.034, .028, .010], .005), p - .05, p + .05, 100, 'third')]
+    for an, hw in ((62, .029), (100, .029), (150, .035)): n = np.array([np.sin(np.radians(an)), 0, np.cos(np.radians(an))]); q = around(over, n, yb - .015); o += pouch(q + n * .020, [hw, .039, .020], an, 150)
     return o
 def around(over, n, y):
     """a point on the cloth at height y, in compass direction n from the middle of him"""
@@ -328,7 +328,7 @@ def stiff(v, z):
     w = near_w(ITEMS['suit']['v'][TR_], ITEMS['suit']['w'][TR_], v, 10); a = [B[n] for n in ('clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'neck_01')]; s = w[:, a].sum(1) * .8; w[:, a] *= .2; w[:, B['spine_03']] += s; return w
 def shoulder(v, z): sd = 'l' if v[:, 0].mean() > 0 else 'r'; return np.repeat((one('upperarm_' + sd) * (.62 if z == 'base' else .9) + one('clavicle_' + sd) * (.38 if z == 'base' else .1))[None], len(v), 0)
 add('cuirass', cuirass(), stiff, True); add('pauldrons', pauldrons(), shoulder, True)
-add('sash', sash(), of('trousers'), True, (1,)); add('belt', slimbelt(), of('trousers'), True, range(1, 99)); add('hip', hip(), of('trousers'), True, range(0, 99)); add('drop', drop(), leg_of, True, (2, 3, 4)); add('thighstrap', thighstrap(), leg_of, True, range(2, 99)); add('trousers', cargo(), leg_of, True); add('greaves', greaves(), leg_of, True, (1, 5))
+add('sash', sash(), of('trousers'), True, (1,)); add('belt', slimbelt(), of('trousers'), True, range(1, 99)); add('cinch', slimbelt(('coat', 'trousers', 'suit'), 1.035, .020, .006), lambda v, z: np.repeat(one('pelvis')[None], len(v), 0), True, range(1, 99)); add('hip', hip(), of('trousers'), True, range(0, 99)); add('drop', drop(), leg_of, True, (2, 3, 4)); add('thighstrap', thighstrap(), leg_of, True, range(2, 99)); add('trousers', cargo(), leg_of, True); add('greaves', greaves(), leg_of, True, (1, 5))
 for k in ('sash.2', 'sash.3'):                                          # the hanging ends: held by the knot, then they lean on the thigh, and they swing
     i = ITEMS[k]; v = i['v']; s = ss(0, .20, v[:, 1].max() - v[:, 1]); i['w'] = one('pelvis') * (1 - .88 * s)[:, None] + one('thigh_l') * (.88 * s)[:, None]; i['sway'] = s * .95
 for k, i in ITEMS.items():                                               # straps swing with the cloth they lie on, or they would sink into it
