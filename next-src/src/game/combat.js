@@ -32,7 +32,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // THE PULSE (F / Y / PULSE), since 0.44 THE REFUSAL: everything within 13 m is thrown away from him, all round. 5 s cooldown. MELEE (V / R3 / MELEE): a quick jab / cross combo with a short lunge, 2.4 m, 50 damage.
   // Both land with HIT-STOP: everything's animation freezes for ~70 ms on impact (the classic action-game trick,
   // Nintendo's Sakurai and every fighting game): the hit reads as solid. Physics and input keep running.
-  const push = makePush(scene, opt.tier || {});   // 0.44 THE REFUSAL (game/push.js): the pulse now goes out in every direction
+  const push = makePush(scene, opt.tier || {}, (x, z) => world.groundAt(x, z));   // 0.44 THE REFUSAL (game/push.js): the pulse now goes out in every direction
   let pulseCd = 0, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0;
   function hitStop(t) { stopT = t; scene.animationTimeScale = .04; }
   function hurt(fo, dmg, part = 'chest') {
@@ -89,7 +89,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
-      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = PUSH_HIT; player.ch.style.push = 0; push.start(player.pos, PUSH_HIT); player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
+      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = PUSH_HIT; player.ch.style.push = 0; push.start(player.pos, PUSH_HIT, player.bodyYaw); player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
         if ((pulseT -= dt) < 0) { player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
       // the blast reaches each trooper when the shell does, not all at the same moment

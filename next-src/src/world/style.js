@@ -366,10 +366,10 @@ export function makeStyle(scene, ch) {
     if (p.push >= 0) { p.push += dt; const t = p.push; if (t > PUSH_END) p.push = -1; else {
       const s = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * k * (k * (k * 6 - 15) + 10); };                        // (a curve that starts and ends perfectly still)
       const on = s(0, .22, t) * (1 - s(PUSH_END - .50, PUSH_END, t)), go = s(PUSH_HIT - .07, PUSH_HIT + .05, t), sink = s(.05, PUSH_HIT - .05, t) * (1 - s(PUSH_HIT - .04, PUSH_HIT + .22, t)), rise = go * (1 - s(PUSH_END - .55, PUSH_END - .05, t)); refresh(neck);
-      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), A = at(-.20, -.10 + .06 * Math.sin(Math.min(1, t / PUSH_HIT) * 3.14), .24), B = at(-.16, .085, .56);
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), A = at(-.26, -.08 + .06 * Math.sin(Math.min(1, t / PUSH_HIT) * 3.14), .22), B = at(-.56, .13, .35);   // (the arm goes out to his left as well as forward, so the gesture reads from behind, where the player sees it)
       armIK('l', A.scale(1 - go).addInPlace(B.scale(go)), U.scale(-1).addInPlace(R.scale(-.55)).normalize(), on);
       const hl = ARM.l[2]; orientBone(hl, HAND.fingers, U.scale(.62 + .38 * go).addInPlace(F.scale(.55 - .45 * go)).addInPlace(R.scale(.35 * (1 - go))).normalize(), on); orientBone(hl, HAND.thumb, R.scale(1).addInPlace(U.scale(.12)).normalize(), on);
-      for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(spine[2], U, -.10 * rise); rot(head, R, (.10 * sink - .05 * rise) * SIGN); rot(head, U, .08 * rise); } }
+      for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(head, R, (.10 * sink - .05 * rise) * SIGN);  } }
   });
   return p;
 }
