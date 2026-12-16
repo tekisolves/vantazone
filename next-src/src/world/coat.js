@@ -14,6 +14,9 @@ import { Matrix, Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 const FEEL = { air: .034, gravity: 9.8, shape: [.060, .022, .010], gust: 3.4, step: 1 / 60, rounds: 3 };
 export const ROWS = { coat: [1.02, .80, .57, .345], kama: [.975, .82, .66, .505] };   // (m) where the points of a string sit on the finished garment
+// HOW EACH FABRIC MOVES (0.45): air = how soon a swing dies, wind = how much the breeze gets hold of it, flutter = edge
+// ripple, grav = how fast it drops, shape = how much it holds its cut. A heavy wool coat is NOT a leather war skirt
+export const WEAVE = { coat: { air: .062, wind: .5, flutter: .45, grav: 1.05, shape: 1.1 }, kama: { air: .11, wind: .22, flutter: .15, grav: 1.25, shape: 1.9 } };
 const REACH = [0, .15, .31, .47];                                              // (m) how far each point may get from where the tailor put it: hip, knee, hem
 const SIDE = 5, ZC = -.030;                                                    // strings per side; the middle of him, front to back
 // the shape the coat was cut to (same numbers as coat() in tools/cloth/drape.py): half width and half depth at height y
@@ -32,7 +35,7 @@ export function bindTail(kind, x, y, z, first) {
 }
 
 // wind shared by everything that hangs on people: a steady breeze with slow gusts (m/s2)
-const wind = new Vector3(); let windT = 0;
+export const wind = new Vector3(); let windT = 0;
 export function blow(dt) { windT += dt; const g = .42 + .58 * Math.max(0, Math.sin(windT * .43) * .6 + Math.sin(windT * 1.07 + 1.3) * .4); wind.set(Math.cos(windT * .07 + .6), 0, Math.sin(windT * .07 + .6)).scaleInPlace(FEEL.gust * g); }
 
 export function makeTails(ch, skeleton, mesh, kind) {
@@ -49,11 +52,11 @@ export function makeTails(ch, skeleton, mesh, kind) {
   // on the wrong side of the leg: always out in the string's own direction (ox, oz: front strings forward, side strings sideways..)
 function out(p, a, b, ra, rb, ox, oz) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz))), x = p.x - a.x - abx * t, y = p.y - a.y - aby * t, z = p.z - a.z - abz * t, r = ra + (rb - ra) * t, o = x * ox + z * oz, s2 = x * x + y * y + z * z - o * o;
     if (s2 >= r * r) return 0; const need = Math.sqrt(r * r - s2) - o; return need > 0 && need < r * 2.6 ? need : 0; }
-  function step(h, speed) { const K = 1 - FEEL.air;
+  function step(h, speed) { const M = WEAVE[kind], K = 1 - M.air;
     for (let c = 0; c < C; c++) { const e = c % SIDE, flutter = Math.sin(windT * 9 + c * 1.7) * .5 + Math.sin(windT * 5.3 + c * .9) * .5, sgn = c < SIDE ? 1 : -1;
-      for (let r = 1; r < 4; r++) { const p = pos[c][r], o = old[c][r], g = goal[c][r], w = r / 3, s = FEEL.shape[r - 1] * (kind === 'kama' ? 1.7 : 1);
+      for (let r = 1; r < 4; r++) { const p = pos[c][r], o = old[c][r], g = goal[c][r], w = r / 3, s = FEEL.shape[r - 1] * M.shape;
         // the front edges catch the air and swing outward; the further down, the more everything moves
-        const open = (e === 0 ? 1 : e === 1 ? .45 : 0) * w * (1.3 + Math.min(6, speed) * .55), gx = wind.x * w + side.x * sgn * open + fwd.x * flutter * speed * .35 * w, gz = wind.z * w + side.z * sgn * open + fwd.z * flutter * speed * .35 * w, gy = -FEEL.gravity * .55 + flutter * speed * .28 * w;
+        const open = (e === 0 ? 1 : e === 1 ? .45 : 0) * w * (1.3 + Math.min(6, speed) * .55), gx = wind.x * M.wind * w + side.x * sgn * open + fwd.x * flutter * speed * .35 * w, gz = wind.z * M.wind * w + side.z * sgn * open + fwd.z * flutter * speed * .35 * w, gy = -FEEL.gravity * .55 * M.grav + flutter * speed * .28 * w;
         const nx = p.x + (p.x - o.x) * K + gx * h * h + (g.x - p.x) * s, ny = p.y + (p.y - o.y) * K + gy * h * h + (g.y - p.y) * s, nz = p.z + (p.z - o.z) * K + gz * h * h + (g.z - p.z) * s; o.copyFrom(p); p.set(nx, ny, nz); } }
     for (let it = 0; it < FEEL.rounds; it++) {
       for (let l = 0; l < link.length; l++) { const [a, b] = link[l], back = l === link.length - 1; for (let r = 1; r < 4; r++) { if (back && r > 1) break; const p = pos[a][r], s = pos[b][r], w = wide[l][r], dx = s.x - p.x, dy = s.y - p.y, dz = s.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, lo = w * .72, hi = back ? w * 1.02 : w * 1.22, t = d < lo ? lo : d > hi ? hi : d; if (t !== d) { const k = (d - t) / d * .5; p.x += dx * k; p.y += dy * k; p.z += dz * k; s.x -= dx * k; s.y -= dy * k; s.z -= dz * k; } } }

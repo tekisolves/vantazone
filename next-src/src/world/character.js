@@ -8,6 +8,7 @@ import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { makeGear } from './fx.js';
 import { armour } from './armour.js';
+import { heroScarf } from './cape.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
@@ -36,7 +37,7 @@ export class Hero extends Character {
     super(kit, { ...LOOKS.hero, skin: SKINS[skin], hair: HAIR[skin] }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
   }
-  async arm() { this.gear = await makeGear(this.scene, this); return this; }   // the pistol, dash smears, slide sparks
+  async arm() { this.gear = await makeGear(this.scene, this); heroScarf(this); return this; }   // the pistol, dash smears, slide sparks
 }
 
 export class Enemy extends Character {

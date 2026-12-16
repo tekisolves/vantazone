@@ -5,12 +5,13 @@
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { wardenCape } from '../world/cape.js';
 import { INK, TYPE } from '../style/identity.js';
 
 const NEED = 4, GROVE = 1, WAKE = 85, BOSS_HP = 1100;
 export function makeMission({ scene, world, player, combat, beacons, banner, sound = () => {} }) {
   const pool = combat.foes.slice(), boss = combat.add(pool[0].lane.x, pool[0].lane.z, true);
-  boss.boss = true; boss.k *= 1.5; boss.root.scaling.setAll(boss.k); boss.body.scaling.setAll(1.5); boss.head.scaling.setAll(1.5);
+  boss.boss = true; wardenCape(boss); boss.k *= 1.5; boss.root.scaling.setAll(boss.k); boss.body.scaling.setAll(1.5); boss.head.scaling.setAll(1.5);
   let won = false; try { won = !!localStorage.vznNextWarden; } catch (e) { }
   let site = null, bossOn = false, checkpoint = { x: player.pos.x, z: player.pos.z }, endT = -1;
 
