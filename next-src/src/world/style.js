@@ -104,7 +104,7 @@ export function makeStyle(scene, ch) {
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0 };   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
-  let breath = 0;
+  let breath = 0; const vel = {};   // (how fast each sprung weight is moving)
   const R = new Vector3(), F = new Vector3(), U = new Vector3(0, 1, 0), Fh = new Vector3(), Ut = new Vector3(), Ft = new Vector3();
   const rot = (node, axis, a) => { if (node && Math.abs(a) > 1e-4) node.rotate(axis, a, Space.WORLD); };
   // world matrices are only recomputed once a frame by Babylon; after we turn bones we refresh the chain we read from
@@ -199,7 +199,10 @@ export function makeStyle(scene, ch) {
     const ez = (k, v, tau) => { p[k] += (v - p[k]) * (1 - Math.exp(-dt / tau)); };
     ez('restW', p.rest, .3); ez('swagW', p.swag, .35); ez('sideE', p.side, .8);   // (0.27: weight shifts slow and calm, no sway)
     ez('straightW', p.straight, .1);
-    ez('carryW', p.carry, p.carry > p.carryW ? p.carryTau : .035); ez('freeW', p.freeArm, .08); ez('airW', p.air, .1); ez('supportW', p.support, .05);
+    // 0.44 the arms go through a SPRING (critically damped) instead of a straight ease: it starts gently, flows, and lands without a jerk.
+    // Still quick: the gun is up in 0.15 s. half = the time to get half way there
+    const sp = (k, v, half) => { const y = 2 * Math.LN2 / half, j0 = p[k] - v, j1 = (vel[k] || 0) + j0 * y, e = Math.exp(-y * dt); p[k] = e * (j0 + j1 * dt) + v; vel[k] = e * ((vel[k] || 0) - j1 * y * dt); };
+    sp('carryW', p.carry, p.carry > p.carryW ? .11 : .042); sp('freeW', p.freeArm, p.freeArm > p.freeW ? .10 : .042); ez('airW', p.air, .1); sp('supportW', p.support, p.support > p.supportW ? .046 : .08);
     Fh.set(F.x, 0, F.z).normalize();
     const pel = pelvis && pelvis.parent ? pelvis : null;
 

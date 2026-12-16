@@ -195,7 +195,8 @@ export function makeFeet(scene, ch) {
     for (const L of legs) {
       solve(L, L.target);
       L.animM.decompose(undefined, rq);
-      if (standing && L.lockW > 0 && L.mode !== 'step') Quaternion.SlerpToRef(rq, L.lockQ, L.lockW * f.w, rq);   // (standing: keep the planted angle)
+      { const want = standing && L.mode !== 'step' ? L.lockW : 0; L.qW = (L.qW || 0) + (want - (L.qW || 0)) * (1 - Math.exp(-dt / .07)); if (L.qW > .004) Quaternion.SlerpToRef(rq, L.lockQ, L.qW * f.w, rq); }   // (0.44: eased in and out, it used to flick)
+        // (standing: keep the planted angle)
       // slope under the foot: the ground's rise from under the ankle to under the toe, applied while the foot is down
       let tilt = null;
       if (f.groundAt && (L.lockW > 0 || L.mode === 'lock')) {
