@@ -31,7 +31,7 @@ export async function buildTown(scene, world, tier = {}) {
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
-  paintKit(scene, kit.materials, { walls: true, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
+  paintKit(scene, kit.materials, { walls: true, gain: { Asphalt: 2.6 }, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
   const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }
@@ -55,12 +55,12 @@ export async function buildTown(scene, world, tier = {}) {
 
   // BUILDINGS along a street. axis 'z' = street runs along z at x=c; 'x' = runs along x at z=c. side s = which side.
   // The front faces the street; the footprint (width along the street, depth away) becomes a collider.
-  let k = 0;
+  let k = 0; const fronts = [];                                  // (every shop front: where, how wide, which way it faces: citylife.js hangs things on them)
   function row(axis, c, a0, a1, s, line) {
     let u = a0;
     while (u < a1) {
       const [name, w, front, depth] = B[k++ % 3]; if (u + w > a1) break;
-      const cu = u + w / 2, off = c + s * (line + front);
+      const cu = u + w / 2, off = c + s * (line + front); if (line) fronts.push(axis === 'z' ? { x: off - s * front, z: cu, w, r: s < 0 ? Math.PI / 2 : -Math.PI / 2 } : { x: cu, z: off - s * front, w, r: s < 0 ? 0 : Math.PI });
       if (axis === 'z') { put(name, off, cu, s < 0 ? -Math.PI / 2 : Math.PI / 2);
         solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); }
       else { put(name, cu, off, s < 0 ? Math.PI : 0);
@@ -92,5 +92,5 @@ export async function buildTown(scene, world, tier = {}) {
   const base = world.groundAt;
   world.groundAt = (x, z) => { if (!inTown(x, z)) return base(x, z); if (plaza(x, z)) return H;
     const d = Math.min(Math.abs(z - CZ), Math.abs(x - CX)); return d < 6 ? H - .15 : d < 12 ? H : H - .16; };
-  return { center: new Vector3(CX, H, CZ) };
+  return { center: new Vector3(CX, H, CZ), CX, CZ, H, PLAZA, X0, X1, Z0, Z1, fronts };
 }

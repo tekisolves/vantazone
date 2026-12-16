@@ -34,6 +34,10 @@ const WALL = `
   float ink=max(fl*.55,br*.50*(1.-smoothstep(.04,.11,aa)))*up*(1.-smoothstep(60.,150.,wd));
   baseColor.rgb*=mix(vec3(1.),vec3(.46,.42,.48),ink);}}
 `;
+// 0.44 LIT WINDOWS: as it gets dark about half the rooms switch on a warm light (which half never changes: it's worked out from the place)
+const LIT = `
+{vec3 rc=floor(vPositionW/vec3(3.6,3.4,3.6)+.5);float on=step(.48,fract(sin(dot(rc,vec3(12.99,78.23,37.72)))*43758.5));baseColor.rgb*=mix(vec3(1.),mix(vec3(.8),vec3(7.5,4.9,2.2),on),smoothstep(.85,.45,pAmb.x));}
+`;
 // opts per kit: detail (0 = flat colour, 1 = full texture), blur (mip bias), sat (1 = texture's own saturation), stroke, real (see painterly.js)
 export function paintKit(scene, materials, opts = {}) {
   const map = new Map();
@@ -44,7 +48,7 @@ export function paintKit(scene, materials, opts = {}) {
     const m = painterly(scene, 'paint_' + src.name, src.albedoColor ? src.albedoColor.clone() : new Color3(1, 1, 1),
       { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
     m.diffuseTexture = src.albedoTexture;
-    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? WALL : ''));
+    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? WALL : '') + (/Fake/i.test(src.name) ? LIT : ''));
     const gain = (opts.gain || {})[Object.keys(opts.gain || {}).find(k => src.name.includes(k))] || 1;   // per-material brightness (dark source textures)
     if (gain !== 1) m.diffuseColor.scaleInPlace(gain);
     m.foliage = leaf;                                                        // (nature.js: foliage doesn't take shadows from itself)
