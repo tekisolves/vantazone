@@ -87,6 +87,8 @@ export function makeStyle(scene, ch) {
   const spine = SPINE.map(n).filter(Boolean), neck = n('neck_01'), head = n('Head'), pelvis = n('pelvis'),
     armL = n('upperarm_l'), armR = n('upperarm_r'), foreR = n('lowerarm_r'), clavL = n('clavicle_l'), clavR = n('clavicle_r');
   const ARM = { l: [armL, n('lowerarm_l'), n('hand_l')], r: [armR, foreR, n('hand_r')] };
+  // his left fingers in the pose they were modelled in: straight, an OPEN hand (0.44, for the push)
+  const fingers = ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap(f => [1, 2, 3].map(i => n(f + '_0' + i + '_l'))).filter(b => b?.rotationQuaternion).map(b => [b, b.rotationQuaternion.clone()]);
   const thighs = [n('thigh_l'), n('thigh_r')].filter(Boolean);
   const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
     pose: {}, want: {}, tau: {},   // pose = current weights, want = targets (player sets), tau = snap time per pose
@@ -369,6 +371,7 @@ export function makeStyle(scene, ch) {
       const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), A = at(-.26, -.08 + .06 * Math.sin(Math.min(1, t / PUSH_HIT) * 3.14), .22), B = at(-.56, .13, .35);   // (the arm goes out to his left as well as forward, so the gesture reads from behind, where the player sees it)
       armIK('l', A.scale(1 - go).addInPlace(B.scale(go)), U.scale(-1).addInPlace(R.scale(-.55)).normalize(), on);
       const hl = ARM.l[2]; orientBone(hl, HAND.fingers, U.scale(.62 + .38 * go).addInPlace(F.scale(.55 - .45 * go)).addInPlace(R.scale(.35 * (1 - go))).normalize(), on); orientBone(hl, HAND.thumb, R.scale(1).addInPlace(U.scale(.12)).normalize(), on);
+      for (const [b, q] of fingers) Quaternion.SlerpToRef(b.rotationQuaternion, q, on * (.35 + .65 * go), b.rotationQuaternion);
       for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(head, R, (.10 * sink - .05 * rise) * SIGN);  } }
   });
   return p;
