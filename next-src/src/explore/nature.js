@@ -40,7 +40,7 @@ export async function buildNature(scene, tier, world) {
     if (f > .12 && !free(x, y, 2.1)) continue;
     const clump = Math.max(0, hsh2(x, y) - .58) * 1.5;                              // (outside the woods trees stand in loose groups, not evenly)
     if (R() > Math.max(f * .16, .012 + clump * .34, mt * .16)) continue; const pine = hm > 3.5 * T || mt || R() < .35 + f * .2;
-    items.push({ k: pine ? 'pine' : 'leaf', v: R() * 5 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .45 }); }
+    items.push({ k: pine ? 'pine' : 'leaf', v: R() * 5 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .45, mt }); }
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 2 + R() * 7, x = GROVE.x + Math.cos(a) * r, y = GROVE.y + Math.sin(a) * r; if (ok(x, y, 1)) items.push({ k: 'twisted', v: R() * 3 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .4 }); }
   for (let i = 0; i < 12; i++) { const x = 150 + R() * 26, y = 132 + R() * 44; if (ok(x, y, 2)) items.push({ k: 'dead', v: R() * 2 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .4 }); }
   const small = [];
@@ -104,7 +104,7 @@ export async function buildNature(scene, tier, world) {
   for (const m of [...near.meshes, ...far.meshes]) if (!m.thinInstanceCount) m.isVisible = m.getTotalVertices && m.getTotalVertices() ? m.isVisible : m.isVisible;
 
   // ---- PICK: every 0.25 s, fill the buffers with what's near you and in front of you
-  const NEAR_D = tier.name === 'LOW' ? 18 : 35,   /* (0.9.0: LOW gets the real kit trees for the closest 18 m too: the old low-detail pines read as shards up close; a handful of trees, batched) */ MID_D = tier.name === 'LOW' ? 42 : 75, FAR_D = tier.name === 'LOW' ? 175 : 290, SMALL_D = tier.name === 'LOW' ? 22 : 40;
+  const NEAR_D = tier.name === 'LOW' ? 18 : 35,   /* (0.9.0: LOW gets the real kit trees for the closest 18 m too: the old low-detail pines read as shards up close; a handful of trees, batched) */ MID_D = tier.name === 'LOW' ? 42 : 75, FAR_D = tier.name === 'LOW' ? 150 : 280, SMALL_D = tier.name === 'LOW' ? 22 : 40;
   const mx = new Matrix(), qt = new Quaternion(), sc = new Vector3(), tr = new Vector3();
   function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; }
     const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
@@ -112,8 +112,8 @@ export async function buildNature(scene, tier, world) {
   let timer = 0;
   function pick(px, pz, fx, fz) {
     for (const e of prepared.values()) if (e) e.n = 0;
-    for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > FAR_D) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
-      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t);
+    for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > FAR_D * (t.mt ? .72 : 1)) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
+      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (FAR_D * (t.mt ? .72 : 1) - d) / 14));   // (far trees grow in over the last metres: no popping)
       else if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
       else push(prep(far, FAR_KIND[t.k], HEIGHT[t.k], true), t); }
     for (const t of small) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;

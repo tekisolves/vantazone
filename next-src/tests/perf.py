@@ -12,7 +12,7 @@ with sync_playwright() as p:
     check('tier', E("VZN.tier.name") == 'LOW', 'a phone with a graphics chip we don\'t know gets ' + E("VZN.tier.name"))
     E(H); E("H.home();H.step(10)"); E("VZN.engine.stopRenderLoop();(()=>{const gl=VZN.engine._gl;window.C=0;window.TR=0;for(const k of ['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced'])gl[k]=(m,n,t,o,i)=>{C++;TR+=n/3*(k.endsWith('Instanced')?(k[4]==='E'?i:o):1)}})()")
     worst = [0, 0, 0]
-    for x, z, yaw, what in ((None, None, -1.57, 'road west'), (None, None, 1.57, 'city view'), (270, 100, 1.57, 'city gate'), (150, 110, .6, 'river')):
+    for x, z, yaw, what in ((None, None, -1.57, 'road west'), (None, None, 1.57, 'city view'), (270, 100, 1.57, 'city gate'), (150, 110, .6, 'river'), (120, 190, -.6, 'deep woods'), (128, 160, 2.4, 'woods out')):
         if x: E(f"VZN.scene.player.pos.x={x};VZN.scene.player.pos.z={z}")
         r = E(f"(()=>{{VZN.scene.player.yaw={yaw};for(let i=0;i<30;i++)VZN.scene.render();C=TR=0;H.inp.y=1;const t=performance.now();for(let i=0;i<120;i++)VZN.scene.render();const q=[C/120,TR/120,(performance.now()-t)/120];H.inp.y=0;return q}})()"); print('    ', what.ljust(10), '%d draws, %dk triangles, %.1f ms' % (r[0], r[1] / 1e3, r[2])); worst = [max(a, b_) for a, b_ in zip(worst, r)]
     check('draws', worst[0] < 260, f'{worst[0]:.0f} at worst (was 748 before 0.43)'); check('triangles', worst[1] < 320e3, f'{worst[1] / 1e3:.0f}k at worst (moves by ~20k with how near the patrol is)'); check('script', worst[2] < 9, f'{worst[2]:.1f} ms at worst'); b.close()

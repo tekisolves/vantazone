@@ -45,11 +45,11 @@ export function mountAt(x, y) { let m = 0;
   for (const [px, py, h, r] of PEAKS) { const dx = wx - px, dy = wy - py, d = Math.hypot(dx, dy) / r; if (d >= 1) continue;
     const a = Math.atan2(dy, dx), u = Math.cos(a) * 2.1 + px, v = Math.sin(a) * 2.1 + py;                       // (round the peak without a seam)
     const arm = ridge(vnoise(u * 1.15, v * 1.15 + d * 1.3)) * .65 + ridge(vnoise(u * 2.9 + 8, v * 2.9 + d * 2.4)) * .35;   // the arms
-    const t = 1 - d, body = Math.pow(t, 1.62) * (.62 + .38 * t) + .34 * t * sstep(0, .3, t) * sstep(1.02, .55, t) * (arm - .42);
+    const t = 1 - d, body = Math.pow(t, 1.34) * (.66 + .34 * t) + .42 * t * sstep(0, .3, t) * sstep(1.02, .55, t) * (arm - .42);
     m = Math.max(m, body * h) + .08 * Math.min(m, body * h); }
   if (m <= .02) return 0;
   const st = 4.6, q = m / st + (vnoise(x / 6, y / 6 + 30) - .5) * .5, f = q - Math.floor(q), led = (Math.floor(q) + sstep(.30, .92, f)) * st - (q * st - m);   // shelves
-  const k = sstep(2, 6, m) * .62 * sstep(38, 26, m); m += (led - m) * k;
+  const k = sstep(2, 6, m) * .66 * sstep(44, 34, m); m += (led - m) * k;
   return m * sstep(5, 12, Math.hypot(x - RELAY.x, y - RELAY.y)) * sstep(1.2, 5, roadD(x, y)); }
 
 // HEIGHT (tiles): rolling hills that run down to a beach and the sea at the edge of the map (0.44), the mountains, the relay hill,
@@ -80,7 +80,7 @@ export const tileToM = v => v * T;
 // brightens and warms them (sage grass #8DBF6A, deep canopy #3F7F55, warm sand #F1D7A6, slate rock #8C8F99).
 const C = { grass: [.42, .56, .34], dry: [.58, .60, .42], lush: [.31, .47, .33], rock: [.50, .52, .55], earth: [.53, .46, .37], sand: [.86, .77, .59],
   road: [.36, .37, .38], pave: [.64, .62, .58], wheat: [.80, .70, .42], crop: [.45, .58, .32], plough: [.50, .40, .31], snow: [.94, .96, .97],
-  rockWarm: [.60, .56, .51], rockCool: [.45, .49, .54], moss: [.27, .41, .25], leafmould: [.40, .37, .25] };   // (painted rock: warm sandstone and cool slate in layers)
+  rockWarm: [.60, .56, .51], rockCool: [.45, .49, .54], moss: [.25, .42, .27], leafmould: [.36, .37, .26] };   // (painted rock: warm sandstone and cool slate in layers)
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 = vnoise(x / 3.2, y / 3.2);
   let c = mix(C.grass, n > .55 ? C.dry : C.lush, Math.abs(n - .5) * 1.4); c = c.map(v => v * (.92 + n2 * .16));
@@ -90,7 +90,7 @@ export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 =
   // 0.10 PAINTED MOUNTAINS (were flat grey slabs): rock in STRATA, warm sandstone and cool violet slate bands that follow the
   // height (wobbled by noise, like layered rock a background painter would block in); grass breaks into rock unevenly,
   // climbing higher on gentle slopes; snow sits in a clean cap, thicker on the flatter ledges
-  const fk = forestK(x, y); if (fk > 0) c = mix(c, n2 > .55 ? C.moss : C.leafmould, fk * .75);                    // 0.44: a forest floor: moss and old leaves
+  const fk = forestK(x, y); if (fk > 0) c = mix(c, n2 > .34 ? C.moss : C.leafmould, fk * .85);                    // 0.44: a forest floor: moss and old leaves
   const e = Math.min(x, y, EXW - x, EXW - y); if (h < .5 && e < 14) c = mix(c, C.sand, sstep(.5, .12, h + (n - .5) * .25));   // the beach
   const mt = h > 6 || slope > .9, rk = mix(C.rockWarm, C.rockCool, .5 + .5 * Math.sin(h * (mt ? .85 : 1.6) + n * 4)).map(v => v * (.88 + n2 * .24));
   if (slope > .4) c = mix(c, rk, sstep(.45, .95, slope + (n - .5) * .35));
