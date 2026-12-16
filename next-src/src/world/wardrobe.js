@@ -5,6 +5,7 @@
 //  - every item sits in a SLOT and has its own colours (looks.js), and the layers sort themselves out: whatever lies on top
 //    hides and shades what is under it, for any combination. Clothes can be changed while the game runs (Character.wear)
 //  - SPRINGS: the top and each leg trail a little behind the body and swing back (follow-through, the animator's rule)
+import { makeTails, bindTail, ROWS } from './coat.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -37,13 +38,17 @@ export async function loadWardrobe(scene, tier) {
   const mat = toon(scene, 'cloth', { cloth: { small: !tier || tier.name !== 'HIGH' } });   // (laptops: 2048 pictures; phones: 1024)
 
   const inkM = inkCloth(scene), phone = !!(tier && tier.phone), FAR = phone ? 13 : 30;   // (m) further than this: the light version
-  const built = new Map();                                                // a uniform is put together once, every trooper in it shares the result
+  let hipBone = 0; const built = new Map();                                                // a uniform is put together once, every trooper in it shares the result
   // an outfit as one set of points: colours filled in, layers settled
-  function build(look, bodyGeo) {
-    const o = { p: [], n: [], uv: [], ji: [], jw: [], c: [], l: [], s: [], t: [], i: [], layer: [], open: [], zone: [], lo: [], glow: [] }, skin = lin(look.skin || '#808080'), hairC = look.hair ? lin(look.hair) : skin, tri = [], triLo = [];
+  function build(look, bodyGeo, nBones) {
+    const o = { p: [], n: [], uv: [], ji: [], jw: [], c: [], l: [], s: [], t: [], i: [], layer: [], open: [], zone: [], lo: [], glow: [], tail: [] }, skin = lin(look.skin || '#808080'), hairC = look.hair ? lin(look.hair) : skin, tri = [], triLo = [];
     for (const w of Object.values(look.wears)) { const it = items[w.item], def = ITEMS[w.item], base = o.p.length / 3, col = ['base', 'second', 'third'].map(z => lin(w[z] || w.base || '#808080')), tc = lin(w.trim || w.base || '#808080');
       for (const [a, b] of [['p', 'position'], ['uv', 'uv'], ['ji', 'matricesIndices'], ['jw', 'matricesWeights']]) for (const x of it[b]) o[a].push(x);
-      for (const i of it.idx) tri.push(i + base); for (const i of it.lo) triLo.push(i + base);
+      // (the lining of a coat is only ever seen near its edges and in the open skirt: the rest isn't kept)
+      const seen = (a, b, c) => !def.lined || [a, b, c].some(v => Math.round(it.color[v * 4] * 255) !== 1 || it.color[v * 4 + 1] < .98 || it.position[v * 3 + 1] < 1.08);
+      for (const [from, to] of [[it.idx, tri], [it.lo, triLo]]) for (let t = 0; t < from.length; t += 3) if (seen(from[t], from[t + 1], from[t + 2])) to.push(from[t] + base, from[t + 1] + base, from[t + 2] + base);
+      // 0.44 COAT TAILS: below the waist the cloth follows the strings of world/coat.js, not his legs
+      for (let v = 0; v < it.position.length / 3; v++) { const t = ROWS[w.item] && bindTail(w.item, it.position[v * 3], it.position[v * 3 + 1], it.position[v * 3 + 2], nBones); o.tail.push(t ? 1 : 0); if (t) for (let k = 0; k < 4; k++) { o.ji[(base + v) * 4 + k] = t[k] ? (t[k][0] < 0 ? hipBone : t[k][0]) : 0; o.jw[(base + v) * 4 + k] = t[k] ? t[k][1] : 0; } }
       const G = w.glow || [], gT = G.includes('trim') ? 1 : 0;
       for (let v = 0, n = it.position.length / 3; v < n; v++) { const C = it.color, z = Math.round(C[v * 4] * 255), amount = C[v * 4 + 1], ao = C[v * 4 + 2], sway = C[v * 4 + 3], x = it.position[v * 3], y = it.position[v * 3 + 1];
         const scalp = z === 10, hair = z === 9, c = scalp ? Color3.Lerp(skin, hairC, amount) : hair ? hairC : col[z], g = .74 + .30 * Math.min(1, Math.max(0, y / 1.55));   // (the same head-to-foot gradient as his body, chars.js)
@@ -54,7 +59,7 @@ export async function loadWardrobe(scene, tier) {
     // LAYERS: for every point, look at what lies on top of it. Deep under a higher layer: don't draw it. Next to its edge:
     // a soft contact shadow. This is what stops clothes looking like stickers, or like they float on top of each other.
     const CELL = .05, grid = new Map(), id = (a, b, c) => (a + 64) * 16384 + (b + 8) * 128 + c + 64, cell = x => Math.floor(x / CELL);
-    for (let v = 0; v < o.layer.length; v++) { if (o.l[v * 4 + 3]) continue; const k = id(cell(o.p[v * 3]), cell(o.p[v * 3 + 1]), cell(o.p[v * 3 + 2])); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); }
+    for (let v = 0; v < o.layer.length; v++) { if (o.l[v * 4 + 3] || o.tail[v]) continue; const k = id(cell(o.p[v * 3]), cell(o.p[v * 3 + 1]), cell(o.p[v * 3 + 2])); grid.has(k) ? grid.get(k).push(v) : grid.set(k, [v]); }
     const under = (px, py, pz, nx, ny, nz, layer) => { let shade = 0; const a = cell(px), b = cell(py), c = cell(pz);
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const g = grid.get(id(a + i, b + j, c + k)); if (!g) continue;
         for (const u of g) { if (o.layer[u] <= layer) continue; const dx = o.p[u * 3] - px, dy = o.p[u * 3 + 1] - py, dz = o.p[u * 3 + 2] - pz, h = dx * nx + dy * ny + dz * nz; if (h < -.006 || h > .05) continue;
@@ -62,7 +67,7 @@ export async function loadWardrobe(scene, tier) {
       return shade; };
     const gone = new Uint8Array(o.layer.length), below = new Uint8Array(o.layer.length), tuck = new Float32Array(o.layer.length), hug = new Float32Array(o.layer.length).fill(9), bend = new Map(), move = o.s.filter((_, i) => i % 3 === 0);   // (move: cloth that lies under something swings as little or as much as what holds it)
     // which points lie right under a triangle of a higher layer? (a line out of the cloth, through that triangle)
-    for (let t = 0; t < tri.length; t += 3) { const [A, B, C] = [tri[t], tri[t + 1], tri[t + 2]], L = o.layer[A]; if (L < 2 || o.l[A * 4 + 3]) continue;
+    for (let t = 0; t < tri.length; t += 3) { const [A, B, C] = [tri[t], tri[t + 1], tri[t + 2]], L = o.layer[A]; if (L < 2 || o.l[A * 4 + 3] || o.tail[A] || o.tail[B] || o.tail[C]) continue;   // (a tail blows open: what is under it must be there)
       const q = (v, k) => o.p[v * 3 + k], lo = [0, 1, 2].map(k => cell(Math.min(q(A, k), q(B, k), q(C, k)) - .03)), hi = [0, 1, 2].map(k => cell(Math.max(q(A, k), q(B, k), q(C, k)) + .03)), e = [0, 1, 2].map(k => q(B, k) - q(A, k)), f = [0, 1, 2].map(k => q(C, k) - q(A, k));
       for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) for (const v of grid.get(id(i, j, k)) || []) { if (o.layer[v] >= L) continue;
         const d = [o.l[v * 4], o.l[v * 4 + 1], o.l[v * 4 + 2]], h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(det) < 1e-9) continue;
@@ -90,7 +95,8 @@ export async function loadWardrobe(scene, tier) {
   return function wear(ch, look) {
     const body = ch.meshes.find(m => m.skeleton && !m.name.startsWith('outfit')); if (ch.outfit) { scene.onBeforeCameraRenderObservable.remove(ch.outfit.worn.tick); for (const x of [ch.outfit, ...ch.outfit.extra]) { const i = ch.meshes.indexOf(x); if (i >= 0) ch.meshes.splice(i, 1); x.dispose(false, false); } }
     const geo = ch.bare = ch.bare || { idx: Array.from(body.getIndices()), pos: body.getVerticesData('position'), nrm: body.getVerticesData('lightN'), col: Float32Array.from(body.getVerticesData('color')) };   // (his body as it was before any clothes)
-    const key = JSON.stringify(look); if (!built.has(key)) { if (built.size > 12) built.clear(); built.set(key, build(look, geo)); }
+    ch.baseBones = ch.baseBones || body.skeleton.bones.length; hipBone = body.skeleton.bones.findIndex(b => b.name.startsWith('pelvis'));
+    const key = JSON.stringify(look); if (!built.has(key)) { if (built.size > 12) built.clear(); built.set(key, build(look, geo, ch.baseBones)); }
     const { o, keep, skinShade } = built.get(key);
     // three meshes on one skeleton: the outfit, its ink (the pen line round it) and the light version for far away.
     // They all read the SAME points on the graphics card, and so does everybody else in this uniform
@@ -100,10 +106,12 @@ export async function loadWardrobe(scene, tier) {
       m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion ? body.rotationQuaternion.clone() : null; m.scaling.copyFrom(body.scaling);
       m.skeleton = body.skeleton; m.numBoneInfluencers = 4; m.material = material; m.hasVertexAlpha = true; m.isPickable = false; m.receiveShadows = material === mat; m.alwaysSelectAsActiveMesh = body.alwaysSelectAsActiveMesh; m.setEnabled(body.isEnabled(false)); return m; };
     const m = piece('outfit_', 'hi', o.i, mat), far = look.wears.hair ? null : piece('outfitfar_', 'lo', o.lo, mat), pen = piece('outfitink_', 'ink', (phone && !look.wears.hair ? o.lo : o.i).filter((_, i, a) => { const t = i - i % 3; return o.zone[a[t]] !== 10 && o.zone[a[t + 1]] !== 10; }), inkM);   // (the hero is never far)
-    pen.hasVertexAlpha = false; pen.useVertexColors = false; m.extra = [far, pen].filter(Boolean); if (far) far.isVisible = false;
+    pen.hasVertexAlpha = false; pen.useVertexColors = true;   /* (the line is a dark shade of the cloth it goes round) */ m.extra = [far, pen].filter(Boolean); if (far) far.isVisible = false;
     ch.meshes.push(m); ch.outfit = m; m.built = o;   // (built: for tests/clothes.py)
     const col = Float32Array.from(geo.col); for (let i = 0; i < skinShade.length; i++) { const s = skinShade[i], a = col[i * 4 + 3], f = a > .5 ? .55 : 0; col[i * 4 + 3] = f + (a - f) * (1 - .6 * s); for (let k = 0; k < 3; k++) col[i * 4 + k] *= 1 - .22 * s; }
     body.setIndices(keep); body.setVerticesData('color', col, false, 4);
+    // a coat or a half-skirt gets its strings (world/coat.js), once per person
+    const long = Object.values(look.wears).map(w => w.item).find(n => ROWS[n]); if (long && ch.tails?.kind !== long) { ch.tails = makeTails(ch, body.skeleton, body, long); ch.tails.kind = long; }
     // springs: each follows one bone, pulled back by a soft spring (about 3 swings a second, settling quickly)
     const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), anchor: ch.root.position }; for (const x of m.extra) x.worn = w; let isFar = false;
     const zero = [w.T, w.L, w.R], s0 = () => { for (const s of zero) { s.lag.setAll(0); s.at = null; } };   // (nobody sees a sleeve swing at 30 m)
