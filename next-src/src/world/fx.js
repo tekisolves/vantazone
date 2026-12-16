@@ -28,8 +28,10 @@ export async function makeGear(scene, ch) {
   return {
     twirl() { twirlT = .5; },
     dash(on) { if (on) { smearMat.alpha = .3; for (const t of smears) show(t, true); smearT = 0; held = 0; } else { for (const t of smears) t.stop(); smearT = .25; } },
-    // 0.46 the Rush: after the blink the afterimage thins to a ghost (the streak and the arcs carry the speed); k = how much he is rushing
-    rush(k, dt) { if (smearT > 0 || k < .01) return; held += dt; smearMat.alpha = .3 - .24 * Math.min(1, held / .35) * k; },
+    // 0.46 the Rush: after the blink the afterimage fades out; k = how much he is rushing
+    // (from the play camera the ribbons trail straight back at you and hide the road: after the blink they fade out completely and
+    //  stop; the streak, the arcs and the speed lines carry the Rush)
+    rush(k, dt) { if (smearT > 0 || k < .01) return; held += dt; smearMat.alpha = .3 * Math.max(0, 1 - held / .25); if (held > .25 && smears[0].isEnabled()) for (const t of smears) { t.stop(); t.setEnabled(false); } },
     sparks(on) { if (on === sparkOn) return; sparkOn = on; if (on) { sparkMat.alpha = .85; show(spark, true); sparkT = 0; } else { spark.stop(); sparkT = .2; } },
     fire() { gun.fire(); }, lock(on) { gun.lock(on); },   // the slide: kicks back per shot, stays open when empty
     update(dt) {

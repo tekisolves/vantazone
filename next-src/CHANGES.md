@@ -26,7 +26,7 @@ shoot. He runs across water while he rushes. Works the same on keyboard, touch (
 **How it looks.** Low forward line, arms swept back (the flash step's pose, held), a burnt streak of the signal's blue-green on the
 ground that follows every curve and fades in 1.6 s, small lightning between his limbs and from his feet to the ground (redrawn 25
 times a second: lightning jumps, it never slides), his locks filling with blue-green from the tips up, the camera widening, speed lines
-at the edge of the screen, and a crackle in the sound. The afterimage thins to a ghost after the first beat. While his feet are off
+at the edge of the screen, and a crackle in the sound. The afterimage fades out 0.25 s after the blink (seen from the play camera it trailed straight back at you and hid the road). While his feet are off
 the foot IK, the body is lifted just enough that a foot never dips into rising ground.
 **Parkour at speed.** Speed vault: at a run, anything up to 1.35 m (stall tables, low walls) is hopped over without slowing.
 Wall run: in the air beside a tall wall at speed, he runs along it for up to 1.1 s (legs running, body tilted off the wall); jump
