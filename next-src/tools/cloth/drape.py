@@ -70,7 +70,7 @@ def trousers(D):
     """tapered cargo joggers (0.43): clean and slim, a little room at the thigh, narrowing to a ribbed cuff at the ankle where
     the cloth stacks in two or three soft folds. (0.42's were gathered under the knee and far too baggy)"""
     top, cuff, crotch = 1.035, .118, .835
-    off0 = lambda y: prof(y, [(cuff - .05, .008), (cuff + .035, .0085), (.20, .017), (.32, .018), (.46, .018), (.58, .022), (.74, .025), (.88, .020), (top - .04, .010), (top + .1, .008)])
+    off0 = lambda y: prof(y, [(cuff - .05, .008), (cuff + .035, .0085), (.20, .0145), (.32, .0145), (.46, .0145), (.58, .0165), (.74, .0185), (.88, .0155), (top - .04, .010), (top + .1, .008)])
     G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); D2 = np.maximum(gaussian_filter(D, 1.4) - off0(G[..., 1]), np.where(G[..., 1] < crotch, (.0055 - np.abs(G[..., 0])), -1)).astype(np.float32)
     D2 = np.where(np.abs(G[..., 0]) > .34, 1, D2)                        # (no hands)
     V, F = shell_from(D2, lambda x, y, z: np.minimum(top - y, y - cuff), .0105)
@@ -120,9 +120,31 @@ def vest(D):
     def ease(m): y = m[:, 1]; return prof(y, [(hem, 1.02), (1.2, 1.02), (1.40, 1.01), (1.5, 1.)]), np.full(len(m), 1.01), np.tile([0, 1., 0], (len(m), 1))
     X = drape(V, F, D, pin, ease, bend=1.2e-5, thick=.008, frames=110); return X, F, V, pin
 
+def coat(D, hem=.335, waist=None):
+    """THE LONG COAT (0.44): fitted through the chest, a tall collar, sleeves pushed up to just under the elbow, and a skirt to mid-calf that
+    is open all the way down the front and split up the back, so his legs (and the wind) can get through.
+    waist=.985 cuts everything above it away: that is the KAMA, the half-skirt the heavy troopers wear over their armour."""
+    G = np.stack(np.meshgrid(*AX, indexing='ij'), -1); x, y, z = G[..., 0], G[..., 1], G[..., 2]; t = arm_coord(G.reshape(-1, 3))[0].reshape(SH); SLV, high, zc = .318, 1.600, -.030
+    # 1. the upper half follows the body at a padded distance; the skirt is a cone with an oval section that widens toward the hem
+    a = prof(y, [(.30, .335), (.60, .292), (.80, .256), (.95, .222), (1.06, .190)]); b = prof(y, [(.30, .275), (.60, .232), (.80, .200), (.95, .170), (1.06, .142)]); skirt = (np.hypot(x / a, (z - zc) / b) - 1) * np.minimum(a, b)
+    arm = ss(.03, .12, t); body = prof(y, [(.95, .026), (1.10, .021), (1.22, .019), (1.34, .016), (1.45, .014), (1.6, .012)]); sl = np.interp(t, [0, .08, .20, SLV], [.016, .020, .023, .021]); up = gaussian_filter(D, 2.3) - (body * (1 - arm) + sl * arm)
+    k = ss(1.08, .93, y); f = up * (1 - k) + skirt * k; f = np.where((np.abs(x) > .36) & (y < 1.02) & (t < .10), 1, f)
+    pit = np.minimum(.0065 - np.abs(PARM - PTRUNK) * .7, 1.318 - 1.6 * np.maximum(z + .015, 0) - y); f = np.where(y > 1.10, gaussian_filter(np.maximum(f, pit), .6), f)
+    sm = lambda a, b, k: np.minimum(a, b) - np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k); col = np.maximum(np.hypot(x * .98, (z + .040) * .95) - (.098 + .36 * np.maximum(y - 1.485, 0)), np.abs(y - 1.55) - .13); f = sm(np.where(y > 1.535, 1., f), col, .045)
+    gap = lambda y: np.interp(y, [.33, .70, 1.00, 1.20, 1.40, 1.50, 1.61], [.098, .064, .046, .052, .054, .052, .100]) if not waist else np.interp(y, [.45, 1.0], [.150, .105])
+    # 2. where the cloth is cut: front opening, back split, cuffs, collar, hem (a little longer at the back)
+    def cut(x, y, z):
+        P = np.stack([x, y, z], 1); ta, _, A = on_arm(P); c = np.where(z > -.03, np.abs(x) - gap(y), 1.); c = np.minimum(c, np.where((z < -.05) & (y < .86), np.abs(x) - .0045 - .010 * np.maximum(.86 - y, 0), 1.)); c = np.minimum(c, y - hem - .030 * ss(-.05, .15, z))
+        return np.minimum(c, np.minimum(np.where(A, SLV - ta, 1.), high - .30 * np.maximum(z + .02, 0) - y) if not waist else waist - y)
+    V, F = shell_from(f, cut, .0135); ta, _, on = on_arm(V); pin = (V[:, 1] > 1.44) | (on & (ta > SLV - .014)) if not waist else V[:, 1] > waist - .03
+    if not waist: pin |= ~on & (np.abs(V[:, 1] - 1.045) < .014) & (np.abs(V[:, 0]) > .07)                                              # (gathered a little at the waist, so it has a shape)
+    def ease(m):                                                         # how much more cloth than shell: a bit round the skirt (soft flutes), a lot along the sleeve (it stacks where it's pushed up)
+        tm, d, A = on_arm(m); y = m[:, 1]; c = np.where(A, 1.05, prof(y, [(.34, 1.10), (.70, 1.07), (.95, 1.04), (1.1, 1.02), (1.5, 1.)])); l = np.where(A, np.interp(tm, [.05, .16, .24, SLV], [1.01, 1.05, 1.22, 1.16]), prof(y, [(.34, 1.0), (1.02, 1.02), (1.15, 1.03), (1.4, 1.)])); return c, l, np.where(A[:, None], d, [0, 1., 0])
+    X = drape(V, F, D, pin, ease, bend=2.6e-4, thick=.010, self_=.010, frames=150); return X, F, V, pin
+
 if __name__ == '__main__':
     import time; t0 = time.time(); D = sdf(BODY, BF, 'body_sdf'); print('body grid', SH, round(time.time() - t0)); out = {}
-    which = sys.argv[1:] or ['trousers', 'suit', 'tee', 'vest']
+    which = sys.argv[1:] or ['trousers', 'suit', 'tee', 'vest', 'coat', 'kama']
     if 'trousers' in which: X, F, V, pin = trousers(D); np.savez(W + 'g_trousers.npz', X=X, F=F, V=V, pin=pin); print('trousers', len(X), round(time.time() - t0))
     tr = np.load(W + 'g_trousers.npz')
     if set(which) - {'trousers'}:
@@ -133,3 +155,8 @@ if __name__ == '__main__':
     if 'vest' in which:
         te = np.load(W + 'g_tee.npz'); m = (np.abs(P[..., 0]) < .34) & (P[..., 1] > .94) & (P[..., 1] < 1.60); q = P[m]; d3 = D.copy(); d3[m] = np.minimum(d3[m], np.sqrt(igl.point_mesh_squared_distance(q.astype(np.float64), te['X'].astype(np.float64), te['F'].astype(np.int64))[0]) - .004)
         X, F, V, pin = vest(d3); np.savez(W + 'g_vest.npz', X=X, F=F, V=V, pin=pin); print('vest', len(X), round(time.time() - t0))
+    if {'coat', 'kama'} & set(which):
+        # the coat hangs over everything: the whole of the trousers joins the body
+        m = (np.abs(P[..., 0]) < .34) & (P[..., 1] < 1.08) & (P[..., 1] > .28); q = P[m]; d4 = D.copy(); d4[m] = np.minimum(d4[m], np.sqrt(igl.point_mesh_squared_distance(q.astype(np.float64), tr['X'].astype(np.float64), tr['F'].astype(np.int64))[0]) - .004)
+        if 'coat' in which: X, F, V, pin = coat(d4); np.savez(W + 'g_coat.npz', X=X, F=F, V=V, pin=pin); print('coat', len(X), round(time.time() - t0))
+        if 'kama' in which: X, F, V, pin = coat(d4, .50, .985); np.savez(W + 'g_kama.npz', X=X, F=F, V=V, pin=pin); print('kama', len(X), round(time.time() - t0))
