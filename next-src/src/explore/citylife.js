@@ -79,7 +79,7 @@ export function buildCityLife(scene, world, tier, town) {
 
   // ---- the draws
   const sm = painterly(scene, 'cl_solid', null, { stroke: .14, real: .5, ink: 0 }); solid.mesh(scene, 'cl_solid', sm).receiveShadows = true;
-  const cm = painterly(scene, 'cl_cloth', null, { stroke: .10, real: .45, ink: 0, floor: .55 }); cm.backFaceCulling = false; cm.AddUniform('clT', 'float', 0);
+  const cm = painterly(scene, 'cl_cloth', null, { stroke: .10, real: .5, ink: 0, floor: .38 }); cm.backFaceCulling = false; cm.AddUniform('clT', 'float', 0);
   cm.Vertex_After_WorldPosComputed('{float sw=1.-color.a;float g=.55+.45*sin(clT*.55+worldPos.x*.06);worldPos.x+=sin(clT*1.7+worldPos.x*.5+worldPos.z*.37)*.16*sw*g;worldPos.z+=(sin(clT*2.1+worldPos.x*.43+worldPos.y*.6)*.20+.10)*sw*g;worldPos.y+=sin(clT*2.6+worldPos.x)*.035*sw;}'); cm.Fragment_Before_FragColor('color.a=1.;'); cm.transparencyMode = 0;
   const cme = cloth.mesh(scene, 'cl_cloth', cm); cme.hasVertexAlpha = true; world.cast?.(cme);
   const gm = new StandardMaterial('cl_sign', scene); gm.disableLighting = true; gm.emissiveTexture = tex; gm.specularColor = Color3.Black(); gm.emissiveColor = Color3.Black(); gm.backFaceCulling = false; sign.mesh(scene, 'cl_sign', gm);

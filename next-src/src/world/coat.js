@@ -14,6 +14,7 @@ import { Matrix, Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 const FEEL = { air: .034, gravity: 9.8, shape: [.060, .022, .010], gust: 3.4, step: 1 / 60, rounds: 3 };
 export const ROWS = { coat: [1.02, .80, .57, .345], kama: [.975, .82, .66, .505] };   // (m) where the points of a string sit on the finished garment
+const REACH = [0, .15, .31, .47];                                              // (m) how far each point may get from where the tailor put it: hip, knee, hem
 const SIDE = 5, ZC = -.030;                                                    // strings per side; the middle of him, front to back
 // the shape the coat was cut to (same numbers as coat() in tools/cloth/drape.py): half width and half depth at height y
 const lerpT = (T, y) => { if (y <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (y <= T[i][0]) { const t = (y - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * t; } return T[T.length - 1][1]; };
@@ -64,6 +65,7 @@ function out(p, a, b, ra, rb, ox, oz) { const abx = b.x - a.x, aby = b.y - a.y, 
         for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) push = Math.max(push, out(p, LP[k][j], LP[k][j + 1], fat[k][j], fat[k][j + 1], ox, oz), r > 1 || j ? 1.6 * out(mid, LP[k][j], LP[k][j + 1], fat[k][j], fat[k][j + 1], ox, oz) : 0);
         p.x += ox * push; p.z += oz * push;
         const top = pos[c][0].y + .10 - r * .02; if (p.y > top) p.y = top;                                     // (it may stream out flat behind him, never over his head)
+        const g = goal[c][r], gx = p.x - g.x, gy = p.y - g.y, gz = p.z - g.z, gd = Math.sqrt(gx * gx + gy * gy + gz * gz), far = REACH[r] * (kind === 'kama' ? .7 : 1); if (gd > far) { const k = far / gd; p.set(g.x + gx * k, g.y + gy * k, g.z + gz * k); }   // (and never so far from its cut that a panel turns inside out)
         const dx = p.x - a.x, dy = p.y - a.y, dz = p.z - a.z, k = len[c][r] / (Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6); p.set(a.x + dx * k, a.y + dy * k, a.z + dz * k); } } }
   // called by Babylon right before it works out this skeleton (every other layer of his animation is done by then)
   skeleton.onBeforeComputeObservable.add(() => {
