@@ -18,6 +18,7 @@ import { makeHud } from '../game/hud.js';
 import { makeMagic } from '../game/magic.js';
 import { makeCombat } from '../game/combat.js';
 import { makeMission } from '../game/mission.js';
+import { makeAudio } from '../game/audio.js';
 import { makeDayCycle } from '../style/daycycle.js';
 import { blow } from '../world/coat.js';
 import { makeBlobs } from '../world/blob.js';
@@ -84,7 +85,8 @@ export async function explore(engine, tier) {
   player.cam.maxZ = 700;
   // HALCYON: a small pool of troopers that holds the Signals (game/mission.js)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
-  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, origin: { x: 96 * T, z: 52 * T - 20 } });
+  const audio = makeAudio();
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
@@ -94,8 +96,9 @@ export async function explore(engine, tier) {
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
   const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;   // (switched off: game/magic.js)
-  player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => { hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
-  const mission = makeMission({ scene, world, player, combat, beacons: marks.beacons, banner: hud2.banner });
+  player.vitals.onHurt = (n, from) => { hud.hurt(n, from); audio.play('hurt'); }; player.vitals.onDown = () => { audio.play('down'); hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
+  const mission = makeMission({ scene, world, player, combat, beacons: marks.beacons, banner: hud2.banner, sound: audio.play });
+  let signals = marks.beacons.filter(b => b.found).length, rolled = false;
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
@@ -105,6 +108,9 @@ export async function explore(engine, tier) {
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
     blow(dt); player.update(dt); player.vitals.update(dt); mission.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
+    audio.update(dt, { speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') });
+    if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
+    const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
     player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
@@ -118,5 +124,5 @@ export async function explore(engine, tier) {
     nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); air.update(dt, player.pos, day.mood); life.update(dt, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { audio, mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

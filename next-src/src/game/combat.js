@@ -26,11 +26,12 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
   // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
-  const brain = makeBrain(scene, world, player);
+  const sound = opt.sound || (() => {});
+  const brain = makeBrain(scene, world, player, sound);
   function add(x, z, heavy) { const f = new Enemy(kit, heavy ? LOOKS.heavy : LOOKS.halcyon); Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) add(x + OX, z + OZ, foes.length % 2);
   add(OX, OZ + 24, false);
-  const scored = head => { kills++; hud.kill(kills, head); };
+  const scored = head => { kills++; hud.kill(kills, head); opt.sound?.('kill'); };
 
   // ---- 0.14 SIGNATURE MOVES ----
   // THE PULSE (F / Y / PULSE), since 0.44 THE REFUSAL: everything within 13 m is thrown away from him, all round. 5 s cooldown. MELEE (V / R3 / MELEE): a quick jab / cross combo with a short lunge, 2.4 m, 50 damage.
@@ -71,18 +72,18 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     tracer.position.copyFrom(muzzle.add(d.scale(.5))); tracer.scaling.z = len; tracer.lookAt(end); tracer.setEnabled(true); fxT = .05;
     player.kick += player.aiming ? .012 : .018; player.yaw += (Math.random() - .5) * (player.aiming ? .004 : .008);   // (0.23: aimed shots kick less)
     player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
-    brain.hear(foes);
+    brain.hear(foes); sound('shot');
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
-      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); if (md.foe.hurt(head ? 100 : DMG, md.part)) scored(head);   // (where you hit them shows)
+      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(head ? 100 : DMG, md.part)) scored(head);   // (where you hit them shows)
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
     foes, push, brain, add,
     update(dt) {
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
-      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
+      if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); sound('reload'); player.ch.gear?.twirl(); showAmmo(); }
       if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; player.ch.gear?.lock(false); showAmmo(); }
       cd -= dt;
       if ((input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
@@ -94,7 +95,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
-      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = PUSH_HIT; player.ch.style.push = 0; push.start(player.pos, PUSH_HIT, player.bodyYaw); player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
+      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; sound('pulse'); pulseT = PUSH_HIT; player.ch.style.push = 0; push.start(player.pos, PUSH_HIT, player.bodyYaw); player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
         if ((pulseT -= dt) < 0) { player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
       // the blast reaches each trooper when the shell does, not all at the same moment
@@ -104,7 +105,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       player.ch.gear?.update(dt);
       if (player.ch.runner && player.ch.runner.glow > 0 && pulseT < 0) player.ch.runner.glow -= dt * 1.2;
       if (input.melee && meleeCd <= 0 && !busy) {
-        meleeCd = .5; meleeT = .13; combo ^= 1; player.ch.upper(combo ? 'Punch_Jab' : 'Punch_Cross'); player.shotT = 0;
+        meleeCd = .5; sound('dash'); meleeT = .13; combo ^= 1; player.ch.upper(combo ? 'Punch_Jab' : 'Punch_Cross'); player.shotT = 0;
         const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); player.vx += f.x * 3.2; player.vz += f.z * 3.2;   // a short lunge
       }
       if (meleeT >= 0 && (meleeT -= dt) < 0) { const hit = inFront(2.4, .5); for (const fo of hit) hurt(fo, 50); if (hit.length) { hitStop(.07); player.shake = Math.max(player.shake ?? 0, .25); } }

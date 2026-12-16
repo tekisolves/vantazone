@@ -9,7 +9,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 
 const SEE = 44, NEAR = 9, HEAR = 55, CONE = .15, BOLT = 46, R = .38, SHOOTERS = 2;
-export function makeBrain(scene, world, player) {
+export function makeBrain(scene, world, player, sound = () => {}) {
+  const loud = at => 1 / (1 + Vector3.Distance(at, player.pos) / 18);           // (farther = quieter)
   const glow = (name, c, a = 1) => { const m = new StandardMaterial(name, scene); m.disableLighting = true; m.emissiveColor = c; m.alpha = a; return m; };
   const boltMat = glow('bolt', new Color3(1, .42, .2)), aimMat = glow('aimline', new Color3(1, .3, .16), .55);
   const line = (name, mat, w) => { const m = CreateBox(name, { size: 1 }, scene); m.material = mat; m.isPickable = false; m.scaling.set(w, w, 1); m.setEnabled(false); return m; };
@@ -88,7 +89,7 @@ export function makeBrain(scene, world, player) {
     const spread = (.25 + d * .012) * (miss ? 3.2 : 1);
     H.x += (Math.random() - .5) * spread * 2; H.y += (Math.random() - .5) * spread; H.z += (Math.random() - .5) * spread * 2;
     b.p.copyFrom(m); H.subtractToRef(m, b.d); b.d.normalize(); b.life = 1.4; b.dmg = f.dmg; b.from.copyFrom(f.ch.root.position);
-    b.m.position.copyFrom(m); b.m.lookAt(m.add(b.d)); b.m.setEnabled(true); f.kickGun();
+    b.m.position.copyFrom(m); b.m.lookAt(m.add(b.d)); b.m.setEnabled(true); f.kickGun(); sound('bolt', loud(f.ch.root.position));
   }
   function moveBolts(dt) {
     for (const b of bolts) {
@@ -144,7 +145,7 @@ export function makeBrain(scene, world, player) {
     }
     if (f.mind === 'peek') {
       f.peekT += dt;
-      if (go(f, dt, f.spot.peek.x, f.spot.peek.z, 2.6, true) || f.peekT > 2) { if (f.sees) { f.mind = 'aim'; f.wait = f.windup; } else { f.mind = 'move'; f.spot = null; } }
+      if (go(f, dt, f.spot.peek.x, f.spot.peek.z, 2.6, true) || f.peekT > 2) { if (f.sees) { f.mind = 'aim'; f.wait = f.windup; sound('warn', loud(p)); } else { f.mind = 'move'; f.spot = null; } }
       return true;
     }
     if (f.mind === 'aim') {                                              // THE WARNING: he raises the gun and you see the line
