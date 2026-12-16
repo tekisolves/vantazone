@@ -10,6 +10,8 @@ import { makeGear } from './fx.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
+import { Space } from '@babylonjs/core/Maths/math.axis';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 export { LOOKS };
 
 export class Character {
@@ -45,26 +47,62 @@ export class Enemy extends Character {
   }
   // (back) on patrol: x = its lane, z = where along it
   spawn(world, lane, z) {
-    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1 }); this.clearFull();
-    this.lower('Walk_Loop'); this.upper('Walk_Loop'); this.state.fallU = 'Walk_Loop'; this.body.isPickable = this.head.isPickable = true; this.walk(0);
+    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0 }); this.clearFull();
+    this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
   }
-  // true if that killed it
-  hurt(dmg, part) {
+  act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
+  // true if that killed it. thrown = the push did it: the flight (below) is the reaction, so no flinch on top
+  hurt(dmg, part, thrown) {
     this.hp -= dmg;
-    if (this.hp <= 0) { this.dead = 2.6; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
-    this.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); this.hitT = .5; return false;
+    if (this.hp <= 0) { this.dead = thrown ? 4 : 2.6; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
+    if (thrown) return false;
+    if (!this.air && !this.down) { this.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); this.hitT = .5; } return false;
   }
+  // ---- 0.44 THROWN by the push: a real flight (speed + gravity), he lands on his back, slides, comes up over one knee and goes on.
+  // (dx, dz) = which way, f = how hard (0..1)
+  throw(dx, dz, f) {
+    const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop'); this.full('Hit_Chest', .7);
+    this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
+  }
+  fly(dt) {
+    const a = this.air, p = this.root.position, ease = (k, v, t) => { this[k] += (v - this[k]) * (1 - Math.exp(-dt / t)); }; this.flyT += dt;
+    if (a) { a.y -= 15 * dt; this.off2 += a.x * dt; this.z += a.z * dt; this.hgt = Math.max(0, (this.hgt || 0) + a.y * dt); ease('tilt', this.dead ? .35 : 1.35, .22);
+      if (this.hgt <= 0 && a.y < 0) { this.slide = { x: a.x * .55, z: a.z * .55 }; this.air = null; this.down = this.dead ? 9 : 1.55; } }
+    else { const k = Math.exp(-dt / .22); this.off2 += this.slide.x * dt; this.z += this.slide.z * dt; this.slide.x *= k; this.slide.z *= k; this.down -= dt;
+      if (this.dead) ease('tilt', 0, .12); else if (this.down > .95) ease('tilt', 1.45, .07); else { if (this.state.F !== 'Fixing_Kneeling') this.pose('Fixing_Kneeling', .45); ease('tilt', 0, .13); if (this.down < .35) this.clearFull(); }   // (on his back... on one knee... up)
+      if (this.down <= 0) { this.down = 0; this.tilt = 0; this.pause = .8; } }
+    this.turn(this.yawTo, dt, 10); const x = this.lane.x + this.off2, az = this.lane.z + this.z, y = this.world.groundAt(x, az); this.place(x, y + (this.hgt || 0) + .13 * Math.sin(Math.max(0, this.tilt)), az, this.yaw); this.root.rotation.x = -this.tilt;
+    const s = Math.sin(this.tilt), c = Math.cos(this.tilt), bx = -Math.sin(this.yaw), bz = -Math.cos(this.yaw); for (const [m, h] of [[this.body, .78], [this.head, 1.62]]) m.position.set(x + bx * s * h * this.k, p.y + c * h * this.k, az + bz * s * h * this.k);
+  }
+  turn(to, dt, rate) { const d = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw)); this.yaw += d * (1 - Math.exp(-dt * rate)); return d; }
   walk(dt) {
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.clearFull(); }
-    else { this.z += this.dir * 1.3 * dt; if (this.z > 46 || this.z < -6) this.dir *= -1; }
-    const az = this.lane.z + this.z, x = this.lane.x, y = this.world.groundAt(x, az); this.place(x, y, az, this.dir > 0 ? 0 : Math.PI);
+    // 0.44 a patrol with a life: he stops now and then, looks about, turns round in an arc instead of flipping, and walks back to his lane
+    else if (this.pause > 0) { this.pause -= dt; this.act('Idle_Loop'); }
+    else {
+      if (this.z > 46 || this.z < -6) { const d = this.z > 46 ? -1 : 1; if (d !== this.dir) { this.dir = d; this.pause = 1 + Math.random() * 1.5; } }
+      if ((this.turnT -= dt) <= 0) { this.turnT = 9 + Math.random() * 12; this.pause = 2 + Math.random() * 2.5; if (Math.random() < .3) this.dir *= -1; }
+      const side = Math.max(-.7, Math.min(.7, -this.off2 * .6)), yaw = Math.atan2(side, this.dir), left = Math.abs(this.turn(yaw, dt, 3.2)); this.act('Walk_Loop');
+      const v = 1.3 * this.pace * Math.max(.25, 1 - left * .6); this.off2 += Math.sin(this.yaw) * v * dt; this.z += Math.cos(this.yaw) * v * dt; }
+    const az = this.lane.z + this.z, x = this.lane.x + this.off2, y = this.world.groundAt(x, az); this.place(x, y, az, this.yaw); this.root.rotation.x = 0;
     this.body.position.set(x, y + .78 * this.k, az); this.head.position.set(x, y + 1.62 * this.k, az);
   }
-  // one frame: patrol, flinch, or lie there until the next one walks in
-  tick(dt) {
+  // after the clips: chin up, easy shoulders, and the head follows the hero when he is near (or scans the street when he stops)
+  alive(dt, hero) {
+    if (!this.neckB) { const n = b => this.nodes[b + '_' + this.tag]; this.neckB = n('neck_01'); this.headB = n('Head'); this.chestB = n('spine_03'); this.T = Math.random() * 9; this.calm = 0;
+      const inward = [['upperarm_l', .24], ['upperarm_r', -.24], ['thigh_l', .13], ['thigh_r', -.13], ['foot_l', -.13], ['foot_r', .13]].map(([b, a]) => [n(b), a]);   // (the stock standing pose is a wide, bow-armed cowboy: close it up to a guard's stand)
+      this.scene.onAfterAnimationsObservable.add(() => { if (this.off || this.state.F || !this.headB) return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
+        this.neckB.rotate(U, this.gaze * .4, Space.WORLD); this.headB.rotate(U, this.gaze * .6, Space.WORLD); this.chestB.rotate(r, -.03 - .014 * Math.sin(this.T * 1.5), Space.WORLD);
+        if (this.calm > .01) { const f = this.root.getDirection(Vector3.Forward()); for (const [b, a] of inward) b?.rotate(f, a * this.calm, Space.WORLD); } }); }
+    this.T += dt; this.calm += ((this.state.L === 'Idle_Loop' && !this.air && !this.down ? 1 : 0) - this.calm) * (1 - Math.exp(-dt / .15)); let want = this.pause > 0 ? Math.sin(this.T * 1.1) * .7 : Math.sin(this.T * .37) * .16;
+    if (hero) { const p = this.root.position, dx = hero.x - p.x, dz = hero.z - p.z; if (dx * dx + dz * dz < 196) { const a = Math.atan2(dx, dz) - this.yaw, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(w) < 1.5) want = Math.max(-1, Math.min(1, w)); } }
+    this.gaze += (want - this.gaze) * (1 - Math.exp(-dt / .22));
+  }
+  // one frame: patrol, flinch, fly, or lie there until the next one walks in
+  tick(dt, hero) {
     // beyond the haze nobody sees him: no animation, no bones (perf.js)
     const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
-    if (this.dead) { if ((this.dead -= dt) <= 0) this.spawn(this.world, this.lane, 44 + Math.random() * 6); } else this.walk(dt);
-    if (!off) this.update(dt);
+    if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; this.spawn(this.world, this.lane, 44 + Math.random() * 6); } else if (this.air || this.down > 0) this.fly(dt); else if (!this.dead) this.walk(dt);
+    if (!off) { this.alive(dt, hero); this.update(dt); }
   }
 }

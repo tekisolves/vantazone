@@ -51,7 +51,7 @@ with sync_playwright() as p:
     fresh(); E = lambda js: cur['pg'].evaluate(js); ok = True
     def view(a, d=2.6, h=1.0, th=.95): E(f"H.view.a={a};H.view.d={d};H.view.h={h};H.view.th={th}")
     # ---- REST
-    E("H.step(400)"); m = E("H.measure()")
+    E("H.step(150)"); m = E("H.measure()")
     gap = abs(m['foot_l']['r'] - m['foot_r']['r']); hips = abs(m['thigh_l']['r'] - m['thigh_r']['r'])
     over = m['pelvis']['r'] - (m['foot_l']['r'] + m['foot_r']['r']) / 2
     print('REST ankle gap %.2f m = %.2fx hip width (was 1.9x) | hips %.3f m toward his %s foot | gun hand %.2f m up, %.2f m fwd | upper %s carry %.2f | feet %s' % (

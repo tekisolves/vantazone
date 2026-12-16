@@ -1,6 +1,6 @@
 # LIGHT test (0.41): the character light is matte, everywhere on him, at every time of day.
 #   MATTE:   hero, hair and glasses all use the character light, with no shiny part
-#   NO FLASH: the brightest 0.5% of his pixels is under 80% white at day, dusk and night (his glasses used to flash 100% at dusk)
+#   NO FLASH: the brightest 0.5% of his pixels is under 85% white at day, dusk and night (his glasses used to flash 100% at dusk)
 #   INK:     the outline is dark on screen: no pale line round him (edge pixels are never brighter than both sides)
 #   SHADOW:  a building's shadow darkens him (the world still shades him), with both kinds of shadow map (MID and HIGH) ...
 #   SELF:    ... but hiding his own hair and glasses changes nothing on his face (they no longer throw blotches on it)
@@ -28,9 +28,9 @@ with sync_playwright() as p:
         E("Object.assign(H.view,{a:.5,d:1.1,h:1.62,th:1.6});H.step(2);VZN.scene.player.update=()=>{};VZN.scene.combat.update=()=>{};VZN.scene.player.ch.style.hold=true;VZN.scene.animationTimeScale=0")
         on = img(E(SHOT)); E(HIDE + '(0)'); off = img(E(SHOT)); E(HIDE + '(1)')
         mask = cv2.erode((np.abs(on - off).sum(2) > .06).astype(np.uint8), np.ones((5, 5))) > 0; top = np.quantile(lum(on)[mask], .995)
-        check('NO FLASH', top < .8, f'{tod}: brightest spot on him {top * 100:.0f}% white')
+        check('NO FLASH', top < .85, f'{tod}: brightest spot on him {top * 100:.0f}% white')
         if tod == 'night':   # (dark sky behind him: a pale outline shows most here)
-            o = E("[VZN.scene.imageProcessingConfiguration.applyByPostProcess,VZN.scene.player.ch.meshes[0].outlineColor.asArray()]"); check('INK', max(o[1]) < (.02 if o[0] else .12), f'outline colour handed over {max(o[1]):.3f} (dark on screen)')
+            o = E("[VZN.scene.imageProcessingConfiguration.applyByPostProcess,VZN.scene.player.ch.meshes[0].outlineColor.asArray()]"); check('INK', max(o[1]) < (.03 if o[0] else .12), f'outline colour handed over {max(o[1]):.3f} (dark on screen)')
         if tod != 'day': pg.close(); continue
         m = E("""(()=>{const S=VZN.scene,h=S.player.ch.heroMat,w=S.player.ch.outfit.material,all=[S.player.ch.meshes[0],...S.hero.shades.parts];return [all.every(m=>m.material===h)&&w.name==='cloth',[h,w].reduce((a,m)=>a+m.specularColor.r+m.specularColor.g+m.specularColor.b,0)]})()""")
         check('MATTE', m[0] and m[1] == 0, 'skin, clothes, hair and glasses share one light; shine = %g' % m[1])

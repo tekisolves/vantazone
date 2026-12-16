@@ -75,6 +75,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let sp = input.walk ? WALK : input.sprint ? SPRINT : mag < .65 ? WALK * mag / .65 : WALK + (JOG - WALK) * (mag - .65) / .35;
     if (input.crouch) sp *= .5;
     if (canAim) sp = Math.min(sp, ADS_SPEED);                         // aiming: a careful walk (no sprint while aiming)
+    if (P.calmT > 0) { P.calmT -= dt; sp *= P.ground ? .22 : 1; }     // (0.44 the Refusal: he slows to almost nothing while he does it. Calm = power)
     if (P.kneelT > 0) sp = 0;                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
@@ -265,7 +266,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk';
     const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
-    const carry = P.shotT > 1.5 && !crouch && !special && !tac && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
+    const carry = (P.shotT > 1.5 || tac) && !crouch && !special && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
     P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
     const rest = P.stillT > .25;
@@ -277,7 +278,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // (0.26: no more run-tall lift (stiff, stilted legs); a slightly lower centre at a sprint, the driving, Sasuke-like line)
       const sprK0 = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));   // 0.30: 0 at a jog, 1 at a full sprint
       ch.feet.lift = onFoot ? (rest ? .012 : -.015 * sprK0) : 0;   // (0.27 rest: knees soft, ready, not locked)    // (at rest: stand tall, the standing leg near straight)
-      ch.feet.bobKeep = 1 - .6 * Math.min(1, Math.max(0, (speed - 1.2) / 2)); }   // keep only 40% of the clips' hip bounce at a run
+      ch.feet.bobKeep = 1 - .65 * Math.min(1, Math.max(0, (speed - .3) / .8)); }   // keep only 40% of the clips' hip bounce at a run
     // ---- STYLE (0.14): feed the hero's style layer (world/style.js). Targets per move, eased so nothing snaps.
     const sty = ch.style;
     if (sty && !sty.hold) {
@@ -317,6 +318,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       else { P.glance = 0; P.glanceT = 4; }
       ease('look', rest ? Math.max(-.75, Math.min(.75, -P.legOff * .45 + (P.glance ?? 0))) : 0, P.glance ? .35 : .2);
       ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
+      // 0.44 left alone for 3 s: the gun goes away and the arms fold (style.js). Anything he does undoes it at once
+      sty.fold = rest && P.stillT > 3 && sty.push < 0 && !(P.kneelT > 0) ? 1 : 0;
       const keyPose = P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
@@ -326,7 +329,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .1 * runK + .05 * sprK : 0, .15);   // counter-twist (rad)
       sty.curve = speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
-      sty.swag = carry && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
+      sty.swag = carry && !tac && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
       // 0.23 two-handed grip whenever the gun is up (hip fire and aiming); not while reloading, punching or pulsing
@@ -352,9 +355,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.update(dt);
 
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
-    P.kick *= Math.max(0, 1 - dt * 12);
+    P.kick *= Math.max(0, 1 - dt * 12); P.pushFov = Math.max(0, (P.pushFov || 0) - dt / .9);   // (0.44 the push: the view opens with the blast, then breathes back in)
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.rollT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
+    cam.fov += ((P.rollT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
     P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 ? 1.2 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and

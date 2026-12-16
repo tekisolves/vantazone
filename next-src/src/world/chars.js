@@ -15,6 +15,7 @@ import { makeFeet, SOLE } from './feet.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
+import { makeInertia } from './inertia.js';
 const TWIST_SIGN = 1;                                           // (flip if the torso turns the wrong way)
 
 const hex = h => Color3.FromHexString(h);
@@ -49,7 +50,7 @@ const GAIT = { Walk_Loop: { v: 1.6, c: .275, k: 1.39 }, Jog_Fwd_Loop: { v: 4.4, 
 // stretch or shorten the stride to the REAL speed (stride warping).
 // cycles per second (1 cycle = 2 steps) for a speed in m/s; straight lines between measured points, gentle above sprint
 function cadence(v, crouch) {
-  const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .8], [1.6, .9], [4.4, 1.42], [6.8, 1.62], [10, 1.8]];
+  const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .82], [1.6, 1.0], [4.4, 1.42], [6.8, 1.62], [10, 1.8]];
   if (v <= P[0][0]) return P[0][1];
   for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (v - a) / (b - a); }
   return P[P.length - 1][1];
@@ -134,7 +135,7 @@ export async function loadCharKit(scene, assets, tier) {
     };
     // troopers (opts.npc) only get the clips they use: walk, idle, hits, death (fewer clips = less work per frame)
     const want = n => !opts.npc || /Walk|Idle|Death|Hit/.test(n);
-    LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n));
+    LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n)); if (opts.npc) add('F', 'Fixing_Kneeling');   // (0.44: troopers get back up over one knee after the push)
     if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
       for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
@@ -146,6 +147,8 @@ export async function loadCharKit(scene, assets, tier) {
       const out = {}; if (state.L !== 'loco') return out;
       const G = state.lcrouch ? CROUCH_GAIT : GAIT, idle = state.lcrouch ? 'Crouch_Idle_Loop' : 'Idle_Loop', v = state.lv;
       const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])];
+      if (v > .7 && v < pts[1][1]) { out[pts[1][0]] = 1; } else if (v <= .7) { out[idle] = 1 - v / .7; out[pts[1][0]] = v / .7; }   // (0.44: a slow walk is a whole walk with small steps, not half a walk mixed with standing)
+      else
       if (v >= pts[pts.length - 1][1]) out[pts[pts.length - 1][0]] = 1;
       else for (let i = 0; i < pts.length - 1; i++) { const [a, va] = pts[i], [b, vb] = pts[i + 1];
         if (v < vb) { const t = Math.max(0, (v - va) / (vb - va)); out[a] = 1 - t; out[b] = t; break; } }
@@ -207,7 +210,8 @@ export async function loadCharKit(scene, assets, tier) {
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (1 - Math.exp(-dt / (state.F || L === 'F' ? .06 : .07)));   // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (L === 'L' && state.L === 'loco' && lw[nm] !== undefined && c.w > 0 && !state.F ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
+            // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
@@ -218,6 +222,8 @@ export async function loadCharKit(scene, assets, tier) {
           for (const nm in layers.L) { const c = layers.L[nm]; wt += c.w; if (G[nm]) u += c.w * G[nm].k / c.dur * Math.abs(c.g.speedRatio || 0); }
           state.u = wt > .01 ? u / wt : 0; } else state.u = 0;
       } };
+    // 0.44: smooth changes between moves (world/inertia.js). Runs on the clips, before the style layer
+    makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075);
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });

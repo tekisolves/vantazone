@@ -14,6 +14,7 @@ import { makeMagic } from './game/magic.js';
 import { makeCombat } from './game/combat.js';
 import { makeDayCycle } from './style/daycycle.js';
 import { setPaintLite } from './style/painterly.js';
+import { blow } from './world/coat.js';
 import { makeBlobs } from './world/blob.js';
 import { setupPost } from './style/post.js';
 import { makeWorldLight } from './style/light.js';
@@ -38,7 +39,7 @@ export async function slice(engine, tier) {
   const input = makeInput(engine.getRenderingCanvas());
   const player = makePlayer(scene, world, hero, input);
   const hud = makeHud(input, player);
-  const combat = makeCombat(scene, world, kit, player, input, hud);
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier });
   const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => setTimeout(() => player.vitals.reset(), 2600);
   for (const f of combat.foes) for (const m of f.ch.meshes) world.cast(m);
@@ -49,7 +50,7 @@ export async function slice(engine, tier) {
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);    // (a long hitch never becomes a huge jump)
-    player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
+    blow(dt); player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
   });
   return Object.assign(scene, { magic, gameHud: hud, day, player, combat, input });
 }

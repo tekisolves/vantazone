@@ -122,7 +122,7 @@ export function toon(scene, name, opts = {}) {
   m.diffuseColor = new Color3(1, 1, 1); m.specularColor = new Color3(0, 0, 0);
   for (const [n, v] of [['cSun', L.sun], ['cKey', L.key], ['cSunCol', L.sunCol], ['cSky', L.sky], ['cGround', L.ground]]) m.AddUniform(n, 'vec3', v);
   m.AddAttribute('lightN');
-  m.Vertex_Definitions(LIGHT_VERT + (C ? CLOTH_VERT : '')); m.Vertex_MainEnd(VERT + 'vHead=position;' + (C ? 'vClothUV=uv;vCloth=cloth;vTrim=trimC;vClothT=vec4(mat3(finalWorld)*clothT.xyz,clothT.w*sign(determinant(mat3(finalWorld))));' : ''));
+  m.Vertex_Definitions(LIGHT_VERT + (C ? CLOTH_VERT : '')); m.Vertex_MainEnd(VERT + 'vHead=position;' + (C ? 'vClothUV=uv;vCloth=cloth;vTrim=trimC;vClothT=vec4(mat3(finalWorld)*clothT.xyz,clothT.w*sign(determinant(mat3(finalWorld))));if(abs(cloth.y-.25)<.1){vec3 tw=cross(cRight,cUp)*.055;vec4 a=viewProjection*vec4(worldPos.xyz+tw,1.),b=viewProjection*vec4(worldPos.xyz-tw,1.);vec4 n=a.w<b.w?a:b;gl_Position.z=n.z/max(n.w,.05)*gl_Position.w;}'   /* (0.44: the outside of a coat tail is drawn as if it were 5 cm nearer to you, so a knee pressing into it never shows through: a classic trick for game coats) */ : ''));
   if (C) {
     const tex = (f, wrap) => { const t = new Texture(f, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 4; if (!wrap) t.wrapU = t.wrapV = 0; return t; }, s = C.small ? '_s' : '';
     m.AddUniform('clothP', 'sampler2D', tex('./cloth_paint' + s + '.webp')); m.AddUniform('clothN', 'sampler2D', tex('./cloth_normal' + s + '.webp')); m.AddUniform('clothG', 'sampler2D', tex('./cloth_pattern.webp', true));
@@ -144,5 +144,5 @@ export function toon(scene, name, opts = {}) {
 // outlines skipped the step that prepares for it: near-black ink came out pale violet, a glow round him and every lock
 // of hair. So there we hand it over already prepared. (Phones finish each material on its own: plain colour.)
 // (Characters are made before the laptop's screen pass exists, so this waits for the first frame to know which it is.)
-export function ink(scene, hex = '#1a1517') { const c = Color3.FromHexString(hex);
+export function ink(scene, hex = '#2e2328') { const c = Color3.FromHexString(hex);
   scene.onBeforeRenderObservable.addOnce(() => { if (scene.imageProcessingConfiguration.applyByPostProcess) c.toLinearSpaceToRef(c); }); return c; }

@@ -36,8 +36,8 @@ export function noise(scene) { if (!noiseTex.has(scene)) { const d = new Uint8Ar
 // 0.43 INK on round things (trees, rocks, hills): the last pixels before a surface turns away from you are drawn in ink. No
 // extra triangles. (A coarse shape can show you a sliver of its far side: ink stops there instead of flooding it black.) Same rules as the pen in ink.js: heavier on the shaded side, finer with distance, lost in the haze.
 const INK = `{float iv=dot(normalW,viewDirectionW),iw=max(fwidth(iv),1e-4),is=.5-.5*dot(normalW,vec3(.32,.82,.47));
- float ip=mix(4.6,1.5,clamp(pD/55.,0.,1.))*(.45+1.15*is)*(.8+.4*pNoise(vPositionW*3.));
- color.rgb=mix(color.rgb,color.rgb*vec3(.16,.13,.15),(1.-smoothstep(ip*.55,ip,iv/iw))*smoothstep(-ip*1.3-1.5,-ip*.7,iv/iw)*pInk*(1.-smoothstep(pGround>0.?70.:130.,pGround>0.?120.:220.,pD)));}
+ float ip=mix(2.9,1.1,clamp(pD/55.,0.,1.))*(.45+1.15*is)*(.8+.4*pNoise(vPositionW*3.));
+ color.rgb=mix(color.rgb,color.rgb*vec3(.38,.34,.40),(1.-smoothstep(ip*.55,ip,iv/iw))*smoothstep(-ip*1.3-1.5,-ip*.7,iv/iw)*pInk*(1.-smoothstep(pGround>0.?70.:130.,pGround>0.?120.:220.,pD)));}
 `;
 const REPAINT = `
 {vec3 alb=baseColor.rgb*diffuseColor;
@@ -49,6 +49,7 @@ const REPAINT = `
   float blade=mix(.5,pNoise(w*vec3(5.5,0.,1.4))*.5+pNoise(w*vec3(1.4,0.,5.5))*.5,pFade(5.5,pD));   // criss-cross grain, like grass blades
   alb*=(.70+.60*macro)*(.90+.20*mid)*(.92+.16*blade)*pGround+(1.-pGround);
   alb=mix(alb,alb*vec3(1.06,1.02,.86),smoothstep(.55,.8,macro)*pGround);        // dry patches turn warmer
+  /*WOODS*/
  }
  // light is normalised so full sun + sky = about 1.3 and sky-only shade = about 0.35 (Babylon's light sum is ~3.9 in full sun)
  vec3 db=diffuseBase*pLScale;
@@ -93,7 +94,7 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pPx', 'float', PX.v); PX.mats.push(m);
   m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
-  m.Fragment_Definitions(LITE ? DEFS_LITE : DEFS); const PAINT = REPAINT.replace('/*INK*/', inked ? INK : '');
+  m.Fragment_Definitions(LITE ? DEFS_LITE : DEFS); const PAINT = REPAINT.replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

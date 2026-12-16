@@ -1,6 +1,7 @@
 // INK (0.43): the drawn outline, one pen for the whole world. What manga and comic inkers do, as rules:
 //   - the line is THIN where the light falls and HEAVY on the shaded underside (that alone makes a shape feel solid)
 //   - close things get a bold line, far things a fine one, and the haze eats it in the end (depth)
+//   - 0.44: an ACCENT, not a border: fine, and a darker shade of the thing it goes round (a red coat gets a wine line), never black
 //   - no ruler: the weight wanders a little along the line, like a nib
 // How it's drawn (Guilty Gear Xrd's way for characters, so it's free to vary at every point):
 //   characters, gear, landmarks: a slightly bigger dark copy, seen only where it sticks out behind (an "inverted hull")
@@ -21,7 +22,7 @@ export const PEN = `
 float inkPen(vec3 n,float d,vec3 p){
  float shade=.5-.5*dot(n,vec3(.32,.82,.47));
  float wander=.88+.24*fract(sin(dot(floor(p*23.),vec3(12.99,78.23,37.72)))*43758.5);
- return min(.0032*pow(clamp(d,.35,60.),.80),.034)*(.45+1.05*shade)*wander;}
+ return min(.0020*pow(clamp(d,.35,60.),.78),.020)*(.40+1.05*shade)*wander;}
 `;
 // Babylon's own outline (used by the body, the gun, landmarks) draws with the same pen. mesh.outlineWidth = 1 is the normal line
 { const K = 'outlineVertexShader', s = ShaderStore.ShadersStore[K];
@@ -32,7 +33,7 @@ worldPos.xyz+=inkN*inkPen(inkN,(viewProjection*worldPos).w,positionUpdated)*offs
 
 // the outline of clothes: same pen, and it swings with the cloth (toon.js FOLLOW-THROUGH)
 export function inkCloth(scene) {
-  const m = new CustomMaterial('inkCloth', scene); m.disableLighting = true; m.diffuseColor = m.specularColor = Color3.Black(); m.emissiveColor = Color3.FromHexString('#0a0a0e').toLinearSpace(); m.sideOrientation = 0;   // (the copy shows its far walls only)
+  const m = new CustomMaterial('inkCloth', scene); m.disableLighting = true; m.diffuseColor = m.specularColor = Color3.Black(); m.emissiveColor = new Color3(.17, .155, .19)   /* (times the cloth's own colour) */; m.sideOrientation = 0;   // (the copy shows its far walls only)
   for (const n of ['lagT', 'lagL', 'lagR']) m.AddUniform(n, 'vec3', Vector3.Zero());
   m.AddAttribute('cloth'); m.AddAttribute('lightN'); m.Vertex_Definitions('attribute vec3 cloth;attribute vec4 lightN;' + PEN);
   m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x; vec3 ikN=normalize(mat3(finalWorld)*lightN.xyz+1e-6); worldPos.xyz+=ikN*inkPen(ikN,(viewProjection*worldPos).w,position)*(lightN.w<.5||lightN.w>1.985?1.:0.);');   // (the thin part of the fade is skin: no line round it)
@@ -50,9 +51,9 @@ void main(){
  vec3 a=(finalWorld*vec4(position,1.)).xyz,b=(finalWorld*vec4(other,1.)).xyz,v=eye-a;float d=length(v);
  a+=v/d*(.03+d*.004);b+=normalize(eye-b)*(.03+d*.004);                 // a touch toward you, so the wall never swallows the line
  vec4 A=viewProjection*vec4(a,1.),B=viewProjection*vec4(b,1.);vec2 s=normalize((B.xy/max(B.w,.05)-A.xy/max(A.w,.05))*res+1e-5);
- float px=mix(2.6,1.1,clamp(d/45.,0.,1.))*pen.y;                        // pixels on a 720-high screen
+ float px=mix(1.7,.8,clamp(d/45.,0.,1.))*pen.y;                        // pixels on a 720-high screen
  A.xy+=vec2(-s.y,s.x)*pen.x*pen.z*px/res*A.w*(res.y/720.);gl_Position=A;vFog=clamp(1.-d/far,0.,1.);}`;
-Effect.ShadersStore.inkStrokeFragmentShader = `precision highp float;varying float vFog;uniform vec3 ink;void main(){gl_FragColor=vec4(ink,smoothstep(0.,.5,vFog)*.82);}`;
+Effect.ShadersStore.inkStrokeFragmentShader = `precision highp float;varying float vFog;uniform vec3 ink;void main(){gl_FragColor=vec4(ink,smoothstep(0.,.5,vFog)*.5);}`;
 let strokeMat = null;
 export function inkStrokes(scene, name, data, far = 130) {
   if (!strokeMat || strokeMat.getScene() !== scene) { strokeMat = new ShaderMaterial('inkStroke', scene, { vertex: 'inkStroke', fragment: 'inkStroke' }, { attributes: ['position', 'other', 'pen'], uniforms: ['world', 'viewProjection', 'eye', 'far', 'res', 'ink'], needAlphaBlending: true });

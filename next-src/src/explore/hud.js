@@ -4,7 +4,7 @@
 //  - STAMINA ring by the crosshair, only shown while it's being used or refilling (BotW)
 //  - MAP (M key, or tap the compass): the whole island from above, north up, you as an arrow, beacons with names
 // Found beacons are saved on the device (localStorage), like the first build.
-import { T, EXW, TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD } from './land.js';
+import { T, EXW, TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD, mountAt, forestK } from './land.js';
 import { INK, TYPE, MOTION, ZONES as ZN, WORDS, slash, vt, installIdentity } from '../style/identity.js';
 // 0.43: health, weapon, moves, options live in game/hud.js; this file adds what belongs to the open world, plus the SMALL MAP
 // (top left, turns with you, the open ring's shape) and the nearest signal. The small foreign line is Vantic (LANGUAGE.md).
@@ -14,7 +14,7 @@ const ZONES = ZN.map(z => z[0]);
 function region(x, y) {   // (tiles) same rules as the first build
   if (rectD(x, y, CITY) < 2) return 0; if (Math.hypot(x - RELAY.x, y - RELAY.y) < 12) return 1; if (Math.hypot(x - GROVE.x, y - GROVE.y) < 11) return 2;
   if (inRect(x, y, FARM, 2)) return 3; if (inRect(x, y, SOLAR, 3)) return 4; if (x > 136 && y > 124) return 5; if (polyD(x, y, RIVER) < 9) return 6;
-  if (Math.hypot((x - 36) / 34, (y - 56) / 46) < 1) return 7; if (Math.min(x, y, EXW - x, EXW - y) < 16) return 8; return 9; }
+  if (mountAt(x, y) > 1.5) return 8; if (forestK(x, y) > .25) return 7; return 9; }
 
 const CSS = `
 #xhud{position:fixed;inset:0;pointer-events:none;font-family:${TYPE.display};color:${INK.bone};z-index:5}

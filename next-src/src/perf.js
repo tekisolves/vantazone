@@ -14,7 +14,7 @@ export function makePerf(scene, tier, player) {
     for (const m of scene.meshes) {
       if (m.isWorldMatrixFrozen && !m.hasThinInstances && !m.skeleton) {
         let b = statics.get(m); if (!b) { const s = m.getBoundingInfo().boundingSphere; b = [s.centerWorld.x, s.centerWorld.y, s.centerWorld.z, s.radiusWorld]; statics.set(m, b); }
-        if (Math.hypot(b[0] - c.x, b[1] - c.y, b[2] - c.z) - b[3] > R) continue; }
+        if (Math.hypot(b[0] - c.x, b[1] - c.y, b[2] - c.z) - b[3] > R && !m.farSee) continue; }
       out[n++] = m; }
     near.length = n; total = scene.meshes.length; }
   const all = scene.getActiveMeshCandidates.bind(scene);
