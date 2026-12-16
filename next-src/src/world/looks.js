@@ -36,7 +36,7 @@ export const LOOKS = {
   hero: { gloves: '#2a2a31', wears: {
     hair: { item: 'dreads' },
     top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'] },
-    outer: { item: 'coat', base: '#34333d', second: '#a12c3a', trim: '#c9b48a' },
+    outer: { item: 'coat', base: '#34333d', second: '#a12c3a', trim: '#b8a47c' },
     hands: { item: 'gloves', base: '#2a2a31' },
     waist: { item: 'cinch', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
     legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },

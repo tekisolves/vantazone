@@ -311,7 +311,13 @@ def leg_of(v, z): t = ITEMS['trousers']; k = np.sign(t['v'][:, 0]) == np.sign(v[
 of = lambda *names: lambda v, z: near_w(np.concatenate([ITEMS[n]['v'] for n in names]), np.concatenate([ITEMS[n]['w'] for n in names]), v)      # moves exactly like the cloth it lies on
 skin_w = lambda v, z: near_w(V0, AB, v, 6)
 def one(bone): w = np.zeros(len(D.NAMES)); w[B[bone]] = 1; return w
-garment('trousers', 2300, LEGS, .055); garment('suit', 2000, TORSO, .05, thick=.007); garment('tee', 1700, TORSO, .05)
+garment('trousers', 2300, LEGS, .055); 
+# 0.44: each trouser leg listens to its OWN leg only. (A slim leg's inside is so close to the other one that one point followed the wrong leg: a black spike between a trooper's thighs)
+i = ITEMS['trousers']; v = i['v']; k_ = ss(.775, .715, v[:, 1])
+for sd, oth, s_ in (('l', 'r', 1), ('r', 'l', -1)):
+    m_ = k_ * ss(-.004, .004, v[:, 0] * s_)
+    for b_ in ('thigh_', 'calf_'): t_ = i['w'][:, B[b_ + oth]] * m_; i['w'][:, B[b_ + oth]] -= t_; i['w'][:, B[b_ + sd]] += t_
+garment('suit', 2000, TORSO, .05, thick=.007); garment('tee', 1700, TORSO, .05)
 garment('coat', 3000, [b for b in TORSO if not b.startswith('thigh')], .07, lined=.0155); garment('kama', 900, ['pelvis'], .2, lined=.0130)
 garment('vest', 1200, ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r'], .07, lined=.0135)
 i = ITEMS['vest']; t = ITEMS['tee']; k = ~(D.on_arm(t['v'])[2] & (D.arm_coord(t['v'])[0] > .10)); i['w'] = near_w(t['v'][k], t['w'][k], i['v'], 12); Ad = igl.adjacency_matrix(i['f'].astype(np.int64)).astype(float); dg = np.asarray(Ad.sum(1)).ravel()

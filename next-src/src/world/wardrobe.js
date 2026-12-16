@@ -71,7 +71,8 @@ export async function loadWardrobe(scene, tier) {
     for (let t = 0; t < tri.length; t += 3) { const [A, B, C] = [tri[t], tri[t + 1], tri[t + 2]], L = o.layer[A]; if (L < 2 || o.l[A * 4 + 3] || o.tail[A] || o.tail[B] || o.tail[C]) continue;   // (a tail blows open: what is under it must be there)
       const q = (v, k) => o.p[v * 3 + k], lo = [0, 1, 2].map(k => cell(Math.min(q(A, k), q(B, k), q(C, k)) - .03)), hi = [0, 1, 2].map(k => cell(Math.max(q(A, k), q(B, k), q(C, k)) + .03)), e = [0, 1, 2].map(k => q(B, k) - q(A, k)), f = [0, 1, 2].map(k => q(C, k) - q(A, k));
       for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) for (const v of grid.get(id(i, j, k)) || []) { if (o.layer[v] >= L) continue;
-        const d = [o.l[v * 4], o.l[v * 4 + 1], o.l[v * 4 + 2]], h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(det) < 1e-9) continue;
+        const d = [o.l[v * 4], o.l[v * 4 + 1], o.l[v * 4 + 2]]; if (d[0] * o.l[A * 4] + d[1] * o.l[A * 4 + 1] + d[2] * o.l[A * 4 + 2] < 0) continue;   // (0.44: they face opposite ways: that strap is round the OTHER leg)
+        const h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(det) < 1e-9) continue;
         const s = [0, 1, 2].map(k => q(v, k) - q(A, k)), u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det; if (u < 0 || u > 1) continue;
         const w = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], z = (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / det; if (z < 0 || u + z > 1) continue;
         const far = (f[0] * w[0] + f[1] * w[1] + f[2] * w[2]) / det; if (far < -.022 || far > .05) continue;
