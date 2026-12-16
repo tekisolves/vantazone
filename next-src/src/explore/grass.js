@@ -10,7 +10,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
-import { T, EXW, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TH } from './land.js';
+import { T, EXW, X0, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TILE_TH } from './land.js';
 
 function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (vertex colour)
   const pos = [], col = [], idx = [], nor = [];
@@ -27,10 +27,10 @@ function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (ver
 }
 // can grass grow here? (tile units; same rules the first build used)
 function grassy(x, y) {
-  if (x < 2 || y < 2 || x > EXW - 2 || y > EXW - 2) return 0;
-  const h = TH[Math.round(y) * (EXW + 1) + Math.round(x)];
+  if (x < X0 + 2 || y < X0 + 2 || x > EXW - 2 || y > EXW - 2) return 0;
+  const h = TILE_TH(Math.round(x), Math.round(y));
   if (h < -.15 || h > 8.5 || roadD(x, y) < 1.7 || polyD(x, y, RIVER) < 4.2 || rectD(x, y, CITY) < 1.5 || inRect(x, y, FARM, 1) || inRect(x, y, SOLAR, 1)) return 0;
-  const s = Math.abs(TH[Math.round(y) * (EXW + 1) + Math.round(x) + 1] - h) + Math.abs(TH[(Math.round(y) + 1) * (EXW + 1) + Math.round(x)] - h);
+  const s = Math.abs(TILE_TH(Math.round(x) + 1, Math.round(y)) - h) + Math.abs(TILE_TH(Math.round(x), Math.round(y) + 1) - h);
   return s > .8 ? 0 : 1;
 }
 
@@ -71,7 +71,7 @@ export function buildGrass(scene, tier) {
       const s = (.75 + hash(i - 9, j + 2) * .7) * edge;
       Quaternion.FromEulerAnglesToRef(0, r1 * 6.28, 0, q); sc.set(s, s * (.8 + r2 * .5), s); tr.set(x, heightM(x, z) - .03, z);
       Matrix.ComposeToRef(sc, q, tr, m); m.copyToArray(mats, n * 16);
-      const h = TH[Math.round(ty) * (EXW + 1) + Math.round(tx)], c = groundCol(tx, ty, h, 0), v = .9 + hash(i, j + 11) * .22;
+      const h = TILE_TH(Math.round(tx), Math.round(ty)), c = groundCol(tx, ty, h, 0), v = .9 + hash(i, j + 11) * .22;
       cols[n * 4] = c[0] * v; cols[n * 4 + 1] = c[1] * v * 1.04; cols[n * 4 + 2] = c[2] * v; cols[n * 4 + 3] = 1;
       if (++n >= max) break;
     }

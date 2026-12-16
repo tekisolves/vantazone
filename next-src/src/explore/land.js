@@ -2,7 +2,10 @@
 // from index.html section 5b. The layout below is in the old TILE units (1 tile = 2.7 m, y grows south); everything
 // that leaves this file is in metres (x, z). Heights are computed once into a grid, then read with bilinear filtering.
 export const T = 2.7;                                             // metres per old tile
-export const EXW = 192;                                           // world size in tiles (518 m)
+export const EXW = 192;                                           // the far (east / south) edge, in tiles (518 m)
+// 0.46 the island grows north and west into the high range: tiles now run from X0 to EXW on both axes (691 m a side).
+// Everything that was already there keeps its coordinates; only the new land has negative ones.
+export const X0 = -64, SPAN = EXW - X0;
 export const WATER = -.2 * T;                                     // river surface (m)
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -12,14 +15,14 @@ const fbm = (x, y) => vnoise(x / 38, y / 38) * 2.4 + vnoise(x / 15 + 7, y / 15) 
 
 // ---- the layout (tiles)
 export const CITY = { x0: 120, y0: 22, x1: 176, y1: 78, h: 1.2 };
-export const RIVER = [[70, -6], [66, 30], [78, 60], [102, 86], [99, 118], [80, 146], [86, 176], [94, 198]];
+export const RIVER = [[76, -66], [72, -34], [70, -6], [66, 30], [78, 60], [102, 86], [99, 118], [80, 146], [86, 176], [94, 198]];
 export const ROADS = [[[120, 50], [96, 52], [74, 50], [52, 58], [30, 62]], [[148, 78], [146, 100], [140, 126], [150, 160]],
   [[74, 50], [64, 90], [52, 120], [40, 150]], [[30, 62], [34, 44], [40, 34]]];
 export const BRIDGE = { x: 74, y: 50 };
 export const RELAY = { x: 40, y: 30 }, GROVE = { x: 30, y: 86 }, SOLAR = { x0: 118, y0: 98, x1: 146, y1: 116 }, FARM = { x0: 18, y0: 112, x1: 66, y1: 172 };
 export const TURBINES = [[150, 136], [160, 144], [170, 152], [156, 162], [166, 170], [142, 150]];
 export const BEACONS = [{ x: 40.5, y: 27.5, n: 'RELAY HILL' }, { x: 29.5, y: 86.5, n: 'TWISTED GROVE' }, { x: 148.5, y: 50.5, n: 'CITY PLAZA' }, { x: 74.5, y: 47.5, n: 'RIVER BRIDGE' },
-  { x: 132.5, y: 107.5, n: 'SOLAR FIELD' }, { x: 158.5, y: 150.5, n: 'TURBINE RIDGE' }, { x: 44.5, y: 150.5, n: 'FARMSTEAD' }, { x: 96.5, y: 128.5, n: 'RIVER BEND' }];
+  { x: 132.5, y: 107.5, n: 'SOLAR FIELD' }, { x: 158.5, y: 150.5, n: 'TURBINE RIDGE' }, { x: 44.5, y: 150.5, n: 'FARMSTEAD' }, { x: 96.5, y: 128.5, n: 'RIVER BEND' }, { x: -13.5, y: -11.5, n: 'THE CROWN' }];
 export const SPAWN = { x: 112.5, y: 52.5, a: Math.PI };            // on the main road, just outside the city's west gate
 
 export function polyD(x, y, pl) { let best = 1e9; for (let i = 0; i < pl.length - 1; i++) { const [ax, ay] = pl[i], [bx, by] = pl[i + 1], dx = bx - ax, dy = by - ay,
@@ -37,10 +40,19 @@ export const forestK = (x, y) => sstep(1.08, .62, Math.hypot((x - WOODS.x) / WOO
 //   - RIDGED noise (Musgrave) in polar form: sharp arms run down from each tip with gullies between them, the shape rain carves
 //   - the noise bends itself first (domain warping, Quilez), so no two arms are alike
 //   - SHELVES: part of the height is pulled to steps, which makes cliff, ledge, cliff: places to stand on the way up
-export const PEAKS = [[16, 15, 47, 27], [33, 10, 29, 18], [10, 36, 34, 20], [26, 27, 17, 14], [47, 8, 15, 13]];
+// 0.46 THE HIGH RANGE: about 3x wider and the crown twice as tall (221 m). Peaks: [x, y, height, radius] in tiles. Saddles between
+// them are the passes; the old peaks stay as its foothills toward the relay and the woods.
+export const PEAKS = [[-14, -12, 82, 46], [16, 15, 50, 28], [-42, 14, 58, 32], [8, -38, 60, 34], [-44, -42, 50, 28], [33, 10, 32, 20],
+  [10, 36, 36, 22], [26, 27, 18, 14], [47, 4, 20, 14], [-22, 42, 30, 22], [40, -30, 36, 22], [-58, -6, 34, 18]];
+export const CROWN = { x: -14, y: -12 };                            // the summit, a Signal of its own
+// THE PILGRIM TRAIL: a path cut into the rock from the relay road, switching back up the crown's south face to its top.
+// The ground along it is carved down to an even climb (never raised), so it is always walkable; the cut leaves a wall on the
+// uphill side, which is how a mountain path looks.
+export const TRAIL = [[38, 32], [28, 22], [14, 26], [4, 14], [16, 2], [0, -4], [-18, 4], [-30, -6], [-26, -22], [-10, -26], [-2, -16], [-14, -12]];
+const TRAIL_W = 2.2;
 const ridge = v => 1 - Math.abs(v * 2 - 1);
 export function mountAt(x, y) { let m = 0;
-  if (x > 66 || y > 62) return 0;
+  if (x > 70 || y > 66) return 0;
   const wx = x + (vnoise(x / 9 + 3, y / 9) - .5) * 7 + (vnoise(x / 3.4, y / 3.4 + 9) - .5) * 2, wy = y + (vnoise(x / 9, y / 9 + 17) - .5) * 7 + (vnoise(x / 3.4 + 5, y / 3.4) - .5) * 2;
   for (const [px, py, h, r] of PEAKS) { const dx = wx - px, dy = wy - py, d = Math.hypot(dx, dy) / r; if (d >= 1) continue;
     const a = Math.atan2(dy, dx), u = Math.cos(a) * 2.1 + px, v = Math.sin(a) * 2.1 + py;                       // (round the peak without a seam)
@@ -49,13 +61,13 @@ export function mountAt(x, y) { let m = 0;
     m = Math.max(m, body * h) + .08 * Math.min(m, body * h); }
   if (m <= .02) return 0;
   const st = 4.6, q = m / st + (vnoise(x / 6, y / 6 + 30) - .5) * .5, f = q - Math.floor(q), led = (Math.floor(q) + sstep(.30, .92, f)) * st - (q * st - m);   // shelves
-  const k = sstep(2, 6, m) * .66 * sstep(44, 34, m); m += (led - m) * k;
+  const k = sstep(2, 6, m) * .66 * sstep(72, 60, m); m += (led - m) * k;   // (0.46: ledges all the way up: places to stand and rest on a climb)
   return m * sstep(5, 12, Math.hypot(x - RELAY.x, y - RELAY.y)) * sstep(1.2, 5, roadD(x, y)); }
 
 // HEIGHT (tiles): rolling hills that run down to a beach and the sea at the edge of the map (0.44), the mountains, the relay hill,
 // the turbine ridge, gentle farmland, the flat city plateau, the carved river valley, roads easing the ground.
 function heightAt(x, y) { let h = fbm(x, y) * 1.25 - 1.1;
-  const e = Math.min(x, y, EXW - x, EXW - y) + (vnoise(x / 8, y / 8 + 5) - .5) * 5;                              // 0.44: how far to the shore
+  const e = Math.min(x - X0, y - X0, EXW - x, EXW - y) + (vnoise(x / 8, y / 8 + 5) - .5) * 5;                              // 0.44: how far to the shore
   h += 6.5 * Math.exp(-((x - RELAY.x) ** 2 + (y - RELAY.y) ** 2) / 300);
   h += 4 * Math.exp(-((x - 158) ** 2 + (y - 152) ** 2) / 500);
   if (inRect(x, y, FARM, 8)) h = h * .45 + .1;
@@ -64,11 +76,27 @@ function heightAt(x, y) { let h = fbm(x, y) * 1.25 - 1.1;
   h += (-.42 - h) * sstep(8.5, 3.6, e); if (e < 3.6) h -= (3.6 - e) * .5;                                       // beach, shallows, then the sea floor drops away
   h += mountAt(x, y);
   const rd = roadD(x, y); if (rd < 4) { const k = 1 - sstep(1.5, 4, rd); h += (Math.max(h, dr < 9 ? .25 : h) - h) * k * .6; }
+  const tr = TRAIL_W_OFF ? null : trailAt(x, y); if (tr) h += (tr.h - h) * tr.k;   // 0.46 the pilgrim trail: cut in where the rock is higher, built up on a stone bank where it is lower
   return h; }
+// where along the trail (x, y) is, and the trail's own height there (an even climb from its foot to the summit)
+let TRAIL_LEN = null, TRAIL_H0 = 0, TRAIL_H1 = 0, TRAIL_W_OFF = false;
+export function trailAt(x, y) {
+  if (x > 42 || y > 36 || x < -36 || y < -32) return null;
+  if (!TRAIL_LEN) { TRAIL_LEN = [0]; for (let i = 1; i < TRAIL.length; i++) TRAIL_LEN.push(TRAIL_LEN[i - 1] + Math.hypot(TRAIL[i][0] - TRAIL[i - 1][0], TRAIL[i][1] - TRAIL[i - 1][1])); }
+  let best = 1e9, s = 0;
+  for (let i = 0; i < TRAIL.length - 1; i++) { const [ax, ay] = TRAIL[i], [bx, by] = TRAIL[i + 1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)),
+    d = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (d < best) { best = d; s = TRAIL_LEN[i] + Math.sqrt(l2) * t; } }
+  if (best > TRAIL_W * 2) return null;
+  const L = TRAIL_LEN[TRAIL_LEN.length - 1], u = s / L;
+  return { h: TRAIL_H0 + (TRAIL_H1 - TRAIL_H0) * Math.pow(u, 1.15), k: 1 - sstep(TRAIL_W, TRAIL_W * 2, best) };
+}
 
-const W = EXW + 1; export const TH = new Float32Array(W * W);     // heights (tiles) at every grid corner, computed once
-for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) TH[y * W + x] = heightAt(x, y);
-function thTiles(x, y) { x = Math.max(0, Math.min(EXW - .001, x)); y = Math.max(0, Math.min(EXW - .001, y)); const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy,
+const W = SPAN + 1; export const TH = new Float32Array(W * W);    // heights (tiles) at every grid corner, computed once; index with TILE_TH(x, y)
+// (the trail's foot and top heights come from the land without it)
+{ const [fx, fy] = TRAIL[0], [tx, ty] = TRAIL[TRAIL.length - 1]; TRAIL_LEN = null; TRAIL_H0 = heightAt0(fx, fy); TRAIL_H1 = heightAt0(tx, ty) - .4; }
+function heightAt0(x, y) { TRAIL_W_OFF = true; const h = heightAt(x, y); TRAIL_W_OFF = false; return h; }
+for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) TH[y * W + x] = heightAt(x + X0, y + X0);
+function thTiles(x, y) { x = Math.max(0, Math.min(SPAN - .001, x - X0)); y = Math.max(0, Math.min(SPAN - .001, y - X0)); const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy,
   a = TH[iy * W + ix], b = TH[iy * W + ix + 1], c = TH[(iy + 1) * W + ix], d = TH[(iy + 1) * W + ix + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
 // metres in, metres out
 export const heightM = (xm, zm) => thTiles(xm / T, zm / T) * T;
@@ -91,11 +119,11 @@ export function groundCol(x, y, h, slope) { const n = vnoise(x / 9, y / 9), n2 =
   // height (wobbled by noise, like layered rock a background painter would block in); grass breaks into rock unevenly,
   // climbing higher on gentle slopes; snow sits in a clean cap, thicker on the flatter ledges
   const fk = forestK(x, y); if (fk > 0) c = mix(c, n2 > .34 ? C.moss : C.leafmould, fk * .85);                    // 0.44: a forest floor: moss and old leaves
-  const e = Math.min(x, y, EXW - x, EXW - y); if (h < .5 && e < 14) c = mix(c, C.sand, sstep(.5, .12, h + (n - .5) * .25));   // the beach
+  const e = Math.min(x - X0, y - X0, EXW - x, EXW - y); if (h < .5 && e < 14) c = mix(c, C.sand, sstep(.5, .12, h + (n - .5) * .25));   // the beach
   const mt = h > 6 || slope > .9, rk = mix(C.rockWarm, C.rockCool, .5 + .5 * Math.sin(h * (mt ? .85 : 1.6) + n * 4)).map(v => v * (.88 + n2 * .24));
   if (slope > .4) c = mix(c, rk, sstep(.45, .95, slope + (n - .5) * .35));
-  if (h > 17) c = mix(c, C.snow, sstep(18, 25, h + (n - .5) * 9 - Math.max(0, slope - 1.5) * 4.5) * .96);            // snow lies on the ledges first, the walls stay rock
+  if (h > 26) c = mix(c, C.snow, sstep(28, 36, h + (n - .5) * 9 - Math.max(0, slope - 1.5) * 4.5) * .96);   // (0.46: the snow line moved up with the taller range)            // snow lies on the ledges first, the walls stay rock
   if (rectD(x, y, CITY) < .5) c = C.pave.map(v => v * (.95 + n2 * .08));
   const rd = roadD(x, y); if (rd < 1.25) c = C.road.map(v => v * (.95 + n2 * .1)); else if (rd < 1.6) c = mix(c, C.earth, .6);
   return c; }
-export const TILE_TH = (x, y) => TH[y * W + x];
+export const TILE_TH = (x, y) => TH[(Math.max(X0, Math.min(EXW, y)) - X0) * W + Math.max(X0, Math.min(EXW, x)) - X0];   // (integer tiles, clamped to the map)

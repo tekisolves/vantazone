@@ -39,18 +39,18 @@ export function makePush(scene, tier, groundAt = () => 0) {
   const dust = new Mesh('pushDust', scene), vd = new VertexData(); vd.positions = P; vd.indices = I; vd.applyToMesh(dust); dust.setVerticesData('corner', C, false, 2); dust.material = mat('pushDust');
   const all = [shell, ring, dust]; for (const m of all) { m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false); m.farSee = true; } dust.alphaIndex = 30; shell.alphaIndex = 31;
   // the light lies ON the ground, hills included: once per push every corner of the ring's grid is set to the height of the land under it
-  const gp = ring.getVerticesData('position'); const drape = yaw => { const c = Math.cos(yaw), s = Math.sin(yaw), W = PUSH.reach * 2; ring.rotation.y = yaw;
+  const gp = ring.getVerticesData('position'); const drape = yaw => { const c = Math.cos(yaw), s = Math.sin(yaw), W = R * 2; ring.rotation.y = yaw; ring.scaling.set(W, 1, W);
     for (let i = 0; i < gp.length; i += 3) { const x = gp[i] * W, z = gp[i + 2] * W, wx = at.x + x * c + z * s, wz = at.z - x * s + z * c; gp[i + 1] = Math.max(-3, Math.min(3, groundAt(wx, wz) - at.y)); } ring.updateVerticesData('position', gp); };
-  const at = new Vector3(); let t = -1, hit = .34, T = 0;
+  const at = new Vector3(); let t = -1, hit = .34, T = 0, R = PUSH.reach;   // (R: this push's reach; 0.46 a Rush push goes further)
   // the grass and the crowns read this: where, how far the wave has run (m), how strong it still is
   const wave = { at: new Vector3(0, -999, 0), k: new Vector3(0, 0, 0) };
   return { wave, get busy() { return t >= 0; },
-    start(pos, when, yaw = 0) { at.copyFrom(pos); drape(yaw); hit = when; t = 0; ring.setEnabled(true); },
+    start(pos, when, yaw = 0, reach = PUSH.reach) { R = reach; at.copyFrom(pos); drape(yaw); hit = when; t = 0; ring.setEnabled(true); },
     follow(pos) { if (t >= 0 && t < hit) at.copyFrom(pos); },                             // (he may still be walking while he gathers)
     update(dt) { if (t < 0) { wave.k.y = Math.max(0, wave.k.y - dt * .8); return; } t += dt; T += dt; const g = Math.min(1, t / hit), k = Math.max(0, (t - hit) / PUSH.grow), e = 1 - Math.pow(1 - Math.min(1, k), 3), out = Math.max(0, 1 - Math.max(0, t - hit) / 1.25);
-      const eye = scene.activeCamera.globalPosition, go = t >= hit; ring.position.set(at.x, at.y + .07, at.z); shell.position.set(at.x, at.y + .9, at.z); shell.scaling.setAll(Math.max(.01, e * PUSH.reach)); shell.setEnabled(go && k < 1.5); dust.setEnabled(go && out > 0);
+      const eye = scene.activeCamera.globalPosition, go = t >= hit; ring.position.set(at.x, at.y + .07, at.z); shell.position.set(at.x, at.y + .9, at.z); shell.scaling.setAll(Math.max(.01, e * R)); shell.setEnabled(go && k < 1.5); dust.setEnabled(go && out > 0);
       for (const m of all) { const M = m.material; M.setVector3('eye', eye); M.setFloat('time', T); } shell.material.setFloat('fade', Math.max(0, 1 - k / 1.4) ** 1.5 * .9); ring.material.setFloat('k', e); ring.material.setFloat('fade', go ? Math.max(0, 1 - k / 1.5) : 0); ring.material.setFloat('gather', go ? Math.max(0, 1 - k * 1.6) : g * g * (3 - 2 * g));
-      dust.material.setFloat('k', Math.min(1, k / 1.8)); dust.material.setFloat('fade', out); dust.material.setFloat('reach', PUSH.reach * .8); dust.material.setVector3('at', at); const f = scene.fogColor; dust.material.setColor3('tint', { r: f.r * .55 + .32, g: f.g * .52 + .28, b: f.b * .45 + .22 });
-      wave.at.copyFrom(at); wave.k.x = e * PUSH.reach; wave.k.y = go ? Math.max(0, 1 - Math.max(0, k - .6) / 2.2) : 0;
+      dust.material.setFloat('k', Math.min(1, k / 1.8)); dust.material.setFloat('fade', out); dust.material.setFloat('reach', R * .8); dust.material.setVector3('at', at); const f = scene.fogColor; dust.material.setColor3('tint', { r: f.r * .55 + .32, g: f.g * .52 + .28, b: f.b * .45 + .22 });
+      wave.at.copyFrom(at); wave.k.x = e * R; wave.k.y = go ? Math.max(0, 1 - Math.max(0, k - .6) / 2.2) : 0;
       if (t > hit + 1.4) { t = -1; for (const m of all) m.setEnabled(false); } } };
 }

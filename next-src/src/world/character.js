@@ -12,6 +12,7 @@ import { heroScarf } from './cape.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
+import { ROLE_STATS, equip } from './roles.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 export { LOOKS };
@@ -52,9 +53,12 @@ export class Enemy extends Character {
     Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0 }); this.clearFull();
     const big = !!this.look.scale;                                       // the heavy: closer, slower, hits harder
     Object.assign(this, { mind: 'patrol', sees: false, lost: 0, spot: null, flank: this.flank ?? 0, near: big ? 8 : 13, far: big ? 18 : 28, run: big ? 2.9 : 3.8, dmg: big ? 7 : 6, burst: big ? 5 : 3, rate: big ? .13 : .17, windup: big ? .9 : .65 });
+    Object.assign(this, ROLE_STATS[this.role] || {}, { stagger: 0 }); if (this.kit2) { this.kit2.show(true); if (this.kit2.hp !== undefined) { this.kit2.hp = this.kit2.max; this.kit2.down = 0; } }   // 0.46 his role (world/roles.js)
     this.brain?.stop(this);
     this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.state.L = null; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
   }
+  // 0.46 give him a role and its gear (world/roles.js): 'trooper', 'lancer', 'bulwark', 'seer'
+  setRole(role) { this.role = role; if (role !== 'trooper') this.kit2 = equip(this.scene, this, role); Object.assign(this, ROLE_STATS[role] || {}); return this; }
   act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
   // ---- 0.45 what the brain (game/brain.js) asks of the body ----
   arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; for (const m of g.root.getChildMeshes()) m.isPickable = false; return this; }); }
@@ -74,6 +78,7 @@ export class Enemy extends Character {
   // true if that killed it. thrown = the push did it: the flight (below) is the reaction, so no flinch on top
   hurt(dmg, part, thrown) {
     if (this.boss) { dmg = part === 'head' ? 45 : dmg * .8; this.hp -= dmg; this.brain?.alert(this, this.seenBy, this.foes); if (this.hp > 0) return false; this.hp = 0; this.brain?.stop(this); this.dead = 1e9; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
+    if (this.stagger > 0) dmg *= 1.5;   // (0.46 a stumbling lancer, a stunned bulwark: open)
     this.hp -= dmg; this.brain?.stop(this); if (this.foes && this.seenBy) this.brain.alert(this, this.seenBy, this.foes);   // (being hit tells him where you are)
     if (this.hp <= 0) { this.dead = thrown ? 4 : 12; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     if (thrown) return false;
@@ -83,6 +88,7 @@ export class Enemy extends Character {
   // (dx, dz) = which way, f = how hard (0..1)
   throw(dx, dz, f) {
     if (this.boss) return;                                              // (the Warden does not budge)
+    if (this.role === 'bulwark' && this.kit2?.hp > 0 && this.kit2.down <= 0) f *= .45;   // (0.46 behind his shield he is only shoved)
     const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop'); this.full('Hit_Chest', .7);
     this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
   }
@@ -127,6 +133,7 @@ export class Enemy extends Character {
     // 0.45: far off, the small hard parts (exo-frame, gun) are a few pixels: not drawn. It keeps a phone's triangle budget.
     const det = Math.hypot(p.x - c.x, p.z - c.z) < (window.VZN?.tier?.name === 'LOW' ? 22 : 70) || this.boss;
     if (det !== this.det) { this.det = det; for (const m of [this.armour, ...(this.gear?.gun?.getChildMeshes?.() || [])]) if (m) m.isVisible = !!det; }
+    if (this.kit2) { const up = !this.dead && !this.air && !this.down && this.mind !== 'patrol' && this.mind !== 'return' && !(this.stagger > 0); this.kit2.tick?.(dt, this.role === 'seer' ? up && this.mind === 'aim' : up); if (this.role === 'lancer' && (this.dead || this.air)) this.kit2.showPath(null); }
     if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }
     else if (this.air || this.down > 0) { this.brain?.stop(this); this.fly(dt); }
     else if (!this.dead) {

@@ -91,6 +91,7 @@ const SHADE = `
  float f=1.-clamp(dot(N,viewDirectionW),0.,1.);
  c+=cSky*(alb*.5+.012)*f*f*f*clamp(N.y+.25,0.,1.)*.35*(1.-.6*hair);    // a breath of sky on the top edges, never a line
  c=mix(c,lamp*1.15,lum);                                              // (a lamp keeps its own colour in any shadow, at any hour)
+ /*CHARGE*/
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}                           // back to screen values, which is what the rest of the game's shaders hand on
 `;
 // the light every character shares, worked out once per frame from the world's own sun, sky and camera
@@ -115,6 +116,12 @@ export function updateCharacterLight(scene) {
 }
 const CLOTH_VERT = '\n#ifndef UV1\nattribute vec2 uv;\n#endif\nattribute vec3 cloth; attribute vec4 clothT; attribute vec3 trimC; varying vec3 vTrim; varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT;';   // cloth: looseness, which spring (-1 left leg, 0 top, 1 right leg), pattern strength
 export const LIGHT_VERT = 'attribute vec4 lightN; varying vec4 vLit; varying vec3 vHead;';
+// 0.46 SIGNAL CHARGE: while he rushes his locks fill with the signal's blue-green (INK.signal), from the tips up (vHead.y: the tips hang lowest), with a
+// faint current running along them. charge 0..1 comes from world/rushfx.js through mesh.worn.charge.
+const CHARGE = `
+ if(charge>.001&&abs(vLit.w-2.)<.5){float tip=1.-smoothstep(1.30,1.70,vHead.y),run=.82+.18*sin(vHead.y*70.-chargeT*24.);
+  float k=clamp(charge*(1.25*tip+.35),0.,1.);vec3 blue=vec3(.03,.62,.62)*(.55+1.1*tip)*run;c=mix(c,blue,k*.88)+vec3(.02,.20,.18)*k*k*tip;}
+`;
 const seen = new WeakSet();
 // opts.cloth: the clothes' version (pictures, pattern, follow-through). One material for every garment, shoe and hair.
 export function toon(scene, name, opts = {}) {
@@ -128,13 +135,14 @@ export function toon(scene, name, opts = {}) {
     m.AddUniform('clothP', 'sampler2D', tex('./cloth_paint' + s + '.webp')); m.AddUniform('clothN', 'sampler2D', tex('./cloth_normal' + s + '.webp')); m.AddUniform('clothG', 'sampler2D', tex('./cloth_pattern.webp', true));
     m.AddUniform('cRight', 'vec3', L.right); m.AddUniform('cUp', 'vec3', L.up);
     for (const n of ['lagT', 'lagL', 'lagR', 'cAnchor']) m.AddUniform(n, 'vec3', Vector3.Zero());
+    m.AddUniform('charge', 'float', 0); m.AddUniform('chargeT', 'float', 0);   // (0.46 the Rush: his locks go blue)
     m.AddAttribute('cloth'); m.AddAttribute('clothT'); m.AddAttribute('trimC'); m.AddAttribute('uv');
     // FOLLOW-THROUGH: loose cloth (and the hanging dreads) trail behind the body a little: world/wardrobe.js works out how
     // far for the top and each leg, every point moves by how loose it is there
     m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;');
-    const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); } };
+    const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); effect.setFloat('charge', w.charge || 0); effect.setFloat('chargeT', w.chargeT || 0); } };
   }
-  m.Fragment_Definitions('varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE));
+  m.Fragment_Definitions('varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
   m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
   m.transparencyMode = 0;                       // OPAQUE. Vertex alpha used to make Babylon draw characters as see-through (alpha-blended)
   if (!seen.has(scene)) { seen.add(scene); scene.onBeforeCameraRenderObservable.add(() => updateCharacterLight(scene)); }

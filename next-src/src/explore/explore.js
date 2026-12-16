@@ -39,7 +39,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { painterly, setPaintLite } from '../style/painterly.js';
 import { makePerf } from '../perf.js';
 import { SIGNAL } from './puffs.js';
-import { T, SPAWN, heightM, EXW, WATER } from './land.js';
+import { T, SPAWN, heightM, EXW, X0, WATER } from './land.js';
 
 const ASSETS = '../assets/';
 export async function explore(engine, tier) {
@@ -83,7 +83,7 @@ export async function explore(engine, tier) {
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas());
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
-  const player = makePlayer(scene, world, hero, input, { start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, inWater: (x, z) => world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
+  const player = makePlayer(scene, world, hero, input, { start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, waterY: WATER, sound: (n, v) => audio.play(n, v), inWater: (x, z) => world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
   player.cam.maxZ = 700;
   // HALCYON: a small pool of troopers that holds the Signals (game/mission.js)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
@@ -107,7 +107,7 @@ export async function explore(engine, tier) {
   const wonder = buildWonder(scene, tier, world);   // 0.45: silver fields, the old ring, sky creatures (explore/wonder.js)
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
-  const edge = 4 * T, far = EXW * T - edge;
+  const edge = 4 * T, far = EXW * T - edge, near = X0 * T + edge;   // (0.46: the island starts at X0 now)
   const title = makeTitle(input, audio), gate = document.getElementById('clickplay'); let paused = false, titleA = 1.3;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
@@ -119,10 +119,10 @@ export async function explore(engine, tier) {
       c.position.set(h.x + Math.sin(a) * 60, h.y + 62, h.z + Math.cos(a) * 60); c.setTarget(new Vector3(h.x - Math.sin(a) * 60, h.y + 20, h.z - Math.cos(a) * 60)); }
     if (hold) { input.poll(dt); input.consumeLook(); }
     else { player.update(dt); player.vitals.update(dt); mission.update(dt); combat.update(dt); magic.update(dt, input); }
-    audio.update(dt, { speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') });
+    audio.update(dt, { rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') });
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
-    player.pos.x = Math.max(edge, Math.min(far, player.pos.x)); player.pos.z = Math.max(edge, Math.min(far, player.pos.z));   // map edge
+    player.pos.x = Math.max(near, Math.min(far, player.pos.x)); player.pos.z = Math.max(near, Math.min(far, player.pos.z));   // map edge
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
       hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }

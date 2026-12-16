@@ -59,6 +59,11 @@ export const POSES = {
     ['spine_01', 'R', .06], ['spine_02', 'R', .05]],
   // TUCK at the top of the arc (both knees up, compact), then REACH: legs come down and forward, ready to take the landing
   tuck: [['thigh_l', 'R', LEG_FWD * .15], ['thigh_r', 'R', LEG_FWD * .6], ['calf_l', 'R', LEG_BEND * .5], ['calf_r', 'R', LEG_BEND * .55], ['spine_01', 'R', .05]],
+  // 0.46 SPEED VAULT: both knees drawn up and to the side, chest over the obstacle, the free (left) hand reaching down to it
+  vault: [['thigh_l', 'R', LEG_FWD * 1.1], ['thigh_r', 'R', LEG_FWD * .95], ['calf_l', 'R', LEG_BEND * 1.5], ['calf_r', 'R', LEG_BEND * 1.4],
+    ['spine_01', 'R', .16], ['spine_02', 'R', .12], ['spine_01', 'F', .18], ['Head', 'R', -.2], ['upperarm_l', 'R', 1.2], ['upperarm_l', 'F', -.25]],
+  // 0.46 WALL RUN: a little more forward drive, arms spread for balance (the body's tilt off the wall is player.js)
+  wallrun: [['spine_01', 'R', .1], ['spine_02', 'R', .08], ['Head', 'R', -.12], ['upperarm_l', 'F', -.55], ['upperarm_r', 'F', .35], ['upperarm_l', 'R', .5]],
   reach: [['thigh_l', 'R', LEG_FWD * .12], ['thigh_r', 'R', -LEG_FWD * .06], ['calf_l', 'R', -LEG_BEND * .45], ['calf_r', 'R', -LEG_BEND * .35]],
 };
 // 0.21 ARM CONTROLLER presets: [centre angle of the upper arm (rad, + = forward of the trunk line), swing size,

@@ -10,9 +10,9 @@ import { INK, TYPE, MOTION, WORDS, slash, vt, installIdentity } from '../style/i
 
 const KEY = { slide: ['Q', 'RB'], pulse: ['F', 'Y'], magic: ['E', 'LB'], reload: ['R', 'X'], jump: ['SPACE', 'A'], options: ['O', 'START'], map: ['M', 'VIEW'] };
 const HELP = {
-  kbm: 'MOVE W A S D|SPRINT SHIFT|SLIDE Q|JUMP / GLIDE SPACE|CROUCH C|WALK CAPS|AIM RIGHT MOUSE|FIRE LEFT MOUSE|RELOAD R|PULSE F|MELEE V|SHOULDER X|MAP M|MOUSE SPEED [ ]',
-  pad: 'MOVE LEFT STICK|SPRINT L3|SLIDE RB|JUMP / GLIDE A|CROUCH B|AIM LT|FIRE RT|RELOAD X|PULSE Y|MELEE R3',
-  touch: 'MOVE LEFT THUMB|SPRINT PUSH PAST THE RING|KEEP RUNNING HOLD IT THERE|LOOK RIGHT THUMB|FIRE 2ND FINGER OR FIRE|AIM TAP OR HOLD|GLIDE JUMP IN THE AIR|MAP TAP THE COMPASS',
+  kbm: 'MOVE W A S D|SPRINT SHIFT|SLIDE TAP Q|RUSH HOLD Q|JUMP / GLIDE / WALL RUN SPACE|CROUCH C|WALK CAPS|AIM RIGHT MOUSE|FIRE LEFT MOUSE|RELOAD R|PULSE F|MELEE V|SHOULDER X|MAP M|MOUSE SPEED [ ]',
+  pad: 'MOVE LEFT STICK|SPRINT L3|SLIDE TAP RB|RUSH HOLD RB|JUMP / GLIDE / WALL RUN A|CROUCH B|AIM LT|FIRE RT|RELOAD X|PULSE Y|MELEE R3',
+  touch: 'MOVE LEFT THUMB|SPRINT PUSH PAST THE RING|KEEP RUNNING HOLD IT THERE|LOOK RIGHT THUMB|FIRE 2ND FINGER OR FIRE|AIM TAP OR HOLD|GLIDE JUMP IN THE AIR|RUSH HOLD SLIDE|MAP TAP THE COMPASS',
 };
 const E2 = `-webkit-text-stroke:3px ${INK.vanta};paint-order:stroke fill`;   // the ink edge round letters
 const CSS = `
@@ -134,7 +134,7 @@ export function makeHud(input, player) {
     update(dt) {
       if (markT > 0 && (markT -= dt) <= 0) el.mark.className = '';
       for (const k in awake) if (awake[k] > 0 && (awake[k] -= dt) <= 0) el[k].classList.add('idle');
-      H.cool('slide', 1 - Math.max(0, player.flashCd || 0) / .6);
+      H.cool('slide', player.rush || (player.rushE ?? 1) < .999 ? (player.rushE ?? 1) : 1 - Math.max(0, player.flashCd || 0) / .6);   // (0.46: the ring is the Rush meter while it isn't full)
       const V = player.vitals; if (V) {
         if (set('hp', Math.ceil(V.hp), v => { el.hpN.textContent = v; const k = `scaleX(${v / V.max})`; el.now.style.transform = el.was.style.transform = k; el.vit.classList.toggle('low', v <= 30); el.low.style.opacity = v <= 35 ? (1 - v / 45) : 0; })) wake('vit', 6);
         if (set('sh', Math.round(V.shield), v => { el.sh.style.transform = `scaleX(${v / V.maxShield})`; })) wake('vit', 6); }
@@ -145,7 +145,7 @@ export function makeHud(input, player) {
       const air = player.mode === 'walk' && !player.ground && player.air > .45 && player.glides;
       if (was.n0 > 0 && was.n0 <= 4 && S.hints) H.prompt('reload', 'RELOAD'); else if (S.hints && air && (tips.glide || 0) < 6) { if (!H._g) { H._g = 1; tips.glide = (tips.glide || 0) + 1; try { localStorage.vz_tips = JSON.stringify(tips); } catch (e) {} } H.prompt('jump', 'GLIDE'); } else { H._g = 0; H.prompt(null); }
       // the first half minute: the few things worth knowing, one at a time, then never again
-      if (S.hints && !tips.intro && !input.touch && hintI < 4) { hintT -= step; if (hintT < 1) el.hint.classList.remove('on'); if (hintT <= 0) { const l = [`${key('slide')}  SLIDE, ON THE GROUND OR IN THE AIR`, `${key('jump')} TWICE  GLIDE`, `${key('pulse')}  PULSE`, `${key('options')}  OPTIONS AND ALL CONTROLS`]; el.hint.textContent = l[hintI++]; el.hint.classList.add('on'); hintT = 6; } }
+      if (S.hints && !tips.intro && !input.touch && hintI < 4) { hintT -= step; if (hintT < 1) el.hint.classList.remove('on'); if (hintT <= 0) { const l = [`TAP ${key('slide')}  SLIDE · HOLD ${key('slide')}  RUSH`, `RUSH INTO A WALL TO RUN UP IT · ${key('jump')} BY A WALL TO RUN ON IT`, `${key('pulse')}  PULSE · OUT OF A RUSH IT REACHES FURTHER`, `${key('options')}  OPTIONS AND ALL CONTROLS`]; el.hint.textContent = l[hintI++]; el.hint.classList.add('on'); hintT = 6; } }
       else if (hintI === 4 && (hintT -= step) < 1) { hintI = 5; el.hint.classList.remove('on'); tips.intro = 1; try { localStorage.vz_tips = JSON.stringify(tips); } catch (e) {} }
     } };
   H.cool('magic', 0, true); H.cool('pulse', 1); wake('vit'); wake('wep'); wake('mov');

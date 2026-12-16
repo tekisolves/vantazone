@@ -22,12 +22,14 @@ export async function makeGear(scene, ch) {
   const trail = (gen, d, len, m) => { const t = new TrailMesh('trail', gen, scene, { diameter: d, length: len, autoStart: false }); t.material = m; t.isPickable = false; t.setEnabled(false); return t; };
   const smears = [['Head', .32], ['spine_03', .55], ['pelvis', .45]].map(([b, d]) => trail(node(b), d, 10, smearMat));
   const spark = trail(node('hand_l'), .06, 14, sparkMat);
-  let smearT = 0, sparkOn = false, sparkT = 0;
+  let smearT = 0, sparkOn = false, sparkT = 0, held = 0;
   function show(t, on) { if (on) { t.reset(); t.setEnabled(true); t.start(); } else t.stop(); }
 
   return {
     twirl() { twirlT = .5; },
-    dash(on) { if (on) { smearMat.alpha = .3; for (const t of smears) show(t, true); smearT = 0; } else { for (const t of smears) t.stop(); smearT = .25; } },
+    dash(on) { if (on) { smearMat.alpha = .3; for (const t of smears) show(t, true); smearT = 0; held = 0; } else { for (const t of smears) t.stop(); smearT = .25; } },
+    // 0.46 the Rush: after the blink the afterimage thins to a ghost (the streak and the arcs carry the speed); k = how much he is rushing
+    rush(k, dt) { if (smearT > 0 || k < .01) return; held += dt; smearMat.alpha = .3 - .24 * Math.min(1, held / .35) * k; },
     sparks(on) { if (on === sparkOn) return; sparkOn = on; if (on) { sparkMat.alpha = .85; show(spark, true); sparkT = 0; } else { spark.stop(); sparkT = .2; } },
     fire() { gun.fire(); }, lock(on) { gun.lock(on); },   // the slide: kicks back per shot, stays open when empty
     update(dt) {

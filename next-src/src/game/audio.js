@@ -44,6 +44,15 @@ export function makeAudio() {
     jump: () => hiss(.16, .14, 400, 1500),
     land: () => { hiss(.18, .3, 700, 120, 'lowpass'); tone(90, 40, .14, .3); },
     dash: () => hiss(.3, .22, 500, 2600),
+    // 0.46 the Rush and the new fight
+    rush: () => { hiss(.35, .26, 400, 4200); tone(140, 620, .3, .14, 'sawtooth'); tone(1800, 900, .08, .08, 'square', .02); },
+    zap: v => { tone(2400 + Math.random() * 1600, 300, .035, .07 * v, 'square'); hiss(.03, .06 * v, 5200, 3000, 'bandpass'); },
+    chain: () => { for (let i = 0; i < 4; i++) tone(2600 - i * 300, 220, .05, .13, 'square', i * .03); hiss(.25, .2, 6000, 900, 'bandpass'); },
+    shatter: () => { hiss(.3, .35, 5200, 1400, 'bandpass'); tone(880, 220, .18, .15, 'triangle'); tone(1320, 330, .12, .1, 'triangle', .03); },
+    block: v => { tone(1250, 1180, .09, .16 * v, 'sine'); tone(2500, 2400, .05, .07 * v, 'sine', .01); },
+    lance: v => { hiss(.5, .3 * v, 300, 2600); tone(110, 330, .45, .18 * v, 'sawtooth'); },
+    seer: v => { tone(300, 1200, 1.1, .07 * v, 'sine', 0, fx, .3); },
+    snipe: v => { tone(1400, 120, .35, .4 * v, 'sawtooth'); hiss(.25, .3 * v, 3000, 400, 'lowpass'); },
     pulse: () => { hiss(.5, .2, 200, 1800, 'bandpass', 0, 3); tone(70, 28, .8, .8, 'sine', .32); hiss(.6, .5, 1800, 90, 'lowpass', .32); },
     reload: () => { hiss(.04, .2, 2600); hiss(.05, .24, 1700, 1700, 'bandpass', .8); tone(300, 180, .06, .12, 'square', 1.35); },
     clear: () => chord([392, 494, 587, 784], .7, .16),
@@ -75,6 +84,7 @@ export function makeAudio() {
       heat = s.fight ? 1 : Math.max(0, heat - dt * .18);
       if (nextT < ac.currentTime) nextT = ac.currentTime + .05; schedule();
       if (s.ground && s.speed > .6) { stride += s.speed * dt; const len = s.speed > 5 ? 1.9 : 1.1; if (stride > len) { stride -= len; play('step', .5 + s.speed * .07); } } else stride = .8;
+      if (s.rush && Math.random() < dt * 11) play('zap', .7);   // (0.46 the Rush crackles while it lasts)
       if (wasAir && s.ground) play('land'); if (!wasAir && !s.ground) play('jump'); wasAir = !s.ground;
       windG.gain.value += ((s.air ? .22 : .045) - windG.gain.value) * Math.min(1, dt * 3);
       if (!s.night && heat < .2 && (birdT -= dt) < 0) { birdT = 3 + Math.random() * 7; const f = 2200 + Math.random() * 1400; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f, f * (1.15 + Math.random() * .2), .07, .025, 'sine', i * .11, music); }

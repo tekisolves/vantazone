@@ -55,7 +55,7 @@ export function buildAir(scene, tier, trees, sun) {
   rm.alphaMode = 1; rm.backFaceCulling = false; rm.disableDepthWrite = true; rm.setTexture('nz', noise(scene)); rm.setFloat('reach', reach);          // (additive: light only ever adds)
   const rays = sheet(scene, 'sunrays', 0); rays.material = rm; rays.alphaIndex = 20; const rb = new Float32Array(N * 16); rays.thinInstanceSetBuffer('matrix', rb, 16, false); rays.thinInstanceCount = 0;
   // ---- CLOUDS round the tops
-  const cl = [], C = low ? 9 : 16; for (let i = 0; i < C; i++) { const p = PEAKS[i % 3 === 2 ? 1 + (i % 2) : 0], a = i * 2.4 + R(), r = p[3] * T * (.16 + R() * .34), h = p[2] * T * (.50 + R() * .30); cl.push([p[0] * T + Math.cos(a) * r, h, p[1] * T + Math.sin(a) * r, 62 + R() * 58, 30 + R() * 22, R()]); }
+  const cl = [], C = low ? 9 : 16; for (let i = 0; i < C; i++) { const p = PEAKS[i % 3 === 2 ? 1 + (i % 2) : 0], a = i * 2.4 + R(), r = p[3] * T * (.16 + R() * .34), cx = p[0] * T + Math.cos(a) * r, cz = p[1] * T + Math.sin(a) * r, h = Math.max(p[2] * T * (.50 + R() * .30), heightM(cx, cz) + 26); cl.push([cx, h, cz, 62 + R() * 58, 30 + R() * 22, R()]); }
   const cm = new ShaderMaterial('peakCloud', scene, { vertex: 'peakCloud', fragment: 'peakCloud' }, { attributes: attr, uniforms: ['world', 'viewProjection', 'eye', 'lit', 'shade', 'haze', 'time', 'thin', 'sunS'], samplers: ['nz'], needAlphaBlending: true, defines: ['#define INSTANCES', '#define THIN_INSTANCES'] });
   cm.backFaceCulling = false; cm.disableDepthWrite = true; cm.setTexture('nz', noise(scene));
   const clouds = sheet(scene, 'peakClouds', -.5); clouds.material = cm; clouds.alphaIndex = 5; const cb = new Float32Array(C * 16); clouds.thinInstanceSetBuffer('matrix', cb, 16, false); clouds.thinInstanceCount = C;

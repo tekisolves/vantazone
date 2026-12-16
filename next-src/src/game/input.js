@@ -48,6 +48,15 @@ export function makeInput(canvas, hud) {
   // (0.23) mouse BUTTONS come from mousedown / mouseup, which fire for every button even while another is held. Pointer
   // events don't: with right mouse held to aim, a left click sends no second pointerdown, so aim-then-fire never fired.
   canvas.addEventListener('mousedown', e => { if (document.pointerLockElement !== canvas && !I.free) { lock(); if (!AUTO) return; } if (e.button === 0) { I.mfire = true; I.pending = true; } if (e.button === 2) I.maim = true; });
+  // 0.46 THE SAME FROM POINTER EVENTS: Babylon cancels pointerdown on the canvas, and a cancelled pointerdown stops the browser
+  // sending mousedown / mouseup at all (Pointer Events spec, 'compatibility mouse events'), so on some setups a click never
+  // reached the mousedown above (tests/fire.py had failed since 0.44). The buttons are now read from the pointer events
+  // themselves: e.buttons is the bitmask of what is held right now (1 left, 2 right), and a second button pressed while one is
+  // already down arrives as a pointermove (spec: 'chorded buttons'), which this also reads. Both paths only ever SET the
+  // same state, so where mousedown does arrive nothing fires twice (pending is one shot, consumed by the first frame).
+  const fromButtons = e => { if (e.pointerType !== 'mouse') return; if (document.pointerLockElement !== canvas && !I.free && !AUTO) return;
+    const f = !!(e.buttons & 1), a = !!(e.buttons & 2); if (f && !I.mfire) I.pending = true; I.mfire = f; I.maim = a; };
+  canvas.addEventListener('pointerdown', fromButtons); addEventListener('pointerup', fromButtons); addEventListener('pointermove', e => { if (e.button >= 0) fromButtons(e); });
   canvas.addEventListener('contextmenu', e => e.preventDefault());   // (right mouse is AIM: no browser menu)
   addEventListener('mouseup', e => { if (e.button === 0) I.mfire = false; if (e.button === 2) I.maim = false; });
   addEventListener('blur', () => { I.mfire = false; I.maim = false; keys.clear(); });
@@ -106,7 +115,8 @@ export function makeInput(canvas, hud) {
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
-    for (const a of ['crouch', 'reload', 'roll', 'pulse', 'melee']) button(a, () => { tap[a] = 1; });
+    for (const a of ['crouch', 'reload', 'pulse', 'melee']) button(a, () => { tap[a] = 1; });
+    button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
     if (I.magicOn) button('magic', () => { tap.magic = 1; });   // (only once magic is switched on, game/magic.js)
     ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
     runl = document.createElement('div'); runl.className = 'vrun'; document.body.append(ring, knob, runl);
@@ -165,6 +175,9 @@ export function makeInput(canvas, hud) {
       edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map');   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
       const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed); edge(10, 'sprint');
     }
+    // 0.46 SIGNAL RUSH: the dash button HELD (Q, RB / R1, the SLIDE button): tap = flash step, keep holding = Rush
+    let rollHeld = keys.has('KeyQ') || !!I.troll; for (const g of pads) if (g && g.buttons[5] && g.buttons[5].pressed) rollHeld = true;
+    I.rollHeld = rollHeld;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
     // the press is latched until this poll, like the fire button (I.pending)

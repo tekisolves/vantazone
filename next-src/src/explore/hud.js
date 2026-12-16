@@ -4,7 +4,7 @@
 //  - STAMINA ring by the crosshair, only shown while it's being used or refilling (BotW)
 //  - MAP (M key, or tap the compass): the whole island from above, north up, you as an arrow, beacons with names
 // Found beacons are saved on the device (localStorage), like the first build.
-import { T, EXW, TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD, mountAt, forestK } from './land.js';
+import { T, EXW, X0, SPAN, TILE_TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD, mountAt, forestK } from './land.js';
 import { INK, TYPE, MOTION, ZONES as ZN, WORDS, slash, vt, installIdentity } from '../style/identity.js';
 // 0.43: health, weapon, moves, options live in game/hud.js; this file adds what belongs to the open world, plus the SMALL MAP
 // (top left, turns with you, the open ring's shape) and the nearest signal. The small foreign line is Vantic (LANGUAGE.md).
@@ -61,18 +61,18 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
     ban.classList.remove('on'); void ban.offsetWidth; ban.classList.add('on'); banT = 2.8; };
 
   // the map picture is drawn once (ground colours from the same height field), then beacons + you on top each time it opens
-  const base = document.createElement('canvas'); base.width = base.height = EXW; const bg = base.getContext('2d'), img = bg.createImageData(EXW, EXW), W = EXW + 1;
-  for (let y = 0; y < EXW; y++) for (let x = 0; x < EXW; x++) { const h = TH[y * W + x], sl = Math.hypot(TH[y * W + x + 1] - h, TH[(y + 1) * W + x] - h);
-    let c = groundCol(x, y, h, sl); if (h < -.25) c = [.22, .40, .48]; const shade = .8 + Math.max(-.2, Math.min(.3, (TH[y * W + x + 1] - h) * .6)); const o = (y * EXW + x) * 4;
+  const base = document.createElement('canvas'); base.width = base.height = SPAN; const bg = base.getContext('2d'), img = bg.createImageData(SPAN, SPAN);   // (0.46: the whole island, X0..EXW)
+  for (let j = 0; j < SPAN; j++) for (let i = 0; i < SPAN; i++) { const x = i + X0, y = j + X0, h = TILE_TH(x, y), sl = Math.hypot(TILE_TH(x + 1, y) - h, TILE_TH(x, y + 1) - h);
+    let c = groundCol(x, y, h, sl); if (h < -.25) c = [.22, .40, .48]; const shade = .8 + Math.max(-.2, Math.min(.3, (TILE_TH(x + 1, y) - h) * .6)) + Math.min(.25, Math.max(0, h - 20) * .004); const o = (j * SPAN + i) * 4;
     img.data[o] = c[0] * 255 * shade; img.data[o + 1] = c[1] * 255 * shade; img.data[o + 2] = c[2] * 255 * shade; img.data[o + 3] = 255; }
   bg.putImageData(img, 0, 0);
   function drawMap() {
-    const S = mc.width, k = S / EXW; mg.imageSmoothingEnabled = true; mg.drawImage(base, 0, 0, S, S);
+    const S = mc.width, k = S / SPAN, o0 = -X0 * k; mg.imageSmoothingEnabled = true; mg.drawImage(base, 0, 0, S, S);
     mg.font = `700 16px ${TYPE.display}`; mg.textAlign = 'center';
-    for (const b of beacons) { const x = b.x / T * k, y = b.z / T * k; mg.fillStyle = b.found ? INK.ash : INK.signal;
+    for (const b of beacons) { const x = b.x / T * k + o0, y = b.z / T * k + o0; mg.fillStyle = b.found ? INK.ash : INK.signal;
       mg.beginPath(); mg.moveTo(x, y - 8); mg.lineTo(x + 6, y); mg.lineTo(x, y + 8); mg.lineTo(x - 6, y); mg.fill();
       mg.fillStyle = INK.bone; mg.fillText(b.found ? b.n : '?', x, y - 13); }
-    const px = player.pos.x / T * k, py = player.pos.z / T * k; mg.save(); mg.translate(px, py); mg.rotate(-player.yaw);
+    const px = player.pos.x / T * k + o0, py = player.pos.z / T * k + o0; mg.save(); mg.translate(px, py); mg.rotate(-player.yaw);
     mg.fillStyle = INK.halo; mg.strokeStyle = INK.vanta; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, 12); mg.lineTo(8, -8); mg.lineTo(0, -3); mg.lineTo(-8, -8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
     ml.textContent = ZONES[region(player.pos.x / T, player.pos.z / T)] + ' · SIGNALS ' + found.length + '/' + beacons.length + (input?.touch ? ' · TAP TO CLOSE' : ' · M TO CLOSE');
   }
@@ -88,7 +88,7 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
     const at = (x, z) => { const dx = x - px, dz = z - pz; return [(-dx * ca + dz * sa) * MS, (-dx * sa - dz * ca) * MS]; };   // world metres -> right, down on the map
     ng.setTransform(1, 0, 0, 1, 0, 0); ng.clearRect(0, 0, 176, 176); ng.save(); ng.beginPath(); ng.arc(c, c, NR - 3, 0, 7); ng.clip(); ng.fillStyle = INK.vanta; ng.fillRect(0, 0, 176, 176);
     // tile (tx, ty) -> the same formula as at(), so picture and icons can't disagree
-    const k = MS * T; ng.setTransform(-ca * k, -sa * k, sa * k, -ca * k, c + (px * ca - pz * sa) * MS, c + (px * sa + pz * ca) * MS); ng.drawImage(base, 0, 0); ng.restore();
+    const k = MS * T; ng.setTransform(-ca * k, -sa * k, sa * k, -ca * k, c + (px * ca - pz * sa) * MS, c + (px * sa + pz * ca) * MS); ng.drawImage(base, X0, X0); ng.restore();
     const dot = (p, r, col, rim) => { let [x, y] = p; const l = Math.hypot(x, y), m = NR - 10; if (l > m) { if (!rim) return; x *= m / l; y *= m / l; } ng.fillStyle = col; ng.strokeStyle = INK.vanta; ng.lineWidth = 3; ng.beginPath(); ng.moveTo(c + x, c + y - r); ng.lineTo(c + x + r * .8, c + y); ng.lineTo(c + x, c + y + r); ng.lineTo(c + x - r * .8, c + y); ng.closePath(); ng.stroke(); ng.fill(); };
     for (const b of beacons) dot(at(b.x, b.z), b.found ? 5 : 9, b.found ? INK.ash : INK.signal, !b.found);
     if (combat) for (const f of combat.foes) if (!f.dead) { const q = f.ch.root.position; if (Math.hypot(q.x - px, q.z - pz) < 35) dot(at(q.x, q.z), 7, INK.ember); }

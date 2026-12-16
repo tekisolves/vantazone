@@ -8,7 +8,7 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
 import { waterMaterial } from './water.js';
 import { noise } from '../style/painterly.js';
-import { T, EXW, WATER, TH, groundCol, tileToM, CITY, WOODS, mountAt } from './land.js';
+import { T, EXW, X0, WATER, TILE_TH, groundCol, tileToM, CITY, WOODS, mountAt } from './land.js';
 
 // 0.44 WOODLIGHT: the forest floor lives in shade, with coins of sunlight that came through the leaves. They drift a little, as if the
 // crowns above were moving. (The same noise slid along the sun's direction, so the light falls the way the sun stands.)
@@ -28,16 +28,16 @@ function mountainMaterial(scene) {
 }
 
 export function buildTerrain(scene, tier) {
-  const W = EXW + 1, CH = 32;   // chunk = 32 x 32 tiles (86 m)
+  const CH = 32;   // chunk = 32 x 32 tiles (86 m)
   const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, woods: WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
   const mmat = mountainMaterial(scene), chunks = [];
   const tall = (cx, cy) => { let h = 0; for (let y = cy; y <= cy + CH; y += 2) for (let x = cx; x <= cx + CH; x += 2) h = Math.max(h, mountAt(x, y)); return h > 3; };
-  for (let cy = 0; cy < EXW; cy += CH) for (let cx = 0; cx < EXW; cx += CH) {
-    const mt = tall(cx, cy), step = tier.name === 'LOW' && !mt ? 2 : 1;   // (the mountains keep their detail on every phone: it's 4 squares)
+  // one chunk at a given grid step (1 = every tile corner)
+  function chunk(cx, cy, step, name) {
     const n = CH / step + 1, pos = [], col = [], idx = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = Math.min(EXW, cx + i * step), y = Math.min(EXW, cy + j * step), h = TH[y * W + x];
-      const hl = TH[y * W + Math.max(0, x - 1)], hr = TH[y * W + Math.min(EXW, x + 1)], hu = TH[Math.max(0, y - 1) * W + x], hd = TH[Math.min(EXW, y + 1) * W + x];
+      const x = Math.min(EXW, cx + i * step), y = Math.min(EXW, cy + j * step), h = TILE_TH(x, y);
+      const hl = TILE_TH(x - 1, y), hr = TILE_TH(x + 1, y), hu = TILE_TH(x, y - 1), hd = TILE_TH(x, y + 1);
       const slope = Math.hypot(hr - hl, hd - hu) / 2;
       const inCity = x > CITY.x0 && x < CITY.x1 && y > CITY.y0 && y < CITY.y1;   // the town kit sits on the plateau: sink the ground under it
       pos.push(tileToM(x), h * T - (inCity ? .4 : 0), tileToM(y));
@@ -46,15 +46,28 @@ export function buildTerrain(scene, tier) {
       const cav = Math.max(-1, Math.min(1, ((hl + hr + hu + hd) / 4 - h) * 1.6));
       const c = groundCol(x, y, h, slope), k = 1 - cav * .14 - Math.min(.12, slope * .1); col.push(c[0] * k, c[1] * k, c[2] * k, 1);
     }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }   // (winding: front faces point up in Babylon's left-handed space) }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }   // (winding: front faces point up in Babylon's left-handed space)
+    // SKIRT (0.46, for the LOD): a strip hanging down from every edge, so where a coarse chunk meets a fine one no crack of sky shows
+    if (step > 1 || name.includes('_lod')) { const ring = []; for (let i = 0; i < n; i++) ring.push(i); for (let j = 1; j < n; j++) ring.push(j * n + n - 1); for (let i = n - 2; i >= 0; i--) ring.push((n - 1) * n + i); for (let j = n - 2; j > 0; j--) ring.push(j * n);
+      const base = pos.length / 3; for (const v of ring) { pos.push(pos[v * 3], pos[v * 3 + 1] - 2.5 * step, pos[v * 3 + 2]); col.push(col[v * 4], col[v * 4 + 1], col[v * 4 + 2], 1); }
+      for (let r = 0; r < ring.length; r++) { const a = ring[r], b2 = ring[(r + 1) % ring.length], c = base + r, d = base + (r + 1) % ring.length; idx.push(a, c, b2, b2, c, d, a, b2, c, b2, d, c); } }   // (both sides: it can't be seen from behind)
     const vd = new VertexData(); vd.positions = pos; vd.indices = idx; vd.colors = col;
     const nor = []; VertexData.ComputeNormals(pos, idx, nor); vd.normals = nor;
-    const m = new Mesh('land_' + cx + '_' + cy, scene); vd.applyToMesh(m); m.material = mt ? mmat : mat; if (mt) { m.applyFog = false; m.farSee = true; } m.receiveShadows = true; m.isPickable = true;
+    const m = new Mesh(name, scene); vd.applyToMesh(m); return m;
+  }
+  // 0.46 LEVELS OF DETAIL (Babylon's mesh LOD, chosen by distance each frame): the high range is now three times the size, so a
+  // chunk far away is drawn with a quarter (and further, a sixteenth) of its triangles. The silhouette against the sky barely
+  // changes at that distance; the phone's triangle budget does. Near the hero every chunk keeps its full detail.
+  const phone = tier.name === 'LOW', LOD = phone ? [[95, 2], [190, 4]] : tier.name === 'MID' ? [[150, 2], [300, 4]] : [[220, 2], [420, 4]];
+  for (let cy = X0; cy < EXW; cy += CH) for (let cx = X0; cx < EXW; cx += CH) {
+    const mt = tall(cx, cy), step = phone && !mt ? 2 : 1;   // (the mountains keep their detail up close on every phone)
+    const m = chunk(cx, cy, step, 'land_' + cx + '_' + cy); m.material = mt ? mmat : mat; if (mt) { m.applyFog = false; m.farSee = true; } m.receiveShadows = true; m.isPickable = true;
     m.freezeWorldMatrix(); chunks.push(m);
+    for (const [dist, st] of LOD) if (st > step) { const l = chunk(cx, cy, st, m.name + '_lod' + st); l.material = m.material; l.applyFog = m.applyFog; l.farSee = m.farSee; l.isPickable = false; l.receiveShadows = true; l.freezeWorldMatrix(); m.addLODLevel(dist, l); }
   }
   // the river: one plane at water height (the valley floor is below it, the banks above)
   const water = CreateGround('water', { width: 2400, height: 2400 }, scene);
-  water.position.set(tileToM(EXW / 2), WATER, tileToM(EXW / 2));
+  water.position.set(tileToM((EXW + X0) / 2), WATER, tileToM((EXW + X0) / 2));
   water.material = waterMaterial(scene); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
   let t = 0; mat.onBindObservable.add(() => mat.getEffect()?.setFloat('wTime', t)); scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
   return { chunks, water };

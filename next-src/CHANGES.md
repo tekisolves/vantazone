@@ -1,5 +1,67 @@
 # VANTA ZONE NEXT: changes
 
+## 0.46.0 (16 Dec 2026): the Signal Rush, a fight with tricks, the high range
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| Rush speed, how fast it turns, the meter (drain, refill), the Rush jump | `src/game/player.js`, `RUSH` at the top |
+| how steep he can walk / rush up, vault height, wall-run tilt | `src/game/player.js`, `WALK_MAX`, `RUSH_MAX`, `VAULT_MAX`, `WR_TILT` |
+| the streak on the ground, the arcs, the speed lines | `src/world/rushfx.js` |
+| his locks going blue-green | `src/style/toon.js`, `CHARGE` |
+| the push: damage by distance, the chain jump, Rush push, Rush strike, Rush shoulder-check | `src/game/combat.js` (search 0.46) |
+| lightning bolts and armour shards | `src/game/zap.js` |
+| the roles: who gets which (order), their numbers, their gear | `src/world/roles.js` (`ROLE_ORDER`, `ROLE_STATS`, `equip`) |
+| the lancer's charge (wind-up, speed, damage, stumble) | `src/game/brain.js`, `LANCE` |
+| the high range: peaks, the pilgrim trail, the summit Signal | `src/explore/land.js` (`PEAKS`, `TRAIL`, `CROWN`, `BEACONS`) |
+| how far the island reaches north and west | `src/explore/land.js`, `X0` |
+| terrain detail by distance | `src/explore/terrain.js`, `LOD` |
+| haze thinning with height | `src/style/daycycle.js` (search 0.46) |
+
+**Signal Rush (hold the dash).** Tap Q / RB / SLIDE: the flash step, as before. Keep holding: the blink carries straight on as a Rush at 15 m/s
+that you steer the whole time. The heading carves toward the stick (or where you look) at 4.2 rad/s, so it turns in arcs and never
+snaps; a hard carve costs a little speed and he banks into it. A meter (the SLIDE ring) drains in about 5 s and refills 0.6 s after.
+Jump out of it: a long bound (2.2 m high, ~11 m) that keeps the speed; land still holding and it carries on. Let go pushing on: he
+flows into a sprint. Let go with no stick: a skid stop on one knee, sliding to a halt. Fire or aim and it ends at once, so you can
+shoot. He runs across water while he rushes. Works the same on keyboard, touch (hold the SLIDE button) and controller (hold RB).
+**How it looks.** Low forward line, arms swept back (the flash step's pose, held), a burnt streak of the signal's blue-green on the
+ground that follows every curve and fades in 1.6 s, small lightning between his limbs and from his feet to the ground (redrawn 25
+times a second: lightning jumps, it never slides), his locks filling with blue-green from the tips up, the camera widening, speed lines
+at the edge of the screen, and a crackle in the sound. The afterimage thins to a ghost after the first beat. While his feet are off
+the foot IK, the body is lifted just enough that a foot never dips into rising ground.
+**Parkour at speed.** Speed vault: at a run, anything up to 1.35 m (stall tables, low walls) is hopped over without slowing.
+Wall run: in the air beside a tall wall at speed, he runs along it for up to 1.1 s (legs running, body tilted off the wall); jump
+kicks him out and up. Rush into a wall: he runs straight up it (on the Rush meter) and on over the top. Rock faces: land too steep to
+walk (over ~51 degrees) stops you at its foot; push on and he climbs it like a wall, on stamina, stepping off where it eases; rushing,
+he runs up anything under ~73 degrees. Standing on ground too steep to stand on, he slides down it (push uphill to grab it).
+**The push hits harder.** Within ~4 m it kills (100+), a kill breaks the trooper's exo-frame into flying shards, a shield shatters,
+and the charge jumps from each of the first three it hits to the nearest trooper the wave missed (30). Out of a Rush it reaches 30%
+further (17 m) and 20% harder, and he doesn't stop to do it. Melee at full Rush is a Rush strike (80, thrown). Rushing into a trooper
+bowls him over (30); into a bulwark's shield, you bounce off.
+**Enemy roles** (each told before it happens, each with an answer, still only two attack at once):
+- Lancer: drops low, the lance lights, a line burns on the ground where he will run (0.8 s), then a straight charge. Standing in it:
+  knocked flying, 18. Step aside (flash step, Rush, jump): he runs past and stumbles, open for 1.3 s (takes 1.5x).
+- Bulwark (a heavy): a curved hex shield of hard light in front. Front shots stop on it (it flickers, then cracks); flank him, or
+  push: it shatters and he is stunned 1.5 s. Back 7 s later. Behind it he is only shoved by the push.
+- Seer: stays far back, marks you with a thickening line for 1.35 s, then one fast heavy shot (95 m/s, 22). Break the line and he
+  moves. He joins once two Signals are free.
+**The high range.** The island now runs 691 m a side: new land north and west, and the north-west mountains are about 3x wider with a
+crown of 221 m (was 127). Twelve peaks with passes between, ledges all the way up (places to rest on a climb), a snow line moved up to
+match, pines in the passes, clouds that sit above the slopes. The Pilgrim Trail is cut into the rock from the relay road up the
+crown's south face (465 m, never steeper than ~40 degrees), and THE CROWN is a ninth Signal on the summit. The haze thins as you
+climb, so from the top you see the island and the sea instead of a white-out. The map shows the whole island.
+**Fixed.** Mouse clicks didn't fire on setups where the browser drops mousedown after Babylon cancels pointerdown (the buttons are now
+also read from pointer events, including a second button pressed while one is held). `tests/fire.py` passes again.
+`tests/jump_touch_pad.py` used touch events and the old `.tbtn` buttons: now real touches through the browser; passes.
+**Phone cost.** Terrain chunks have two lower levels of detail by distance (with skirts, so no cracks). Forest giants stop at 115 m on
+LOW, silver fields a little sparser. River view on LOW: 311k triangles in view (0.45: 340k).
+**Tests:** new `tests/rush.py` (tap vs hold, speed, meter, carve, Rush jump, release, skid, knees / feet / elbows never broken),
+`tests/rush_devices.py` (hold on keyboard, touch, controller), `tests/foes.py` (each role's tell and answer, push kill / shards /
+chain, Rush contact), `tests/parkour.py` (vault, wall run, Rush up a wall, rock face, sliding, Rush up a slope). All pass, as do smoke,
+play, fire, freerun, stance, push, anim, move, explore, trav, hud, touch, mission, brain, jump_touch_pad.
+**Known.** `tests/perf.py` still counts over 320k at the river (~360k in its own count, which includes passes and moves ~20k with how
+near the patrol is). `tests/feet.py` fails at a jog / stop-and-go as it does on 0.45 (it also varies run to run). Not yet tried on the
+real Motorola.
+
 ## 0.45.0 (16 Dec 2026): a reason to fight
 **Want to change something? Start here**
 | I want to change... | File |

@@ -79,7 +79,10 @@ export function makeDayCycle(scene, { sun, fill, sky, env, tier }) {
     // haze: the horizon's colour, closer in at night and dusk
     const hz = sky.haze(); scene.fogColor.set(...hz); scene.clearColor.set(hz[0], hz[1], hz[2], 1);
     const far = tier && tier.name === 'LOW' ? .6 : 1;
-    scene.fogStart = m.fog[0] * far; scene.fogEnd = m.fog[1] * far;
+    // 0.46 the haze thins as you climb: from the high range you see the island below instead of a white-out (the haze is
+    // distance-based, so at 200 m up everything would sit inside it). A phone opens it less, to keep what it draws in check.
+    const camY = scene.activeCamera?.globalPosition?.y ?? 0, up = 1 + Math.min(tier && tier.name === 'LOW' ? 1.2 : 3, Math.max(0, camY - 35) / 55);
+    scene.fogStart = m.fog[0] * far * up; scene.fogEnd = m.fog[1] * far * up;
     // painted shadow tone (every painted material reads TONES by reference)
     TONES.shadow.set(...m.shadow); TONES.light.set(...m.light); TONES.amb.r = m.amb;   // (lit side: warm sun by day, cool moonlight at night)
     // exposure and grade

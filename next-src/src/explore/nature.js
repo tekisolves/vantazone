@@ -13,7 +13,7 @@ import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
 import { paintKit } from '../style/paintkit.js';
 import { makePuffTree, puffMaterial, setPuffDetail } from './puffs.js';
-import { T, EXW, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE, forestK, mountAt, vnoise } from './land.js';
+import { T, EXW, X0, trailAt, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE, forestK, mountAt, vnoise } from './land.js';
 
 const hsh2 = (x, y) => vnoise(x / 9 + 60, y / 9 + 11);
 function seeded(s) { return () => (s = s * 16807 % 2147483647) / 2147483647; }
@@ -47,6 +47,13 @@ export async function buildNature(scene, tier, world) {
   for (let i = 0; i < 5200 * q; i++) { const x = 3 + R() * (EXW - 6), y = 3 + R() * (EXW - 6); if (!ok(x, y, 1.5)) continue; const hm = heightM(x * T, y * T); if (hm > 13 * T || hm < .22 * T) continue;
     const f = forest(x, y), r = R(), k = r < .12 ? 'rock' : r < .3 && f > .2 ? 'fern' : r < .42 ? 'bush' : r < .5 && f < .4 ? 'flowers' : r < .8 ? 'grass' : null;
     if (k) small.push({ k, v: R() * 3 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .7 + R() * .6 }); }
+  // 0.46 THE HIGH COUNTRY (the new land north and west, x or y below 0): pines on the lower slopes and in the passes, rocks and
+  // scrub higher up, nothing on the pilgrim trail. Its own seed, so the old island keeps every tree where it was.
+  { const R2 = seeded(4646), okN = (x, y) => (x < 0 || y < 0) && x > X0 + 3 && y > X0 + 3 && polyD(x, y, RIVER) > 5 && !trailAt(x, y) && roadD(x, y) > 2;
+    let nT = 0; for (let i = 0; i < 7000 && nT < 900 * q; i++) { const x = X0 + 3 + R2() * (EXW - X0 - 6), y = X0 + 3 + R2() * (EXW - X0 - 6); if (!okN(x, y)) continue;
+      const hm = heightM(x * T, y * T); if (hm > 16 * T || hm < .25 * T || R2() > .5) continue; items.push({ k: 'pine', v: R2() * 5 | 0, x: x * T, z: y * T, ry: R2() * 6.28, s: .75 + R2() * .5, mt: 1 }); nT++; }
+    for (let i = 0; i < 2600 * q; i++) { const x = X0 + 3 + R2() * (EXW - X0 - 6), y = X0 + 3 + R2() * (EXW - X0 - 6); if (!okN(x, y)) continue; const hm = heightM(x * T, y * T); if (hm > 30 * T || hm < .22 * T) continue;
+      const r = R2(), k = r < .4 ? 'rock' : hm < 13 * T ? (r < .7 ? 'bush' : 'grass') : null; if (k) small.push({ k, v: R2() * 3 | 0, x: x * T, z: y * T, ry: R2() * 6.28, s: .7 + R2() * .7 }); } }
   for (const t of [...items, ...small]) t.y = heightM(t.x, t.z) - .05;
 
   // ---- COLLIDERS: trunks + big rocks in a 10 m grid
@@ -105,6 +112,9 @@ export async function buildNature(scene, tier, world) {
 
   // ---- PICK: every 0.25 s, fill the buffers with what's near you and in front of you
   const NEAR_D = tier.name === 'LOW' ? 18 : 35,   /* (0.9.0: LOW gets the real kit trees for the closest 18 m too: the old low-detail pines read as shards up close; a handful of trees, batched) */ MID_D = tier.name === 'LOW' ? 42 : 75, FAR_D = tier.name === 'LOW' ? 150 : 280, SMALL_D = tier.name === 'LOW' ? 22 : 40;
+  // 0.46 on a phone the forest giants (80 triangles a ball, dozens of balls) stop at 115 m: the haze has nearly eaten them by then,
+  // and it keeps the phone under its triangle budget with the bigger range in view
+  const GIANT_K = tier.name === 'LOW' ? 115 / FAR_D : 1;
   const mx = new Matrix(), qt = new Quaternion(), sc = new Vector3(), tr = new Vector3();
   function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; }
     const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
@@ -112,8 +122,8 @@ export async function buildNature(scene, tier, world) {
   let timer = 0;
   function pick(px, pz, fx, fz) {
     for (const e of prepared.values()) if (e) e.n = 0;
-    for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > FAR_D * (t.mt ? .72 : 1)) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
-      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (FAR_D * (t.mt ? .72 : 1) - d) / 14));   // (far trees grow in over the last metres: no popping)
+    for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz), fd = FAR_D * (t.mt ? .72 : t.k === 'giant' ? GIANT_K : 1); if (d > fd) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
+      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (fd - d) / 14));   // (far trees grow in over the last metres: no popping)
       else if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
       else push(prep(far, FAR_KIND[t.k], HEIGHT[t.k], true), t); }
     for (const t of small) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;

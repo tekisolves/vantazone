@@ -11,7 +11,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly } from '../style/painterly.js';
-import { T, EXW, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS } from './land.js';
+import { T, EXW, X0, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS } from './land.js';
 
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const FIELDS = [[103, 62, 11], [52, 40, 12], [98, 118, 12], [126, 40, 8], [60, 62, 9], [40, 104, 10]];   // tiles: x, y, radius
@@ -38,7 +38,7 @@ function tuft() {   // five stems, each ending in a soft feathered plume
 export function buildWonder(scene, tier, world) {
   let time = 0; const gP = new Vector3(0, -999, 0);
   // ---- SILVER FIELDS ----
-  const R = tier.name === 'HIGH' ? 48 : tier.name === 'MID' ? 34 : 22, SP = tier.name === 'HIGH' ? .85 : tier.name === 'MID' ? 1.05 : 1.4;
+  const R = tier.name === 'HIGH' ? 48 : tier.name === 'MID' ? 34 : 22, SP = tier.name === 'HIGH' ? .85 : tier.name === 'MID' ? 1.05 : 1.65;   // (0.46: a phone lays them a little sparser)
   const grass = new Mesh('silver', scene); tuft().applyToMesh(grass);
   const mat = painterly(scene, 'silver', null, { stroke: .06, real: .4, ink: 0, floor: .7 }); mat.backFaceCulling = false;
   mat.AddUniform('sTime', 'float', 0); mat.AddUniform('sPlayer', 'vec3', gP);
@@ -80,7 +80,7 @@ export function buildWonder(scene, tier, world) {
       box(P, I, a0, a1, Rr - 7 * t, Rr + 5 * t, -5 * t, 5 * t); box(P2, I2, a0, a1, Rr - 2, Rr + 1, -6.4 * t, -5.2 * t); box(P3, I3, a0 + .01, a1 - .01, Rr - 8.6 * t, Rr - 7.4 * t, -1.2, 1.2); }
     for (let i = 0; i < 9; i++) { const a = 9.3 / seg * 6.2832 + i * .045, r = Rr + (hash(i, 1) - .5) * 26, s = 1.2 + hash(i, 2) * 3; box(P, I, a, a + s / r, r, r + s, -s, s); }   // pieces still falling from the break
     for (const [p, ix, mm, nm] of [[P, I, air('ringStone', '#3b4a5c', .48), 'ring'], [P2, I2, air('ringFace', '#8e98a2', .5), 'ringface'], [P3, I3, air('ringLight', '#6ff2de', .18), 'ringlight']]) {
-      const M = mesh(nm, p, ix, mm); M.position.set(-70, 46, EXW * T * .42); M.rotation.set(0, Math.PI / 2 - .35, .12); M.alwaysSelectAsActiveMesh = false; }
+      const M = mesh(nm, p, ix, mm); M.position.set(X0 * T - 70, 46, EXW * T * .42); M.rotation.set(0, Math.PI / 2 - .35, .12); M.alwaysSelectAsActiveMesh = false; }
   }
 
   // STONES that hang in the air

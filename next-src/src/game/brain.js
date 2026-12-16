@@ -14,7 +14,8 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   const glow = (name, c, a = 1) => { const m = new StandardMaterial(name, scene); m.disableLighting = true; m.emissiveColor = c; m.alpha = a; return m; };
   const boltMat = glow('bolt', new Color3(1, .42, .2)), aimMat = glow('aimline', new Color3(1, .3, .16), .55);
   const line = (name, mat, w) => { const m = CreateBox(name, { size: 1 }, scene); m.material = mat; m.isPickable = false; m.scaling.set(w, w, 1); m.setEnabled(false); return m; };
-  const bolts = Array.from({ length: 14 }, () => ({ m: line('bolt', boltMat, .055), p: new Vector3(), d: new Vector3(), life: 0, dmg: 0, from: new Vector3() }));
+  const bolts = Array.from({ length: 14 }, () => ({ m: line('bolt', boltMat, .055), p: new Vector3(), d: new Vector3(), life: 0, dmg: 0, from: new Vector3(), speed: BOLT }));
+  const ATTACK = ['peek', 'aim', 'fire', 'wind', 'charge'];   // (0.46 what counts toward 'only two attack at once')
 
   // ---- what is solid ----
   const boxes = () => world.cols;
@@ -84,17 +85,18 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   function fire(f, miss) {
     const b = bolts.find(q => q.life <= 0); if (!b) return;
     const m = f.muzzle(), H = heroEye(); H.y -= .3;
-    const d = Vector3.Distance(m, H), lead = d / BOLT * .55;             // aim a little ahead of a runner, never perfectly
+    const seer = f.role === 'seer', speed = seer ? 95 : BOLT;           // (0.46 the Seer's shot is one heavy, fast bolt)
+    const d = Vector3.Distance(m, H), lead = d / speed * (seer ? .35 : .55);             // aim a little ahead of a runner, never perfectly
     H.x += (player.vx || 0) * lead; H.z += (player.vz || 0) * lead;
-    const spread = (.25 + d * .012) * (miss ? 3.2 : 1);
+    const spread = seer ? .12 : (.25 + d * .012) * (miss ? 3.2 : 1);
     H.x += (Math.random() - .5) * spread * 2; H.y += (Math.random() - .5) * spread; H.z += (Math.random() - .5) * spread * 2;
-    b.p.copyFrom(m); H.subtractToRef(m, b.d); b.d.normalize(); b.life = 1.4; b.dmg = f.dmg; b.from.copyFrom(f.ch.root.position);
-    b.m.position.copyFrom(m); b.m.lookAt(m.add(b.d)); b.m.setEnabled(true); f.kickGun(); sound('bolt', loud(f.ch.root.position));
+    b.p.copyFrom(m); H.subtractToRef(m, b.d); b.d.normalize(); b.life = 1.4; b.dmg = f.dmg; b.speed = speed; b.from.copyFrom(f.ch.root.position);
+    b.m.position.copyFrom(m); b.m.lookAt(m.add(b.d)); b.m.scaling.x = b.m.scaling.y = seer ? 2.2 : 1; b.m.setEnabled(true); f.kickGun(); sound(seer ? 'snipe' : 'bolt', loud(f.ch.root.position));
   }
   function moveBolts(dt) {
     for (const b of bolts) {
       if (b.life <= 0) continue;
-      const next = b.p.add(b.d.scale(BOLT * dt)), stop = reach(b.p, next);
+      const next = b.p.add(b.d.scale(b.speed * dt)), stop = reach(b.p, next);
       // you: a standing capsule, .34 m round and 1.75 m tall
       const ux = next.x - b.p.x, uy = next.y - b.p.y, uz = next.z - b.p.z, L = ux * ux + uz * uz || 1e-6;
       const t = Math.max(0, Math.min(1, ((player.pos.x - b.p.x) * ux + (player.pos.z - b.p.z) * uz) / L)), y = b.p.y + uy * t - player.pos.y;
@@ -112,6 +114,35 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   }
   const aimOff = f => { if (f.sight) f.sight.setEnabled(false); };
 
+  // 0.46 THE LANCER'S CHARGE: wind (0.8 s: low, lance lit, a burning line on the ground where he will run) -> charge (17 m/s, straight,
+  // to a little past where you stood) -> hit (knocked flying, 18) or miss (he stumbles, open for 1.3 s). Fair: the line shows
+  // the path the whole time, it doesn't turn to follow you, and a flash step or Rush through it is safe.
+  const LANCE = { wind: .8, speed: 17, dmg: 18, cd: 7, stagger: 1.3, min: 5, max: 20 };
+  function lance(f, dt, d, foes) {
+    const p = f.ch.root.position; f.lanceCd = (f.lanceCd ?? 2) - dt;
+    if (['hide', 'move', 'peek', 'back'].includes(f.mind) && f.sees && d > LANCE.min && d < LANCE.max && f.lanceCd <= 0 && foes.filter(g => g !== f && !g.dead && ATTACK.includes(g.mind)).length < SHOOTERS) {
+      const t = new Vector3(player.pos.x + (player.vx || 0) * .2, player.pos.y, player.pos.z + (player.vz || 0) * .2), dir = t.subtract(p); dir.y = 0; const l = dir.length();
+      f.mind = 'wind'; f.wait = LANCE.wind; f.ldir = dir.scale(1 / (l || 1)); f.lgo = Math.min(l + 4, 24); f.lran = 0; f.lhit = false; aimOff(f); sound('lance', loud(p)); }
+    if (f.mind === 'wind') {
+      f.gait(0); f.turn(Math.atan2(f.ldir.x, f.ldir.z), dt, 12); if (f.state.L !== 'Crouch_Idle_Loop') f.lower('Crouch_Idle_Loop');
+      const k = 1 - f.wait / LANCE.wind; f.kit2?.glow(k); f.kit2?.showPath(p, p.add(f.ldir.scale(f.lgo)), k);
+      if ((f.wait -= dt) <= 0) { f.mind = 'charge'; f.kit2?.glow(1); }
+      return true; }
+    if (f.mind === 'charge') {
+      const step = LANCE.speed * dt, nx = p.x + f.ldir.x * step, nz = p.z + f.ldir.z * step;
+      f.kit2?.showPath(p, p.add(f.ldir.scale(Math.max(0, f.lgo - f.lran))), 1);
+      if (!free(nx, nz, world.groundAt(nx, nz)) || f.lran >= f.lgo) {   // ran out of path, or into something: missed, he stumbles
+        f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0);
+        if (!f.lhit) { f.stagger = LANCE.stagger; f.full('Hit_Chest', .55); } return true; }
+      f.moveBy(f.ldir.x * step, f.ldir.z * step); f.lran += step; f.turn(Math.atan2(f.ldir.x, f.ldir.z), dt, 20);
+      if (f.state.L !== 'Jog_Fwd_Loop' || f.rateL !== 2.4) { f.lower('Jog_Fwd_Loop', 2.4); f.rateL = 2.4; }
+      const hx = player.pos.x - p.x, hz = player.pos.z - p.z;
+      if (!f.lhit && Math.hypot(hx, hz) < 1.15 && Math.abs(player.pos.y - p.y) < 1.6 && !(player.rollT > 0)) {   // (a flash step through him is safe)
+        f.lhit = true; player.vitals?.hurt(LANCE.dmg, p); player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt');
+        f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); }
+      return true; }
+    return false;
+  }
   function think(f, dt, foes) {
     if (!f.sight) f.sight = line('sightline', aimMat, .012);
     const p = f.ch.root.position, H = heroEye(), dx = H.x - p.x, dz = H.z - p.z, d = Math.hypot(dx, dz);
@@ -125,6 +156,9 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     if (player.vitals?.down && f.mind !== 'patrol') { f.mind = 'return'; aimOff(f); }
 
     if (f.mind === 'patrol') return false;                               // (character.js walks the patrol)
+    // 0.46 STAGGERED (a lancer who missed, a bulwark whose shield broke): open, slow, can't act
+    if (f.stagger > 0) { aimOff(f); f.kit2?.showPath?.(null); f.gait(0); f.turn(Math.atan2(dx, dz), dt, 1.5); if ((f.stagger -= dt) <= 0) { f.clearFull(); f.mind = 'move'; f.spot = null; } return true; }
+    if (f.role === 'lancer' && lance(f, dt, d, foes)) return true;
     if (f.mind === 'alert') { aimOff(f); f.gait(0); f.turn(Math.atan2(f.seen.x - p.x, f.seen.z - p.z), dt, 6); if ((f.wait -= dt) <= 0) { f.mind = 'move'; f.spot = null; } return true; }
     if (f.mind === 'return') { aimOff(f); const hx = f.lane.x, hz = f.lane.z; if (go(f, dt, hx, hz, 1.6, false) || (f.backT = (f.backT || 0) + dt) > 25) { f.mind = 'patrol'; f.backT = 0; f.z = p.z - hz; f.off2 = p.x - hx; } return true; }
     if (f.lost > 4.5 && f.mind !== 'search') { f.mind = 'search'; f.wait = 3.5; aimOff(f); }
@@ -140,25 +174,27 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     if (f.mind === 'hide') {
       aimOff(f); f.gait(0); f.turn(Math.atan2(dx, dz), dt, 7);
       if (d < f.near * .5) { f.mind = 'move'; f.spot = null; return true; }   // you're in his face: give ground
-      if ((f.wait -= dt) <= 0 && foes.filter(g => !g.dead && (g.mind === 'peek' || g.mind === 'aim' || g.mind === 'fire')).length < SHOOTERS) { f.mind = 'peek'; f.peekT = 0; }
+      if ((f.wait -= dt) <= 0 && foes.filter(g => !g.dead && ATTACK.includes(g.mind)).length < SHOOTERS) { f.mind = 'peek'; f.peekT = 0; }
       return true;
     }
     if (f.mind === 'peek') {
       f.peekT += dt;
-      if (go(f, dt, f.spot.peek.x, f.spot.peek.z, 2.6, true) || f.peekT > 2) { if (f.sees) { f.mind = 'aim'; f.wait = f.windup; sound('warn', loud(p)); } else { f.mind = 'move'; f.spot = null; } }
+      if (go(f, dt, f.spot.peek.x, f.spot.peek.z, 2.6, true) || f.peekT > 2) { if (f.sees) { f.mind = 'aim'; f.wait = f.windup; sound(f.role === 'seer' ? 'seer' : 'warn', loud(p)); } else { f.mind = 'move'; f.spot = null; } }
       return true;
     }
     if (f.mind === 'aim') {                                              // THE WARNING: he raises the gun and you see the line
       f.gait(0); f.turn(Math.atan2(dx, dz), dt, 10); f.aimAt(Math.atan2(p.y + 1.35 - H.y, d));
       const m = f.muzzle(), end = heroEye(); end.y -= .35; const t = reach(m, end), e = Vector3.Lerp(m, end, Math.min(t, .93));
-      f.sight.position.copyFrom(Vector3.Center(m, e)); f.sight.scaling.set(.012, .012, Vector3.Distance(m, e)); f.sight.lookAt(e); f.sight.setEnabled(Math.sin(f.wait * 40) > -.4 || f.wait > .25);
+      const sw = f.role === 'seer' ? .022 + .02 * (1 - f.wait / f.windup) : .012;   // (0.46 the Seer's mark thickens as it closes on you)
+      f.sight.position.copyFrom(Vector3.Center(m, e)); f.sight.scaling.set(sw, sw, Vector3.Distance(m, e)); f.sight.lookAt(e); f.sight.setEnabled(Math.sin(f.wait * 40) > -.4 || f.wait > .25);
+      if (f.role === 'seer' && t < .9) { f.mind = 'move'; f.spot = null; aimOff(f); return true; }   // (you broke his line: he lost you, he moves)
       if ((f.wait -= dt) <= 0) { f.mind = 'fire'; f.shots = f.burst; f.wait = 0; aimOff(f); }
       return true;
     }
     if (f.mind === 'fire') {
       f.gait(0); f.turn(Math.atan2(dx, dz), dt, 6); f.aimAt(Math.atan2(p.y + 1.35 - H.y, d));
       if ((f.wait -= dt) <= 0) { if (f.shots > 0) { fire(f, f.shots === f.burst); f.shots--; f.wait = f.rate; }
-        else { f.mind = f.spot.hidden && Math.random() < .65 ? 'back' : 'move'; if (f.mind === 'move') f.spot = null; f.peekT = 0; } }
+        else { f.mind = f.spot.hidden && Math.random() < .65 && f.role !== 'seer' && f.role !== 'bulwark' ? 'back' : 'move'; if (f.mind === 'move') f.spot = null; f.peekT = 0; } }
       return true;
     }
     if (f.mind === 'back') { if (go(f, dt, f.spot.x, f.spot.z, 2.6, true) || (f.peekT += dt) > 2) { f.mind = 'hide'; f.wait = .9 + Math.random() * 1.3; } return true; }
@@ -168,10 +204,10 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   return {
     free, clear, reach, bolts, think,
     update(dt) { calm -= dt; moveBolts(dt); },
-    rest(foes, t = 5) { calm = t; for (const b of bolts) { b.life = 0; b.m.setEnabled(false); } for (const f of foes) if (!f.dead && f.mind !== 'patrol') { f.mind = 'return'; f.backT = 0; aimOff(f); } },
+    rest(foes, t = 5) { calm = t; for (const b of bolts) { b.life = 0; b.m.setEnabled(false); } for (const f of foes) if (!f.dead && f.mind !== 'patrol') { f.mind = 'return'; f.backT = 0; f.stagger = 0; aimOff(f); f.kit2?.showPath?.(null); f.kit2?.glow?.(0); } },
     alert,
     // a shot (yours) was heard
     hear(foes) { for (const f of foes) if (!f.dead && Math.hypot(f.ch.root.position.x - player.pos.x, f.ch.root.position.z - player.pos.z) < HEAR) alert(f, player.pos, foes); },
-    stop(f) { aimOff(f); },
+    stop(f) { aimOff(f); if (f.mind === 'wind' || f.mind === 'charge') { f.mind = 'move'; f.spot = null; f.lanceCd = 4; } f.kit2?.showPath?.(null); f.kit2?.glow?.(0); },
   };
 }

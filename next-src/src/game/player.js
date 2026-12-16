@@ -7,6 +7,7 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { makeRushFx } from '../world/rushfx.js';
 
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 8.0, ACC = 14;   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
@@ -15,7 +16,12 @@ const KNEEL = .45;   // where in the kneeling clip the hero-landing key pose sit
 // 0.23 aim down sights: field of view while aiming (rad; hip is 1.0, so ~1.4x zoom) and the top speed while aiming
 const ADS_FOV = .72, ADS_SPEED = 2.2;
 const ACC_START = 18, ACC_RUN = 14, ACC_SPRINT = 12, BRAKE = 22, TURN_BRAKE = 26;   // 0.30: sprint build-up 9 -> 12 so the faster top speed still arrives in ~0.25 s   // 0.20: snappier (run in ~0.3 s, was ~0.65; Khaya: 'blocky and slow')
-const FACE = 0;                                                 // (the body model already faces +z after loading)
+const FACE = 0;
+// 0.46 SIGNAL RUSH: hold the dash. Speed (m/s), how fast the heading can turn (rad/s), meter drain / refill per second,
+// and the steepest ground (rise over run) he can walk / rush up. See CHANGES.md 0.46 for the why of each number.
+export const RUSH = { speed: 15, turn: 4.2, airTurn: 1.6, drain: .19, refill: .34, refillWait: .6, min: .12, jumpH: 2.3 };
+const WALK_MAX = 1.25, RUSH_MAX = 3.2;   // ~51 degrees walking, ~73 rushing (he runs up the mountain faces)
+const VAULT_MAX = 1.35, WR_TILT = .42;                  // obstacles up to this tall (m) are vaulted at speed instead of stopping him                                                 // (the body model already faces +z after loading)
 
 export function makePlayer(scene, world, ch, input, opt = {}) {
   const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
@@ -43,6 +49,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   }
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
     let h = world.groundAt(x, z);
+    if (P.rush && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
     for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.top);
     return h;
   }
@@ -52,6 +59,22 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   function dust() { if (!dustM) { dustM = CreateTorus('dust', { diameter: 1, thickness: .25, tessellation: 28 }, scene); const m = new StandardMaterial('dustM', scene);
       m.disableLighting = true; m.emissiveColor = new Color3(.78, .74, .68); m.alpha = .5; dustM.material = m; dustM.isPickable = false; }
     dustM.position.set(P.pos.x, P.pos.y + .06, P.pos.z); dustM.scaling.set(1, .25, 1); dustM.setEnabled(true); dustT = .5; }
+  function startRush(yaw, keepFx) {
+    P.rush = true; P.rushYaw = yaw; P.rushV = Math.min(RUSH.speed * 1.12, Math.max(Math.hypot(P.vx, P.vz), RUSH.speed * .85)); P.rollT = 0; P.brakeT = 0; P.calmT = 0;
+    if (!keepFx) ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .12); rushFx()?.crackle(); opt.sound?.('rush');
+  }
+  function endRush() {
+    P.rush = false; P.rushLatch = !!input.rollHeld; ch.gear?.dash(false);
+    const ml2 = Math.hypot(input.move.x, input.move.y);
+    if (P.ground && ml2 < .2 && !input.fire && !input.aim) { P.skidT = .7; P.vx *= .6; P.vz *= .6; }   // let go with no stick: a SKID STOP, one knee down, sliding to a halt
+    else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
+  }
+  let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
+  P.rushE = 1; P.rush = false;
+  P.endRush = () => { if (P.rush) endRush(); };
+  // 0.46 knocked by something big (a lancer's charge): thrown off his feet in that direction, a Rush is broken
+  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); }
+    P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0; };
   P.update = function (dt) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt);
@@ -80,30 +103,40 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
     const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
-    if (P.mode === 'walk' && P.rollT <= 0) {
+    if (P.mode === 'walk' && P.rollT <= 0 && !P.rush && !(P.wallRun > 0)) {
       // ACCELERATION LIMIT: the velocity moves toward the target by at most a·dt, a depends on what you're doing
       const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz), dot = cs > .1 && ts > .1 ? (P.vx * tx + P.vz * tz) / (cs * ts) : 1;
       let a = ts < cs - .05 ? BRAKE : cs < WALK ? ACC_START : cs < JOG - .2 ? ACC_RUN : ACC_SPRINT;
       if (dot < .3) a = TURN_BRAKE;                                    // sharp turn / reversal: plant and push off
+      if (P.skidT > 0) a = 15;                                         // (0.46 the skid: a long slide down to a stop)
+      if (P.sliding > .3) a = 3;                                       // (0.46 sliding down a face: the slope wins, you only steer a little)
       if (!P.ground) a *= .35;                                         // less control in the air
       if (!P.ground && ts < cs && (ts < .1 || dot > .6)) a = 1.5;      // 0.28: a leap keeps its momentum (no air brakes)
       const dx = tx - P.vx, dz = tz - P.vz, dl = Math.hypot(dx, dz), mx = a * dt;
       if (dl > mx) { P.vx += dx / dl * mx; P.vz += dz / dl * mx; } else { P.vx = tx; P.vz = tz; }
     }
     { const n = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / .25));   // sub-steps so a flash step can't tunnel through walls
-      for (let i = 0; i < n; i++) { P.pos.x += P.vx * dt / n; P.pos.z += P.vz * dt / n; collide(); } }
+      // 0.46 STEEP GROUND: on foot he can't walk up a face steeper than WALK_MAX (he stops at its foot and can climb it);
+      // rushing he runs up anything below RUSH_MAX. Checked per sub-step against the land itself (boxes keep their own rules)
+      P.steep = null;
+      for (let i = 0; i < n; i++) { const ox = P.pos.x, oz = P.pos.z; P.pos.x += P.vx * dt / n; P.pos.z += P.vz * dt / n;
+        if (P.ground && P.mode === 'walk' && !(P.rollT > 0)) { const g0 = world.groundAt(ox, oz), g1 = world.groundAt(P.pos.x, P.pos.z), run = Math.hypot(P.pos.x - ox, P.pos.z - oz);
+          if (run > 1e-4 && (g1 - g0) / run > (P.rush ? RUSH_MAX : WALK_MAX) && g1 > P.pos.y + .05) { const l = run; P.steep = { nx: (ox - P.pos.x) / l, nz: (oz - P.pos.z) / l }; P.pos.x = ox; P.pos.z = oz;
+            const into = -(P.vx * P.steep.nx + P.vz * P.steep.nz); if (into > 0) { P.vx += P.steep.nx * into; P.vz += P.steep.nz * into; } } }
+        collide(); } }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     P.sinceGround = P.ground ? 0 : (P.sinceGround ?? 0) + dt;
     // jump: also allowed for 0.15 s after running off an edge or over a bump at speed (0.29.1: was 0.1 s) ("coyote time"; it feels fair, every platformer does it)
-    if ((P.ground || (P.sinceGround < .15 && P.vy <= .5 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
+    if ((P.ground || P.wallRun > 0 || (P.sinceGround < .15 && P.vy <= .5 && !P.jumpedAir)) && P.jumpBuf > 0 && P.rollT <= 0 && P.mode === 'walk') {
       P.jumpSpeed = Math.hypot(P.vx, P.vz);
       // 0.29 SPRINT LEAP (Kyle Pittman, GDC 2016 'Building a Better Jump': design the jump by HEIGHT and DISTANCE, then
       // launch speed = sqrt(2 g h); speed-dependent height as in Mario / Mirror's Edge: the faster you run, the bigger the
       // jump). Standing ~1.2 m high; full sprint ~1.75 m high and ~7.5 m long (was ~1.2 m / 4.6 m).
-      const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = 1.2 + .55 * runJ;
+      const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = P.rush ? RUSH.jumpH : P.wallRun > 0 ? 1.5 : 1.2 + .55 * runJ;
       P.jumpBuf = 0; P.vy = Math.sqrt(2 * G * (jh - .05)); P.ground = false; P.jumped = true; P.jumpedAir = true; input.crouch = false;
       // RUNNING LEAP: a running jump drives forward too (+25% at a sprint), so it covers ground instead of floating up
-      const boost = 1 + .25 * runJ; P.vx *= boost; P.vz *= boost;
+      const boost = P.rush ? 1.04 : 1 + .25 * runJ; P.vx *= boost; P.vz *= boost;
+      if (P.wallRun > 0) { P.vx += P.wrN.x * 6.5; P.vz += P.wrN.z * 6.5; P.wallRun = 0; P.wrJump = .35; P.shake = Math.max(P.shake ?? 0, .12); }   // (0.46 off the wall: out and up, keeping the run)
       P.leapK = Math.min(1, Math.max(0, (P.jumpSpeed - 2.2) / 2.2));
       // the leg already forward at take-off leads the leap
       const fw = { x: Math.sin(P.bodyYaw ?? P.yaw), z: Math.cos(P.bodyYaw ?? P.yaw) }, fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag];
@@ -122,17 +155,44 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // the air. Climbing and gliding use STAMINA (the ring by the crosshair), which refills on the ground.
     const jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
     const wall = P.wall; P.wall = null;
-    if (P.mode === 'walk' && opt.traversal && wall && input.move.y > .5 && P.stam > .05 && P.rollT <= 0
-        && (-wall.nx * fwd.x - wall.nz * fwd.z) > .55 && wall.c.top - P.pos.y > 1.1) { P.mode = 'climb'; P.climbWall = wall; ch.full('Sprint_Loop', .55); }
-    if (P.mode === 'climb') {
+    const hdg = P.rush ? { x: Math.sin(P.rushYaw), z: Math.cos(P.rushYaw) } : fwd, spd0 = Math.hypot(P.vx, P.vz);
+    if (P.mode === 'walk' && opt.traversal && wall && (input.move.y > .5 || P.rush) && (P.stam > .05 || P.rush) && P.rollT <= 0 && !(P.wallRun > 0)
+        && (-wall.nx * hdg.x - wall.nz * hdg.z) > .55 && wall.c.top - P.pos.y > 1.1 && !(spd0 > 4.5 && wall.c.top - P.pos.y <= VAULT_MAX && P.ground)) {
+      if (P.rush) { P.rush = false; P.rushClimb = true; } else P.rushClimb = false;   // (0.46 a Rush into a wall runs straight up it)
+      P.mode = 'climb'; P.climbWall = wall; ch.full('Sprint_Loop', .55); }
+    // 0.46 ROCK FACES: land too steep to walk up (P.steep, set while moving) is climbed like a wall: push into it with stamina,
+    // or Rush into one too steep even to run. He goes up the face itself and steps off on top where it eases.
+    if (P.mode === 'walk' && opt.traversal && P.steep && P.ground && (input.move.y > .5 || P.rush) && (P.stam > .05 || P.rush) && !(P.rollT > 0)) {
+      if (P.rush) { P.rush = false; P.rushClimb = true; } else P.rushClimb = false;
+      P.mode = 'climb'; P.climbWall = { terrain: true, nx: P.steep.nx, nz: P.steep.nz }; ch.full('Sprint_Loop', .55); }
+    if (P.mode === 'climb' && P.climbWall.terrain) {
+      const w = P.climbWall, gA = (x, z) => world.groundAt(x, z), e = .5;
+      const gx = (gA(P.pos.x + e, P.pos.z) - gA(P.pos.x - e, P.pos.z)) / (2 * e), gz = (gA(P.pos.x, P.pos.z + e) - gA(P.pos.x, P.pos.z - e)) / (2 * e), g = Math.hypot(gx, gz);
+      if (g > .05) { w.nx += (-gx / g - w.nx) * Math.min(1, dt * 8); w.nz += (-gz / g - w.nz) * Math.min(1, dt * 8); const l = Math.hypot(w.nx, w.nz) || 1; w.nx /= l; w.nz /= l; }
+      const rc = P.rushClimb && input.rollHeld && P.rushE > 0;
+      const up = rc ? 7 : input.move.y > .1 ? (input.sprint ? 3.8 : 2.4) : input.move.y < -.1 ? -2 : 0;
+      if (rc) { P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * 1.4); P.rushIdle = 0; } else P.stam -= dt * (up > 3 ? .14 : up ? .075 : .03);
+      const run = up * dt / Math.sqrt(1 + g * g); P.pos.x -= w.nx * run; P.pos.z -= w.nz * run; P.pos.y = gA(P.pos.x, P.pos.z) + .04;
+      P.vx = P.vz = P.vy = 0; P.ground = false;
+      ch.full('Sprint_Loop', up === 0 ? .001 : up > 5 ? 1.5 : up > 3 ? 1 : .6);
+      if (up > 0 && g < WALK_MAX - .15) { P.mode = 'walk'; ch.clearFull(); P.ground = true;   // over the top of the face
+        if (P.rushClimb && input.rollHeld && P.rushE > RUSH.min) startRush(Math.atan2(-w.nx, -w.nz), true); P.rushClimb = false; }
+      else if (jumpEdge) { P.mode = 'walk'; ch.clearFull(); P.vy = 6; P.vx = w.nx * 4; P.vz = w.nz * 4; }   // kick off the rock
+      else if (P.stam <= 0 || input.crouchTap || (up < 0 && g < WALK_MAX)) { P.mode = 'walk'; ch.clearFull(); }   // out of stamina (he slides down), let go, or back at the foot
+      if (P.mode !== 'climb' && P.rushClimb) { P.rushClimb = false; ch.gear?.dash(false); }
+    }
+    else if (P.mode === 'climb') {
       const w = P.climbWall; P.vx = -w.nx * 1.5; P.vz = -w.nz * 1.5;                  // press into the wall
-      const up = input.move.y > .1 ? (input.sprint ? 4.2 : 2.6) : input.move.y < -.1 ? -2 : 0;
-      P.vy = up; P.stam -= dt * (up > 3 ? .16 : up ? .085 : .03); P.ground = false;
-      if (up === 0) ch.full('Sprint_Loop', 0.001); else ch.full('Sprint_Loop', up > 3 ? 1 : .6);
-      if (P.pos.y > w.c.top - 1.0) { P.pos.y = w.c.top; P.pos.x -= w.nx * .9; P.pos.z -= w.nz * .9; P.vy = 0; P.mode = 'walk'; ch.clearFull(); P.ground = true; }   // mantle
+      const rc = P.rushClimb && input.rollHeld && P.rushE > 0;   // 0.46 rush climb: up the wall at a run, on the Rush meter, not stamina
+      const up = rc ? 7.5 : input.move.y > .1 ? (input.sprint ? 4.2 : 2.6) : input.move.y < -.1 ? -2 : 0;
+      P.vy = up; if (rc) { P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * 1.4); P.rushIdle = 0; } else P.stam -= dt * (up > 3 ? .16 : up ? .085 : .03); P.ground = false;
+      if (up === 0) ch.full('Sprint_Loop', 0.001); else ch.full('Sprint_Loop', up > 5 ? 1.5 : up > 3 ? 1 : .6);
+      if (P.pos.y > w.c.top - 1.0) { P.pos.y = w.c.top; P.pos.x -= w.nx * .9; P.pos.z -= w.nz * .9; P.vy = 0; P.mode = 'walk'; ch.clearFull(); P.ground = true;   // mantle
+        if (P.rushClimb && input.rollHeld && P.rushE > RUSH.min) startRush(Math.atan2(-w.nx, -w.nz), true); P.rushClimb = false; }   // (0.46 over the top and straight on)
       else if (jumpEdge) { P.mode = 'walk'; ch.clearFull(); P.vy = 6; P.vx = w.nx * 4; P.vz = w.nz * 4; }   // kick off the wall
       else if (P.stam <= 0 || input.crouchTap || (P.pos.y <= floorAt(P.pos.x, P.pos.z, P.pos.y) + .01 && up < 0)) { P.mode = 'walk'; ch.clearFull(); }   // out of stamina, or let go
       if (P.mode === 'climb') P.wall = w;
+      else if (P.rushClimb) { P.rushClimb = false; ch.gear?.dash(false); }   // (left the wall any other way: the smears stop)
     }
     let opened = false;   // (the same jump press must not open AND close the glider: that was the untested-WIP bug)
     if (P.mode === 'walk' && opt.traversal && !P.ground && jumpEdge && P.vy < 1.5 && P.stam > .05 && P.air > .15) { P.mode = 'glide'; opened = true; ch.full('Jump_Loop'); }
@@ -157,10 +217,73 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (!P.ground) P.vy = Math.max(P.vy, 1.5);
       ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15);
     }
-    if (P.rollT > 0) { P.rollT -= dt; P.vx = P.rollV.x; P.vz = P.rollV.z;
-      if (P.rollT <= 0) { ch.gear?.dash(false); P.brakeT = P.ground ? .2 : 0; const k = 5 / 36; P.vx *= k; P.vz *= k; } }   // come out of it at a run
+    if (P.rollT > 0) { P.rollT -= dt;
+      // 0.46 steerable: the blink bends toward where you push (or look), up to ~25 degrees over its 0.13 s
+      { const ml2 = Math.hypot(input.move.x, input.move.y), w = ml2 > .2 ? Math.atan2(fwd.x * mvy + right.x * mvx, fwd.z * mvy + right.z * mvx) : P.dashYaw, d = Math.atan2(Math.sin(w - P.dashYaw), Math.cos(w - P.dashYaw));
+        P.dashYaw += Math.max(-3.5 * dt, Math.min(3.5 * dt, d)); const sp0 = Math.hypot(P.rollV.x, P.rollV.z); P.rollV.x = Math.sin(P.dashYaw) * sp0; P.rollV.z = Math.cos(P.dashYaw) * sp0; }
+      P.vx = P.rollV.x; P.vz = P.rollV.z;
+      if (P.rollT <= 0) {
+        if (input.rollHeld && P.rushE > RUSH.min && P.mode === 'walk' && !P.aiming) startRush(P.dashYaw, true);   // still holding: the blink becomes the Rush, no stop in between
+        else { ch.gear?.dash(false); P.brakeT = P.ground ? .2 : 0; const k = 5 / 36; P.vx *= k; P.vz *= k; } } }   // come out of it at a run
     if (P.ground) P.airDashed = false;
     if (P.brakeT > 0) P.brakeT -= dt;
+    if (P.skidT > 0) { P.skidT -= dt; if (Math.hypot(P.vx, P.vz) < 1.1 || !P.ground || input.jump || input.rollHeld || Math.hypot(input.move.x, input.move.y) > .2) P.skidT = 0; }
+
+    // ---- 0.46 SIGNAL RUSH (hold Q / RB / SLIDE). Tap = the flash step above; keep holding and the blink carries on as a run
+    // at 15 m/s that you steer the whole time: the heading turns toward your stick (or, with no stick, where you look) at
+    // RUSH.turn rad/s, so it carves arcs instead of snapping (Sonic / Spider-Man's swing logic: speed is kept, only the
+    // direction is yours). A meter drains while you rush on the ground and refills 0.6 s after. Jump out of it and the
+    // leap keeps the speed; land still holding and it carries on. Fire, aim or let go and he flows straight into a sprint.
+    const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+    P.rushIdle = (P.rushIdle ?? 9) + dt;
+    if (!input.rollHeld) P.rushLatch = false;
+    if (!P.rush && input.rollHeld && !P.rushLatch && P.rollBuf > 0 && P.flashCd > 0 && P.rollT <= 0 && P.rushE > RUSH.min && P.mode === 'walk' && !(P.kneelT > 0) && !P.aiming) {   // pressed again inside the blink's cooldown: straight into the Rush
+      P.rollBuf = 0; const ml2 = Math.hypot(input.move.x, input.move.y); startRush(ml2 > .2 ? Math.atan2(fwd.x * mvy + right.x * mvx, fwd.z * mvy + right.z * mvx) : P.yaw); }
+    if (P.rush && (!input.rollHeld || P.rushE <= 0 || P.mode !== 'walk' || P.kneelT > 0 || input.aim || input.fire)) endRush();
+    if (P.rush) {
+      const ml2 = Math.hypot(input.move.x, input.move.y), want = ml2 > .2 ? Math.atan2(fwd.x * mvy + right.x * mvx, fwd.z * mvy + right.z * mvx) : P.yaw;
+      const d = wrapA(want - P.rushYaw), rate = (P.ground ? RUSH.turn : RUSH.airTurn) * (Math.abs(d) > 2.2 ? 1.8 : 1) * dt, step = Math.max(-rate, Math.min(rate, d));
+      P.rushYaw = wrapA(P.rushYaw + step); P.rushTurn = step / Math.max(dt, 1e-3);
+      if (P.ground) {   // a hard turn costs some speed (you feel the carve), a straight line gets it back
+        const v = RUSH.speed * (1 - .28 * Math.min(1, Math.abs(d) / 2.4)) * (P.steep ? .8 : 1);
+        P.rushV += (v - P.rushV) * (1 - Math.exp(-dt / .18)); P.rushE = Math.max(0, P.rushE - dt * RUSH.drain);
+        P.vx = Math.sin(P.rushYaw) * P.rushV; P.vz = Math.cos(P.rushYaw) * P.rushV;
+      } else { const h = Math.hypot(P.vx, P.vz); P.vx = Math.sin(P.rushYaw) * h; P.vz = Math.cos(P.rushYaw) * h; }
+      P.rushIdle = 0;
+    } else { P.rushTurn = 0; if (P.rushIdle > RUSH.refillWait) P.rushE = Math.min(1, P.rushE + dt * RUSH.refill); }
+    P.rushK = (P.rushK ?? 0) + ((P.rush ? 1 : 0) - (P.rushK ?? 0)) * (1 - Math.exp(-dt / (P.rush ? .06 : .16)));
+
+    // ---- 0.46 SPEED VAULT (Mirror's Edge, Dying Light, Fortnite's mantle at a run): at speed, anything up to chest height
+    // in front of him is vaulted without slowing: a hop over, a hand on it, the legs tucked to one side
+    P.vaultT = Math.max(0, (P.vaultT ?? 0) - dt);
+    { const w = wall, sp = Math.hypot(P.vx, P.vz);
+      if (w && P.ground && P.mode === 'walk' && sp > 4.5 && !(P.vaultT > 0) && !(P.rollT > 0)) { const h = w.c.top - P.pos.y, into = -(P.vx * w.nx + P.vz * w.nz) / sp;
+        if (h > STEP && h <= VAULT_MAX && into > .5) { P.vy = Math.sqrt(2 * G * (h + .35)); P.ground = false; P.vaultT = .42; P.jumpedAir = true; P.vaultSide = (P.vaultSide ?? 1) * -1;
+          const k = Math.max(sp, 6.5) / sp; P.vx *= k; P.vz *= k; P.shake = Math.max(P.shake ?? 0, .06); } } }
+
+    // ---- 0.46 WALL RUN (Titanfall 2, Mirror's Edge): in the air beside a wall at speed, running along it: he runs on the wall
+    // for up to 1.1 s, falling slowly, body tilted off it; jump kicks him out and up. Leaving the wall or slowing ends it.
+    P.wrJump = Math.max(0, (P.wrJump ?? 0) - dt);
+    if (P.wallRun > 0) {
+      P.wallRun -= dt; const sp = Math.hypot(P.vx, P.vz);
+      const along = { x: -P.wrN.z * P.wrDir, z: P.wrN.x * P.wrDir }, v = Math.max(sp, P.rush ? RUSH.speed * .9 : 7.5);
+      P.vx = along.x * v - P.wrN.x * 1.2; P.vz = along.z * v - P.wrN.z * 1.2;      // (a little into the wall, to keep touching it)
+      P.vy = Math.max(P.vy, -1.2 + 2.4 * Math.max(0, P.wallRun - .5)); if (P.rush) P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * .5);
+      if (!wall || P.ground || P.mode !== 'walk' || P.wallRun <= 0 || (input.move.y < -.3)) { P.wallRun = 0; P.vx += P.wrN.x * 1.5; P.vz += P.wrN.z * 1.5; }
+    } else if (opt.traversal !== false && wall && !P.ground && P.mode === 'walk' && !(P.wrJump > 0) && !(P.rollT > 0) && !(P.vaultT > 0)) {
+      const w = wall, sp = Math.hypot(P.vx, P.vz), par = sp > 1e-3 ? Math.abs(P.vx * w.nx + P.vz * w.nz) / sp : 1, h = P.pos.y - floorAt(P.pos.x, P.pos.z, P.pos.y);
+      if (sp > 6 && par < .55 && h > .5 && w.c.top > P.pos.y + 1.6) { P.wallRun = 1.1; P.wrN = { x: w.nx, z: w.nz }; P.wrDir = Math.sign(-P.vx * w.nz + P.vz * w.nx) || 1; P.wrSide = P.wrDir; P.vy = Math.max(P.vy, 2.2); P.airDashed = false; }
+    }
+
+    // ---- 0.46 STEEP SLOPES: standing on ground too steep to stand on, he slides down it (feet first, a hand trailing)
+    // instead of hanging on a cliff. Rushing he runs it instead. Checked on the land's own slope under him.
+    if (P.ground && P.mode === 'walk' && !P.rush && !(P.rollT > 0)) {
+      const e = .6, gx = (world.groundAt(P.pos.x + e, P.pos.z) - world.groundAt(P.pos.x - e, P.pos.z)) / (2 * e), gz = (world.groundAt(P.pos.x, P.pos.z + e) - world.groundAt(P.pos.x, P.pos.z - e)) / (2 * e), g = Math.hypot(gx, gz);
+      const ix = fwd.x * mvy + right.x * mvx, iz = fwd.z * mvy + right.z * mvx, push = Math.hypot(input.move.x, input.move.y) > .4 ? (ix * gx + iz * gz) / g : 0;
+      if (g > WALK_MAX + .25 && opt.traversal && push > .5 && P.stam > .05) { P.mode = 'climb'; P.rushClimb = false; P.climbWall = { terrain: true, nx: -gx / g, nz: -gz / g }; P.sliding = 0; ch.full('Sprint_Loop', .55); }   // (pushing up the face while sliding: grab it and climb)
+      else if (g > WALK_MAX + .25 && P.pos.y - world.groundAt(P.pos.x, P.pos.z) < .2) { P.sliding = Math.min(1, (P.sliding ?? 0) + dt * 6); const a = 16 * Math.min(1, (g - WALK_MAX) / 1.2); P.vx -= gx / g * a * dt; P.vz -= gz / g * a * dt; }
+      else P.sliding = Math.max(0, (P.sliding ?? 0) - dt * 5);
+    } else P.sliding = Math.max(0, (P.sliding ?? 0) - dt * 5);
 
     // ---- BODY (0.13). Three parts: where the BODY faces, how it LEANS, and which LEG clips play.
     const speed = Math.hypot(P.vx, P.vz), st = ch.state, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -184,6 +307,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
+    else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
     else if (speed > .6 || !P.ground) {
       const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
@@ -207,7 +331,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const ax = (P.vx - (P.pvx ?? P.vx)) / Math.max(dt, 1e-3), az = (P.vz - (P.pvz ?? P.vz)) / Math.max(dt, 1e-3); P.pvx = P.vx; P.pvz = P.vz;
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
     const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0;
-    const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-.12, Math.min(.12, aR * .01)) : 0;
+    const bankMax = P.rush ? .3 : .12;   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
+    const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-bankMax, Math.min(bankMax, aR * (P.rush ? .006 : .01))) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
     // 0.21 LEAN FROM THE ANKLES, not the waist: the whole body tilts as one line (the body pivots at the feet), so the
@@ -215,7 +340,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // of acceleration rises back to near-upright as top speed builds). The style layer keeps the trunk in line with it.
     const leanWant = onFoot && dir > 0 ? Math.min(.1, Math.max(0, speed - 1.5) * .019) + Math.max(-.06, Math.min(.12, aF * .011)) : 0;
     P.bodyLean = (P.bodyLean ?? 0) + (leanWant - (P.bodyLean ?? 0)) * (1 - Math.exp(-dt / .14));
-    ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .4;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
+    // 0.46 WALL RUN tilt: feet on the wall, head away from it (the body pivots at the feet), eased in and out
+    P.wrK = (P.wrK ?? 0) + ((P.wallRun > 0 ? 1 : 0) - (P.wrK ?? 0)) * (1 - Math.exp(-dt / .08));
+    ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .4 + (P.wrSide ?? 1) * WR_TILT * P.wrK;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
@@ -223,7 +350,15 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
     if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
-    P.dip = Math.max(-.18, Math.min(.05, P.dip)); ch.root.position.y += P.dip;
+    P.dip = Math.max(-.18, Math.min(.05, P.dip));
+    // 0.46 FEET OVER THE GROUND at speed: the foot IK is off while he rushes (it would stretch his stride to 15 m/s), so over rolling
+    // ground a reaching foot could dip into a rise ahead. Read last frame's feet and lift the body just enough that the lower ankle
+    // stays over the land. (Rises in a snap, settles slowly: you never see it work.)
+    { let need = 0; if (((P.rushK ?? 0) > .05 || P.rollT > 0 || P.brakeT > 0) && !(P.skidT > 0) && P.ground) for (const s of ['l', 'r']) { const f = ch.nodes['foot_' + s + '_' + ch.tag]; if (!f) continue; const a = f.getAbsolutePosition(), y0 = a.y - (P.lastRootY ?? P.pos.y) + P.pos.y;
+        need = Math.max(need, .1 - (y0 - Math.max(world.groundAt(a.x, a.z), opt.waterY ?? -1e9))); }
+      P.footLift = (P.footLift ?? 0) + (Math.min(.3, need) - (P.footLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.footLift ?? 0) ? .03 : .12))); }
+    ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
+    if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
 
     // 3. Legs.
     const crouch = input.crouch && P.ground;
@@ -239,8 +374,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.jumped = false;
     }
     const hgt = P.pos.y - fl;
-    if (!P.ground) {
-      if (airPose && st.L !== 'NinjaJump_Land' && !(st.L === 'NinjaJump_Start' && P.air < .3)) ch.lower((P.leapK ?? 0) > .3 && P.vy > .5 ? 'Jump_Loop' : 'NinjaJump_Idle_Loop');
+    if (!P.ground && P.wrK > .5) { ch.loco(Math.min(speed, 9.5), 1, false); st.fallL = 'loco'; P.air += dt; }   // (0.46 on the wall his legs RUN: a full stride, along the wall)
+    else if (!P.ground) {
+      if (airPose && st.L !== 'NinjaJump_Land' && !(st.L === 'NinjaJump_Start' && P.air < .3)) ch.lower(((P.leapK ?? 0) > .3 && P.vy > .5) || P.rush || P.wallRun > 0 || P.vaultT > 0 ? 'Jump_Loop' : 'NinjaJump_Idle_Loop');   // (0.46: a Rush leap stays a long bound, never the tuck: at 15 m/s it lands running)
       // the landing clip starts ~0.1 s before touchdown (its first frame IS the tuck): legs open and reach for the
       // ground, then it absorbs, deep, and rises. Only when coming down slowly enough to stop; at a run he lands running.
       if (P.vy < -2 && hgt < -P.vy * .08 && P.air > .3 && speed < 3) ch.lower('NinjaJump_Land', 1.5, .06);
@@ -251,19 +387,20 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.ground) P.air = 0;
       // one smooth blend of idle / walk / jog / sprint by real speed, feet kept in step (chars.js GAIT); turning on
       // the spot plays a few slow steps
-      const ls = Math.max(speed, turnStep);
+      const ls = P.rush ? Math.min(speed, 11) : Math.max(speed, turnStep);   // (0.46 rushing: the legs run at a sprinter's top cadence; the rest is the Signal carrying him)
       P.lspeed = (P.lspeed ?? 0) + (ls - (P.lspeed ?? 0)) * (1 - Math.exp(-dt / .06));
-      if (st.L !== 'NinjaJump_Land' || speed > 1) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
+      if ((P.sliding > .3 || P.skidT > 0) && P.ground) ch.lowerPose('Fixing_Kneeling', KNEEL);   // (0.46 sliding down a steep slope: one knee down, the other leg out front)
+      else if (st.L !== 'NinjaJump_Land' || speed > 1) ch.loco(P.lspeed, dir, crouch || P.brakeT > 0);
       st.fallL = 'loco';
     }
     // FEET (0.19, world/feet.js): planted feet stay put, strides match the real speed. Only on the ground, walking
     // about; off (eased out) in the air, dashing, sliding, kneeling, climbing and gliding
-    if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0); ch.feet.v = speed; }
+    if (ch.feet) { ch.feet.groundAt = world.groundAt; ch.feet.on = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0) && !P.rush && !(P.sliding > .3) && !(P.vaultT > 0) && !(P.skidT > 0); ch.feet.v = speed; }
     // 0.21 GUN AT REST: not firing for 1.5 s -> the gun comes down (carried by his side, muzzle low; at a run it swings
     // with the stride). Firing snaps it up at once (the shot itself never waits). Crouched, sprinting (tac sprint),
     // climbing or gliding keep their own arms.
     P.shotT = (P.shotT ?? 9) + dt;
-    const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk';
+    const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk' || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
     const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
     const carry = (P.shotT > 1.5 || tac) && !crouch && !special && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
@@ -296,12 +433,15 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // Fire and it drops straight back to the aim (shotT resets), so you can run-and-gun; it comes back 0.6 s after the last shot.
       const W = sty.want, T = sty.tau;
       W.ninja = 0; W.tac = tac ? 1 : 0; T.tac = tac ? .12 : .06;   // (snaps out fast when you fire)
-      W.dash = P.rollT > 0 ? 1 : 0; T.dash = .03;
-      W.brake = P.brakeT > 0 ? 1 : 0; T.brake = P.brakeT > 0 ? .04 : .12;
+      W.dash = P.rollT > 0 ? 1 : P.rush ? .82 : 0; T.dash = P.rollT > 0 ? .03 : P.rush ? .06 : .14;   // (0.46: the Rush holds the dash line; out of it the arms come forward in ~0.3 s)
+      W.vault = P.vaultT > 0 && !P.ground ? 1 : 0; T.vault = W.vault ? .05 : .1; sty.vaultSide = P.vaultSide ?? 1;
+      W.akira = P.sliding > .3 ? 1 : 0; T.akira = .1;
+      W.wallrun = P.wallRun > 0 ? 1 : 0; T.wallrun = W.wallrun ? .06 : .12;
+      W.brake = P.brakeT > 0 || P.skidT > 0 ? 1 : 0; T.brake = W.brake ? .04 : .16;
       
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
-      const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
+      const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.vaultT > 0) && !(P.wallRun > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
       const down = Math.min(1, Math.max(0, (-vy - 1) / 4));
       // (a running leap holds its stride through the top of the arc, like a long jumper's hang; a standing jump tucks)
       const hold = Math.min(1, Math.max(0, (vy + 2.5) / 3));
@@ -320,7 +460,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
       // 0.44 left alone for 3 s: the gun goes away and the arms fold (style.js). Anything he does undoes it at once
       sty.fold = rest && P.stillT > 3 && sty.push < 0 && !(P.kneelT > 0) ? 1 : 0;
-      const keyPose = P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0;
+      const keyPose = P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
       const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));
@@ -353,12 +493,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload') && !ch.busy('Spell_Simple_Shoot') && !ch.busy('Punch_Cross') && !ch.busy('Punch_Jab')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);
+    rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
 
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12); P.pushFov = Math.max(0, (P.pushFov || 0) - dt / .9);   // (0.44 the push: the view opens with the blast, then breathes back in)
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.rollT > 0 ? 1.12 : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
-    P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 ? 1.2 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
+    cam.fov += ((P.rollT > 0 ? 1.12 : P.rush ? 1.1 + .08 * Math.min(1, speed / RUSH.speed) : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
+    P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 || P.skidT > 0 ? 1.2 : P.rush ? 1.42 : P.sliding > .3 ? 1.1 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
     // eases back out, so it doesn't jitter along walls.
