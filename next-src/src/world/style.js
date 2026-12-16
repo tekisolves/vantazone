@@ -70,7 +70,7 @@ export const POSES = {
 // relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
 const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.2, [-.34, .40, .95, .62, .22, .05]], [8.5, [-.62, .26, .62, .42, .30, 0]]];   // 0.44 the sprint: hands low, a little behind him, hardly pumping: speed without effort
 const GUN_ARM = [[0, [.1, 0, .5, .5, .30, 0]],   // (rest: out .30 so the pistol clears the thigh; 0.40: was .2, the new gun has a real grip that needs the room)
-   [1.6, [.1, .1, .6, .5, .26, .04]], [4.4, [.06, .20, .9, .75, .25, .12]], [6.2, [-.30, .24, .70, .55, .30, .04]], [8.5, [-.55, .20, .50, .40, .34, 0]]];   // (0.23: out from the leg)
+   [1.6, [.1, .1, .6, .5, .34, .02]], [4.4, [.02, .20, .95, .8, .42, .04]], [6.2, [-.30, .24, .70, .55, .30, .04]], [8.5, [-.55, .20, .50, .40, .34, 0]]];   // (0.23: out from the leg)
 const AIR_ARM = [.3, 0, .9, .9, .35, 0];
 // 0.36 SWAGGER free arm (the hero's own walk, gun down): standing (0.39.1), the arm hangs relaxed: just in front of the
 // trunk line, elbow softly bent (~13 deg, like a relaxed standing arm), a little out so the hand sits by the thigh; walking, a long, loose, unhurried swing with an almost straight elbow,

@@ -47,7 +47,7 @@ export class Enemy extends Character {
   }
   // (back) on patrol: x = its lane, z = where along it
   spawn(world, lane, z) {
-    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, look: 0 }); this.clearFull();
+    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0 }); this.clearFull();
     this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
   }
   act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
@@ -91,10 +91,10 @@ export class Enemy extends Character {
   alive(dt, hero) {
     if (!this.neckB) { const n = b => this.nodes[b + '_' + this.tag]; this.neckB = n('neck_01'); this.headB = n('Head'); this.chestB = n('spine_03'); this.T = Math.random() * 9;
       this.scene.onAfterAnimationsObservable.add(() => { if (this.off || this.state.F || !this.headB) return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
-        this.neckB.rotate(U, this.look * .4, Space.WORLD); this.headB.rotate(U, this.look * .6, Space.WORLD); this.chestB.rotate(r, -.03 - .014 * Math.sin(this.T * 1.5), Space.WORLD); }); }
+        this.neckB.rotate(U, this.gaze * .4, Space.WORLD); this.headB.rotate(U, this.gaze * .6, Space.WORLD); this.chestB.rotate(r, -.03 - .014 * Math.sin(this.T * 1.5), Space.WORLD); }); }
     this.T += dt; let want = this.pause > 0 ? Math.sin(this.T * 1.1) * .7 : Math.sin(this.T * .37) * .16;
     if (hero) { const p = this.root.position, dx = hero.x - p.x, dz = hero.z - p.z; if (dx * dx + dz * dz < 196) { const a = Math.atan2(dx, dz) - this.yaw, w = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(w) < 1.5) want = Math.max(-1, Math.min(1, w)); } }
-    this.look += (want - this.look) * (1 - Math.exp(-dt / .22));
+    this.gaze += (want - this.gaze) * (1 - Math.exp(-dt / .22));
   }
   // one frame: patrol, flinch, fly, or lie there until the next one walks in
   tick(dt, hero) {
