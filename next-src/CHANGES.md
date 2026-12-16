@@ -1,5 +1,40 @@
 # VANTA ZONE NEXT: changes
 
+## 0.44.0 (16 Dec 2026): the long coat, the woods, the Refusal
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how the coat moves (wind, weight, how far it lifts) | `src/world/coat.js`, the numbers in `FEEL` and `REACH` |
+| his clothes and colours | `src/world/looks.js` |
+| how a piece of clothing is cut or painted | `tools/cloth/drape.py`, `finish.py` (README there) |
+| how he holds his arms at each speed | `src/world/style.js`, the tables `FREE_ARM`, `GUN_ARM`, `SWAG_ARM` |
+| folded arms, the push pose and its timing | `src/world/style.js`, "FOLDED ARMS", "THE REFUSAL", `PUSH_HIT`, `PUSH_END` |
+| how soft the change between two moves is | `src/world/chars.js`, last number of `makeInertia` (method: `src/world/inertia.js`) |
+| the push: reach, light, dust | `src/game/push.js` (`PUSH`), damage in `src/game/combat.js` |
+| troopers: patrol, being thrown | `src/world/character.js`, class `Enemy` |
+| mountains, woods, beach: where and how big | `src/explore/land.js` (`WOODS`, `PEAKS`) |
+| tree sizes, how many | `src/explore/nature.js` (`HEIGHT`) |
+| sunrays, clouds round the peaks | `src/explore/air.js` |
+| stalls, flags, washing, signs, birds | `src/explore/citylife.js` |
+| how dark and thick the outlines are | `src/style/ink.js`, `INK` in `src/style/painterly.js` |
+
+**Clothes.** The hero wears a long coat with a red lining, slimmer trousers, gloves with folded cuffs and new runners (knit, panels, strap, carved sole). Every hem is round and thick, with fewer, fatter folds. Troopers get the same
+treatment; the heavies have an open half-skirt. The coat is really moving: ten strings of three points (Verlet, Jakobsen 2001) drive 30 extra bones, pushed out of his legs, lifted by speed and wind. About 0.05 ms.
+
+**Moving.** Found a bug as old as the walk itself: at a slow walk a foot that was let go was pinned again at its OLD place one frame later, so both feet dragged behind him. Fixed, plus small whole steps instead of half a walk mixed with
+standing: the hips now move 3 to 5 cm, not 13. The sprint is low and quiet with the hands behind him. Left alone for 3 s he puts the gun away and folds his arms; any input undoes it on the same frame. Changes between moves use
+inertialization (Bollo, GDC 2018) and damped springs, so nothing pops and nothing is late. Troopers stop, look about, watch you, and turn in an arc.
+
+**The Refusal** (the pulse). He opens one hand; a ring of light closes in, then everyone within 13 m, all round, is thrown back, lands, and the living come up over one knee. Near = harder: 45 to 80 damage (was 60 in a narrow cone).
+
+**World.** The mountain ring is gone: one group of peaks in the north-west corner goes up through the clouds, and the edge of the map is beach and sea. The forest is a woodland of giants, 25 m, with sunrays. The city has market stalls,
+awnings, flags, washing, Vantic signs, lamps, birds and lit windows at night. Outlines are about half as thick and tinted, not black.
+
+**Cost on the phone setting:** 104 draw calls and 304k triangles at worst, about 3 ms of script. Not measured on the real Motorola. (On the way: far trees were
+drawn with 320 triangles per ball instead of 80, because Babylon reads 'subdivisions: 0' as 'use the default'. Fixed in `puffs.js`; and `tests/perf.py` now waits for shaders, so it counts every tree.)
+**Tests:** new `tests/push.py` (walk, folded arms, push, smoothness). `light.py` allows the softer ink; `clothes.py` allows the coat's triangles (hero 25.5k).
+**Known:** troopers still don't shoot back. In a hard sprint turn the coat can brush a calf for a frame.
+
 ## 0.43.0 (15 Dec 2026): ink lines on everything, a new HUD, a sky that hints at space, sleeker clothes, tactical gear, a faster phone
 - INK (`style/ink.js`, `style/painterly.js`, `style/paintkit.js`): the whole world is outlined like a manga page, and the line is never
   one width. Thicker on the shaded and lower side, finer with distance, gone in the haze. People: a pen-line shell whose width is set

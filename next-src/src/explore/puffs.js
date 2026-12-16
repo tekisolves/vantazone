@@ -51,6 +51,8 @@ const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 
 // ---------- building blocks
 function puff(r, sub, cx, cy, cz, sy, seed, bump = .32) {   // a lumpy ball
+  sub = sub || 2;   // (0.44 bug: 0 was meant as 'the simplest ball', but Babylon reads 0 as 'not given' and makes its default: 320 triangles. The FAR trees cost four times the near ones)
+  if (sub === 1 && r > 1.7) sub = 2;   // (a big ball with 20 sides reads as a hexagon, even on a phone)
   const vd = CreateIcoSphereVertexData({ radius: r, subdivisions: sub, flat: false }), P = vd.positions;
   for (let i = 0; i < P.length; i += 3) {
     const x = P[i], y = P[i + 1], z = P[i + 2], k = 1 + (vnoise(x * 1.6 + seed, y * 1.6, z * 1.6) - .5) * bump;
@@ -154,7 +156,7 @@ const TEMPLATES = {
   // 0.44 THE GIANTS of the woods (about 24 m; nature.js sets the height). You walk UNDER these: the crown starts ten metres up, the
   // trunk is as thick as a doorway is wide, and roots stand out like buttresses. v = 0 CATHEDRAL (wide flat roofs of leaves, light
   // falls between them), 1 ELDER (leaning, forked, crowded crown), 2 SPIRE (a giant conifer). lod 2 = far away: a handful of lumps
-  giant: (seed, lod, v = 0) => { const R = rng(seed), sub = lod === 0 ? DETAIL : lod === 1 ? 1 : 0, ps = [], parts = [], vein = R() < .35, tess = lod ? (lod > 1 ? 5 : 7) : 11;
+  giant: (seed, lod, v = 0) => { const R = rng(seed), sub = lod === 0 ? DETAIL : 2, ps = [], parts = [], vein = R() < .35, tess = lod ? (lod > 1 ? 5 : 7) : 11;
     if (v % 3 === 2) { const n = lod > 1 ? 4 : 6;                                   // SPIRE
       for (let i = 0; i < n; i++) { const t = i / (n - 1), r = 5.2 - t * 3.9; ps.push(puff(r, sub, (R() - .5) * .8, 9.5 + t * 13.5, (R() - .5) * .8, .42 + R() * .1, seed + i, .34));
         if (!lod) for (let k = 0; k < 4; k++) { const a = R() * 6.283; ps.push(puff(1.0 + R() * .5, 1, Math.cos(a) * r * .93, 9.0 + t * 13.5 - r * .16, Math.sin(a) * r * .93, .6, seed + i * 9 + k, .4)); } }

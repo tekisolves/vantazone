@@ -17,6 +17,10 @@ helmet, forearms, focus, greaves). The 0.42 jacket, harness, hood, gaiters and p
 scalp only places the dreads' roots: the fade itself is painted by `src/style/toon.js` (FADE). Every piece also carries a light version
 (`lod()`, `lo` in the glb). City: `tools/ink_edges.py` (pen strokes), `tools/city_lo.py` (phones' lighter city).
 
+0.44: new: `coat` (long, split, lined), `kama` (half-skirt), `cinch` (belt over the coat), `gloves` (folded cuffs), runners in `shoes()`. Round thick hems on everything
+lined, fewer and fatter folds (FAT). Retired from the file (code still here, list RETIRED in finish.py): tee, vest, wraps, wristwrap, bracer, sash, hip.
+Below the waist the coat and the kama hang on the strings in `src/world/coat.js`: if you change their cut, change A, B and ROWS there too.
+
 ## Add a new piece
 1. Cloth (shirt, coat, skirt): a function in `drape.py` (a shell round the body, where it is cut open, where it is held, how
    much bigger the fabric is than the shell). Strap, pouch, wrap, plate: `band()`, `box()` / `pouch()`, `solid()` in `finish.py`.

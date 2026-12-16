@@ -28,6 +28,7 @@ The font is `public/fonts/vantic.woff2`, made by `tools/vantic/font.py`. In code
 | vanta | the dark that listens | title |
 | zoni | a place, ground you stand on | title, Highlands, Open country |
 | rilu | signal, a call still being made | signals, PULSE |
+| en | not, no: refusal | the push (the Refusal), said with an open hand |
 | dasu | to find, be found | signal found |
 | ota | all, whole | all signals |
 | yenu | to wake, to start | loading |
