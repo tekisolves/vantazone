@@ -151,6 +151,25 @@ const TEMPLATES = {
       ps.push(puff(.6 + R() * .3, lod ? 0 : 1, tip[0] * 1.05, tip[1] + .2, tip[2] * 1.05, .8, seed + 40 + i)); }
     parts.push(limb([0, 0, 0], [ox * .7, C.cy - .6, oz * .7], .34 * C.tk, .2 * C.tk, lod ? 6 : 9, { twist: 1.4 * C.tw, roots: 1.3 * C.tk, vein, seed }));
     return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
+  // 0.44 THE GIANTS of the woods (about 24 m; nature.js sets the height). You walk UNDER these: the crown starts ten metres up, the
+  // trunk is as thick as a doorway is wide, and roots stand out like buttresses. v = 0 CATHEDRAL (wide flat roofs of leaves, light
+  // falls between them), 1 ELDER (leaning, forked, crowded crown), 2 SPIRE (a giant conifer). lod 2 = far away: a handful of lumps
+  giant: (seed, lod, v = 0) => { const R = rng(seed), sub = lod === 0 ? DETAIL : lod === 1 ? 1 : 0, ps = [], parts = [], vein = R() < .35, tess = lod ? (lod > 1 ? 5 : 7) : 11;
+    if (v % 3 === 2) { const n = lod > 1 ? 4 : 6;                                   // SPIRE
+      for (let i = 0; i < n; i++) { const t = i / (n - 1), r = 5.2 - t * 3.9; ps.push(puff(r, sub, (R() - .5) * .8, 9.5 + t * 13.5, (R() - .5) * .8, .42 + R() * .1, seed + i, .34));
+        if (!lod) for (let k = 0; k < 4; k++) { const a = R() * 6.283; ps.push(puff(1.0 + R() * .5, 1, Math.cos(a) * r * .93, 9.0 + t * 13.5 - r * .16, Math.sin(a) * r * .93, .6, seed + i * 9 + k, .4)); } }
+      ps.push(puff(1.1, sub, 0, 24.6, 0, 1.5, seed + 7));
+      parts.push(limb([0, 0, 0], [0, 15, 0], .92, .42, tess, { twist: .5, roots: 1.2, vein, seed }));
+      return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop), ...parts]; }
+    const elder = v % 3 === 1, la = R() * 6.283, lean = elder ? 2.6 : .7, ox = Math.cos(la) * lean, oz = Math.sin(la) * lean, cy = elder ? 15.2 : 16.4, W = elder ? 4.6 : 6.4, n = lod > 1 ? 4 : elder ? 7 : 6;
+    ps.push(puff(elder ? 5.0 : 5.4, sub, ox, cy + 2.2, oz, elder ? .72 : .46, seed, .26));
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * .7, d = W * (.78 + R() * .34), up = elder ? (R() - .35) * 4.2 : (i % 2 ? 1.2 : -1.5) + R() * .8;
+      ps.push(puff((elder ? 2.9 : 3.5) + R() * 1.1, sub, ox + Math.cos(a) * d, cy + up, oz + Math.sin(a) * d, elder ? .66 : .42, seed + i, .28));
+      if (lod < 2 && i % 2 === 0) parts.push(limb([ox * .55, cy - 6.2 + R(), oz * .55], [ox + Math.cos(a) * d * .8, cy + up - .8, oz + Math.sin(a) * d * .8], .40, .15, lod ? 4 : 6, { twist: .8, seed: seed + i })); }   // the limbs that carry each roof
+    if (!lod) { fringe(R, ps, ox, cy, oz, W + 2.4, 2.2, 14, seed + 20);
+      for (let i = 0; i < 5; i++) { const a = R() * 6.283, d = W * (.5 + R() * .5); ps.push(puff(.8 + R() * .5, 1, ox + Math.cos(a) * d, cy - 2.9 - R() * .9, oz + Math.sin(a) * d, 1.0, seed + 70 + i, .4)); } }   // leaves hanging under the roof
+    parts.push(limb([0, 0, 0], [ox * .7, cy - 1.2, oz * .7], elder ? 1.15 : 1.0, .48, tess, { twist: elder ? 2.2 : 1.0, roots: 1.55, vein, seed }));
+    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
   pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .2;
     const tiers = lod ? 3 : 4 + (R() * 2 | 0);
     for (let i = 0; i < tiers; i++) { const t = i / (tiers - 1), r = 2.2 - t * 1.5 + (R() - .5) * .3;

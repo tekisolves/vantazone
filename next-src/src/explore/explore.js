@@ -28,6 +28,7 @@ import { buildTown } from './town.js';
 import { buildLandmarks } from './landmarks.js';
 import { makeExploreHud } from './hud.js';
 import { buildDream } from './dream.js';
+import { buildAir } from './air.js';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { painterly, setPaintLite } from '../style/painterly.js';
 import { makePerf } from '../perf.js';
@@ -93,6 +94,7 @@ export async function explore(engine, tier) {
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => { hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => player.vitals.reset(), 2600); };
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
+  const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
   const edge = 4 * T, far = EXW * T - edge;
   scene.onBeforeRenderObservable.add(() => {
@@ -108,7 +110,7 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
+    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); air.update(dt, player.pos, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
   return Object.assign(scene, { perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)

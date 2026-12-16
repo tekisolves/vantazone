@@ -32,7 +32,7 @@ const WALL = `
   vec2 b=vec2(w.x/.52+.5*mod(floor(w.y/.24),2.),w.y/.24);vec2 f=abs(fract(b)-.5),in2=smoothstep(.5,.30,abs(fract(w/vec2(3.1,1.7)+.0*ro)-.5));
   float br=max(smoothstep(.42,.47,f.y),smoothstep(.455,.48,f.x))*step(.80,ro)*step(.45,fract(sin(dot(floor(b),vec2(3.1,7.7)))*917.3)+in2.x*in2.y*.45);   // a patch of bricks, broken at its edge
   float ink=max(fl*.55,br*.50*(1.-smoothstep(.04,.11,aa)))*up*(1.-smoothstep(60.,150.,wd));
-  baseColor.rgb*=mix(vec3(1.),vec3(.30,.27,.32),ink);}}
+  baseColor.rgb*=mix(vec3(1.),vec3(.46,.42,.48),ink);}}
 `;
 // opts per kit: detail (0 = flat colour, 1 = full texture), blur (mip bias), sat (1 = texture's own saturation), stroke, real (see painterly.js)
 export function paintKit(scene, materials, opts = {}) {

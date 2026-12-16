@@ -144,5 +144,5 @@ export function toon(scene, name, opts = {}) {
 // outlines skipped the step that prepares for it: near-black ink came out pale violet, a glow round him and every lock
 // of hair. So there we hand it over already prepared. (Phones finish each material on its own: plain colour.)
 // (Characters are made before the laptop's screen pass exists, so this waits for the first frame to know which it is.)
-export function ink(scene, hex = '#1a1517') { const c = Color3.FromHexString(hex);
+export function ink(scene, hex = '#2e2328') { const c = Color3.FromHexString(hex);
   scene.onBeforeRenderObservable.addOnce(() => { if (scene.imageProcessingConfiguration.applyByPostProcess) c.toLinearSpaceToRef(c); }); return c; }
