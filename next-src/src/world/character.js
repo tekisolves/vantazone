@@ -7,6 +7,7 @@
 import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { makeGear } from './fx.js';
+import { armour } from './armour.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
@@ -40,7 +41,7 @@ export class Hero extends Character {
 
 export class Enemy extends Character {
   constructor(kit, look = LOOKS.halcyon) {
-    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' }); const k = look.scale || 1; this.root.scaling.setAll(k); this.k = k;
+    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' }); const k = look.scale || 1; this.root.scaling.setAll(k); this.k = k; armour(this, this.scene);   // 0.45: the exo-frame (world/armour.js)
     // what bullets hit: an invisible capsule and head
     this.body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, this.scene); this.head = CreateSphere('hitH', { diameter: .34, segments: 6 }, this.scene);
     for (const [m, part] of [[this.body, 'body'], [this.head, 'head']]) { m.isVisible = false; m.metadata = { foe: this, part }; }

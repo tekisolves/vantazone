@@ -45,19 +45,19 @@ export const LOOKS = {
   } },
   // HALCYON: sealed, matte, identical. Black plates on a black suit, one bone-white face, amber where it's awake.
   halcyon: { gloves: '#25262a', skin: '#25262a', wears: {
-    head: { item: 'helmet', base: '#4b4d52', second: '#bdb9ac', third: '#ffb437', trim: '#b8452e', glow: ['third'] },
-    top: { item: 'suit', base: '#34353a', trim: '#ffb437', glow: ['trim'] },
-    outer: { item: 'cuirass', base: '#505257', third: '#ffb437', trim: '#bdb9ac', glow: ['third'] },
-    waist: { item: 'belt', base: '#26272b', second: '#33353a', third: '#8a6a34' },
-    legs: { item: 'trousers', base: '#3b3c41', trim: '#2a2b30' },
-    thighR: { item: 'drop', base: '#26272b', second: '#33353a', third: '#8a6a34' },
-    arms: { item: 'forearms', base: '#505257', second: '#2c2d31' },
-    feet: { item: 'shoes', base: '#33353a', second: '#26272c', third: '#505257', trim: '#ffb437', glow: ['trim'] },
+    head: { item: 'helmet', base: '#1f2026', second: '#bdb9ac', third: '#ff5a36', trim: '#b8452e', glow: ['third'] },
+    top: { item: 'suit', base: '#202127', trim: '#ff5a36', glow: ['trim'] },
+    outer: { item: 'cuirass', base: '#26272d', third: '#ff5a36', trim: '#bdb9ac', glow: ['third'] },
+    waist: { item: 'belt', base: '#26272b', second: '#202127', third: '#8a6a34' },
+    legs: { item: 'trousers', base: '#23242a', trim: '#2a2b30' },
+    thighR: { item: 'drop', base: '#26272b', second: '#202127', third: '#8a6a34' },
+    arms: { item: 'forearms', base: '#26272d', second: '#2c2d31' },
+    feet: { item: 'shoes', base: '#202127', second: '#26272c', third: '#26272d', trim: '#ff5a36', glow: ['trim'] },
   } },
 };
 // the HEAVY: the same soldier in full plate, a head taller (Enemy, character.js)
 LOOKS.heavy = { ...LOOKS.halcyon, scale: 1.12, wears: { ...LOOKS.halcyon.wears,
   skirt: { item: 'kama', base: '#3d3f47', second: '#8a3a2a', trim: '#8a6a34' },
-  shoulders: { item: 'pauldrons', base: '#505257', second: '#3b3c41', trim: '#bdb9ac' },
-  shins: { item: 'greaves', base: '#505257', second: '#bdb9ac' },
-  thighL: { item: 'thighstrap', base: '#26272b', second: '#33353a', third: '#8a6a34' } } };
+  shoulders: { item: 'pauldrons', base: '#26272d', second: '#23242a', trim: '#bdb9ac' },
+  shins: { item: 'greaves', base: '#26272d', second: '#bdb9ac' },
+  thighL: { item: 'thighstrap', base: '#26272b', second: '#202127', third: '#8a6a34' } } };
