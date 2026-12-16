@@ -108,6 +108,8 @@ export function makeFeet(scene, ch) {
     const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;
     f.w += (want - f.w) * (1 - Math.exp(-dt / .07));
     if (f.w < .01) { f.w = 0; for (const L of legs) { L.mode = 'free'; L.lockW = 0; } if (f.drop) f.drop = 0; return; }
+    // 0.45 put somewhere else (respawn, a test): forget the pinned spots, or the legs stretch back to them
+    const at = ch.root.position; if (f.was && Math.hypot(at.x - f.was.x, at.z - f.was.z) > 1.2) { for (const L of legs) { L.mode = 'free'; L.lockW = 0; L.slip = false; L.qW = 0; } f.bobAvg = null; f.drop = 0; } (f.was = f.was || at.clone()).copyFrom(at);
     refresh(pelvis);
     const root = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Forward(), root, fwd); fwd.y = 0; fwd.normalize();
     const groundY = ch.root.position.y;
