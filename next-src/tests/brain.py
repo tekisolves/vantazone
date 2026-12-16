@@ -5,13 +5,14 @@ import sys, base64
 H = """(()=>{const S=VZN.scene,E=VZN.engine;E.stopRenderLoop();E.getDeltaTime=()=>1000/30;S.useConstantAnimationDeltaTime=true;S.getAnimationRatio=()=>2;
  window.step=n=>{for(let i=0;i<n;i++)S.render()};return 0})()"""
 STATE = """(()=>{const S=VZN.scene,P=S.player,C=S.combat;return {hp:Math.round(P.vitals.hp),sh:Math.round(P.vitals.shield),down:P.vitals.down,bolts:C.brain.bolts.filter(b=>b.life>0).length,
- f:C.foes.map(f=>{const p=f.ch.root.position;return [f.mind,f.sees?1:0,Math.round(Math.hypot(p.x-P.pos.x,p.z-P.pos.z)),C.brain.free(p.x,p.z,p.y)?'':'STUCK',+p.x.toFixed(1),+p.z.toFixed(1)]})}})()"""
+ f:C.foes.filter(f=>!f.parked).map(f=>{const p=f.ch.root.position;return [f.mind,f.sees?1:0,Math.round(Math.hypot(p.x-P.pos.x,p.z-P.pos.z)),C.brain.free(p.x,p.z,p.y)?'':'STUCK',+p.x.toFixed(1),+p.z.toFixed(1)]})}})()"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     errs = []; pg = b.new_page(viewport={'width': 640, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); E = pg.evaluate
     E(H); E("step(5)")
-    E("(()=>{const S=VZN.scene,P=S.player,f=S.combat.foes[0].ch.root.position;P.pos.set(f.x+16,S.worldGround(f.x+16,f.z),f.z);P.yaw=P.bodyYaw=-Math.PI/2;return 0})()")
+    E("(()=>{const S=VZN.scene,P=S.player,b=S.marks.beacons[0];P.pos.set(b.x+4,S.worldGround(b.x+4,b.z),b.z);return 0})()"); E("step(5)")   # (walking up to a held Signal brings its guard)
+    E("(()=>{const S=VZN.scene,P=S.player,f=S.combat.foes.find(f=>!f.parked).ch.root.position;P.pos.set(f.x+16,S.worldGround(f.x+16,f.z),f.z);P.yaw=P.bodyYaw=-Math.PI/2;return 0})()")
     seen = set(); stuck = 0; shot = 0
     for i in range(40):
         E("step(15)"); s = E(STATE); seen |= {f[0] for f in s['f']}; stuck += sum(1 for f in s['f'] if f[3])

@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## 0.45.0 (16 Dec 2026): a reason to fight
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how troopers see, take cover, shoot; how hard they hit | `src/game/brain.js`; damage, burst, windup in `src/world/character.js` (`spawn`) |
+| the goal, how many Signals, the Warden | `src/game/mission.js` (`NEED`, `GROVE`, `BOSS_HP`) |
+| the troopers' exo-frame | `src/world/armour.js` |
+| scarf and war cape, how each fabric moves | `src/world/cape.js` (`FABRIC`), coat and half-skirt in `src/world/coat.js` (`WEAVE`) |
+| sounds and music (all made in code, no files) | `src/game/audio.js` |
+| silver fields, the old ring, floating stones, sky drifters | `src/explore/wonder.js` |
+| title screen | `src/game/title.js` |
+
+**The game.** HALCYON's squads hold the Signals. Free four and the Warden waits in the Twisted Grove: a slam, two calls for help, an ending. Falling returns you to the last Signal you freed.
+**Troopers** see and hear you, move to cover, peek, warn with a red aim line before they fire, roll, and come looking. They wear a new exo-frame with our own broken-ring mark.
+**Cloth.** A silk scarf for the hero and a heavy torn cape for the Warden; silk, wool and the coat each have their own weight, drag and flutter.
+**Sound** for shots, hits, steps, wind and a fight layer. N mutes. **Title screen**, and the fight pauses while it or the options are up.
+**World.** Silver plume fields, a broken ring beyond the west hills, stones that float, three great sky creatures, darker ground.
+**Fixed.** Legs going sideways after a respawn; camera inside tree trunks.
+
+**Known.** On a LOW phone the river view with a squad close is 330 to 355k triangles; `tests/perf.py` allows 320k and fails on it (0.44 measured 315k). `tests/fire.py`, `jump_touch_pad.py` and `feet.py` also fail, as they do on 0.44. Not yet tried on a real phone.
+
 ## 0.44.0 (16 Dec 2026): the long coat, the woods, the Refusal
 **Want to change something? Start here**
 | I want to change... | File |

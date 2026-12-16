@@ -124,6 +124,9 @@ export class Enemy extends Character {
     if (this.parked) return;
     // beyond the haze nobody sees him: no animation, no bones (perf.js)
     const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
+    // 0.45: far off, the small hard parts (exo-frame, gun) are a few pixels: not drawn. It keeps a phone's triangle budget.
+    const det = Math.hypot(p.x - c.x, p.z - c.z) < (window.VZN?.tier?.name === 'LOW' ? 22 : 70) || this.boss;
+    if (det !== this.det) { this.det = det; for (const m of [this.armour, ...(this.gear?.gun?.getChildMeshes?.() || [])]) if (m) m.isVisible = !!det; }
     if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }
     else if (this.air || this.down > 0) { this.brain?.stop(this); this.fly(dt); }
     else if (!this.dead) {

@@ -19,6 +19,7 @@ import { makeMagic } from '../game/magic.js';
 import { makeCombat } from '../game/combat.js';
 import { makeMission } from '../game/mission.js';
 import { makeAudio } from '../game/audio.js';
+import { makeTitle } from '../game/title.js';
 import { makeDayCycle } from '../style/daycycle.js';
 import { blow } from '../world/coat.js';
 import { makeBlobs } from '../world/blob.js';
@@ -107,9 +108,17 @@ export async function explore(engine, tier) {
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
   const edge = 4 * T, far = EXW * T - edge;
+  const title = makeTitle(input, audio), gate = document.getElementById('clickplay'); let paused = false, titleA = 1.3;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
-    blow(dt); player.update(dt); player.vitals.update(dt); mission.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
+    // 0.45 PAUSE: the title, the options or the click-to-play screen is up: the island keeps breathing, the fight holds still
+    title.poll(); const hold = title.open || hud.open || gate?.style.display === 'flex';
+    if (hold !== paused) { paused = hold; scene.animationTimeScale = hold ? .25 : 1; }
+    blow(dt); blobs?.update(); day.update(dt); hud.update(dt);
+    if (title.open) { const c = scene.activeCamera, a = (titleA += dt * .03), h = player.pos;   // (the island turns slowly behind the name, seen from high up)
+      c.position.set(h.x + Math.sin(a) * 60, h.y + 62, h.z + Math.cos(a) * 60); c.setTarget(new Vector3(h.x - Math.sin(a) * 60, h.y + 20, h.z - Math.cos(a) * 60)); }
+    if (hold) { input.poll(dt); input.consumeLook(); }
+    else { player.update(dt); player.vitals.update(dt); mission.update(dt); combat.update(dt); magic.update(dt, input); }
     audio.update(dt, { speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') });
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
@@ -126,5 +135,5 @@ export async function explore(engine, tier) {
     nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); air.update(dt, player.pos, day.mood); wonder.update(dt, player.pos, day.mood); life.update(dt, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { wonder, audio, mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { title, wonder, audio, mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

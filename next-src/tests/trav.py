@@ -41,6 +41,7 @@ with sync_playwright() as p:
     try: pg.wait_for_function(f"{S}.player.ground&&{S}.player.mode==='walk'",timeout=90000);res['glide_land']=True
     except Exception: res['glide_land']=False
     # ---- 3 BEACON
+    pg.evaluate(f"{S}.marks.beacons[0].held=false")   # (0.45: squads hold beacons; this test is about walking onto a free one)
     bc=pg.evaluate(f"(()=>{{const b={S}.marks.beacons[0];return {{x:b.x,y:b.y,z:b.z,n:b.n}}}})()")
     pg.evaluate(f"const P={S}.player;P.pos.set({bc['x']}+1,{bc['y']},{bc['z']});P.vy=0;P.vx=P.vz=0")
     try: pg.wait_for_function(f"{S}.marks.beacons[0].found",timeout=10000);res['beacon']=True
