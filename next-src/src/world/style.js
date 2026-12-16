@@ -48,7 +48,8 @@ export const POSES = {
   // TACTICAL SPRINT (0.20, replaces the Naruto run; Call of Duty's tac sprint): gun hand up by the shoulder, muzzle at
   // the sky, elbow tucked. Shooting mid-sprint drops straight into the aim (player.js), with wider spread.
   // (0.21: the back line and the free arm's pump now come from the posture and arm controllers below, not from here)
-  tac: [['upperarm_r', 'R', 1.25], ['upperarm_r', 'F', .25], ['lowerarm_r', 'R', -1.7], ['hand_r', 'R', -.3]],
+  // (0.44: the gun-by-the-shoulder pose is gone. At a sprint both arms are low and loose, see FREE_ARM / GUN_ARM: he glides)
+  tac: [],
   // 0.28 THE LEAP (running jump): a stride carried into the air, the way a sprinter bounds or a parkour runner does a
   // running jump: lead knee driven up and forward, the back leg extended behind from the push-off, chest a little
   // forward over the lead knee. L / R = which leg leads (the one already forward at take-off keeps going).
@@ -67,9 +68,9 @@ export const POSES = {
 // never across the body; hand rises to just in front of the chin and inside the shoulder; elbow about 90 degrees or a
 // little less in front, opening on the backswing so the hand passes the hip, next to the thigh) and the classic
 // relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
-const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.8, [-.05, .78, 1.8, 1.2, .1, .3]]];
+const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.2, [-.34, .40, .95, .62, .22, .05]], [8.5, [-.62, .26, .62, .42, .30, 0]]];   // 0.44 the sprint: hands low, a little behind him, hardly pumping: speed without effort
 const GUN_ARM = [[0, [.1, 0, .5, .5, .30, 0]],   // (rest: out .30 so the pistol clears the thigh; 0.40: was .2, the new gun has a real grip that needs the room)
-   [1.6, [.1, .1, .6, .5, .26, .04]], [4.4, [.12, .18, 1.0, .85, .25, .12]], [6.8, [.12, .2, 1.0, .85, .25, .12]]];   // (0.23: out from the leg)
+   [1.6, [.1, .1, .6, .5, .26, .04]], [4.4, [.06, .20, .9, .75, .25, .12]], [6.2, [-.30, .24, .70, .55, .30, .04]], [8.5, [-.55, .20, .50, .40, .34, 0]]];   // (0.23: out from the leg)
 const AIR_ARM = [.3, 0, .9, .9, .35, 0];
 // 0.36 SWAGGER free arm (the hero's own walk, gun down): standing (0.39.1), the arm hangs relaxed: just in front of the
 // trunk line, elbow softly bent (~13 deg, like a relaxed standing arm), a little out so the hand sits by the thigh; walking, a long, loose, unhurried swing with an almost straight elbow,
@@ -95,11 +96,13 @@ export function makeStyle(scene, ch) {
     trunk: 0, straight: 0, straightW: 0, curve: 0, // posture: wanted trunk angle from vertical (rad, + forward), weight, back-straightening
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
+    fold: 0, foldW: 0, stow: 0,                    // 0.44: arms folded (0..1), and how far the gun is put away
+    push: -1,                                      // 0.44: the Refusal (the push): seconds since it began, -1 = not now (combat.js sets it)
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0 };   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
-  let last = performance.now(), breath = 0;
+  let breath = 0;
   const R = new Vector3(), F = new Vector3(), U = new Vector3(0, 1, 0), Fh = new Vector3(), Ut = new Vector3(), Ft = new Vector3();
   const rot = (node, axis, a) => { if (node && Math.abs(a) > 1e-4) node.rotate(axis, a, Space.WORLD); };
   // world matrices are only recomputed once a frame by Babylon; after we turn bones we refresh the chain we read from
@@ -172,7 +175,7 @@ export function makeStyle(scene, ch) {
   scene.onAfterAnimationsObservable.add(() => {
     if (!p.enabled || ch.state.F === 'Death01') return;
     // ease each pose toward its target: an exponential snap (fast at first, gentle at the end: sharp but never a pop)
-    const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000);   // (0.44: the game's own clock, so slow motion and tests agree)
     for (const k in POSES) p.pose[k] += (p.want[k] - p.pose[k]) * (1 - Math.exp(-dt / p.tau[k]));
     const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
     Vector3.TransformNormalToRef(Vector3.Forward(), m, F); F.normalize();
@@ -274,7 +277,7 @@ export function makeStyle(scene, ch) {
       const w = p.swagW, k = Math.min(1, p.v / 1.2) * Math.max(0, Math.min(1, 1 - (p.v - 4.4) / 1.2)), s = Math.sin(phi);
       rot(spine[2], R, -.04 * w * SIGN); rot(head, R, -.05 * w * SIGN);               // chest up, chin up
       if (k > .002) { const kw = k * w;
-        rot(spine[2], U, s * .09 * kw * TWIST_DIR);                                  // chest turns with the stride
+        rot(spine[2], U, s * .055 * kw * TWIST_DIR);                                  // chest turns with the stride
         rot(clavL, Fh, .045 * Math.max(0, s) * kw); rot(clavR, Fh, -.045 * Math.max(0, -s) * kw);   // the shoulder roll
         rot(head, U, -s * .06 * kw * TWIST_DIR); rot(head, R, .02 * Math.sin(2 * phi) * kw * SIGN); }   // eyes level, a small nod
     }
@@ -297,7 +300,7 @@ export function makeStyle(scene, ch) {
     const gun = ch.gear && ch.gear.gun, hR = ARM.r[2];
     if (gun && hR && !GH.cal) calibrateGun(ch.gear.hold, hR);
     if (GH.cal && p.aimPt) {
-      const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW) * (1 - (p.pose.tac || 0));
+      const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW);
       refresh(hR);
       const rs = Math.sign(Vector3.Dot(armR.getAbsolutePosition().subtract(neck.getAbsolutePosition()), R)) || 1;
       if (upW > .002) {
@@ -341,9 +344,36 @@ export function makeStyle(scene, ch) {
       orientBone(ha, HAND.fingers, Vector3.TransformNormal(S.fingers, gw).normalize(), p.supportW);
       orientBone(ha, HAND.thumb, Vector3.TransformNormal(S.thumb, gw).normalize(), p.supportW);
     }
+
+    // ---- 0.44 FOLDED ARMS. Left alone for a few seconds he puts the gun away under the coat and folds his arms, chin down, eyes up: the
+    // stillness of somebody who isn't worried. Two beats, like a person: the gun hand goes behind the hip first, THEN the arms close.
+    // Every target is measured from his chest, so breathing and the coat carry them along.
+    ez('foldW', p.fold, p.fold ? .16 : .07); p.stow += ((p.fold || p.away ? 1 : 0) - p.stow) * (1 - Math.exp(-dt / .12));
+    if (ch.gear?.gun) { const show = p.stow < .55; if (ch.gear.gun.isEnabled(false) !== show) ch.gear.gun.setEnabled(show); }
+    if (p.foldW > .002) { const t = p.foldW, reach = Math.min(1, t * 2.4) * (1 - Math.max(0, Math.min(1, (t - .42) / .3))), close = Math.max(0, Math.min(1, (t - .30) / .62)), cl = close * close * (3 - 2 * close); refresh(neck);
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), air = Math.sin(cl * Math.PI) * .10, b = Math.sin(breath) * .006;
+      if (reach > .002) armIK('r', at(.26, -.40, -.10), U.scale(-.4).addInPlace(R.scale(.8)).addInPlace(F.scale(-.6)).normalize(), reach);        // the hand goes back to the belt
+      if (cl > .002) {
+        armIK('r', at(-.125, -.075 + b, .262 + air), U.scale(-1).addInPlace(R.scale(.75)).addInPlace(F.scale(.15)).normalize(), cl);                    // right forearm on top, hand on the left arm
+        armIK('l', at(.135, -.130 + b, .205 + air), U.scale(-1).addInPlace(R.scale(-.75)).addInPlace(F.scale(.10)).normalize(), cl);                    // left one under it, hand tucked by the ribs
+        const hr = ARM.r[2], hl = ARM.l[2]; orientBone(hr, HAND.fingers, R.scale(-.86).addInPlace(U.scale(.42)).addInPlace(F.scale(-.2)).normalize(), cl); orientBone(hr, HAND.thumb, U.scale(.8).addInPlace(F.scale(-.35)).normalize(), cl);
+        orientBone(hl, HAND.fingers, R.scale(.90).addInPlace(U.scale(.10)).addInPlace(F.scale(-.30)).normalize(), cl); orientBone(hl, HAND.thumb, U, cl * .8);
+        rot(clavL, R, .05 * cl * SIGN); rot(clavR, R, .05 * cl * SIGN); rot(neck, R, .05 * cl * SIGN); rot(head, R, .06 * cl * SIGN); } }
+
+    // ---- 0.44 THE REFUSAL. One open hand, and everything around him is told no. Built like an animator would: GATHER (the hand floats up,
+    // slowly, the weight sinks), RELEASE (a short, sure reach, the palm opens), HOLD (nothing moves but the coat), SETTLE (it sinks back).
+    // Madara's lesson: the calmer the body, the stronger the power looks. combat.js does the blast at PUSH_HIT.
+    if (p.push >= 0) { p.push += dt; const t = p.push; if (t > PUSH_END) p.push = -1; else {
+      const s = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * k * (k * (k * 6 - 15) + 10); };                        // (a curve that starts and ends perfectly still)
+      const on = s(0, .22, t) * (1 - s(PUSH_END - .50, PUSH_END, t)), go = s(PUSH_HIT - .07, PUSH_HIT + .05, t), sink = s(.05, PUSH_HIT - .05, t) * (1 - s(PUSH_HIT - .04, PUSH_HIT + .22, t)), rise = go * (1 - s(PUSH_END - .55, PUSH_END - .05, t)); refresh(neck);
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), A = at(-.20, -.10 + .06 * Math.sin(Math.min(1, t / PUSH_HIT) * 3.14), .24), B = at(-.16, .085, .56);
+      armIK('l', A.scale(1 - go).addInPlace(B.scale(go)), U.scale(-1).addInPlace(R.scale(-.55)).normalize(), on);
+      const hl = ARM.l[2]; orientBone(hl, HAND.fingers, U.scale(.62 + .38 * go).addInPlace(F.scale(.55 - .45 * go)).addInPlace(R.scale(.35 * (1 - go))).normalize(), on); orientBone(hl, HAND.thumb, R.scale(1).addInPlace(U.scale(.12)).normalize(), on);
+      for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(spine[2], U, -.10 * rise); rot(head, R, (.10 * sink - .05 * rise) * SIGN); rot(head, U, .08 * rise); } }
   });
   return p;
 }
+export const PUSH_HIT = .34, PUSH_END = 1.55;   // (s) when the blast leaves his hand, when the arm is down again
 // which point of the stride clock the arms swing from: the LEFT arm is forward while the RIGHT leg is forward
 // (arms work in opposition to the legs). Measured by tests/stance.py (hand vs foot timing).
 const PHASE_OFF = .75;

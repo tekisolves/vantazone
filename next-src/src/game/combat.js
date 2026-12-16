@@ -10,13 +10,14 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Enemy, LOOKS } from '../world/character.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
 import { makeFlash } from '../world/gun.js';
+import { makePush, PUSH } from './push.js';
+import { PUSH_HIT } from '../world/style.js';
 import '@babylonjs/core/Culling/ray';
 
 const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
-export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
+export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   // opt.tier = the device's quality, opt.origin = where the patrol walks
   const OX = opt.origin ? opt.origin.x : 0, OZ = opt.origin ? opt.origin.z : 0;   // where the patrol lanes are (Explore puts them on the map)
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
   const flash = makeFlash(scene);   // 0.40: a drawn flame shape (world/gun.js), was a yellow ball
@@ -28,13 +29,11 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
   const scored = head => { kills++; hud.kill(kills, head); };
 
   // ---- 0.14 SIGNATURE MOVES ----
-  // SIGNAL PULSE (F / Y / PULSE): the gauntlet throws a cone shockwave. 14 m, ~70 degrees, 60 damage, staggers;
-  // 5 s cooldown. MELEE (V / R3 / MELEE): a quick jab / cross combo with a short lunge, 2.4 m, 50 damage.
+  // THE PULSE (F / Y / PULSE), since 0.44 THE REFUSAL: everything within 13 m is thrown away from him, all round. 5 s cooldown. MELEE (V / R3 / MELEE): a quick jab / cross combo with a short lunge, 2.4 m, 50 damage.
   // Both land with HIT-STOP: everything's animation freezes for ~70 ms on impact (the classic action-game trick,
   // Nintendo's Sakurai and every fighting game): the hit reads as solid. Physics and input keep running.
-  const ring = CreateTorus('pulse', { diameter: 1, thickness: .08, tessellation: 40 }, scene);
-  ring.material = glow(new Color3(.37, .95, .85)); ring.material.alpha = .9; ring.isPickable = false; ring.setEnabled(false);
-  let pulseCd = 0, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, ringT = 0;
+  const push = makePush(scene, opt.tier || {});   // 0.44 THE REFUSAL (game/push.js): the pulse now goes out in every direction
+  let pulseCd = 0, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0;
   function hitStop(t) { stopT = t; scene.animationTimeScale = .04; }
   function hurt(fo, dmg, part = 'chest') {
     hud.mark('on'); if (fo.hurt(dmg, part)) scored();
@@ -75,7 +74,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
-    foes,
+    foes, push,
     update(dt) {
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
       if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
@@ -89,16 +88,14 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       pulseCd -= dt; meleeCd -= dt;
       hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
-      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = .2; player.ch.upper('Spell_Simple_Shoot'); player.shotT = 0; if (player.ch.runner) player.ch.runner.glow = 1; }
-      if (pulseT >= 0 && (pulseT -= dt) < 0) {           // the release frame: shockwave out of the gauntlet
-        const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-        ring.position.copyFrom(player.pos.add(new Vector3(0, 1.25, 0)).addInPlace(f.scale(.8))); ring.rotation.set(Math.PI / 2, player.yaw, 0);
-        ring.scaling.setAll(1); ring.material.alpha = .9; ring.setEnabled(true); ringT = .45;
-        const hit = inFront(14, .82); for (const fo of hit) hurt(fo, 60); if (hit.length) hitStop(.08);
-        SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0;
-        player.shake = Math.max(player.shake ?? 0, .35); player.kick += .03; player.recoilV = (player.recoilV ?? 0) + 4;
-      }
-      if (ringT > 0) { ringT -= dt; const k = 1 - ringT / .45; ring.scaling.setAll(1 + k * 16); ring.position.addInPlace(new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).scale(dt * 14)); ring.material.alpha = .9 * (1 - k); if (ringT <= 0) ring.setEnabled(false); }
+      // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
+      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; pulseT = PUSH_HIT; player.ch.style.push = 0; push.start(player.pos, PUSH_HIT); player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
+      if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
+        if ((pulseT -= dt) < 0) { player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
+      // the blast reaches each trooper when the shell does, not all at the same moment
+      if (waveT >= 0) { waveT += dt; const r = PUSH.reach * (1 - Math.pow(1 - Math.min(1, waveT / PUSH.grow), 3)); let n = 0; for (const fo of foes) { if (fo.dead || fo.air || fo.pushed === pulseN) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > r || l > PUSH.reach || Math.abs(d.y) > 5) continue;
+          fo.pushed = pulseN; const f = 1 - .6 * l / PUSH.reach; hud.mark('on'); fo.throw(d.x / (l || 1), d.z / (l || 1), f); if (fo.hurt(Math.round(40 + 45 * f), 'chest', true)) scored(); n++; } if (n) hitStop(.05); if (waveT > PUSH.grow) { waveT = -1; pulseN++; } }
+      push.update(dt);
       player.ch.gear?.update(dt);
       if (player.ch.runner && player.ch.runner.glow > 0 && pulseT < 0) player.ch.runner.glow -= dt * 1.2;
       if (input.melee && meleeCd <= 0 && !busy) {
@@ -107,6 +104,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {
       }
       if (meleeT >= 0 && (meleeT -= dt) < 0) { const hit = inFront(2.4, .5); for (const fo of hit) hurt(fo, 50); if (hit.length) { hitStop(.07); player.shake = Math.max(player.shake ?? 0, .25); } }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
-      for (const f of foes) f.tick(dt);
+      for (const f of foes) f.tick(dt, player.pos);
     } };
 }

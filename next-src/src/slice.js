@@ -39,7 +39,7 @@ export async function slice(engine, tier) {
   const input = makeInput(engine.getRenderingCanvas());
   const player = makePlayer(scene, world, hero, input);
   const hud = makeHud(input, player);
-  const combat = makeCombat(scene, world, kit, player, input, hud);
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier });
   const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => setTimeout(() => player.vitals.reset(), 2600);
   for (const f of combat.foes) for (const m of f.ch.meshes) world.cast(m);

@@ -31,6 +31,7 @@ const ANKLE_FLAT = .05 + SOLE, BALL_FLAT = -.03 + SOLE;
 const DOWN = .045, UP = .06;          // the toe joint is 'down' under DOWN m above flat, 'up' again above UP (a gap, so it can't flicker)
 const MAX_ERR = .2;                   // a planted foot this far (m) from where the animation wants it takes a catch-up step
 const STEP_T = .17, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
+const FRONT = .11;                    // (m) 0.44 how far the walk is moved forward under him
 const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot over this long (s)
 // 0.21 REST STANCE: where the feet stand when he's at rest (m, from the body's centre: [to his right, forward]).
 // Feet about hip width (the clip's own idle stood at almost twice hip width: nobody stands like that), the left foot a
@@ -129,7 +130,7 @@ export function makeFeet(scene, ch) {
       L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition();
       // the warped spot: the whole foot shifted along the body's forward by (its forward offset from under the hips) x
       // (stride scale - 1). Ankle and toe get the SAME shift, so the foot keeps its length.
-      const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1));
+      const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1) + FRONT * Math.min(1, f.v / 1.2) * Math.max(0, 1 - Math.max(0, f.v - 2) / 3));   // (FRONT: the walk clip steps mostly BEHIND the hips, which drags; a light walk reaches in front)
       // 0.21 at rest the foot's spot is the rest stance (body-relative), not the clip's wide idle
       if (resting) { const [rr, rf] = REST[L.side];
         shift.x += rp.x + fwd.z * rr + fwd.x * rf - L.anim.x; shift.z += rp.z - fwd.x * rr + fwd.z * rf - L.anim.z; }
@@ -148,13 +149,14 @@ export function makeFeet(scene, ch) {
       const h = B.y - groundY - BALL_FLAT, down = L.mode === 'free' ? h < DOWN : h < UP;
       if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); L.lock.y = Math.min(WB.y, gB + BALL_FLAT + .005);
         L.off0.copyFrom(W).subtractInPlace(WB); L.lockW = 1; L.animM.decompose(undefined, L.lockQ); }
-      else if (L.mode === 'free' && down) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
+      else if (L.mode === 'free' && down && !L.slip) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
       else if (L.mode === 'lock' && !down) L.mode = 'free';
+      if (L.lockW <= .01) L.slip = false;
       const errXZ = Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z);
       const other = legs[L.side === 'l' ? 1 : 0];
       if (L.mode === 'lock' && errXZ > MAX_ERR && !resting) {
         // 4. left behind. Standing / turning: take a catch-up step. On the move the foot is about to lift anyway: let go
-        if (standing) { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = STEP_T; L.stepLift = STEP_LIFT; } else L.mode = 'free'; }
+        if (standing) { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = STEP_T; L.stepLift = STEP_LIFT; } else { L.mode = 'free'; L.slip = true; } }   // (0.44 bug: it was pinned again on the very next frame, at the old spot, so at a slow walk both feet dragged far behind him)
       else if (L.mode === 'lock' && resting && errXZ > SETTLE_ERR && other.mode !== 'step' && !(other.lockW > 0 && other.lockW < 1)) {
         // 0.21 SETTLE STEP: come to rest in the rest stance, one foot after the other (never both at once: that's a hop),
         // a small calm step; a bigger gap (stopping from a run) gets a slightly longer, higher step

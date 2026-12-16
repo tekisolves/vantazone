@@ -83,7 +83,7 @@ export async function explore(engine, tier) {
   player.cam.maxZ = 700;
   // a HALCYON patrol on the road west of the gate (proper outposts come later in M1)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
-  const combat = makeCombat(scene, world, kit, player, input, hud, { origin: { x: 96 * T, z: 52 * T - 20 } });
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, origin: { x: 96 * T, z: 52 * T - 20 } });
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   setupPost(scene, player.cam, tier);
