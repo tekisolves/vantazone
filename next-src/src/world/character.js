@@ -48,13 +48,31 @@ export class Enemy extends Character {
   // (back) on patrol: x = its lane, z = where along it
   spawn(world, lane, z) {
     Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0 }); this.clearFull();
-    this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
+    const big = !!this.look.scale;                                       // the heavy: closer, slower, hits harder
+    Object.assign(this, { mind: 'patrol', sees: false, lost: 0, spot: null, flank: this.flank ?? 0, near: big ? 8 : 13, far: big ? 18 : 28, run: big ? 2.9 : 3.8, dmg: big ? 7 : 6, burst: big ? 5 : 3, rate: big ? .13 : .17, windup: big ? .9 : .65 });
+    this.brain?.stop(this);
+    this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.state.L = null; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
   }
   act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
+  // ---- 0.45 what the brain (game/brain.js) asks of the body ----
+  arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; for (const m of g.root.getChildMeshes()) m.isPickable = false; return this; }); }
+  // speed in m/s: 0 = hold, up to ~2.2 a walk, above that a run; negative = backing away
+  gait(v) {
+    const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * a / (clip === 'Walk_Loop' ? 1.6 : 4.4);
+    if (this.state.L !== clip || Math.abs(rate - (this.rateL || 1)) > .08) { this.lower(clip, rate); this.rateL = rate; }
+    const up = a < 2.8 ? 'aim' : clip; if (this.state.U !== up && this.state.U !== 'Pistol_Shoot') this.upper(up); this.state.fallU = up; this.state.pitch = 0;
+  }
+  aimAt(pitch) { this.state.pitch = pitch; if (this.state.U !== 'aim' && this.state.U !== 'Pistol_Shoot') this.upper('aim'); this.state.fallU = 'aim'; }
+  moveBy(dx, dz) { const p = this.root.position, x = p.x + dx, z = p.z + dz; this.off2 = x - this.lane.x; this.z = z - this.lane.z; }
+  muzzle() { if (this.gear?.muzzle) { this.gear.muzzle.computeWorldMatrix(true); return this.gear.muzzle.getAbsolutePosition().clone(); } const p = this.root.position; return new Vector3(p.x + Math.sin(this.yaw) * .6, p.y + 1.35 * this.k, p.z + Math.cos(this.yaw) * .6); }
+  kickGun() { this.upper('Pistol_Shoot'); this.gear?.fire(); }
+  // feet on the ground, body and head where bullets can find them
+  stand() { const x = this.lane.x + this.off2, z = this.lane.z + this.z, y = this.world.groundAt(x, z); this.place(x, y, z, this.yaw); this.root.rotation.x = 0;
+    this.body.position.set(x, y + .78 * this.k, z); this.head.position.set(x, y + 1.62 * this.k, z); }
   // true if that killed it. thrown = the push did it: the flight (below) is the reaction, so no flinch on top
   hurt(dmg, part, thrown) {
-    this.hp -= dmg;
-    if (this.hp <= 0) { this.dead = thrown ? 4 : 2.6; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
+    this.hp -= dmg; this.brain?.stop(this); if (this.foes && this.seenBy) this.brain.alert(this, this.seenBy, this.foes);   // (being hit tells him where you are)
+    if (this.hp <= 0) { this.dead = thrown ? 4 : 12; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     if (thrown) return false;
     if (!this.air && !this.down) { this.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); this.hitT = .5; } return false;
   }
@@ -76,22 +94,20 @@ export class Enemy extends Character {
   }
   turn(to, dt, rate) { const d = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw)); this.yaw += d * (1 - Math.exp(-dt * rate)); return d; }
   walk(dt) {
-    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.clearFull(); }
     // 0.44 a patrol with a life: he stops now and then, looks about, turns round in an arc instead of flipping, and walks back to his lane
-    else if (this.pause > 0) { this.pause -= dt; this.act('Idle_Loop'); }
+    if (this.pause > 0) { this.pause -= dt; this.act('Idle_Loop'); }
     else {
       if (this.z > 46 || this.z < -6) { const d = this.z > 46 ? -1 : 1; if (d !== this.dir) { this.dir = d; this.pause = 1 + Math.random() * 1.5; } }
       if ((this.turnT -= dt) <= 0) { this.turnT = 9 + Math.random() * 12; this.pause = 2 + Math.random() * 2.5; if (Math.random() < .3) this.dir *= -1; }
       const side = Math.max(-.7, Math.min(.7, -this.off2 * .6)), yaw = Math.atan2(side, this.dir), left = Math.abs(this.turn(yaw, dt, 3.2)); this.act('Walk_Loop');
-      const v = 1.3 * this.pace * Math.max(.25, 1 - left * .6); this.off2 += Math.sin(this.yaw) * v * dt; this.z += Math.cos(this.yaw) * v * dt; }
-    const az = this.lane.z + this.z, x = this.lane.x + this.off2, y = this.world.groundAt(x, az); this.place(x, y, az, this.yaw); this.root.rotation.x = 0;
-    this.body.position.set(x, y + .78 * this.k, az); this.head.position.set(x, y + 1.62 * this.k, az);
+      const v = 1.3 * this.pace * Math.max(.25, 1 - left * .6), sx = Math.sin(this.yaw) * v * dt, sz = Math.cos(this.yaw) * v * dt, p = this.root.position;
+      if (this.brain && !this.brain.free(p.x + sx * 12, p.z + sz * 12, p.y)) { this.dir *= -1; this.pause = .8; } else { this.off2 += sx; this.z += sz; } }   // (a wall ahead: turn round, don't walk through it)
   }
   // after the clips: chin up, easy shoulders, and the head follows the hero when he is near (or scans the street when he stops)
   alive(dt, hero) {
     if (!this.neckB) { const n = b => this.nodes[b + '_' + this.tag]; this.neckB = n('neck_01'); this.headB = n('Head'); this.chestB = n('spine_03'); this.T = Math.random() * 9; this.calm = 0;
       const inward = [['upperarm_l', .24], ['upperarm_r', -.24], ['thigh_l', .13], ['thigh_r', -.13], ['foot_l', -.13], ['foot_r', .13]].map(([b, a]) => [n(b), a]);   // (the stock standing pose is a wide, bow-armed cowboy: close it up to a guard's stand)
-      this.scene.onAfterAnimationsObservable.add(() => { if (this.off || this.state.F || !this.headB) return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
+      this.scene.onAfterAnimationsObservable.add(() => { if (this.off || this.state.F || !this.headB || this.mind === 'aim' || this.mind === 'fire') return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
         this.neckB.rotate(U, this.gaze * .4, Space.WORLD); this.headB.rotate(U, this.gaze * .6, Space.WORLD); this.chestB.rotate(r, -.03 - .014 * Math.sin(this.T * 1.5), Space.WORLD);
         if (this.calm > .01) { const f = this.root.getDirection(Vector3.Forward()); for (const [b, a] of inward) b?.rotate(f, a * this.calm, Space.WORLD); } }); }
     this.T += dt; this.calm += ((this.state.L === 'Idle_Loop' && !this.air && !this.down ? 1 : 0) - this.calm) * (1 - Math.exp(-dt / .15)); let want = this.pause > 0 ? Math.sin(this.T * 1.1) * .7 : Math.sin(this.T * .37) * .16;
@@ -102,7 +118,12 @@ export class Enemy extends Character {
   tick(dt, hero) {
     // beyond the haze nobody sees him: no animation, no bones (perf.js)
     const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
-    if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; this.spawn(this.world, this.lane, 44 + Math.random() * 6); } else if (this.air || this.down > 0) this.fly(dt); else if (!this.dead) this.walk(dt);
+    if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }
+    else if (this.air || this.down > 0) { this.brain?.stop(this); this.fly(dt); }
+    else if (!this.dead) {
+      if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.clearFull(); }   // (flinching: he can't act)
+      else if (!(this.brain && this.brain.think(this, dt, this.foes)) ) this.walk(dt);
+      this.stand(); }
     if (!off) { this.alive(dt, hero); this.update(dt); }
   }
 }

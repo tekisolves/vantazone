@@ -133,8 +133,8 @@ export async function loadCharKit(scene, assets, tier) {
       c.loopAnimation = !ONCE.test(name); c.start(true, 1, c.from, c.to); c.weight = 0;   // all clips run; weights choose
       layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps, f0: c.from, f1: c.to };
     };
-    // troopers (opts.npc) only get the clips they use: walk, idle, hits, death (fewer clips = less work per frame)
-    const want = n => !opts.npc || /Walk|Idle|Death|Hit/.test(n);
+    // troopers (opts.npc) only get the clips they use: walk, jog, idle, aim, shoot, hits, death (fewer clips = less work per frame)
+    const want = n => !opts.npc || /Walk|Jog|Idle|Death|Hit|Pistol_Aim|Pistol_Shoot/.test(n);
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n)); if (opts.npc) add('F', 'Fixing_Kneeling');   // (0.44: troopers get back up over one knee after the push)
     if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
       for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)

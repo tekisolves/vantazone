@@ -62,7 +62,7 @@ export async function explore(engine, tier) {
   const cast = m => { if (sg) sg.addShadowCaster(m, false); };
 
   const land = buildTerrain(scene, tier);
-  const world = { sun, sg, cols: [], groundAt: heightM, cast };
+  const world = { sun, sg, cols: [], groundAt: heightM, cast, wet: (x, z) => heightM(x, z) < WATER - .25 };
   const town = await buildTown(scene, world, tier);
   const life = buildCityLife(scene, world, tier, town);          // 0.44: stalls, awnings, bunting, washing, signs, birds
   const nature = await buildNature(scene, tier, world);
@@ -94,7 +94,7 @@ export async function explore(engine, tier) {
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
   const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;   // (switched off: game/magic.js)
-  player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => { hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => player.vitals.reset(), 2600); };
+  player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => { hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks

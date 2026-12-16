@@ -2,7 +2,7 @@
 // A shot = a ray from the camera through the crosshair. It hits the first thing: a trooper's head (instant kill),
 // body (4 hits), or the world (dust puff). Feedback: muzzle flash, tracer, hit marker, kill counter, recoil.
 // The troopers patrol the street; dead ones fall (Death01) and a fresh one walks in from the far end.
-// (Troopers don't shoot back yet: the bots come over in step 4.)
+// Since 0.45 they see, hear, take cover and shoot back: game/brain.js.
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -11,7 +11,8 @@ import { Enemy, LOOKS } from '../world/character.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
-import { makeFlash } from '../world/gun.js';
+import { makeFlash, makeGun } from '../world/gun.js';
+import { makeBrain } from './brain.js';
 import { makePush, PUSH } from './push.js';
 import { PUSH_HIT } from '../world/style.js';
 import '@babylonjs/core/Culling/ray';
@@ -25,7 +26,9 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
   // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
-  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const f = new Enemy(kit, foes.length % 2 ? LOOKS.heavy : LOOKS.halcyon); f.spawn(world, { x: x + OX, z: OZ }, z); foes.push(f); }
+  const brain = makeBrain(scene, world, player);
+  function add(x, z, heavy) { const f = new Enemy(kit, heavy ? LOOKS.heavy : LOOKS.halcyon); Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6][foes.length % 5] }); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
+  for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) add(x + OX, z + OZ, foes.length % 2);
   const scored = head => { kills++; hud.kill(kills, head); };
 
   // ---- 0.14 SIGNATURE MOVES ----
@@ -67,6 +70,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     tracer.position.copyFrom(muzzle.add(d.scale(.5))); tracer.scaling.z = len; tracer.lookAt(end); tracer.setEnabled(true); fxT = .05;
     player.kick += player.aiming ? .012 : .018; player.yaw += (Math.random() - .5) * (player.aiming ? .004 : .008);   // (0.23: aimed shots kick less)
     player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
+    brain.hear(foes);
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.foe && !md.foe.dead) {
@@ -74,7 +78,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
-    foes, push,
+    foes, push, brain, add,
     update(dt) {
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
       if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); player.ch.gear?.twirl(); showAmmo(); }
@@ -105,5 +109,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (meleeT >= 0 && (meleeT -= dt) < 0) { const hit = inFront(2.4, .5); for (const fo of hit) hurt(fo, 50); if (hit.length) { hitStop(.07); player.shake = Math.max(player.shake ?? 0, .25); } }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
       for (const f of foes) f.tick(dt, player.pos);
+      brain.update(dt);
     } };
 }
