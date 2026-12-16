@@ -91,12 +91,12 @@ def shoes():
     def knit(d, x, y, z, c):
         u = skin(d, y, c); toe = np.sqrt(((x - cx) / .056) ** 2 + ((y - .020) / .050) ** 2 + ((z - .068) / .074) ** 2) * .05 - .05; u = smin(u, toe, .035); top_ = .158 + .12 * (-.085 - z).clip(-.05, .035)
         roll = np.hypot(u - .0015, y - top_ + .012) - .0125                                        # the collar: a fat padded ring
-        tongue = np.sqrt(((x - cx) / .034) ** 2 + ((y - .172 - .35 * (z + .02)) / .040) ** 2 + ((z + .012 + .25 * (y - .15)) / .016) ** 2) * .018 - .018
+        tongue = np.sqrt(((x - cx) / .031) ** 4 + ((y - .158) / .034) ** 4 + ((z + .022 + .30 * (y - .15)) / .0105) ** 2) * .0105 - .0105
         return smin(smin(np.maximum(smax(u, -(y + .004), .004), y - top_), roll, .008), np.maximum(tongue, -u - .012), .008)
     def panels(d, x, y, z, c):
         g = np.minimum(skin(d, y, c), np.sqrt(((x - cx) / .056) ** 2 + ((y - .020) / .050) ** 2 + ((z - .068) / .074) ** 2) * .05 - .05); sl = np.tan(np.radians(12 + 20)); side = np.abs(x - cx) * 1.0
         heel = np.maximum(z + .078 + .30 * (y - .05), y - .118 + .5 * (z + .12).clip(-1, .02)); guard = np.maximum(.088 - z + .9 * np.maximum(y - .030, 0), y - .050); wing = np.maximum(np.abs((y - .058) - sl * (z + .012)) - .0125 - .010 * ss(.05, -.06, z), np.maximum(.020 - side, np.abs(z + .005) - .075)); wing2 = np.maximum(np.abs((y - .058) - sl * (z - .032)) - .0052, np.maximum(.020 - side, np.abs(z - .01) - .060))
-        m = np.minimum(np.minimum(heel, guard), np.minimum(wing, wing2)); return smax(smax(g - .0062, m, .005), -(y - .012), .003)
+        m = gaussian_filter(np.minimum(np.minimum(heel, guard), np.minimum(wing, wing2)), 1.2); return smax(smax(g - .0070, m, .004), .026 - y, .003)
     def strap(d, x, y, z, c): g = skin(d, y, c); q = y - .126 - .42 * (z + .05); return np.maximum(smax(g - .0085, np.abs(q) - .0125, .005), z - .060)
     def plan(d, y, c): return gaussian_filter(np.where(y < .035, d, 1).min(1), .011 / c)[:, None, :]
     def sole(d, x, y, z, c):                                              # tall at the heel, rocker toe, two long carved waves along the side
@@ -104,7 +104,7 @@ def shoes():
         f = f + .0042 * np.exp(-((y - .012 - .006 * np.sin(z * 30)) / .0042) ** 2) + .0030 * np.exp(-((y - .030 - .004 * np.sin(z * 24 + 1)) / .0030) ** 2) * ss(.02, -.03, z); bot = -.0135 + .012 * ss(.085, .150, z); return smax(smax(f, y - h, .007), bot - y, .004)
     def tread(d, x, y, z, c): foot = np.broadcast_to(plan(d, y, c), d.shape) - .0145; toe = np.hypot((x - cx) / .056, (z - .068) / .078) * .054 - .054; bot = -.0215 + .016 * ss(.085, .150, z); return smax(smax(smin(foot, toe, .03) + .0022 * (np.sin(z * 190) > .2), y - bot - .011, .003), bot - y, .003)
     out = []
-    for fn, tg, z in ((knit, 720, 'base'), (panels, 560, 'third'), (strap, 170, 'second'), (sole, 560, 'second'), (tread, 170, 'third')): h = field(lo, hi, .0040, fn, V0, F0); out.append((*simplify(*h, tg), z, h))
+    for fn, tg, z in ((knit, 900, 'base'), (panels, 900, 'third'), (strap, 190, 'second'), (sole, 760, 'second'), (tread, 150, 'third')): h = field(lo, hi, .0031, fn, V0, F0); out.append((*simplify(*h, tg), z, h))
     return both(out)
 def gloves():
     """dark gloves that come well up the forearm, the cloth pushed down into three or four fat soft rolls (measured with the arm straight out)"""
@@ -207,7 +207,7 @@ def cargo():
 def slimbelt(over=('trousers', 'suit', 'tee'), yb=1.0, sm_=.012, up_=0.):
     """a flat duty belt with a low-profile buckle, a pouch pair on the left hip and one behind. over = what it is buckled round, yb = how high"""
     lo, hi = np.array([-.27, yb - .07, -.25]), np.array([.27, yb + .07, .20]); a = band(lo, hi, .0042, over, sm_, lambda x, y, z: .0110 + up_ + .0026 * ss(.017, .022, np.abs(y - yb)), lambda x, y, z: np.abs(y - yb) - .025, 380, sm=.008)
-    p = surf(over, 0, yb); o = [a, solid(box(p + [0, 0, .013], [.034, .028, .010], .005), p - .05, p + .05, 100, 'third')]
+    p = surf(over, 0, yb) + [0, 0, up_ * 4.2]; o = [a, solid(box(p + [0, 0, .013], [.034, .028, .010], .005), p - .05, p + .05, 100, 'third')]
     for an, hw in ((62, .029), (100, .029), (150, .035)): n = np.array([np.sin(np.radians(an)), 0, np.cos(np.radians(an))]); q = around(over, n, yb - .015); o += pouch(q + n * .020, [hw, .039, .020], an, 150)
     return o
 def around(over, n, y):
