@@ -115,8 +115,8 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
         cg.fillStyle = b.found ? INK.ash : INK.signal; cg.beginPath(); cg.moveTo(x, 3); cg.lineTo(x + 5, 9); cg.lineTo(x, 15); cg.lineTo(x - 5, 9); cg.closePath(); cg.stroke(); cg.fill();
         if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); cg.font = `700 10px ${TYPE.mono}`; cg.fillStyle = INK.signal; txt(Math.round(d) + 'm', x, h - 6); } }
       // beacons: walk up to one to find it
-      for (const b of beacons) if (!b.found && Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 4 && Math.abs(player.pos.y - b.y) < 4) {
-        b.found = true; found.push(b.i); save(); showCount(); banner('SIGNAL FOUND', b.n + ' · ' + found.length + '/' + beacons.length, WORDS.signal + ' ' + WORDS.found);
+      for (const b of beacons) if (!b.found && !b.held && Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 4 && Math.abs(player.pos.y - b.y) < 4) {
+        b.found = true; found.push(b.i); save(); showCount(); banner('SIGNAL FREED', b.n + ' · ' + found.length + '/' + beacons.length, WORDS.signal + ' ' + WORDS.found);
         if (found.length === beacons.length) setTimeout(() => banner('ALL SIGNALS FOUND', 'THE MAP IS YOURS', WORDS.signal + ' ' + WORDS.all), 3000); }
       // zone name
       const z = region(player.pos.x / T, player.pos.z / T);

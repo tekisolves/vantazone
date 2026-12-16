@@ -27,8 +27,9 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
   const brain = makeBrain(scene, world, player);
-  function add(x, z, heavy) { const f = new Enemy(kit, heavy ? LOOKS.heavy : LOOKS.halcyon); Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6][foes.length % 5] }); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
+  function add(x, z, heavy) { const f = new Enemy(kit, heavy ? LOOKS.heavy : LOOKS.halcyon); Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) add(x + OX, z + OZ, foes.length % 2);
+  add(OX, OZ + 24, false);
   const scored = head => { kills++; hud.kill(kills, head); };
 
   // ---- 0.14 SIGNATURE MOVES ----

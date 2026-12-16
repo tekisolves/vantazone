@@ -72,6 +72,7 @@ export class Enemy extends Character {
     this.body.position.set(x, y + .78 * this.k, z); this.head.position.set(x, y + 1.62 * this.k, z); }
   // true if that killed it. thrown = the push did it: the flight (below) is the reaction, so no flinch on top
   hurt(dmg, part, thrown) {
+    if (this.boss) { dmg = part === 'head' ? 45 : dmg * .8; this.hp -= dmg; this.brain?.alert(this, this.seenBy, this.foes); if (this.hp > 0) return false; this.hp = 0; this.brain?.stop(this); this.dead = 1e9; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     this.hp -= dmg; this.brain?.stop(this); if (this.foes && this.seenBy) this.brain.alert(this, this.seenBy, this.foes);   // (being hit tells him where you are)
     if (this.hp <= 0) { this.dead = thrown ? 4 : 12; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     if (thrown) return false;
@@ -80,6 +81,7 @@ export class Enemy extends Character {
   // ---- 0.44 THROWN by the push: a real flight (speed + gravity), he lands on his back, slides, comes up over one knee and goes on.
   // (dx, dz) = which way, f = how hard (0..1)
   throw(dx, dz, f) {
+    if (this.boss) return;                                              // (the Warden does not budge)
     const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop'); this.full('Hit_Chest', .7);
     this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
   }
@@ -98,7 +100,8 @@ export class Enemy extends Character {
     // 0.44 a patrol with a life: he stops now and then, looks about, turns round in an arc instead of flipping, and walks back to his lane
     if (this.pause > 0) { this.pause -= dt; this.act('Idle_Loop'); }
     else {
-      if (this.z > 46 || this.z < -6) { const d = this.z > 46 ? -1 : 1; if (d !== this.dir) { this.dir = d; this.pause = 1 + Math.random() * 1.5; } }
+      const [z0, z1] = this.range || [-6, 46];
+      if (this.z > z1 || this.z < z0) { const d = this.z > z1 ? -1 : 1; if (d !== this.dir) { this.dir = d; this.pause = 1 + Math.random() * 1.5; } }
       if ((this.turnT -= dt) <= 0) { this.turnT = 9 + Math.random() * 12; this.pause = 2 + Math.random() * 2.5; if (Math.random() < .3) this.dir *= -1; }
       const side = Math.max(-.7, Math.min(.7, -this.off2 * .6)), yaw = Math.atan2(side, this.dir), left = Math.abs(this.turn(yaw, dt, 3.2)); this.act('Walk_Loop');
       const v = 1.3 * this.pace * Math.max(.25, 1 - left * .6), sx = Math.sin(this.yaw) * v * dt, sz = Math.cos(this.yaw) * v * dt, p = this.root.position;
@@ -117,6 +120,7 @@ export class Enemy extends Character {
   }
   // one frame: patrol, flinch, fly, or lie there until the next one walks in
   tick(dt, hero) {
+    if (this.parked) return;
     // beyond the haze nobody sees him: no animation, no bones (perf.js)
     const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
     if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }

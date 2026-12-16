@@ -362,7 +362,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
     // eases back out, so it doesn't jitter along walls.
-    const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true; return false; };
+    const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true;
+      for (const c of trunks) if (y < c.top && (x - c.cx) ** 2 + (z - c.cz) ** 2 < (c.r + .15) ** 2) return true; return false; };   // (0.45: tree trunks and rocks too, not only walls)
+    const trunks = world.circlesNear ? world.circlesNear(P.pos.x, P.pos.z) : [];
     const head = new Vector3(P.pos.x, P.pos.y + P.eye, P.pos.z);
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
