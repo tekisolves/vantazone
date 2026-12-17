@@ -38,7 +38,7 @@ const UPPER = ['spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperar
 const LOWER = ['root', 'pelvis', 'spine_01', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land'];
 const UPPER_CLIPS = ['Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload', 'Pistol_Idle_Loop', 'Sprint_Loop', 'Walk_Loop', 'Idle_Loop', 'Crouch_Idle_Loop'];
-const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Roll', 'Sprint_Loop', 'Jump_Loop'];   // (sprint = climbing arms, jump loop = gliding)
+const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Hit_Knockback', 'Roll', 'Sprint_Loop', 'Jump_Loop'];   // (sprint = climbing arms, jump loop = gliding; 0.47: Hit_Knockback = thrown off his feet, Universal Animation Library 2, CC0)
 // 0.10 SMOOTH LOCOMOTION: walk / jog / sprint are BLENDED by speed (a 1D blend space, like Unreal or Unity) instead of
 // swapped at thresholds, and kept IN STEP: every gait clip is phase-locked to one shared stride clock, lined up at the
 // moment the feet pass each other (measured from the clips by tests/_phase.py). So blending never mixes a left step
@@ -60,6 +60,7 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 // frame jump threw the clip back to its first frame. A crawl keeps the frame and still counts as playing, so it keeps
 // its share of the blend; at 1/1000 speed it drifts about one frame a minute.)
 const HOLD = 1e-3;
+const HOLD_END = /Death01|Hit_Knockback/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_/;   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier) {
@@ -69,7 +70,7 @@ export async function loadCharKit(scene, assets, tier) {
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
   // 0.28: the ninja jump (start / in the air / land) from Universal Animation Library 2 (CC0), same build tool, KEEP=...
-  const animsX2 = await LoadAssetContainerAsync('./anims_x2.glb', scene);
+  const animsX2 = await LoadAssetContainerAsync('./anims_x3.glb', scene);   // (0.47: + Hit_Knockback; new name so no browser keeps the old file)
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
@@ -134,7 +135,7 @@ export async function loadCharKit(scene, assets, tier) {
       layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps, f0: c.from, f1: c.to };
     };
     // troopers (opts.npc) only get the clips they use: walk, jog, idle, aim, shoot, hits, death (fewer clips = less work per frame)
-    const want = n => !opts.npc || /Walk|Jog|Idle|Death|Hit|Pistol_Aim|Pistol_Shoot/.test(n);
+    const want = n => !opts.npc || /Walk|Jog|Idle|Death|Hit|Pistol_Aim|Pistol_Shoot/.test(n);   // (Hit covers Hit_Knockback too)
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n)); if (opts.npc) add('F', 'Fixing_Kneeling');   // (0.44: troopers get back up over one knee after the push)
     if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
       for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
@@ -202,7 +203,7 @@ export async function loadCharKit(scene, assets, tier) {
             if (c.g.speedRatio !== HOLD) c.g.speedRatio = HOLD;
             if (L === 'L' && state.L === nm) state.L = nm === 'Jump_Start' ? 'Jump_Loop' : nm === 'NinjaJump_Start' ? 'NinjaJump_Idle_Loop' : state.fallL;
             if (L === 'U' && state.U === nm) state.U = state.fallU;
-            if (L === 'F' && state.F === nm && nm !== 'Death01') state.F = null;
+            if (L === 'F' && state.F === nm && !HOLD_END.test(nm)) state.F = null;   // (0.47: the knockback ends lying down: held there too, until the get-up)
           }
           let w;
           if (state.F) w = L === 'F' && nm === state.F ? 1 : 0;

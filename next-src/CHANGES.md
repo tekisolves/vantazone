@@ -1,5 +1,31 @@
 # VANTA ZONE NEXT: changes
 
+## 0.47.0 (17 Dec 2026): hits you can see
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how hard the hero flinches when hit (size, springiness) | `src/game/player.js` (search 0.47: `flinchV`), `src/world/style.js` (search `p.flinch`) |
+| the hero's pose when a lancer throws him | `src/game/player.js`, `P.knock` (`ch.pose('Hit_Knockback', .18)`) |
+| how a pushed trooper falls | `src/world/character.js`, `throw()` |
+| which clips are in `public/anims_x3.glb` | `tools/build_anims_x.mjs` with `KEEP=NinjaJump_Start,NinjaJump_Idle_Loop,NinjaJump_Land,Hit_Knockback` on `UAL2_Standard.glb` |
+
+**The hero shows every hit.** When something hurts him (the lancer's charge, the seer's shot, any `vitals.hurt`), his chest and
+head are knocked away from where it came from: back from the front, forward from behind, sideways from the side, sized by the damage,
+then a spring brings them home in about a third of a second. It sits on top of everything else (the way shooters do partial hit
+reactions): the legs, the aim and your control are untouched. It runs after the posture controller, which would otherwise straighten it away.
+**Thrown by a lancer, his body is thrown too.** He takes the airborne frame of the Universal Animation Library 2 knockback (curled,
+thrown back) until he lands, then the normal landing dip takes over. Still yours to steer; not a cutscene.
+**Pushed troopers fall like they were hit.** The real knockback clip (UAL2, CC0) throws them back and down onto their backs, timed to
+the flight (it touches down as they land), held there, then up over one knee as before. Before, the standing flinch was rotated 80
+degrees to fake it. A push that kills keeps the knockback (they stay down) instead of switching to the standing death. Hit boxes still
+follow where the body lies.
+**Files.** `public/anims_x2.glb` is now `public/anims_x3.glb` (+ Hit_Knockback, 57 KB; new name so no browser keeps the old one).
+**Not used, on purpose:** the MoCap Online Pistol Starter and Kevin Iglesias Human Soldier packs. Both are free to use in a game, but
+their licences don't allow handing out the raw animation files, and this repo is public (GitHub Pages serves it from here). Only CC0
+animation goes in. Notes: project doc `claude/vantazone-combat-animation-research.md`.
+**Tests:** new `tests/hits.py` (front flinch back and home, side flinch away, damage still applies, knocked pose in the air and
+cleared on landing, pushed trooper on his back then up). Passing: smoke, play, fire, foes, rush, anim, stance, explore, hits.
+
 ## 0.46.0 (16 Dec 2026): the Signal Rush, a fight with tricks, the high range
 **Want to change something? Start here**
 | I want to change... | File |

@@ -50,7 +50,7 @@ export class Enemy extends Character {
   }
   // (back) on patrol: x = its lane, z = where along it
   spawn(world, lane, z) {
-    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0 }); this.clearFull();
+    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0, kb: false }); this.clearFull();
     const big = !!this.look.scale;                                       // the heavy: closer, slower, hits harder
     Object.assign(this, { mind: 'patrol', sees: false, lost: 0, spot: null, flank: this.flank ?? 0, near: big ? 8 : 13, far: big ? 18 : 28, run: big ? 2.9 : 3.8, dmg: big ? 7 : 6, burst: big ? 5 : 3, rate: big ? .13 : .17, windup: big ? .9 : .65 });
     Object.assign(this, ROLE_STATS[this.role] || {}, { stagger: 0 }); if (this.kit2) { this.kit2.show(true); if (this.kit2.hp !== undefined) { this.kit2.hp = this.kit2.max; this.kit2.down = 0; } }   // 0.46 his role (world/roles.js)
@@ -80,7 +80,8 @@ export class Enemy extends Character {
     if (this.boss) { dmg = part === 'head' ? 45 : dmg * .8; this.hp -= dmg; this.brain?.alert(this, this.seenBy, this.foes); if (this.hp > 0) return false; this.hp = 0; this.brain?.stop(this); this.dead = 1e9; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     if (this.stagger > 0) dmg *= 1.5;   // (0.46 a stumbling lancer, a stunned bulwark: open)
     this.hp -= dmg; this.brain?.stop(this); if (this.foes && this.seenBy) this.brain.alert(this, this.seenBy, this.foes);   // (being hit tells him where you are)
-    if (this.hp <= 0) { this.dead = thrown ? 4 : 12; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
+    if (this.hp <= 0) { this.dead = thrown ? 4 : 12; if (!(thrown && this.kb)) this.full('Death01');   // (0.47 thrown: the knockback already ends with him down; it stays)
+      this.body.isPickable = this.head.isPickable = false; return true; }
     if (thrown) return false;
     if (!this.air && !this.down) { this.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); this.hitT = .5; } return false;
   }
@@ -89,7 +90,11 @@ export class Enemy extends Character {
   throw(dx, dz, f) {
     if (this.boss) return;                                              // (the Warden does not budge)
     if (this.role === 'bulwark' && this.kit2?.hp > 0 && this.kit2.down <= 0) f *= .45;   // (0.46 behind his shield he is only shoved)
-    const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop'); this.full('Hit_Chest', .7);
+    const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop');
+    // 0.47 a real knockback (Universal Animation Library 2, CC0): the clip throws him back and puts him on his back by itself, timed so he
+    // touches down as the flight lands (the clip hits the ground ~half way: 0.42 of 0.83 s). The body no longer tips the whole model over;
+    // the tilt below still moves the hit boxes, so bullets find him where he lies. (Before: the standing flinch, rotated 80 deg.)
+    const tAir = 2 * this.air.y / 15; this.kb = true; this.full('Hit_Knockback', Math.max(.6, Math.min(1.6, .42 / tAir)));
     this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
   }
   fly(dt) {
@@ -98,8 +103,8 @@ export class Enemy extends Character {
       if (this.hgt <= 0 && a.y < 0) { this.slide = { x: a.x * .55, z: a.z * .55 }; this.air = null; this.down = this.dead ? 9 : 1.55; } }
     else { const k = Math.exp(-dt / .22); this.off2 += this.slide.x * dt; this.z += this.slide.z * dt; this.slide.x *= k; this.slide.z *= k; this.down -= dt;
       if (this.dead) ease('tilt', 0, .12); else if (this.down > .95) ease('tilt', 1.45, .07); else { if (this.state.F !== 'Fixing_Kneeling') this.pose('Fixing_Kneeling', .45); ease('tilt', 0, .13); if (this.down < .35) this.clearFull(); }   // (on his back... on one knee... up)
-      if (this.down <= 0) { this.down = 0; this.tilt = 0; this.pause = .8; } }
-    this.turn(this.yawTo, dt, 10); const x = this.lane.x + this.off2, az = this.lane.z + this.z, y = this.world.groundAt(x, az); this.place(x, y + (this.hgt || 0) + .13 * Math.sin(Math.max(0, this.tilt)), az, this.yaw); this.root.rotation.x = -this.tilt;
+      if (this.down <= 0) { this.down = 0; this.tilt = 0; this.pause = .8; this.kb = false; } }
+    this.turn(this.yawTo, dt, 10); const x = this.lane.x + this.off2, az = this.lane.z + this.z, y = this.world.groundAt(x, az); this.place(x, y + (this.hgt || 0) + (this.kb ? 0 : .13 * Math.sin(Math.max(0, this.tilt))), az, this.yaw); this.root.rotation.x = this.kb ? 0 : -this.tilt;   // (0.47 kb: the knockback clip lies him down itself)
     const s = Math.sin(this.tilt), c = Math.cos(this.tilt), bx = -Math.sin(this.yaw), bz = -Math.cos(this.yaw); for (const [m, h] of [[this.body, .78], [this.head, 1.62]]) m.position.set(x + bx * s * h * this.k, p.y + c * h * this.k, az + bz * s * h * this.k);
   }
   turn(to, dt, rate) { const d = Math.atan2(Math.sin(to - this.yaw), Math.cos(to - this.yaw)); this.yaw += d * (1 - Math.exp(-dt * rate)); return d; }

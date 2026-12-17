@@ -14,7 +14,7 @@ npm run dev        # live preview while editing
 npm run build      # writes ../next; commit both folders
 ```
 Tests (server on :8765 at the repo root): `python3 next-src/tests/smoke.py` (laptop + phone profile) and
-`python3 next-src/tests/play.py` (walk, jump, aim, shoot until a trooper drops), `fire.py` (real quick clicks), `anim.py` (every move, side view), `explore.py` (Explore load + sprint/slide), `trav.py` (climb, glider, beacons, map).
+`python3 next-src/tests/play.py` (walk, jump, aim, shoot until a trooper drops), `fire.py` (real quick clicks), `anim.py` (every move, side view), `explore.py` (Explore load + sprint/slide), `trav.py` (climb, glider, beacons, map), `hits.py` (0.47 hit reactions).
 Run several: `sh next-src/tests/run.sh smoke play fire explore trav`. 0.46: `rush` (hold the dash), `rush_devices`, `foes` (enemy roles), `parkour`. No errors allowed. Changes: `CHANGES.md`.
 
 ## Layout

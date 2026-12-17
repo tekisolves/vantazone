@@ -74,7 +74,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   P.endRush = () => { if (P.rush) endRush(); };
   // 0.46 knocked by something big (a lancer's charge): thrown off his feet in that direction, a Rush is broken
   P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); }
-    P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0; };
+    P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
+    // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
+    // until he lands; then the landing dip takes over. You keep control the whole time (it is a hit, not a cutscene).
+    if (ch.pose && P.mode === 'walk') { ch.pose('Hit_Knockback', .18); P.knocked = .15; } };
   P.update = function (dt) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt);
@@ -348,6 +351,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
+    if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
     if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
     P.dip = Math.max(-.18, Math.min(.05, P.dip));
@@ -460,7 +464,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
       // 0.44 left alone for 3 s: the gun goes away and the arms fold (style.js). Anything he does undoes it at once
       sty.fold = rest && P.stillT > 3 && sty.push < 0 && !(P.kneelT > 0) ? 1 : 0;
-      const keyPose = P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3;
+      const keyPose = P.knocked > 0 || P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
       const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));
@@ -484,6 +488,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6);
       // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
+      // 0.47 hit flinch: the same kind of spring, a little softer, kicked by P.vitals.hurt (below)
+      P.flinchV = (P.flinchV ?? 0) + (-sty.flinch * 170 - (P.flinchV ?? 0) * 16) * dt; sty.flinch += P.flinchV * dt; sty.flinchF = P.flinchF ?? 1; sty.flinchS = P.flinchS ?? 0;
     }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
@@ -525,6 +531,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
-  P.cam = cam; P.ch = ch; P.vitals = makeVitals(); P.glides = !!opt.traversal;
+  P.cam = cam; P.ch = ch; P.vitals = makeVitals();
+  // 0.47 every hit shows on his body: a kick of the flinch spring, sized by the damage, pointing away from where it came from
+  { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down; h0(n, from); if (was || n <= 0) return;
+      let f = 1, sd = 0; if (from) { const a = Math.atan2(from.x - P.pos.x, from.z - P.pos.z) - (P.bodyYaw ?? P.yaw); f = Math.cos(a); sd = Math.sin(a); }
+      P.flinchF = f; P.flinchS = sd; P.flinchV = (P.flinchV ?? 0) + Math.min(9, 3 + n * .3); P.shake = Math.max(P.shake ?? 0, Math.min(.35, n / 60)); }; } P.glides = !!opt.traversal;
   return P;
 }

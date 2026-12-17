@@ -95,7 +95,7 @@ export function makeStyle(scene, ch) {
   // his left fingers in the pose they were modelled in: straight, an OPEN hand (0.44, for the push)
   const fingers = ['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap(f => [1, 2, 3].map(i => n(f + '_0' + i + '_l'))).filter(b => b?.rotationQuaternion).map(b => [b, b.rotationQuaternion.clone()]);
   const thighs = [n('thigh_l'), n('thigh_r')].filter(Boolean);
-  const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
+  const p = { hunch: 0, proud: 0, bank: 0, recoil: 0, flinch: 0, flinchF: 1, flinchS: 0, slide: 0, lead: 0, coil: 0, armTrail: 0, enabled: true,
     pose: {}, want: {}, tau: {},   // pose = current weights, want = targets (player sets), tau = snap time per pose
     // 0.21 (player.js sets these each frame; the weights are eased here)
     rest: 0, restW: 0, side: 1, sideE: 1, swag: 0, swagW: 0,   // swag (0.36): the hero's own walk / stand with the gun down
@@ -187,6 +187,9 @@ export function makeStyle(scene, ch) {
     const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
     Vector3.TransformNormalToRef(Vector3.Forward(), m, F); F.normalize();
     // spine bends: spread over the three spine bones so the back curves instead of folding at one joint
+    // 0.47 HIT FLINCH (player.js springs p.flinch when he takes damage): the chest is knocked AWAY from the shot, back for a hit from in
+    // front, forward from behind, sideways from the side. Partial and additive, like every shooter's hit reaction: legs, aim and control
+    // stay his; only the upper body takes the blow and the spring brings it straight back. (Done further down, after the posture.)
     const fwdBend = p.hunch + p.coil * .9 - p.proud * .35 - p.slide * .55 - p.recoil * .5;
     for (const s of spine) { rot(s, R, fwdBend / spine.length * SIGN); rot(s, F, -p.bank / spine.length); }
     // head and neck: take back most of the bend so the eyes stay level on the target; chin down when proud; lead turns
@@ -253,6 +256,8 @@ export function makeStyle(scene, ch) {
       rot(neck, R, (p.trunk * .5 - hd) * w * SIGN);
       refresh(neck);
     }
+    // (applied AFTER the posture controller above: that one sets the back to its wanted lean and would erase the blow)
+    { const fl = p.flinch; if (Math.abs(fl) > 1e-3) { for (const sp of spine) { rot(sp, R, -fl * p.flinchF * .8 / spine.length * SIGN); rot(sp, F, fl * p.flinchS * .55 / spine.length); } rot(head, R, -fl * p.flinchF * .25 * SIGN); refresh(head); } }
     // ---- HEROIC STAND (0.27): chest up, stomach in, chin a touch down, eyes level. The posture controller has already
     // set the pelvis to neutral (no forward tilt = no belly out); here the upper chest lifts and the head settles, the
     // composed, ready look of a shinobi standing guard rather than a relaxed slouch.
