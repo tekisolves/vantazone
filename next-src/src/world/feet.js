@@ -23,6 +23,7 @@
 // It's all switched off (eased out) in the air, dashing, sliding, climbing, gliding and in full-body moves.
 // Cost: two short bone chains for the hero, a few dozen multiplies per frame. Fine on the Motorola.
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+const clamp01 = x => Math.max(0, Math.min(1, x));
 
 // ankle and toe-joint heights over the ground when the foot is flat (measured on this rig: idle pose)
 export const SOLE = .07;   // shoe sole depth under the skeleton's root (m), measured from the skinned mesh in the idle pose
@@ -174,7 +175,7 @@ export function makeFeet(scene, ch) {
           // or, standing still, the way it was planted (so turning on the spot doesn't swivel the foot on the ground)
           v1.copyFrom(L.lock); v1.y = Math.max(L.lock.y, WB.y);
           v1.addInPlace(standing ? L.off0 : W.subtract(WB));
-          const e = L.lockW * L.lockW * (3 - 2 * L.lockW);
+          const e = L.lockW * L.lockW * (3 - 2 * L.lockW) * (1 - clamp01((f.v - 10) / 4));   // (0.52: above 10 m/s a foot is down for ~5 frames: pinning it only snaps; the stride warp does the work)
           L.target.copyFrom(Vector3.Lerp(W, v1, e));
         } else L.target.copyFrom(W);
       }

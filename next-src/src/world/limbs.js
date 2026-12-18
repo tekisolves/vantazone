@@ -23,6 +23,8 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
+import { Anatomy } from './anatomy.js';
+import { Surf } from './surf.js';
 
 // how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
 // second, and a lag much longer than this would eat the swing instead of adding a whip to it
@@ -64,10 +66,12 @@ export class Limbs {
     this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
+    this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
+    if (hero) this.surf = new Surf(this);          // 0.52 the Rush body: surf stance, carve lean, balancing arms, head on the crosshair (world/surf.js)
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
   // 0.50 forget all motion memory at once (world/guard.js, after a bad pose)
-  reset() { for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
+  reset() { for (const b of [...(this._lim || []), ...(this._limL || [])]) b.q = null; for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
   // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
   feel(s) { this.s = s; }
   // a shot: the trigger finger presses (combat.js / gun.fire())
@@ -81,23 +85,40 @@ export class Limbs {
     SQ.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); this.refresh(child);
   }
   refresh(x) { const c = this._chain || (this._chain = []); c.length = 0; while (x) { c.push(x); x = x.parent; } for (let i = c.length - 1; i >= 0; i--) c[i].computeWorldMatrix(true); }
+  // 0.52: solved from the arm's REST turn at full weight, then laid over the pose by weight. Solving from the pose itself (as before)
+  // took the shortest turn from wherever the clip had the arm; for a target on the far side (arm swinging forward, target behind,
+  // ~180 deg) that turn has no clear axis and the forearm could flip over in one frame (seen landing a 9 m charged jump)
   reach(side, T, pole, w) {
     if (w < .003) return; const [up, lo, ha] = this.arm[side].map(a => a.node);
+    if (this.clipReach) return this.reachFrom(up, lo, ha, T, pole, w);   // (tests: the old way, to compare)
+    if (!this._rest) { const sk = this.ch.meshes.find(m => m.skeleton)?.skeleton; this._rest = {}; for (const sd of ['l', 'r']) this._rest[sd] = this.arm[sd].slice(0, 2).map(a => { const b = sk?.bones.find(x => x._linkedTransformNode === a.node), q = new Quaternion(); if (b) b.getRestPose().decompose(undefined, q); else q.copyFrom(a.node.rotationQuaternion); return q; }); this._clip = [new Quaternion(), new Quaternion()]; }
+    if (!up?.rotationQuaternion || !lo?.rotationQuaternion) return;
+    this._clip[0].copyFrom(up.rotationQuaternion); this._clip[1].copyFrom(lo.rotationQuaternion);
+    up.rotationQuaternion.copyFrom(this._rest[side][0]); lo.rotationQuaternion.copyFrom(this._rest[side][1]); this.refresh(ha);
+    const hq = ha.rotationQuaternion;   // (the hand keeps its own turn on the forearm)
+    this.reachFrom(up, lo, ha, T, pole, 1);
+    for (const [i, b] of [[0, up], [1, lo]]) { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(this._clip[i]); else if (w < .999) Quaternion.SlerpToRef(this._clip[i], q, w, q); }
+    this.refresh(ha); return hq;
+  }
+  reachFrom(up, lo, ha, T, pole, w, full = .985) {
     const S = up.getAbsolutePosition().clone(), Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
-    const D = T.subtract(S); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = clamp(d, .12, (Lu + Lf) * .985);
+    const D = T.subtract(S); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = clamp(d, .12, (Lu + Lf) * full);
     const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))); if (pl.lengthSquared() < 1e-6) return; pl.normalize();   // (0.50: a pole straight along the arm has no answer: skip)
     const c = clamp((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d), -1, 1), s = Math.sqrt(1 - c * c);
     this.aim(up, lo, S.add(dir.scale(Lu * c)).addInPlace(pl.scale(Lu * s)), w); this.aim(lo, ha, S.add(dir.scale(d)), w);
   }
   // turn the hand so its fingers point along `fdir` and its palm faces `pdir` (world), by weight. Worked in the parent's space
   // with two directions at once (a frame), so the second never undoes the first
-  orient(side, fdir, pdir, w) {
-    if (w < .003) return; const ha = this.arm[side][2].node, pn = side === 'r' ? -1 : 1, inv = Matrix.Invert(ha.parent.getWorldMatrix()), hw = ha.getWorldMatrix();
+  orient(side, fdir, pdir, w) { this.orientNode(this.arm[side][2].node, new Vector3(0, 1, 0), new Vector3(side === 'r' ? -1 : 1, 0, 0), fdir, pdir, w); }
+  // 0.52 the same for any bone: turn `nd` so its local axis `a` points along world `fdir` and local `b` toward world `pdir`, by weight
+  orientNode(nd, a, b, fdir, pdir, w) {
+    if (w < .003 || !nd?.rotationQuaternion) return; nd.computeWorldMatrix(true); const inv = Matrix.Invert(nd.parent.getWorldMatrix()), hw = nd.getWorldMatrix();
     const P = v => Vector3.TransformNormal(v, inv).normalize();
     const frame = (a, b) => { const x = a.normalize(), y = b.subtract(x.scale(Vector3.Dot(b, x))).normalize(), z = Vector3.Cross(x, y); return Matrix.FromValues(x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1); };
-    const A = frame(P(Vector3.TransformNormal(new Vector3(0, 1, 0), hw)), P(Vector3.TransformNormal(new Vector3(pn, 0, 0), hw))), B = frame(P(fdir), P(pdir));
+    const A = frame(P(Vector3.TransformNormal(a, hw)), P(Vector3.TransformNormal(b, hw))), B = frame(P(fdir), P(pdir));
     const Rm = A.transpose().multiply(B), q = Quaternion.FromRotationMatrix(Rm);   // (row vectors: v A^T B takes A's frame onto B's)
-    Quaternion.SlerpToRef(Quaternion.Identity(), q, w, q); q.multiplyToRef(ha.rotationQuaternion, ha.rotationQuaternion); this.refresh(ha);
+    if (!Number.isFinite(q.w + q.x + q.y + q.z)) return;
+    Quaternion.SlerpToRef(Quaternion.Identity(), q, w, q); q.multiplyToRef(nd.rotationQuaternion, nd.rotationQuaternion); this.refresh(nd);
   }
   ease(k, v, tau, dt) { this.w[k] += (v - this.w[k]) * (1 - Math.exp(-dt / tau)); }
   // critically damped ease for a weight (starts and lands softly)
@@ -113,11 +134,36 @@ export class Limbs {
     if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
     this.followThrough(dt, dead);
     this.shapeHands(dt, dead);
+    if (!dead) this.limitArms(dt);      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
+    if (!dead) this.anatomy.apply();   // 0.52: always last, gives every hand back exactly where it was
+  }
+
+  // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over
+  // in one frame (a support hand letting go of the gun after a skid swung the forearm 107 deg in a frame). Each arm bone may turn at
+  // most 42 rad/s (~40 deg a frame at 60 FPS); faster, it is carried the rest of the way over the next frames. Off while the gun is up
+  // or going up, so the aim is never late. Remembered per bone; wiped by reset().
+  limitArms(dt) {
+    const st = this.ch.style, up = st && (st.support || (st.supportW || 0) > .98 && st.ads > .5);
+    const L = this._lim || (this._lim = [...this.arm.l, ...this.arm.r].map(a => ({ node: a.node, q: null })));
+    // (and the legs, past 9 m/s: the stock sprint clip played at a 16 m/s turnover swings a thigh 50 deg in a frame; foot pinning is off there)
+    const legs = this._limL || (this._limL = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(b => ({ node: this.ch.nodes[b + '_' + this.ch.tag], q: null })));
+    const fastLegs = this.hero && (this.s?.speed ?? 0) > 9 && !this.s?.rush;
+    const MAX = 42 * dt;
+    for (const b of L) { const q = b.node?.rotationQuaternion; if (!q) continue;
+      if (!b.q || up || !Number.isFinite(q.w)) { b.q = (b.q || new Quaternion()).copyFrom(q); continue; }
+      const d = Math.min(1, Math.abs(Quaternion.Dot(b.q, q))), ang = 2 * Math.acos(d);
+      if (ang > MAX) { Quaternion.SlerpToRef(b.q, q, MAX / ang, q); b.node.computeWorldMatrix(true); }
+      b.q.copyFrom(q); }
+    for (const b of legs) { const q = b.node?.rotationQuaternion; if (!q) continue;
+      if (!b.q || !fastLegs || !Number.isFinite(q.w)) { b.q = (b.q || new Quaternion()).copyFrom(q); continue; }
+      const d = Math.min(1, Math.abs(Quaternion.Dot(b.q, q))), ang = 2 * Math.acos(d);
+      if (ang > MAX) { Quaternion.SlerpToRef(b.q, q, MAX / ang, q); b.node.computeWorldMatrix(true); }
+      b.q.copyFrom(q); }
   }
 
   // ---- 1. FOLLOW-THROUGH
   followThrough(dt, dead) {
-    const st = this.ch.style, up = st ? Math.max(st.supportW || 0, st.holdDbg && st.supportW > .02 ? 1 : 0) : (this.ch.mind === 'aim' || this.ch.mind === 'fire' ? 1 : 0);
+    const st = this.ch.style, up = st ? (st.support || st.holdDbg ? 1 : 0) * Math.max(st.supportW || 0, st.holdDbg && st.supportW > .02 ? 1 : 0)   /* (0.52: only while the gun is going UP or held up: as it comes down the arms get their follow-through at once, so the release flows instead of snapping) */ : (this.ch.mind === 'aim' || this.ch.mind === 'fire' ? 1 : 0);
     // while the gun is up the gun arm must be exact; the support arm too (it holds the gun)
     const k = 1 - clamp(up * 1.5);
     this.ease('lagBoost', 0, .25, dt);
@@ -149,6 +195,8 @@ export class Limbs {
     const at = (sd, out, up, fwd) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(U.scale(up)).addInPlace(F.scale(fwd));
     const pole = (sd, out, up, back) => R.scale(sgn[sd] * out).addInPlace(U.scale(up)).addInPlace(F.scale(-back)).normalize();
 
+    // ---------- 0.52 THE RUSH BODY (world/surf.js): stance, lean, head; arms below, after the jump arms
+    const sw = this.surf ? (this.surf.update(dt, s, F, R, U), Math.min(1, this.surf.sw)) : 0;
     // ---------- JUMP / FALL
     const inAir = !s.ground && !s.dash && !s.wall && !s.vault && !s.climb && !s.glide;
     // how big a moment this is: a sprint leap is already a show (0.5), a high jump or a long drop adds the rest
@@ -157,7 +205,7 @@ export class Limbs {
     this.bigE = inAir ? Math.max(this.bigE ?? 0, big) : mix(this.bigE ?? 0, 0, 1 - Math.exp(-dt / .12));   // (once big, the jump stays big till he lands)
     if (this.w.air > .003) {
       const rise = clamp(s.vy / 5), fall = clamp(-s.vy / 7), tl = s.vy < -.5 ? s.height / -s.vy : 9, land = clamp(1 - (tl - .06) / .2) * (s.height < 1.6 ? 1 : 0);
-      const b = this.bigE, wa = this.w.air * (.15 + .85 * b);             // a small hop: a touch; a big leap: the whole show
+      const b = this.bigE, wa = this.w.air * (.15 + .85 * b) * (1 - sw);             // a small hop: a touch; a big leap: the whole show
       for (const sd of ['l', 'r']) {
         // three key poses (top, rising, falling) blended by vertical speed, then the landing reach on top. Slightly
         // different per arm (the left leads, the right a beat behind and lower: never twins, it reads as alive)
@@ -179,10 +227,14 @@ export class Limbs {
     if (Math.abs(this.w.carve) > .02) {
       const sd = this.w.carve > 0 ? (sgn.l > 0 ? 'l' : 'r') : (sgn.l < 0 ? 'l' : 'r');   // the hand on the inside of the turn
       const g = s.world ? s.world.groundAt(s.pos.x, s.pos.z) : 0, H = at(sd, .42, 0, -.1); H.y = Math.max(g + .06, H.y - .9 * Math.abs(this.w.carve));
-      this.reach(sd, H, pole(sd, .8, .2, .4), Math.abs(this.w.carve) * armW[sd]);
+      this.reach(sd, H, pole(sd, .8, .2, .4), Math.abs(this.w.carve) * armW[sd] * (1 - sw * clamp(1.6 - Math.abs(this.w.carve) * 2)));   // (0.52 swept back: only a hard carve drops the inside hand to the ground)
       this.carveHand = sd;
     } else this.carveHand = null;
 
+    // ---------- 0.52 SWEPT-BACK ARMS (Rush, flash step), balancing; the gun arm too unless the gun is up
+    // (the left arm leaves the sweep for the ground in the skid stop: two IKs on one arm at full weight fought every frame)
+    const plantNow = (s.skid || s.kneel) && s.ground ? 1 : 0;
+    if (this.surf && sw > .003) this.surf.arms(s, F, R, U, sgn, { l: (1 - this.w.plant * (plantNow || this.w.plant > .5 ? 1 : 0)) * (1 - gunUp), r: 1 - gunUp }, gunHand);
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
     this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
     if (this.w.plant > .003) {
@@ -195,7 +247,7 @@ export class Limbs {
       this.reach('l', H, pole('l', .6, .3, .5), this.w.plant * armW.l);
       // fingers angled down to the ground and spread, the heel of the hand up: the way a sprinter's hand touches down in a slide
       this.orient('l', F.scale(.5).addInPlace(R.scale(sgn.l * .3)).addInPlace(U.scale(-.8)).normalize(), U.scale(-.5).addInPlace(F.scale(-.6)).normalize(), this.w.plant * .9);
-      this.reach('r', at('r', .5, .05, .05), pole('r', .5, -.5, .4), this.w.plant * armW.r * .7);
+      this.reach('r', at('r', .5, .05, .05), pole('r', .5, -.5, .4), this.w.plant * armW.r * .7 * (1 - sw));   // (0.52: while the arms are swept back, the right one stays back: swinging it across from behind flipped the elbow)
     }
 
     // ---------- TALL GRASS: the free hand drifts out and brushes the tops (Ghost of Tsushima)
@@ -258,6 +310,9 @@ export class Limbs {
       if (st && (st.foldW || 0) > .3) { H.l.want('fist', st.foldW * .7); H.r.want('fist', st.foldW * .5 * (gunOn ? 0 : 1)); }   // arms folded: the hands hold the arms
       if (this.hero && this.airSpread > .02) { H.l.want('spread', this.airSpread * 3); if (!gunOn) H.r.want('spread', this.airSpread * 3); }
       if (this.hero && this.w.rush > .05) { H.l.want('blade', this.w.rush * 2.5); H.l.flutter = Math.max(H.l.flutter, this.w.rush * .5); if (!gunOn) H.r.want('blade', this.w.rush * 2.5); }
+      // 0.52 swept back: long fingers that flutter in the wind with speed, and spread as he fights for balance (the inside hand of a hard lean most)
+      const sf = this.surf; if (sf && sf.sw > .05) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
+        for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('blade', sf.sw * 2.5 * (1 - e)); h.want('spread', sf.sw * 3 * e); h.flutter = Math.max(h.flutter, sf.sw * wind * .9); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
       if (ch.kb || ch.air) { H.l.want('spread', 3); }                    // thrown by the push (troopers)
     }

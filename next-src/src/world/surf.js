@@ -1,0 +1,194 @@
+// SURF (0.52): the hero's body in the Signal Rush (hold Q / RB / SLIDE), and the arms of the flash step.
+//
+// The look Khaya asked for: "a Naruto run crossed with the Silver Surfer, without the board". So at Rush speed (3x the old one) his
+// legs stop running (no human cadence reads at 45 m/s; anime cuts to a held pose for exactly this) and he RIDES the Signal:
+//   LEGS   a surfer's stance: lead (left) foot forward and turned a little in, back foot behind and turned out, knees bent, hips low,
+//          skimming a few cm over the ground. Steering is a CARVE: the whole body leans into the turn the way a surfer, skier or
+//          motorbike rider does (lean angle = atan(sideways acceleration / g), real physics), pivoting on the feet, so the inside
+//          knee folds and the outside leg pushes long; braking sits him back, speeding up drives him forward. The feet tip onto
+//          their edges with the lean, and the stance widens when the turn gets hard. A small, never-repeating sway on top (three
+//          slow waves) keeps him alive: balance is never perfectly still.
+//   ARMS   swept back behind him (the Naruto run), almost straight, palms up, fingers long; but BALANCING, not frozen: leaning into
+//          a turn the outside arm rises and opens and the inside arm drops (a body counters its own lean, the tightrope walker's
+//          rule), braking brings both out to the sides, speeding up lets them trail higher. Fingers flutter in the wind with speed
+//          and spread when he fights for balance. Same arms for the flash step's blink.
+//   HEAD   up, eyes on the crosshair (where the camera looks, which is where he is going): the chest takes a little of the turn,
+//          the neck more, the head the rest. Holding the head on target while the body leans is what makes a fast body read as
+//          in control (every skater, every Naruto run).
+// References: Silver Surfer (Marvel) for the stance; Naruto's ninja run for the arms; Marvel's Spider-Man and Sonic Frontiers for
+// "speed reads through lean, not legs"; Ghost of Tsushima / Uncharted's look-at layering (spine -> neck -> head) for the head.
+// Called by world/limbs.js (act()), hero only. All of it is a few IK solves a frame: nothing measurable on a phone.
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Space } from '@babylonjs/core/Maths/math.axis';
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+export const SURF = {
+  drop: .13, dropFast: .06, dropCharge: .08,   // hips lower (m): always, more at full speed, more while a jump charges
+  lead: .30, back: .32, width: .11,             // feet: lead forward, back behind, apart sideways (m)
+  hover: .06,                                    // skim height (m)
+  leanMax: .62, leanK: .85,                      // body lean into a turn (rad max; share of the real physics angle)
+  hips: .34,                                     // hips turned side-on (rad); the chest turns back to face the way he goes
+  armDown: .30, armOut: .22,                     // arms behind: angle below the horizontal, angle out from the body (rad)
+  look: 1.25,                                    // the most the head turns off the chest's line to hold the crosshair (rad)
+};
+const SV = new Vector3(), SM = new Matrix();
+
+export class Surf {
+  constructor(L) {
+    this.L = L; const ch = L.ch, n = b => ch.nodes[b + '_' + ch.tag];
+    this.pel = n('pelvis'); this.spine = ['spine_01', 'spine_02', 'spine_03'].map(n); this.neck = n('neck_01'); this.head = n('Head');
+    this.leg = {}; for (const s of ['l', 'r']) this.leg[s] = { up: n('thigh_' + s), lo: n('calf_' + s), ft: n('foot_' + s), ball: n('ball_' + s) };
+    // each leg bone's rest turn (bind pose): the leg is solved from here every frame, not from whatever the clip did, so the answer is
+    // the same whatever clip is under it (a kneel, a run, an idle) and can't flip; then blended over the clip by weight
+    const skel = ch.meshes.find(m => m.skeleton)?.skeleton, rest = nd => { const b = skel?.bones.find(x => x._linkedTransformNode === nd), q = new Quaternion(); if (b) b.getRestPose().decompose(undefined, q); else if (nd?.rotationQuaternion) q.copyFrom(nd.rotationQuaternion); return q; };
+    for (const s of ['l', 'r']) { const g = this.leg[s]; g.rest = [g.up, g.lo, g.ft].map(rest); g.clip = [new Quaternion(), new Quaternion(), new Quaternion()]; }
+    // the same for the arms (swept back from whatever the arm was doing: a forward swing is ~180 deg from behind, where a turn from the
+    // pose itself has no clear axis and the forearm flipped)
+    this.armRest = {}; for (const s of ['l', 'r']) { const B = L.arm[s].map(a => a.node); this.armRest[s] = { B, rest: B.map(rest), clip: B.map(() => new Quaternion()) }; }
+    // the ankle's height over the ground when he stands (bind pose: the model stands on y = 0)
+    const sk = ch.meshes.find(m => m.skeleton)?.skeleton, fb = sk?.bones.find(b => b.name.startsWith('foot_l'));
+    this.ankle = fb ? Math.max(.04, Math.min(.14, fb.getAbsoluteInverseBindMatrix().clone().invert().m[13])) : .08;
+    // each foot's own axes, from the bind pose: toward the ball, and up
+    this.foot = {}; for (const s of ['l', 'r']) { const b = sk?.bones.find(x => x.name.startsWith('foot_' + s)), bb = sk?.bones.find(x => x.name.startsWith('ball_' + s));
+      if (b && bb) { const ib = b.getAbsoluteInverseBindMatrix(), hb = bb.getAbsoluteInverseBindMatrix().clone().invert();
+        this.foot[s] = { toe: Vector3.TransformCoordinates(new Vector3(hb.m[12], hb.m[13], hb.m[14]), ib).normalize(), up: Vector3.TransformNormal(new Vector3(0, 1, 0), ib).normalize() }; } }
+    this.w = 0; this.wv = 0; this.sw = 0; this.swv = 0;   // weights: surf body, swept arms (and their spring speeds)
+    this.v = new Vector3(); this.a = new Vector3(); this.prev = null; this.lean = new Vector3(); this.T = Math.random() * 20;
+    this.hipSign = 0; this.hf = null; this.ft = {}; this.effort = 0; this.speedK = 0; this.side = 0;
+  }
+  spring(k, kv, goal, half, dt) { const y = 2 * Math.LN2 / half, j0 = this[k] - goal, j1 = this[kv] + j0 * y, e = Math.exp(-y * dt); this[k] = e * (j0 + j1 * dt) + goal; this[kv] = e * (this[kv] - j1 * y * dt); }
+
+  // motion from where he is each frame (so it is right whatever moved him: the Rush, a jump, a slope)
+  sense(dt, s) {
+    const p = s.pos; if (!p) return;
+    if (!this.prev || Vector3.DistanceSquared(this.prev, p) > 16) { this.prev = p.clone(); this.v.setAll(0); this.a.setAll(0); return; }   // (a teleport is not a speed)
+    const vx = (p.x - this.prev.x) / dt, vz = (p.z - this.prev.z) / dt, kv = 1 - Math.exp(-dt / .05), ka = 1 - Math.exp(-dt / .12);
+    const ax = (vx - this.v.x) / dt, az = (vz - this.v.z) / dt;
+    this.v.x += (vx - this.v.x) * kv; this.v.z += (vz - this.v.z) * kv;
+    if (Number.isFinite(ax + az)) { this.a.x += (clamp(ax, -60, 60) - this.a.x) * ka; this.a.z += (clamp(az, -60, 60) - this.a.z) * ka; }
+    this.prev.copyFrom(p);
+  }
+
+  // ---- the body (legs, hips, lean) and the head; returns nothing, poses the bones in place
+  update(dt, s, F, R, U) {
+    this.dt = dt;
+    this.T += dt; this.sense(dt, s);
+    const rushing = (!!s.rush || (!!s.skid && s.ground)) && !s.climb && !s.wall && !s.knocked;   // (the skid stop too: he carves to a halt in the stance)
+    // (a move that brings its own whole-body clip - climb, wall run, knocked down, the skid on one knee - takes over at once: easing
+    //  the stance out over it would bend his legs through the clip's pose)
+    const cut = s.climb || s.wall || s.knocked || s.glide;
+    this.spring('w', 'wv', rushing ? 1 : 0, rushing ? .09 : cut ? .025 : .13, dt); this.w = clamp(this.w, 0, 1);
+    this.spring('sw', 'swv', (s.rush || s.dash || (s.skid && s.ground)) && !cut ? 1 : 0, s.rush || s.dash ? .05 : cut ? .03 : .14, dt);   // (through the skid stop too: the trailing arm stays back, the other goes to the ground) this.sw = clamp(this.sw, 0, 1.05);
+    const sp = Math.hypot(this.v.x, this.v.z); this.speedK = clamp(sp / (s.rushTop || 45));
+    // lean: the real angle a body takes to hold a turn or a speed change (atan(a / g)), a share of it, capped; eased
+    const g = 9.81; let tx = this.a.x / g * SURF.leanK, tz = this.a.z / g * SURF.leanK; const tl = Math.hypot(tx, tz); if (tl > SURF.leanMax) { tx *= SURF.leanMax / tl; tz *= SURF.leanMax / tl; }
+    const kl = 1 - Math.exp(-dt / .1);
+    this.lean.x += (tx - this.lean.x) * kl; this.lean.z += (tz - this.lean.z) * kl; this.lean.y = 0;
+    const side = Vector3.Dot(this.lean, R), fwd = Vector3.Dot(this.lean, F);   // + = leaning to his right / forward
+    this.side = side; this.fwd = fwd;
+    const ka = 1 - Math.exp(-dt / .12); this.sideA = (this.sideA ?? 0) + (side - (this.sideA ?? 0)) * ka; this.fwdA = (this.fwdA ?? 0) + (fwd - (this.fwdA ?? 0)) * ka;   // (the arms answer a beat later: smoother)
+    this.effort = clamp(Math.abs(side) * 1.6 + Math.max(0, -fwd) * 2);       // how hard he works to stay up (arms and fingers show it)
+    if (!this.hf && this.head && s.ground && (s.speed ?? 9) < .3 && !s.rush && !s.dash) {   // (the face's own forward, in head space: once, standing facing ahead)
+      this.L.refresh(this.head); this.head.getWorldMatrix().invertToRef(SM); this.hf = Vector3.TransformNormal(F, SM).normalize(); }
+    if (this.w > .003) this.body(dt, s, F, R, U, side, fwd);
+    if (this.sw > .003) this.look(s, F, U);
+  }
+
+  body(dt, s, F, R, U, side, fwd) {
+    const DT = dt;
+    const L = this.L, w = Math.min(1, this.w), root = L.ch.root.position, T = this.T;
+    // 1. hips low, turned side-on (surfer's stance), then the lean: the whole body tips about the point between his feet
+    this.stop = (this.stop ?? 0) + ((s.skid ? 1 : 0) - (this.stop ?? 0)) * (1 - Math.exp(-dt / .08));   // the skid stop: turned side-on, sat low, heels dug in (a hockey stop)
+    const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + .24 * this.stop) * w;
+    L.refresh(this.pel); const P0 = this.pel.getAbsolutePosition().clone();
+    this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)));
+    if (!this.hipSign) {   // (which way is 'lead hip forward' on this rig: try it, keep the answer)
+      const a0 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, .2, Space.WORLD); L.refresh(this.leg.l.up);
+      const a1 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, -.2, Space.WORLD); this.hipSign = a1 > a0 ? 1 : -1; }
+    const hip = (SURF.hips + .75 * this.stop) * w * this.hipSign; this.pel.rotate(U, hip, Space.WORLD);
+    for (const sp of this.spine) sp?.rotate(U, -hip / 3, Space.WORLD);           // (the chest turns back to face the way he goes)
+    const tilt = this.lean.scale(w), ang = tilt.length();
+    if (ang > 1e-4) {
+      const axis = Vector3.Cross(U, tilt).normalize(), pivot = new Vector3(root.x, root.y, root.z);
+      L.refresh(this.pel); const pp = this.pel.getAbsolutePosition().subtract(pivot);
+      const q = Quaternion.RotationAxis(axis, ang); pp.rotateByQuaternionToRef(q, SV); this.pel.setAbsolutePosition(pivot.add(SV)); this.pel.rotate(axis, ang, Space.WORLD);
+    }
+    L.refresh(this.pel);
+    // 2. feet on the stance spots, skimming; the stance widens in a hard carve; knees forward and a little out
+    const wide = 1 + .5 * Math.min(1, Math.abs(side) * 2), sway = .012 * Math.sin(T * 2.3) + .008 * Math.sin(T * 3.7 + 1) + .006 * Math.sin(T * 6.1 + 2);
+    const sgn = { l: Math.sign(Vector3.Dot(this.leg.l.up.getAbsolutePosition().subtract(this.leg.r.up.getAbsolutePosition()), R)) || -1 }; sgn.r = -sgn.l;
+    const edge = U.add(this.lean.scale(.6)).normalize();
+    for (const sd of ['l', 'r']) {
+      const lead = sd === 'l', f = (lead ? SURF.lead : -SURF.back) * (1 + .2 * this.speedK), lat = sgn[sd] * SURF.width * wide;
+      const hover = SURF.hover + (lead ? sway : -sway * .7) + (s.ground ? 0 : .08);
+      const Tg = root.add(F.scale(f)).addInPlace(R.scale(lat)).addInPlace(U.scale(this.ankle + hover));
+      // over rolling ground each foot skims ITS ground (a rise under the lead foot lifts it); over water or off a ledge the land is far
+      // below: then his own level. Kept within what a leg can reach from the hips
+      if (s.ground && s.world?.groundAt) { const gy = Math.max(s.world.groundAt(Tg.x, Tg.z), s.waterY ?? -1e9); Tg.y = clamp(gy, root.y - .35, root.y + .6) + this.ankle + hover; }   // (a knee can fold that far: on a side slope the uphill foot comes right up)
+      // (each foot's spot is eased a touch, kept relative to his body so it never lags at 45 m/s: a step in the ground reads as a
+      //  quick lift, never a one-frame jerk of the knee)
+      const o = this.ft[sd] || (this.ft[sd] = Tg.subtract(root)); const ko = 1 - Math.exp(-dt / .035); o.x += (Tg.x - root.x - o.x) * ko; o.y += (Tg.y - root.y - o.y) * ko; o.z += (Tg.z - root.z - o.z) * ko;
+      if (this.w < .02) o.copyFrom(Tg.subtract(root)); Tg.copyFrom(root).addInPlace(o);
+      const pole = F.scale(1).addInPlace(R.scale(sgn[sd] * .3)).normalize();
+      const g = this.leg[sd], B = [g.up, g.lo, g.ft]; if (B.some(b => !b?.rotationQuaternion)) continue;
+      B.forEach((b, i) => { g.clip[i].copyFrom(b.rotationQuaternion); b.rotationQuaternion.copyFrom(g.rest[i]); }); L.refresh(g.ft);
+      this.solve(g, Tg, pole, 1);
+      // the foot: lead points ahead, turned in a touch; back foot turned out (the surfer's stance); both tip onto their edges with the lean
+      const turn0 = lead ? -.25 * sgn[sd] : .95 * sgn[sd], turn = turn0 + (1.35 * sgn.r - turn0) * this.stop, fd = F.scale(Math.cos(turn)).addInPlace(R.scale(Math.sin(turn))).normalize();
+      if (this.foot[sd]) L.orientNode(g.ft, this.foot[sd].toe, this.foot[sd].up, fd, edge, .9);
+      // over the clip, by weight (shortest way round)
+      B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(g.clip[i]); else if (w < .999) Quaternion.SlerpToRef(g.clip[i], q, w, q); }); L.refresh(g.ft);
+    }
+  }
+  // 2-bone IK for a leg (thigh -> calf -> foot), the same maths as the arms (limbs.js)
+  solve(g, T, pole, w) {
+    const L = this.L, S = g.up.getAbsolutePosition().clone(), K = g.lo.getAbsolutePosition(), A = g.ft.getAbsolutePosition();
+    const Lu = Vector3.Distance(S, K), Lf = Vector3.Distance(K, A), D = T.subtract(S); let d = D.length(); if (!(d > 1e-4)) return;
+    const dir = D.scale(1 / d); d = clamp(d, .1, (Lu + Lf) * .995);
+    // (never ask a bone to swing round more than ~130 deg in one go: near 180 the turn has no clear axis and the knee flips)
+    const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))); if (pl.lengthSquared() < 1e-6) return; pl.normalize();
+    const c = clamp((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d), -1, 1), sn = Math.sqrt(1 - c * c);
+    L.aim(g.up, g.lo, S.add(dir.scale(Lu * c)).addInPlace(pl.scale(Lu * sn)), w); L.aim(g.lo, g.ft, S.add(dir.scale(d)), w);
+  }
+
+  // ---- the arms behind him (Rush and flash step), balancing. armW: how much each arm may do (the gun arm less while aiming)
+  arms(s, F, R, U, sgn, armW, gunR = false) {
+    const L = this.L, w = Math.min(1, this.sw); if (w < .003) return;
+    const T = this.T, side = this.sideA ?? 0, fwd = this.fwdA ?? 0;
+    for (const sd of ['l', 'r']) {
+      const ww = w * armW[sd]; if (ww < .003) continue;
+      const inside = side * sgn[sd];                                          // + = this arm is on the inside of the lean
+      const k = sd === 'l' ? 0 : 1.9, wob = .05 * Math.sin(T * 1.7 + k) + .03 * Math.sin(T * 4.3 + k * 2);
+      let down = SURF.armDown + .4 * Math.max(0, inside) - .32 * Math.max(0, -inside) + wob - .25 * Math.max(0, fwd) * this.speedK;
+      let out = SURF.armOut + .28 * Math.max(0, -inside) + .4 * Math.max(0, -fwd) + .03 * Math.sin(T * 2.6 + k);
+      down = clamp(down, -.5, 1.1); out = clamp(out, .05, 1.2);
+      const dir = F.scale(-Math.cos(down) * Math.cos(out)).addInPlace(U.scale(-Math.sin(down))).addInPlace(R.scale(sgn[sd] * Math.sin(out) * Math.cos(down))).normalize();
+      const arm = L.arm[sd], S = arm[0].node.getAbsolutePosition(), len = (Vector3.Distance(S, arm[1].node.getAbsolutePosition()) + Vector3.Distance(arm[1].node.getAbsolutePosition(), arm[2].node.getAbsolutePosition())) * .95;
+      const A = this.armRest[sd]; if (A.B.some(b => !b?.rotationQuaternion)) continue;
+      A.B.forEach((b, i) => { A.clip[i].copyFrom(b.rotationQuaternion); if (!(gunR && sd === 'r' && i === 2)) b.rotationQuaternion.copyFrom(A.rest[i]); }); L.refresh(A.B[2]);
+      L.reach(sd, S.add(dir.scale(len)), U.scale(-.75).addInPlace(R.scale(sgn[sd] * .45)).addInPlace(F.scale(.15)), 1);
+      // palms up and a little in, fingers long and trailing a touch upward in the wind
+      if (!(gunR && sd === 'r')) L.orient(sd, dir.add(U.scale(.2)).normalize(),   // (a gun hand keeps its grip's turn: the pistol just trails)
+        U.scale(.8).addInPlace(R.scale(-sgn[sd] * .45)).addInPlace(F.scale(.1)).normalize(), .85);
+      A.B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(A.clip[i]); else if (ww < .999) Quaternion.SlerpToRef(A.clip[i], q, ww, q); }); L.refresh(A.B[2]);
+    }
+  }
+
+  // ---- the head on the crosshair: chest a little, neck more, head the rest
+  look(s, F, U) {
+    const L = this.L, w = Math.min(1, this.sw); if (!this.head || !this.neck) return;
+    L.refresh(this.head);
+    if (!this.hf) return;
+    const tgt = this.aimAt || s.aimPt ||   // (aimAt: tests point the head somewhere fixed)
+      this.head.getAbsolutePosition().add(F.scale(30)), steps = [[this.spine[2], .2], [this.neck, .4], [this.head, 1]];
+    let total = 0;
+    for (const [nd, frac] of steps) {
+      if (!nd) continue; L.refresh(this.head);
+      const hp = this.head.getAbsolutePosition(), fd = Vector3.TransformNormal(this.hf, this.head.getWorldMatrix()).normalize(), dd = tgt.subtract(hp).normalize();
+      const axis = Vector3.Cross(fd, dd), sn = axis.length(); if (sn < 1e-4) break; axis.scaleInPlace(1 / sn);
+      let ang = Math.atan2(sn, Vector3.Dot(fd, dd)) * frac; ang = Math.min(ang, Math.max(0, SURF.look - total)); total += ang;
+      nd.rotate(axis, ang * w, Space.WORLD);
+    }
+    L.refresh(this.head);
+  }
+}

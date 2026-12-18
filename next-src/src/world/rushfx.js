@@ -82,7 +82,10 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   }
   return {
     // k: how much he is rushing (0..1, eased). ground: feet on the ground. dt: seconds. vel: his velocity (for the streak's direction)
-    update(dt, k, ground, pos, vx, vz) {
+    // aura (0.52): the shared Signal charge (player.js P.signal: Rush, flash step, charged jump, push). Arcs and locks follow it; the streak
+    // and speed lines stay the Rush's own
+    update(dt, k, ground, pos, vx, vz, aura = k) {
+      const A = Math.max(k, aura || 0);
       now += dt;
       // the streak: lay a sample every 22 cm while he rushes on the ground
       if (k > .35 && ground) {
@@ -96,7 +99,7 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       const live = ring.length && now - (head?.t ?? -99) < LIFE;
       streak.setEnabled(!!live); if (live && dirty) { writeStreak(); dirty = false; }
       // arcs: on while rushing, and a short crackle after (the charge bleeding off)
-      arcOn = k > .3 ? Math.max(arcOn, k) : Math.max(0, arcOn - dt * 2.2);
+      arcOn = A > .3 ? Math.max(arcOn * (A < arcOn ? Math.exp(-dt * 3) : 1), A) : Math.max(0, arcOn - dt * 2.2);   // (0.52: follows the charge down too, not only up)
       arcs.setEnabled(arcOn > .02 && LIMBS.length > 3);
       if (arcs.isEnabled() && (arcT -= dt) <= 0) {
         arcT = .04; const cam = scene.activeCamera;
@@ -113,7 +116,7 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
         arcs.updateVerticesData('position', ap); arcs.updateVerticesData('uv', au);
       }
       // his locks
-      const w = ch.outfit?.worn; if (w) { w.charge = (w.charge ?? 0) + (Math.min(1, k * 1.15) - (w.charge ?? 0)) * (1 - Math.exp(-dt / (k > (w.charge ?? 0) ? .12 : .9))); w.chargeT = now; }
+      const w = ch.outfit?.worn; if (w) { w.charge = (w.charge ?? 0) + (Math.min(1, A * 1.15) - (w.charge ?? 0)) * (1 - Math.exp(-dt / (A > (w.charge ?? 0) ? .12 : .9))); w.chargeT = now; }
       // speed lines
       lineRot = (lineRot + dt * 23) % 360; lines.style.opacity = (Math.max(0, k - .2) * .55).toFixed(3);
       if (k > .2) lines.style.transform = `rotate(${(Math.random() * 4).toFixed(2)}deg)`;

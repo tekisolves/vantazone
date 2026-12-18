@@ -1,5 +1,37 @@
 # VANTA ZONE NEXT: changes
 
+## 0.52.0 (18 Dec 2026): joints that hold, the Signal Rush as a surf, 2x sprint, 3x Rush, charged jump, one Signal look
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how wide each joint's skin/cloth hand-over is (shoulder, elbow, wrist, knee, ankle) | `src/world/skinfix.js` `JOINTS` |
+| how much the shoulder lifts with the arm / forearm twist share | `src/world/anatomy.js` `RHYTHM`, `TWIST` |
+| the Rush stance (hips, feet, skim height, lean, arms behind, head) | `src/world/surf.js` `SURF` |
+| sprint / Rush speed | `src/game/player.js` `SPRINT`, `RUSH.speed` |
+| charged jump (tap time, charge time, ceiling) | `src/game/player.js` `CHARGE` |
+| the speed camera (how high / far back) | `src/game/player.js` (search 0.52 SPEED CAMERA) |
+| the shared Signal glow (what feeds it) | `src/game/player.js` (search 0.52 THE SIGNAL); rim: `src/style/toon.js` (0.52 THE AURA) |
+| the arm speed limit | `src/world/limbs.js` `limitArms` |
+
+**"His arm looks like it snaps off the joint" - what was found and fixed.**
+- **Skin and clothes bent on different curves.** Measured: the skin handed over from upper arm to forearm in ~6 cm, the sleeve in ~24 cm (shoulder 6 vs 14, knee 10 vs 24). Bend a joint and the sleeve and the arm under it parted. Now every limb joint uses one smooth ramp, set by position along the bone, for the body AND every garment (`world/skinfix.js`, once at load, nothing at run time). Any new garment gets it for free.
+- **The shoulder never moved.** A real arm lifts with the collar bone and shoulder blade (scapulohumeral rhythm, about 1 deg for every 2 at the arm). Now, past ~70 deg of lift, the collar bone turns with the arm, up to ~31 deg overhead (a real shrug); out front for the aim only ~8 deg. The hand is put back exactly where it was (tested: 0.00 mm), so aim and grip are untouched.
+- **The wrist took all the twist** (the "candy wrapper" pinch). Half the hand's roll now goes along the forearm, eased.
+- **Arm IK could flip.** Every arm and leg IK is now solved from the rest pose, not from whatever the clip was doing (a target ~180 deg away had no clear turn and flipped the forearm), then laid over the pose by weight. A final safety net caps any arm bone at ~40 deg a frame unless the gun is up.
+
+**The Rush (hold Q / RB / SLIDE): Naruto run x Silver Surfer, no board** (`world/surf.js`)
+- His legs stop running at 45 m/s and he rides the Signal: lead foot forward turned in, back foot behind turned out, knees bent, hips low, skimming ~6 cm over each foot's own ground (water too).
+- Steering is a carve: the whole body leans into the turn (lean = atan(sideways acceleration / g), real physics, capped ~35 deg), pivoting on the feet, so the inside knee folds and the outside leg pushes long; braking sits him back, speeding up drives him forward; the feet tip onto their edges; the stance widens in a hard turn; a slow, never-repeating sway keeps him alive.
+- Arms swept back (the dash pose used to swing them UP over his head, crossing in front of his face: fixed), almost straight, palms up, and balancing: the outside arm rises and opens in a lean, the inside one drops, braking opens both. Fingers long, fluttering in the wind with speed, spreading when he fights for balance. With the gun, the gun arm trails holding it.
+- Head up on the crosshair: chest a little, neck more, head the rest (tested within 2 deg).
+- Let go with no stick: a hockey stop in the stance (side-on, low, free hand on the ground) instead of dropping to one knee.
+**Speed:** sprint 8 -> 16 m/s, Rush 15 -> 45 m/s. Cadence table extended (2.05 steps/s pairs at 16 m/s, stride warping does the rest); foot pinning fades out above 10 m/s (it only snapped). Wall runs capped at 18 m/s.
+**Speed camera:** it rises up to 1 m and pulls back up to 2.6 m with speed, eased in ~0.5 s (tested: never more than 7 cm a frame). The "never under the hill" clamp is eased too (at Rush speed the snap read as a shudder).
+**Charged jump** (Marvel's Spider-Man, Prototype): from a stand or walk (under 3.2 m/s) hold jump: he sinks and gathers; let go: a tap is the normal jump, a full charge (1.1 s) reaches 9 m. A running jump is still instant (tested: in the air the next frame).
+**One Signal look:** Rush, flash step, a charging jump and the push all fill one charge: locks glow from the tips, arcs crawl over him and jump to the ground, and past a third a rim of signal light outlines his clothes.
+**Tests:** new `tests/power.py` (SPRINT, RUSH, STANCE, ARMS, HEAD, LEAN, CAMERA, TAP, CHARGE, RUNJUMP, SIGNAL, SMOOTH, LEGS), `tests/joints.py` (UNIT, RAMP, SHRUG, EXACT), `tests/unit/skinfix.test.mjs` (node).
+**Known / not done:** the stock sprint clip at 16 m/s still swings a leg up to ~50 deg in a frame (it does ~45 at 8 m/s already: the clip, not a flip). Not checked on the Motorola itself.
+
 ## 0.51.0 (18 Dec 2026): coat off, rolled sleeves, short gloves, thigh holster
 **Want to change something? Start here**
 | I want to change... | File |

@@ -7,6 +7,7 @@
 //  - SPRINGS: the top and each leg trail a little behind the body and swing back (follow-through, the animator's rule)
 import { makeTails, bindTail, ROWS } from './coat.js';
 import { roomy } from './guard.js';
+import { smoothJoints, skeletonBones } from './skinfix.js';
 const UP9 = new Vector3(0, .09, 0);
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
@@ -131,6 +132,8 @@ export async function loadWardrobe(scene, tier) {
   return wearFn;
   function wearFn(ch, look) {
     const body = ch.meshes.find(m => m.skeleton && !m.name.startsWith('outfit')); if (ch.outfit) { scene.onBeforeCameraRenderObservable.remove(ch.outfit.worn.tick); for (const x of [ch.outfit, ...ch.outfit.extra]) { const i = ch.meshes.indexOf(x); if (i >= 0) ch.meshes.splice(i, 1); x.dispose(false, false); } }
+    // 0.52 every garment bends on the same joint ramp as the skin (world/skinfix.js), once, before the first outfit is put together
+    if (items._joints === undefined) { const bone = skeletonBones(body.skeleton); items._joints = 0; for (const it of Object.values(items)) if (typeof it === 'object' && it.position) items._joints += smoothJoints(it.position, it.matricesIndices, it.matricesWeights, bone); }
     const geo = ch.bare = ch.bare || { idx: Array.from(body.getIndices()), pos: body.getVerticesData('position'), nrm: body.getVerticesData('lightN'), col: Float32Array.from(body.getVerticesData('color')) };   // (his body as it was before any clothes)
     ch.baseBones = ch.baseBones || body.skeleton.bones.length; hipBone = body.skeleton.bones.findIndex(b => b.name.startsWith('pelvis'));
     const key = JSON.stringify(look); if (!built.has(key)) { if (built.size > 12) built.clear(); built.set(key, build(look, geo, ch.baseBones)); }

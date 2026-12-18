@@ -35,8 +35,9 @@ export const POSES = {
     ['upperarm_l', 'R', 2.75], ['upperarm_r', 'R', 2.75], ['upperarm_l', 'F', -.22], ['upperarm_r', 'F', .22],
     ['lowerarm_l', 'R', -.25], ['lowerarm_r', 'R', -.25], ['clavicle_l', 'R', .15], ['clavicle_r', 'R', .15]],
   // FLASH STEP: a low, forward-thrown dash line (seen for a blink inside the smear)
-  dash: [['spine_01', 'R', .25], ['spine_02', 'R', .25], ['spine_03', 'R', .2], ['Head', 'R', -.35],
-    ['upperarm_l', 'R', 2.6], ['upperarm_r', 'R', 2.6], ['upperarm_l', 'F', -.3], ['upperarm_r', 'F', .3]],
+  // (0.52: the arms are no longer turned here. +2.6 rad about the body's right swung them UP over his head, not back: the arms crossed in
+  //  front of his face. They are now placed behind him by IK, balancing (world/surf.js); this pose keeps the forward-thrown back and the head up)
+  dash: [['spine_01', 'R', .25], ['spine_02', 'R', .25], ['spine_03', 'R', .2], ['Head', 'R', -.35]],
   // BRAKE: the stop after a flash step: crouched, chest over the knees, free hand out for balance
   brake: [['spine_01', 'R', .2], ['spine_02', 'R', .15], ['Head', 'R', -.25], ['upperarm_l', 'F', -.9], ['upperarm_l', 'R', .5]],
   // THREE-POINT LANDING: chest down over the front knee, head down, free fist planted on the ground

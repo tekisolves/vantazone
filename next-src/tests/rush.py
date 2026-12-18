@@ -1,6 +1,6 @@
 # 0.46 SIGNAL RUSH: hold the dash. Checks the moves and films them (shots in /home/claude/shots/rush_*.jpg):
 #  - a tap is still the flash step (short, then out at a run)
-#  - holding carries the blink on into the Rush: ~15 m/s, held, the meter drains, the streak and the arcs are on, his locks go blue
+#  - holding carries the blink on into the Rush: ~45 m/s (0.52: was 15), held, the meter drains, the streak and the arcs are on, his locks go blue
 #  - steering: the heading carves (it can't snap), and follows the stick
 #  - letting go flows into a sprint (no stop) when you push on; with no stick, a skid stop
 #  - a Rush jump keeps the speed and goes higher than a sprint jump
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     E('H.inp.y=0;H.step(60);H.home();H.step(20)')
     # 2. hold: into the Rush (side view, filmed)
     E('H.view.a=-1.5708;H.view.d=3.6;H.inp.y=1;H.inp.tap=true;H.inp.hold=true'); s = watch(90, 'side', 9); e = s[-1]
-    chk(e['rush'] and 13 < e['sp'] < 16.5, f"hold: Rush at {e['sp']:.1f} m/s")
+    chk(e['rush'] and 40 < e['sp'] < 48, f"hold: Rush at {e['sp']:.1f} m/s")
     chk(e['E'] < .78 and e['E'] > .5, f"meter drains while rushing ({e['E']:.2f} after 1.5 s)")
     chk(e['streak'] and e['arcs'], f"streak {e['streak']} and arcs {e['arcs']} are on")
     chk(e['charge'] > .8, f"his locks are charged ({e['charge']:.2f})")

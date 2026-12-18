@@ -17,6 +17,7 @@ import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMas
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
 import { makeInertia } from './inertia.js';
 import { HandBuilder } from './hands.js';
+import { smoothJoints, skeletonBones } from './skinfix.js';
 import { roomy } from './guard.js';
 const TWIST_SIGN = 1;                                           // (flip if the torso turns the wrong way)
 
@@ -52,7 +53,7 @@ const GAIT = { Walk_Loop: { v: 1.6, c: .275, k: 1.39 }, Jog_Fwd_Loop: { v: 4.4, 
 // stretch or shorten the stride to the REAL speed (stride warping).
 // cycles per second (1 cycle = 2 steps) for a speed in m/s; straight lines between measured points, gentle above sprint
 function cadence(v, crouch) {
-  const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .82], [1.6, 1.0], [4.4, 1.42], [6.8, 1.62], [10, 1.8]];
+  const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .82], [1.6, 1.0], [4.4, 1.42], [6.8, 1.62], [10, 1.8], [16, 2.05]];   // (0.52: sprint is 16 m/s now: a superhuman turnover, the stride warping (up to 1.5x) does the rest)
   if (v <= P[0][0]) return P[0][1];
   for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (v - a) / (b - a); }
   return P[P.length - 1][1];
@@ -71,7 +72,12 @@ export async function loadCharKit(scene, assets, tier) {
   // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
   // on the loaded model, so every character made from it (hero and troopers) has hands that move
   { const body = heroBody.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
-    loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 : 8).build(); }   // (phones: lighter hands, 5-sided fingers)
+    loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 : 8).build();    // (phones: lighter hands, 5-sided fingers)
+    // 0.52 ONE BEND CURVE: the skin hands over from bone to bone on the same smooth ramp the clothes use (world/skinfix.js), so a
+    // bent arm or knee keeps its sleeve and trouser leg glued on. Once, at load: nothing to pay while playing
+    const P = body.getVerticesData(VertexBuffer.PositionKind), J = Array.from(body.getVerticesData(VertexBuffer.MatricesIndicesKind)), W = Array.from(body.getVerticesData(VertexBuffer.MatricesWeightsKind));
+    loadCharKit.joints = smoothJoints(P, J, W, skeletonBones(body.skeleton));
+    body.setVerticesData(VertexBuffer.MatricesIndicesKind, J, false, 4); body.setVerticesData(VertexBuffer.MatricesWeightsKind, W, false, 4); }
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
