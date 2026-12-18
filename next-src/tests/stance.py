@@ -103,7 +103,7 @@ with sync_playwright() as p:
         print('%s %.1f m/s | free hand: %.2f..%.2f m fwd of hips, %.2f..%.2f m out from the middle, %.2f..%.2f m high | left hand peak vs left foot peak %.0f deg apart (180 = opposition) | back lean %.0f deg (lower %.0f, upper %.0f)' % (
             gait, M[-1]['speed'], min(hf), max(hf), -max(h['r'] for h in H), -min(h['r'] for h in H), min(h['u'] for h in H), max(h['u'] for h in H), corr, back, lo, hi))
         print('   one mass: pelvis %.0f deg vs back %.0f deg (hinge %.0f, <= 8) | hip bob %.3f m | shoulder twist leads the forward arm by %.0f deg (|x| < 60 = in step), size %.3f m' % (pt, back, abs(pt - back), bob, twd, (max(tw) - min(tw)) / 2))
-        ok &= 135 < corr < 225 and max(h['r'] for h in H) < -.08 and back < 20 and abs(hi - lo) < 8 and abs(pt - back) <= 8 and bob < .13 and abs(twd) < 60
+        ok &= 135 < corr < 225 and max(h['r'] for h in H) < -.08 and back < 27 and abs(hi - lo) < 8 and abs(pt - back) <= 8 and bob < .13 and abs(twd) < 60
     sheet(rt, 9, f'/home/claude/shots/run_{tag}.png', 220)
     # ---- FIRE
     fresh()

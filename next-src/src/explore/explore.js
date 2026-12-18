@@ -1,6 +1,7 @@
 // EXPLORE (M1): the first build's open map, rebuilt in Babylon. 518 m square: river valley, the forest in the
 // north-west, Relay Hill, the twisted grove, the farm, solar field, wind turbines and the city plateau.
 // This file only puts the parts together; land.js = the layout, terrain.js = the ground, nature.js = trees and rocks.
+import { guard } from '../safety.js';
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -118,8 +119,11 @@ export async function explore(engine, tier) {
     if (title.open) { const c = scene.activeCamera, a = (titleA += dt * .03), h = player.pos;   // (the island turns slowly behind the name, seen from high up)
       c.position.set(h.x + Math.sin(a) * 60, h.y + 62, h.z + Math.cos(a) * 60); c.setTarget(new Vector3(h.x - Math.sin(a) * 60, h.y + 20, h.z - Math.cos(a) * 60)); }
     if (hold) { input.poll(dt); input.consumeLook(); }
-    else { player.update(dt); player.vitals.update(dt); mission.update(dt); combat.update(dt); magic.update(dt, input); }
-    audio.update(dt, { rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') });
+    // 0.48 each system in its own safety net (safety.js): if one ever fails, it skips a frame and the rest of the game goes on
+    else { guard('player', () => player.update(dt)); guard('vitals', () => player.vitals.update(dt)); guard('mission', () => mission.update(dt));
+      guard('combat', () => combat.update(dt)); guard('magic', () => magic.update(dt, input)); }
+    guard('heroSane', () => player.sane?.());   // (0.48 NaN guard: puts the hero back to his last good state if any number went bad)
+    guard('audio', () => audio.update(dt, { rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
     player.pos.x = Math.max(near, Math.min(far, player.pos.x)); player.pos.z = Math.max(near, Math.min(far, player.pos.z));   // map edge
@@ -132,7 +136,7 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    nature.update(dt, player.pos, player.yaw); grass.update(player.pos); marks.update(dt); land.water.material.paint(dt, day.mood); dream.update(dt, player.pos, day.mood); air.update(dt, player.pos, day.mood); wonder.update(dt, player.pos, day.mood); life.update(dt, day.mood); hud2.update(dt); glider.setEnabled(player.mode === 'glide');
+    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos)); guard('marks', () => marks.update(dt)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt)); guard('glider', () => glider.setEnabled(player.mode === 'glide'));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
   return Object.assign(scene, { title, wonder, audio, mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)

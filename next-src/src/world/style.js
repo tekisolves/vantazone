@@ -73,9 +73,12 @@ export const POSES = {
 // never across the body; hand rises to just in front of the chin and inside the shoulder; elbow about 90 degrees or a
 // little less in front, opening on the backswing so the hand passes the hip, next to the thigh) and the classic
 // relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
-const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .55, 1.6, 1.25, .08, .3]], [6.2, [-.34, .40, .95, .62, .22, .05]], [8.5, [-.62, .26, .62, .42, .30, 0]]];   // 0.44 the sprint: hands low, a little behind him, hardly pumping: speed without effort
+const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .58, 1.6, 1.2, .08, .3]], [6.2, [-.06, .7, 1.62, 1.0, .12, .22]], [8.5, [-.08, .8, 1.68, .9, .14, .2]]];
+// (0.44 had the sprint arms low and behind, hardly pumping: 'speed without effort'. 0.48, Khaya: strength. Now a sprinter's drive:
+//  a big swing from the shoulder, ~95 deg at the elbow in front, opening as the hand drives back past the hip, a little out
+//  from the body. The Rush keeps the swept-back ninja arms: that's the Signal carrying him, not his legs)
 const GUN_ARM = [[0, [.1, 0, .5, .5, .30, 0]],   // (rest: out .30 so the pistol clears the thigh; 0.40: was .2, the new gun has a real grip that needs the room)
-   [1.6, [.1, .1, .6, .5, .34, .02]], [4.4, [.02, .20, .95, .8, .42, .04]], [6.2, [-.30, .24, .70, .55, .30, .04]], [8.5, [-.55, .20, .50, .40, .34, 0]]];   // (0.23: out from the leg)
+   [1.6, [.1, .1, .6, .5, .34, .02]], [4.4, [.02, .26, .95, .8, .42, .04]], [6.2, [-.04, .45, 1.25, .85, .34, .04]], [8.5, [-.06, .52, 1.35, .8, .36, .02]]];   // (0.23: out from the leg; 0.48: the gun arm pumps too, a little less than the free one: it carries the gun)
 const AIR_ARM = [.3, 0, .9, .9, .35, 0];
 // 0.36 SWAGGER free arm (the hero's own walk, gun down): standing (0.39.1), the arm hangs relaxed: just in front of the
 // trunk line, elbow softly bent (~13 deg, like a relaxed standing arm), a little out so the hand sits by the thigh; walking, a long, loose, unhurried swing with an almost straight elbow,
@@ -106,7 +109,8 @@ export function makeStyle(scene, ch) {
     fold: 0, foldW: 0, stow: 0,                    // 0.44: arms folded (0..1), and how far the gun is put away
     push: -1,                                      // 0.44: the Refusal (the push): seconds since it began, -1 = not now (combat.js sets it)
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
-    pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0 };   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
+    pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0,
+    drive: 0, pelvisYaw: 0, hipRoll: 0, aimSteady: 0, stance: 0, plant: 0, plantW: 0, vArm: 0 };   // 0.48 DRIVE: whole-body running (see the DRIVE block)   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
   let breath = 0; const vel = {};   // (how fast each sprung weight is moving)
@@ -268,6 +272,32 @@ export function makeStyle(scene, ch) {
     // arm swinging forward comes forward with it. Small (about 8-10 deg at a run), split over the chest bones.
     const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
     if (p.twist > .002 && spine[1]) { const a = Math.sin(phi) * p.twist * TWIST_DIR; rot(spine[1], U, a * .5); rot(spine[2], U, a * .5); }
+    // ---- 0.48 DRIVE: the whole body runs, not just the legs and arms. Running studies: shoulder AND pelvis rotation grow with
+    // speed, in opposite directions, and the arm swing balances the legs' twist; the hip of the standing leg rides up while the
+    // other drops a little, and the weight moves over the standing foot; the head stays steady (the eyes on the road).
+    // Shooter rule (Lyra / Paragon orientation warping): the lower body goes with the movement, the upper body with the aim, so
+    // while aiming the chest and head stay quiet and only the hips and legs work.
+    if (p.drive > .002 && pel && spine[0]) {
+      const s1 = Math.sin(phi), quiet = 1 - .75 * p.aimSteady;
+      // hips turn against the shoulders: turn the pelvis, then give the chest base the same angle back, so only the hips move
+      const py = s1 * p.pelvisYaw * TWIST_DIR;
+      rot(pel, U, -py); rot(spine[0], U, py);
+      // the standing leg: whichever foot is lower right now (measured, so it is always the right one), eased so it rolls, not flips
+      const fl = n('foot_l'), fr = n('foot_r');
+      if (fl && fr) { const want = Math.max(-1, Math.min(1, (fr.getAbsolutePosition().y - fl.getAbsolutePosition().y) * 18));   // (+1 = left foot lower = standing on the left)
+        p.stance += (want - p.stance) * (1 - Math.exp(-dt / .06)); }
+      const sd = -p.stance;                                                              // (+1 = standing on the right, as in the rest pose)
+      rot(pel, Fh, sd * p.hipRoll); rot(spine[0], Fh, -sd * p.hipRoll * .85);           // standing hip up, shoulders kept level
+      pel.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(R.scale(sd * .014 * p.drive), inv, v1); pel.position.addInPlace(v1);   // weight over the standing foot
+      // steady head: the neck and head take back most of the chest's swing (and in the aim, nearly all of it)
+      const chestSwing = s1 * p.twist * TWIST_DIR;
+      rot(neck, U, -chestSwing * (.35 + .25 * (1 - quiet))); rot(head, U, -chestSwing * (.4 + .2 * (1 - quiet)));
+      // power on every footfall: the chest drops onto the step a touch (twice a stride), the drive of a sprinter, not a jog
+      const step = .5 + .5 * Math.cos(2 * phi);
+      for (const sp of spine) rot(sp, R, .022 * p.drive * quiet * step / spine.length * SIGN);
+    }
+    // 0.48 turning, the chest follows the head into the turn (the head already leads: p.lead), so the upper body turns as one
+    if (Math.abs(p.lead) > .002 && spine[2]) { rot(spine[1], U, p.lead * .22); rot(spine[2], U, p.lead * .22); }
 
     // ---- ARMS: placed by angle, swinging opposite the legs on the legs' own stride clock (chars.js state.phase)
     if (p.freeW > .002 || p.carryW > .002) {
@@ -277,7 +307,13 @@ export function makeStyle(scene, ch) {
       const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
       // 0.28 in a leap the arms hold the stride's opposition: the arm opposite the lead leg forward and bent, the other back
       const air = [AIR_ARM[0], AIR_ARM[1] + .55 * p.leapK, AIR_ARM[2] + .5 * p.leapK, AIR_ARM[3] - .4 * p.leapK, AIR_ARM[4], AIR_ARM[5]];
-      const free = mix(mix(preset(FREE_ARM, p.v), preset(SWAG_ARM, p.v), p.swagW), air, p.airW), gun = mix(preset(GUN_ARM, p.v), air, p.airW * .6);
+      // 0.48 the arms follow a SMOOTHED speed (~0.12 s): stopping from a sprint, the big pump winds down over a few frames instead of
+      // the elbow snapping from 95 deg to a hanging arm in one frame (tests/push.py SMOOTH caught it: 52 deg in a frame)
+      p.vArm = (p.vArm ?? p.v) + (p.v - (p.vArm ?? p.v)) * (1 - Math.exp(-dt / (p.v < (p.vArm ?? 0) ? .26 : .1)));   // (winding down takes ~0.3 s, like a real arm settling; speeding up is quicker)
+      // 0.48 PLANT (a hard stop or reversal, player.js): the free arm goes out in front for balance and stops swinging (eased, never a snap)
+      ez('plantW', p.plant || 0, (p.plant || 0) > (p.plantW || 0) ? .06 : .14);
+      const free0 = mix(mix(preset(FREE_ARM, p.vArm), preset(SWAG_ARM, p.vArm), p.swagW), air, p.airW),
+        free = p.plantW > .002 ? mix(free0, [.75, .05, 1.0, 1.0, .35, .05], p.plantW * .8) : free0, gun = mix(preset(GUN_ARM, p.vArm), air, p.airW * .6);
       const aphi = p.leapK > .01 ? phi + (((p.leapSide > 0 ? Math.PI / 2 : -Math.PI / 2) - phi + Math.PI * 3) % (Math.PI * 2) - Math.PI) * p.airW : phi;
       placeArm(-1, free, aphi, p.freeW);
       placeArm(1, gun, aphi + Math.PI, p.carryW);

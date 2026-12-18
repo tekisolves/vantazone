@@ -82,13 +82,14 @@ export async function buildNature(scene, tier, world) {
   // 0.17 BUBBLY TREES (puffs.js): round trees, pines, the grove and bushes are procedural puff crowns, near and far
   const PUFF = { giant: ['giant', 3], leaf: ['round', 5],   /* 0.35: 5 personalities (puffs.js round) */ pine: ['pine', 3], twisted: ['grove', 2], bush: ['bush', 3], fern: ['bush', 3], rock: ['rock', 6] };   // 0.18: rocks are procedural too (moss, pebbles, Signal crystals)
   let pmat = null; setPuffDetail(tier.name === 'LOW' || tier.phone ? 2 : 3);
+  // 0.48 give a kind its (one) GPU buffer (bounds are refitted by pick() itself, only when there are trees to fit)
+  function bind(e) { for (const p of e.ps) { p.doNotSyncBoundingInfo = true; p.thinInstanceSetBuffer('matrix', e.buf, 16, false); p.thinInstanceCount = 0; p.isVisible = false; } e.bound = e.buf; e.was = 0; }
   function prepPuff(k, v, lod, target) {
     const [kind, nv] = PUFF[k], seed = 101 + (v % nv) * 37 + (kind.length * 13), id = `P:${kind}:${seed}:${lod}`;
     if (prepared.has(id)) return prepared.get(id);
     pmat = pmat || puffMaterial(scene);
     const { mesh, lo, hi } = makePuffTree(scene, kind, seed, lod, pmat, v % nv);
-    mesh.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); mesh.thinInstanceCount = 0;
-    const e = { ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
+    const e = { ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
   }
   function prep(cont, name, target, isFar) {
     const id = (isFar ? 'F:' : 'N:') + name; if (prepared.has(id)) return prepared.get(id);
@@ -104,8 +105,8 @@ export async function buildNature(scene, tier, world) {
         // flowers and ferns keep the cut-out (alpha test, never blended: no sorting problems, no see-through).
         if (/Bark|Rock|Trunk|Wood/i.test(p.material.name)) { p.material.transparencyMode = 0; p.material.useAlphaFromAlbedoTexture = false; }
         if (p.material.foliage) p.receiveShadows = false; } }   // (0.10: leaf cards shadowing each other turned bushes black inside; painted foliage is lit as a mass)
-      p.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false); p.thinInstanceCount = 0; }
-    const e = { ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0 }; prepared.set(id, e); return e;
+    }
+    const e = { ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
   }
   for (const c of [near, far]) for (const n of c.transformNodes) n.setEnabled(false);
   for (const m of [...near.meshes, ...far.meshes]) if (!m.thinInstanceCount) m.isVisible = m.getTotalVertices && m.getTotalVertices() ? m.isVisible : m.isVisible;
@@ -116,7 +117,7 @@ export async function buildNature(scene, tier, world) {
   // and it keeps the phone under its triangle budget with the bigger range in view
   const GIANT_K = tier.name === 'LOW' ? 115 / FAR_D : 1;
   const mx = new Matrix(), qt = new Quaternion(), sc = new Vector3(), tr = new Vector3();
-  function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; }
+  function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; e.bound = null; }   // (rare: a bigger GPU buffer, once)
     const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
     Matrix.ComposeToRef(sc, qt, tr, mx); mx.copyToArray(e.buf, e.n * 16); e.n++; }
   let timer = 0;
@@ -132,7 +133,11 @@ export async function buildNature(scene, tier, world) {
         : tier.name === 'LOW' ? (t.k === 'rock' ? prep(far, 'rock' + (t.v % 3 + 1), HEIGHT.rock, true) : null)
         : prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false);
       push(kind, t); }
-    for (const e of prepared.values()) if (e) for (const p of e.ps) { p.thinInstanceSetBuffer('matrix', e.buf.subarray(0, Math.max(1, e.n) * 16), 16, false); p.thinInstanceCount = e.n; p.isVisible = e.n > 0; }
+    // 0.48 NO GPU CHURN: each kind keeps ONE GPU buffer (64 trees, grown by doubling if ever needed) and we only rewrite its
+    // contents. Before, every kind got a brand-new GPU buffer 4 times a second (~70 create/delete a second, measured):
+    // phone graphics drivers fragment their memory under that and give out after long play. Unchanged + empty = no upload at all.
+    for (const e of prepared.values()) if (e) { if (e.bound !== e.buf) bind(e); if (e.n === 0 && e.was === 0) continue; e.was = e.n;
+      for (const p of e.ps) { p.thinInstanceCount = e.n; if (e.n) { p.thinInstanceBufferUpdated('matrix'); p.thinInstanceRefreshBoundingInfo(false); } p.isVisible = e.n > 0; } }   // (bounds: the high-quality shadow cascades size themselves from them)
   }
   return {
     count: items.length + small.length, trees: items,

@@ -1,5 +1,57 @@
 # VANTA ZONE NEXT: changes
 
+## 0.48.0 (17 Dec 2026): never stops; the whole body runs, with strength
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what happens when something breaks (badge, log, re-raise) | `src/safety.js` |
+| which game systems have their own safety net | `src/explore/explore.js` and `src/slice.js` (search `guard(`) |
+| the graphics-reset screen | `src/main.js` (search 0.48 GRAPHICS RESET) |
+| tree/rock GPU buffers | `src/explore/nature.js` (search 0.48 NO GPU CHURN) |
+| run lean, plant, push-off | `src/game/player.js` (search 0.48 DRIVE) |
+| hips vs shoulders, standing hip, steady head, footfall drive | `src/world/style.js` (search 0.48 DRIVE) |
+| sprint arm pump | `src/world/style.js` `FREE_ARM` / `GUN_ARM` (the 6.2 and 8.5 m/s rows) |
+| kill hit-stop and camera punch | `src/game/combat.js` (search 0.48 the kill LANDS) |
+
+**The crash.** Babylon asks the browser for the next frame only after the current one finishes, and nothing caught errors,
+so ONE error in ONE frame froze the game for good, on every device. Now (`src/safety.js`):
+- every per-frame callback runs inside its own safety net (the observable `add` is wrapped once, at start-up), and so does the
+  render loop; the game's own update is split into named systems (player, combat, nature, audio, ...): if one fails it skips that
+  frame and everything else goes on;
+- every caught error is logged (the last 20, with stack, in `localStorage.vznErrors`; `VZN.SAFE` in the console) and a small code
+  shows bottom-left for 4 s (e.g. `E3 combat`). **If you ever see one on your phone, send it over: it names the cause.**
+  Caught errors are still raised outside the frame, so the tests see them;
+- NaN guard: if any number of the hero (position, speed, facing, camera) goes bad, he is put back to his last good state; an enemy
+  whose numbers go bad is sent back to his lane. (This caught a real one: `tests/play.py` was writing NaN into the hero's facing
+  because it read `f.x` from enemies, which doesn't exist; the test is fixed and now really scores kills);
+- the hit-stop's slow motion always ends (it's reset first thing in the combat update now, before anything that could fail);
+- graphics reset (phones drop the GPU when memory is short or when the app comes back from the background): Babylon rebuilds
+  everything itself (tested); the screen now says "Restoring graphics..." and, if the device never gives it back, "Tap to reload".
+
+**Long-play load.** The tree/rock picker gave every tree type a brand-new GPU buffer 4 times a second (~70 created and deleted a
+second while moving, measured). Phone graphics drivers fragment under that. Each type now keeps one buffer and only its contents
+are rewritten (measured: GPU buffer deletes stayed at 537 over a run, were 5,000+). Animation tracks at zero weight were checked:
+Babylon already skips them; the profile shows animation ~1.2 ms of an 11 ms frame (drawing is the cost), so nothing to gain there.
+
+**Movement: the whole body, with strength** (sources: running biomechanics, shoulder and pelvis rotation grow with speed and the
+arm swing balances the legs' twist; animation practice, lean into acceleration and against braking, anticipation and
+follow-through; Lyra / Paragon (Epic), the lower body follows the movement while the upper body follows the aim):
+- lean ~11 deg at a jog, ~22 at a full sprint (was ~16), up to ~10 more while speeding up, and BACK up to ~9 while braking;
+- a hard stop or a reversal at speed is a PLANT: chest back, knees take it, free arm out in front for balance (~0.25 s);
+  a start from standing is a PUSH-OFF: a short dip, the chest drives forward with the acceleration;
+- the hips turn against the shoulders (grow with speed), the standing leg's hip rides up and the weight moves over that foot
+  (measured from which foot is lower, so it's always the right one), the head stays steady (takes back the chest's swing), and the
+  chest drops onto every footfall a touch: drive, not a jog. While aiming the chest and head stay quiet; only the legs work;
+- shoulder counter-twist ~13 deg at a sprint (was ~9); turning, the chest follows the head into the turn; banks up to ~9 deg (was ~7);
+- sprint arms: a sprinter's pump (big swing, ~95 deg elbow in front, opening past the hip) instead of 0.44's low, loose glide;
+  the gun arm pumps too, a little less. The Rush keeps its swept-back arms. The arms follow a smoothed speed, so stopping from a
+  sprint winds them down over ~0.3 s instead of snapping (tests/push.py SMOOTH: biggest bone turn in a frame 28 deg, was 31).
+**Combat feel.** A kill now LANDS: a short hit-stop (0.045 s, 0.07 for a headshot) and a small camera punch. Not on ordinary hits:
+a freeze on every bullet would feel like lag in a shooter.
+**Tests.** New `tests/soak.py` (long random play on phone / high / arena with stuttering frame times; GPU buffers, meshes and heap
+must stay flat; a system that throws every frame on purpose; the graphics context lost and restored on purpose). `stance.py`: the
+sprint lean limit is 27 deg (was 20, the stronger lean is deliberate). `play.py` fixed (above).
+
 ## 0.47.0 (17 Dec 2026): hits you can see
 **Want to change something? Start here**
 | I want to change... | File |

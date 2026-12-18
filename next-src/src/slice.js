@@ -1,5 +1,6 @@
 // STEP 3: THE FIRST PLAYABLE SLICE. One street of the new map, in the new style: walk, sprint, jump, shoot
 // HALCYON troopers. Everything is put together here; each part lives in its own file.
+import { guard } from './safety.js';
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { buildStreet } from './world/street.js';
@@ -50,7 +51,9 @@ export async function slice(engine, tier) {
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);    // (a long hitch never becomes a huge jump)
-    blow(dt); player.update(dt); player.vitals.update(dt); combat.update(dt); magic.update(dt, input); hud.update(dt); blobs?.update(); day.update(dt);
+    // 0.48 each system in its own safety net (safety.js)
+    guard('blow', () => blow(dt)); guard('player', () => player.update(dt)); guard('heroSane', () => player.sane?.()); guard('vitals', () => player.vitals.update(dt)); guard('combat', () => combat.update(dt));
+    guard('magic', () => magic.update(dt, input)); guard('hud', () => hud.update(dt)); guard('blobs', () => blobs?.update()); guard('day', () => day.update(dt));
   });
   return Object.assign(scene, { magic, gameHud: hud, day, player, combat, input });
 }

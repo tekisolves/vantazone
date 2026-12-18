@@ -2,6 +2,7 @@
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
 import { makeVitals } from './vitals.js';
+import { report, finite } from '../safety.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
@@ -73,6 +74,20 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
   // 0.46 knocked by something big (a lancer's charge): thrown off his feet in that direction, a Rush is broken
+  // 0.48 NaN GUARD (safety.js): checked every frame after the update. If any number of the hero's state went bad (a
+  // divide by zero, a bad ground sample...), he goes back to his last good position, standing, still, and the error is
+  // logged; NaN in the hero spreads to the camera and the whole world would vanish.
+  const good = { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch };
+  P.sane = () => {
+    const ok = finite(P.pos.x, P.pos.y, P.pos.z, P.vx, P.vy, P.vz, P.yaw, P.pitch, P.bodyYaw ?? 0, cam.position.x, cam.position.y, cam.position.z);
+    if (ok) { good.x = P.pos.x; good.y = P.pos.y; good.z = P.pos.z; good.yaw = P.yaw; good.pitch = P.pitch; return; }
+    const bad = Object.entries({ x: P.pos.x, y: P.pos.y, z: P.pos.z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, pitch: P.pitch, bodyYaw: P.bodyYaw ?? 0, cx: cam.position.x, cy: cam.position.y, cz: cam.position.z }).filter(([k, v]) => !finite(v)).map(([k]) => k).join(',');
+    report(new Error('hero state not finite: ' + bad), 'heroNaN');
+    P.pos.set(good.x, good.y + .05, good.z); P.vx = P.vy = P.vz = 0; P.yaw = good.yaw; P.pitch = good.pitch; if (!finite(P.bodyYaw ?? 0)) P.bodyYaw = good.yaw;
+    P.rush = false; P.rollT = 0; P.skidT = 0; P.knocked = 0; P.mode = 'walk'; P.ground = false; P.wall = null; P.wallRun = 0;
+    try { ch.clearFull?.(); } catch (e) { }
+    cam.position.set(good.x, good.y + 2, good.z - 3);
+  };
   P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); }
     P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
     // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
@@ -111,6 +126,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz), dot = cs > .1 && ts > .1 ? (P.vx * tx + P.vz * tz) / (cs * ts) : 1;
       let a = ts < cs - .05 ? BRAKE : cs < WALK ? ACC_START : cs < JOG - .2 ? ACC_RUN : ACC_SPRINT;
       if (dot < .3) a = TURN_BRAKE;                                    // sharp turn / reversal: plant and push off
+      if (dot < .3 && cs > 3.5 && P.ground) P.pivotT = Math.max(P.pivotT ?? 0, .24);   // 0.48 and the body shows it: a planted pivot (style below)
       if (P.skidT > 0) a = 15;                                         // (0.46 the skid: a long slide down to a stop)
       if (P.sliding > .3) a = 3;                                       // (0.46 sliding down a face: the slope wins, you only steer a little)
       if (!P.ground) a *= .35;                                         // less control in the air
@@ -334,7 +350,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const ax = (P.vx - (P.pvx ?? P.vx)) / Math.max(dt, 1e-3), az = (P.vz - (P.pvz ?? P.vz)) / Math.max(dt, 1e-3); P.pvx = P.vx; P.pvz = P.vz;
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
     const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0;
-    const bankMax = P.rush ? .3 : .12;   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
+    const bankMax = P.rush ? .3 : .16;   // (0.48: .12 -> .16, ~9 deg: he leans into a hard turn like he means it)   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-bankMax, Math.min(bankMax, aR * (P.rush ? .006 : .01))) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
@@ -345,7 +361,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     P.bodyLean = (P.bodyLean ?? 0) + (leanWant - (P.bodyLean ?? 0)) * (1 - Math.exp(-dt / .14));
     // 0.46 WALL RUN tilt: feet on the wall, head away from it (the body pivots at the feet), eased in and out
     P.wrK = (P.wrK ?? 0) + ((P.wallRun > 0 ? 1 : 0) - (P.wrK ?? 0)) * (1 - Math.exp(-dt / .08));
-    ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .4 + (P.wrSide ?? 1) * WR_TILT * P.wrK;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
+    ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .6 + (P.wrSide ?? 1) * WR_TILT * P.wrK;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
@@ -442,6 +458,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.akira = P.sliding > .3 ? 1 : 0; T.akira = .1;
       W.wallrun = P.wallRun > 0 ? 1 : 0; T.wallrun = W.wallrun ? .06 : .12;
       W.brake = P.brakeT > 0 || P.skidT > 0 ? 1 : 0; T.brake = W.brake ? .04 : .16;
+      sty.plant = (P.plantT > 0 || P.pivotT > 0) && !P.aiming ? Math.min(1, Math.max(P.plantT / .26, P.pivotT / .24) * 1.6) : 0;   // 0.48 the plant: the free arm comes out front for balance (style.js arms)
       
       W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
@@ -468,10 +485,32 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
       const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT - JOG)));
-      const leanFwd = onFoot && dir > 0 && !P.aiming ? .157 * runK + .122 * sprK + Math.max(-.05, Math.min(.1, aF * .012)) : 0;
-      sty.trunk = leanFwd + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
+      // 0.48 DRIVE (whole body, with strength). Sources: running biomechanics (shoulder and pelvis rotation grow with speed; the
+      // arm swing balances the legs' twist), animation practice (lean into acceleration, back against braking; anticipation and
+      // follow-through) and shooters' locomotion (Lyra / Paragon: the lower body follows the movement, the upper body the aim).
+      //   lean: ~11 deg at a jog, ~22 at a full sprint, up to ~10 more while speeding up, and BACK (up to ~9) while braking;
+      //   a hard stop or a reversal at speed = a PLANT: chest back, knees take it (dip), free arm out for balance, ~0.25 s;
+      //   a start from (nearly) standing = a PUSH-OFF: a short dip, the chest drives forward with the acceleration.
+      const vlen = Math.hypot(P.vx, P.vz), aV = vlen > .5 ? (ax * P.vx + az * P.vz) / vlen : 0;
+      P.onGT = P.ground ? (P.onGT ?? 0) + dt : 0;   // (how long he has been on the ground: a running landing flows on, it is not a stop)
+      P.plantT = Math.max(0, (P.plantT ?? 0) - dt); P.pivotT = Math.max(0, (P.pivotT ?? 0) - dt); P.burstCd = Math.max(0, (P.burstCd ?? 0) - dt);
+      if (onFoot && P.onGT > .2 && !P.rush && !(P.brakeT > 0) && !(P.skidT > 0) && vlen > 2.5 && aV < -13 && (P.plantT ?? 0) <= 0) { P.plantT = .26; P.dipV = (P.dipV ?? 0) - .9; }
+      if (onFoot && P.onGT > .2 && P.pivotT > .2 && !(P.plantKick > 0)) { P.plantKick = .3; P.dipV = (P.dipV ?? 0) - 1.0; }
+      P.plantKick = Math.max(0, (P.plantKick ?? 0) - dt);
+      if (onFoot && !P.rush && vlen < 3 && aV > 11 && P.burstCd <= 0 && dir > 0) { P.burstCd = .6; P.dipV = (P.dipV ?? 0) - .55; }
+      const plantK = Math.max(P.plantT / .26, P.pivotT / .24);
+      const leanFwd = onFoot && dir > 0 && !P.aiming ? .19 * runK + .2 * sprK + Math.max(-.06, Math.min(.17, aF * .014)) : 0;
+      const brakeBack = onFoot && !P.aiming && vlen > 1 ? Math.max(-.16, Math.min(0, aV * .009)) : 0;
+      P.trunkE = (P.trunkE ?? 0) + (leanFwd + brakeBack - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));
+      sty.trunk = P.trunkE + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
-      ease('twist', onFoot && speed > 1.2 && !P.aiming ? .1 * runK + .05 * sprK : 0, .15);   // counter-twist (rad)
+      ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
+      // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady
+      const driveOK = onFoot && speed > 1.2 && !keyPose;
+      ease('drive', driveOK ? runK * .6 + sprK * .4 : 0, .15);
+      ease('pelvisYaw', driveOK ? .07 * runK + .06 * sprK : 0, .15);
+      ease('hipRoll', driveOK ? .03 * runK + .02 * sprK : 0, .15);
+      ease('aimSteady', P.aiming || P.ads > .2 ? 1 : 0, .1);
       sty.curve = speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.swag = carry && !tac && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
@@ -484,7 +523,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.support = !carry && !tac && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
       sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
-      ease('lead', Math.max(-.35, Math.min(.35, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .07)), .1);
+      ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6);
       // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;

@@ -3,6 +3,7 @@
 // body (4 hits), or the world (dust puff). Feedback: muzzle flash, tracer, hit marker, kill counter, recoil.
 // The troopers patrol the street; dead ones fall (Death01) and a fresh one walks in from the far end.
 // Since 0.45 they see, hear, take cover and shoot back: game/brain.js.
+import { guard, report, finite } from '../safety.js';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -103,12 +104,16 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     const md = hit.pickedMesh.metadata;
     if (md && md.shield) { shieldHit(md.shield, DMG, hit.pickedPoint); hud.mark('on'); puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(.6); puff.setEnabled(true); return; }   // (0.46 the bulwark's shield stops it)
     if (md && md.foe && !md.foe.dead) {
-      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(head ? 100 : DMG, md.part)) scored(head);   // (where you hit them shows)
+      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(head ? 100 : DMG, md.part)) { scored(head);
+        // 0.48 the kill LANDS: a short hit-stop (the brief freeze at impact that action games use to make a hit register; longer for
+        // a headshot) and a small camera punch. Never on ordinary hits: in a shooter a freeze on every bullet would feel like lag.
+        hitStop(head ? .07 : .045); player.shake = Math.max(player.shake ?? 0, head ? .22 : .14); }   // (where you hit them shows)
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
     foes, push, brain, add, zap, shieldHit,   // (0.46 zap + shieldHit: for tests)
     update(dt) {
+      if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
       if ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0)) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); sound('reload'); player.ch.gear?.twirl(); showAmmo(); }
       if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; player.ch.gear?.lock(false); showAmmo(); }
@@ -117,7 +122,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
       hud.spread(Math.round(14 + coneNow() * 520));
-      if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;
       pulseCd -= dt; meleeCd -= dt;
       hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
@@ -150,7 +154,9 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
           else hurt(fo, 50); }
         if (hit.length) { hitStop(meleeRush ? .09 : .07); player.shake = Math.max(player.shake ?? 0, meleeRush ? .4 : .25); } }
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
-      for (const f of foes) f.tick(dt, player.pos);
+      // 0.48 each enemy in its own safety net; one whose numbers went bad (NaN) is sent back to his lane instead of breaking the fight
+      for (const f of foes) { guard('foe', () => f.tick(dt, player.pos)); const r = f.ch?.root?.position;
+        if (r && !finite(r.x, r.y, r.z)) { report(new Error('foe state not finite'), 'foeNaN'); guard('foeReset', () => { f.air = null; f.hgt = 0; f.down = 0; f.tilt = 0; f.kb = false; f.spawn(f.world, f.lane, 0); }); } }
       brain.update(dt);
     } };
 }
