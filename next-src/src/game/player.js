@@ -27,6 +27,7 @@ const VAULT_MAX = 1.35, WR_TILT = .42;                  // obstacles up to this 
 export function makePlayer(scene, world, ch, input, opt = {}) {
   const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
   const P = { mode: 'walk', stam: 1, wall: null, prevJump: false, pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
+  P.opt = opt;   // (0.48: the scene can add to the options later, e.g. Explore's map bounds)
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
@@ -120,7 +121,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.kneelT > 0) sp = 0;                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
-    const tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
+    let tx = (fwd.x * mvy + right.x * mvx) * sp * (mag > .02 ? 1 : 0), tz = (fwd.z * mvy + right.z * mvx) * sp * (mag > .02 ? 1 : 0);
+    // 0.48 at the map edge (opt.bounds, Explore) the push into the edge is dropped: he stands, or slides along it, never runs on the spot
+    if (opt.bounds) { const B = opt.bounds; if ((P.pos.x <= B.min + .02 && tx < 0) || (P.pos.x >= B.max - .02 && tx > 0)) tx = 0; if ((P.pos.z <= B.min + .02 && tz < 0) || (P.pos.z >= B.max - .02 && tz > 0)) tz = 0; }
     if (P.mode === 'walk' && P.rollT <= 0 && !P.rush && !(P.wallRun > 0)) {
       // ACCELERATION LIMIT: the velocity moves toward the target by at most a·dt, a depends on what you're doing
       const cs = Math.hypot(P.vx, P.vz), ts = Math.hypot(tx, tz), dot = cs > .1 && ts > .1 ? (P.vx * tx + P.vz * tz) / (cs * ts) : 1;
@@ -377,7 +380,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     { let need = 0; if (((P.rushK ?? 0) > .05 || P.rollT > 0 || P.brakeT > 0) && !(P.skidT > 0) && P.ground) for (const s of ['l', 'r']) { const f = ch.nodes['foot_' + s + '_' + ch.tag]; if (!f) continue; const a = f.getAbsolutePosition(), y0 = a.y - (P.lastRootY ?? P.pos.y) + P.pos.y;
         need = Math.max(need, .1 - (y0 - Math.max(world.groundAt(a.x, a.z), opt.waterY ?? -1e9))); }
       P.footLift = (P.footLift ?? 0) + (Math.min(.3, need) - (P.footLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.footLift ?? 0) ? .03 : .12))); }
-    ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
+    // 0.48 STEP-UP SMOOTHING (body only, never the physics): when the ground under him jumps up in one frame (a Rush starting in
+    // the river lifts him from the riverbed onto the water at once, ~0.5-0.7 m; a kerb at a run), the body rises over ~0.1 s instead of popping
+    { const dy = P.pos.y - (P.prevY ?? P.pos.y); P.prevY = P.pos.y;
+      if (P.ground && (P.wasGround ?? true) && dy > .2 && dy < 1.5) P.snapY = (P.snapY ?? 0) - dy;
+      P.wasGround = P.ground; P.snapY = (P.snapY ?? 0) * Math.exp(-dt / .05); if (Math.abs(P.snapY) < 1e-3) P.snapY = 0; }
+    ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
 
     // 3. Legs.

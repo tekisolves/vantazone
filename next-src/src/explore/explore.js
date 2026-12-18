@@ -108,7 +108,8 @@ export async function explore(engine, tier) {
   const wonder = buildWonder(scene, tier, world);   // 0.45: silver fields, the old ring, sky creatures (explore/wonder.js)
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
-  const edge = 4 * T, far = EXW * T - edge, near = X0 * T + edge;   // (0.46: the island starts at X0 now)
+  const edge = 4 * T, far = EXW * T - edge, near = X0 * T + edge;
+  player.opt && (player.opt.bounds = { min: near, max: far });   // (0.48 the movement knows where the edge is)   // (0.46: the island starts at X0 now)
   const title = makeTitle(input, audio), gate = document.getElementById('clickplay'); let paused = false, titleA = 1.3;
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
@@ -126,7 +127,10 @@ export async function explore(engine, tier) {
     guard('audio', () => audio.update(dt, { rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
-    player.pos.x = Math.max(near, Math.min(far, player.pos.x)); player.pos.z = Math.max(near, Math.min(far, player.pos.z));   // map edge
+    // map edge. 0.48: the speed INTO the edge is taken away too. Before, only the position was held, so at the west edge (which runs
+    // through the river) he kept 'running' at 4 m/s into nothing: legs going, going nowhere, for as long as you held forward
+    { const P = player, x0 = P.pos.x, z0 = P.pos.z; P.pos.x = Math.max(near, Math.min(far, x0)); P.pos.z = Math.max(near, Math.min(far, z0));
+      if (P.pos.x !== x0 && P.vx * (x0 - P.pos.x) > 0) P.vx = 0; if (P.pos.z !== z0 && P.vz * (z0 - P.pos.z) > 0) P.vz = 0; }
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
       hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }

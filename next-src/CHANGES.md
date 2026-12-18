@@ -48,6 +48,12 @@ follow-through; Lyra / Paragon (Epic), the lower body follows the movement while
   sprint winds them down over ~0.3 s instead of snapping (tests/push.py SMOOTH: biggest bone turn in a frame 28 deg, was 31).
 **Combat feel.** A kill now LANDS: a short hit-stop (0.045 s, 0.07 for a headshot) and a small camera punch. Not on ordinary hits:
 a freeze on every bullet would feel like lag in a shooter.
+**The river (Khaya: 'it glitches by the river').** Found two things there (both already in 0.46):
+- the map's west edge runs through the river. Walk into it and the edge held his position but not his speed: he ran on the spot
+  in the water at 4 m/s forever, legs going, going nowhere. Now the push into the edge is dropped before it becomes speed
+  (`player.js` opt.bounds) and any speed into the edge is cleared (`explore.js`): he stands, or slides along it;
+- starting a Rush in the water lifted him from the riverbed onto the surface in one frame (~0.5-0.7 m pop). Sudden step-ups are
+  now smoothed on the body only (~0.1 s), never in the physics (`player.js` STEP-UP SMOOTHING).
 **Tests.** New `tests/soak.py` (long random play on phone / high / arena with stuttering frame times; GPU buffers, meshes and heap
 must stay flat; a system that throws every frame on purpose; the graphics context lost and restored on purpose). `stance.py`: the
 sprint lean limit is 27 deg (was 20, the stronger lean is deliberate). `play.py` fixed (above).
