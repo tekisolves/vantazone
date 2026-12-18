@@ -134,8 +134,8 @@ export class Limbs {
     if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
     this.followThrough(dt, dead);
     this.shapeHands(dt, dead);
-    if (!dead) this.limitArms(dt);      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
-    if (!dead) this.anatomy.apply();   // 0.52: always last, gives every hand back exactly where it was
+    if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
+    if (!dead) this.limitArms(dt);      // 0.52 safety net, truly last: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
   }
 
   // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over
@@ -143,7 +143,7 @@ export class Limbs {
   // most 42 rad/s (~40 deg a frame at 60 FPS); faster, it is carried the rest of the way over the next frames. Off while the gun is up
   // or going up, so the aim is never late. Remembered per bone; wiped by reset().
   limitArms(dt) {
-    const st = this.ch.style, up = st && (st.support || (st.supportW || 0) > .98 && st.ads > .5);
+    const st = this.ch.style, up = st && (st.ads || 0) > .3;   // (only aiming down the sights is exempt: the sight must never lag)
     const L = this._lim || (this._lim = [...this.arm.l, ...this.arm.r].map(a => ({ node: a.node, q: null })));
     // (and the legs, past 9 m/s: the stock sprint clip played at a 16 m/s turnover swings a thigh 50 deg in a frame; foot pinning is off there)
     const legs = this._limL || (this._limL = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(b => ({ node: this.ch.nodes[b + '_' + this.ch.tag], q: null })));

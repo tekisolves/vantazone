@@ -1,6 +1,7 @@
 // CHARACTERS: loads the body + animation library once, then makes as many characters as needed.
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
+import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -180,8 +181,15 @@ export async function loadCharKit(scene, assets, tier) {
       return out;
     }
     // jump a clip to a key pose (through the blend: useWeight) and hold it there; the weights fade it in smoothly
-    const jumpTo = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
-    const restart = (c, from = 0, sp = 1) => { c.poseAt = null; c.g.stop(); c.g.start(true, sp, c.f0, c.f1); c.g.weight = c.w < .002 ? 0 : c.w; if (from > 0) c.g.goToFrame(c.f0 + (c.f1 - c.f0) * from, true); c.t = from * c.dur; };   // (0.28: from = where in the clip to start, 0..1; a fresh stop/start: a clip held frozen for a long time otherwise jumped on by the time it was held (one-shots started part-way through), and reset() left its rotations stuck)   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
+    // 0.52 HOLD THE SHOWN POSE: start() / goToFrame() write the clip's frame onto the bones straight away. Called from the game update,
+    // after this frame's layers (style, feet, limbs) have run, that put a raw clip frame on screen for one frame: an arm 90+ deg out
+    // (seen landing a charged jump). Keep the pose that was shown; the clip's new time is used from the next frame, through every layer
+    let keepQ = null; const keep = fn => { const N = keepQ || (keepQ = Object.values(nodes).filter(n => n.rotationQuaternion).map(n => [n, new Quaternion()]));
+      for (const [n, q] of N) q.copyFrom(n.rotationQuaternion); fn(); for (const [n, q] of N) n.rotationQuaternion.copyFrom(q); };
+    const jumpTo = (c, frac) => keep(() => jumpTo0(c, frac));
+    const jumpTo0 = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
+    const restart = (c, from, sp) => keep(() => restart0(c, from, sp));
+    const restart0 = (c, from = 0, sp = 1) => { c.poseAt = null; c.g.stop(); c.g.start(true, sp, c.f0, c.f1); c.g.weight = c.w < .002 ? 0 : c.w; if (from > 0) c.g.goToFrame(c.f0 + (c.f1 - c.f0) * from, true); c.t = from * c.dur; };   // (0.28: from = where in the clip to start, 0..1; a fresh stop/start: a clip held frozen for a long time otherwise jumped on by the time it was held (one-shots started part-way through), and reset() left its rotations stuck)   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
     const ch = { root, meshes, tag, state, nodes, runner: null, regions, heroMat,   // (regions: the body part of every vertex: 13 = hair; hair.js uses it)
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1, from = 0) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c, from, speed); else c.g.speedRatio = speed; state.L = name; },   // (0.28: speed set BEFORE the jump to the start frame; changing it after moved the clip on: it started mid-way)
@@ -196,7 +204,10 @@ export async function loadCharKit(scene, assets, tier) {
       clearFull() { state.F = null; state.posed = false; },
       busy(name) { return state.U === name || state.F === name; },
       sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
-      update(dt) {
+      // (0.52: wrapped in keep(): changing a clip's weight or speed here can make Babylon write that clip's frame onto the bones at once,
+      //  after this frame's layers had run: a raw-clip flash for one frame, e.g. the arm swinging 85 deg on landing a charged jump)
+      update(dt) { let out; keep(() => { out = this.update0(dt); }); return out; },
+      update0(dt) {
         const k = Math.min(1, dt * 12), p = Math.max(-1, Math.min(1, state.pitch));
         const lw = locoWeights(dt);
         // clip clocks follow the time Babylon actually advanced the animations by (real frame time x hit-stop scale),

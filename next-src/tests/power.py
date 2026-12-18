@@ -23,8 +23,8 @@ with sync_playwright() as p:
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false")
     # bone watcher: biggest per-frame turn of any bone (deg)
     E("""(()=>{const ch=VZN.scene.player.ch,nodes=ch.meshes.find(m=>m.skeleton).skeleton.bones.map(b=>b._linkedTransformNode).filter(n=>n?.rotationQuaternion);
-      window.JUMP={max:0,who:''};window.JUMPL={max:0,who:''};let prev=null;VZN.scene.onAfterRenderObservable.add(()=>{const q=nodes.map(n=>n.rotationQuaternion.clone());
-      if(prev)for(let i=0;i<q.length;i++){const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;const leg=/thigh|calf|foot|ball/.test(nodes[i].name);if(leg){if(ch.limbs.surf.w>.5&&a>JUMPL.max){JUMPL.max=a;JUMPL.who=nodes[i].name+' @'+(window.SEC||'')+' f'+(window.FR=(window.FR||0))}continue}if(a>JUMP.max){const P=VZN.scene.player;JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'');JUMP.ctx=[P.rush,P.skidT>0,P.ground,+Math.hypot(P.vx,P.vz).toFixed(1),ch.state.L,+ch.limbs.surf.w.toFixed(2),+ch.limbs.surf.sw.toFixed(2),P.rollT>0,P.brakeT>0]}}prev=q})})()""")
+      window.JUMP={max:0,who:''};window.JUMPL={max:0,who:''};let prev=null,pp=null;VZN.scene.onAfterRenderObservable.add(()=>{window.FRN=(window.FRN||0)+1;const q=nodes.map(n=>n.rotationQuaternion.clone());const P0=VZN.scene.player.pos,tp=pp&&Math.hypot(P0.x-pp.x,P0.z-pp.z,P0.y-pp.y)>2.5;pp=P0.clone();if(tp){prev=q;return}   /* (a test teleport (H.home) is not a move) */
+      if(prev)for(let i=0;i<q.length;i++){const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;const leg=/thigh|calf|foot|ball/.test(nodes[i].name);if(leg){if(ch.limbs.surf.w>.5&&a>JUMPL.max){JUMPL.max=a;JUMPL.who=nodes[i].name+' @'+(window.SEC||'')+' f'+(window.FR=(window.FR||0))}continue}if(a>JUMP.max){const P=VZN.scene.player;JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'');JUMP.ctx=[window.FRN=(window.FRN||0),+P.vy.toFixed(1),P.charging,+(P.chargeT||0).toFixed(2),P.jumpBuf,P.rush,P.skidT>0,P.ground,+Math.hypot(P.vx,P.vz).toFixed(1),ch.state.L,+ch.limbs.surf.w.toFixed(2),+ch.limbs.surf.sw.toFixed(2),P.rollT>0,P.brakeT>0]}}prev=q})})()""")
     # an open run: 320 m of gentle land, no water, no trees (found by scanning the island)
     E("window.GO=()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw=2.73;P.pitch=0}")
     SP = "Math.hypot(VZN.scene.player.vx,VZN.scene.player.vz)"
@@ -92,6 +92,7 @@ with sync_playwright() as p:
             if i > 20 and st[1]: break
         E("H.inp.y=0;H.inp.sprint=false;H.step(60)")
         return peak, air_after, sig
+    E("window.FRN=0")
     tap = jump_peak(4); full = jump_peak(75); run = jump_peak(3, True)
     check('TAP', 1.0 < tap[0] < 1.5, f"tap: {tap[0]:.2f} m high")
     check('CHARGE', 8.2 < full[0] < 9.6 and full[2] > .7, f"held 1.25 s: {full[0]:.2f} m high (ceiling 9), Signal {full[2]:.2f} while charging")

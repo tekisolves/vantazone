@@ -1,5 +1,10 @@
 # VANTA ZONE NEXT: changes
 
+## 0.52.1 (18 Dec 2026): no raw-clip flashes
+- **Found:** changing a clip's weight or speed in the game update (after that frame's style / feet / limbs layers had already run) made Babylon write the raw clip frame onto the bones for one frame. Seen as his arm whipping ~90 deg for a single frame on landing a charged jump, and likely behind other one-frame "snaps" seen before. Fix: `chars.js` keeps the shown pose through `update()`, `restart()` and `jumpTo()` (search 0.52 HOLD THE SHOWN POSE); the clip's new time takes effect next frame through every layer.
+- The arm speed limit (`limbs.js limitArms`) now runs truly last and covers hip-ready too (only aiming down the sights is exempt).
+- Tests: `power` PASS (all 14), `limbs`, `hold`, `smoke`, `push`, `joints` PASS. Still failing, carried over: `rush` (feet dip into a side slope in the Rush), `anime` (its three-point-landing step times out), `stance` (sprint hip bob over the old limit at the new speed).
+
 ## 0.52.0 (18 Dec 2026): joints that hold, the Signal Rush as a surf, 2x sprint, 3x Rush, charged jump, one Signal look
 **Want to change something? Start here**
 | I want to change... | File |
