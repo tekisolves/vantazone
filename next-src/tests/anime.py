@@ -24,7 +24,7 @@ with sync_playwright() as p:
     x0=pg.evaluate(f"{S}.pos.z"); k.press('KeyQ'); sim(.06); shot('flash step',d=4.5); sim(.6); x1=pg.evaluate(f"{S}.pos.z")
     print('flash step moved',round(x1-x0,2),'m'); ok&= x1-x0>3
     shot('brake / after')
-    pg.evaluate(f"{S}.pos.y+=7;{S}.vy=0;{S}.ground=false"); pg.wait_for_function(f'{S}.kneelT>0',timeout=120000); sim(.12); kt=pg.evaluate(f"{S}.kneelT"); shot('three-point landing'); print('landing pose', pg.evaluate(f"{S}.ch.style.pose.land3")); 
+    pg.evaluate(f"{S}.pos.y+=7;{S}.vy=0;{S}.vx=0;{S}.vz=0;{S}.ground=false"); pg.wait_for_function(f'{S}.kneelT>0',timeout=120000); sim(.12); kt=pg.evaluate(f"{S}.kneelT"); shot('three-point landing'); print('landing pose', pg.evaluate(f"{S}.ch.style.pose.land3")); 
     sim(1.2); k.press('KeyR'); sim(.15); shot('reload twirl',a=-1.0,d=2.2)
     print('errors',errs)
     W=260;H=210;sheet=Image.new('RGB',(W*4,H*((len(shots)+3)//4)))

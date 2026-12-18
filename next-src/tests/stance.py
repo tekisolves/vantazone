@@ -79,7 +79,8 @@ with sync_playwright() as p:
     fresh()
     rt = []
     for gait, spr in [('jog', 'false'), ('sprint', 'true')]:
-        E("H.home()"); view(-1.5708, 2.7, .95, .9); E(f"H.inp.y=1;H.inp.sprint={spr}"); E("H.step(150)")
+        # (0.52: sprint is 16 m/s now: from home he'd be in the river in 2.5 s. An open 320 m run instead, the same one tests/power.py uses)
+        E("H.home();(()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=0;P.yaw=P.bodyYaw=2.73})()"); view(-1.5708, 2.7, .95, .9); E(f"H.inp.y=1;H.inp.sprint={spr}"); E("H.step(150)")
         frames = []
         for i in range(24):
             E("H.step(2)"); frames.append((E("H.measure()"), E("H.shot()")))

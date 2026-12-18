@@ -1,5 +1,10 @@
 # VANTA ZONE NEXT: changes
 
+## 0.53.1 (18 Dec 2026): leftovers fixed
+- **Feet in the hillside during the Rush:** the step-up smoothing (meant for kerbs) treated every 0.2 m rise of a hillside at 45 m/s as a step and kept his body sunk below the ground. Off mid-Rush. On steep banks each foot now comes in toward his middle until its ground is in reach (a narrower stance across a slope). While the stance eases in or out, each foot goes between where the clip put it and the stance spot, so it never sinks when the hips are partly lowered.
+- **Tests that the new speeds broke:** `stance.py` ran him into the river at 16 m/s (now uses the same open run as `power.py`); `anime.py` dropped him from 7 m while still moving (the hero landing is for a standing drop: now zeroed first).
+- All pass: rush, stance, anime, power, joints, limbs, hands, hold, clothes, shades, smoke, light, push.
+
 ## 0.53.0 (18 Dec 2026): clothes with thickness, an outline against the backdrop, less painted
 **Want to change something? Start here**
 | I want to change... | File |

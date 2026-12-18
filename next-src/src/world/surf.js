@@ -100,6 +100,9 @@ export class Surf {
     // 1. hips low, turned side-on (surfer's stance), then the lean: the whole body tips about the point between his feet
     this.stop = (this.stop ?? 0) + ((s.skid ? 1 : 0) - (this.stop ?? 0)) * (1 - Math.exp(-dt / .08));   // the skid stop: turned side-on, sat low, heels dug in (a hockey stop)
     const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + .24 * this.stop) * w;
+    // (where the clip and the feet layer put each ankle, before anything here moves: while the stance eases in or out the foot goes
+    //  between THAT spot and the stance spot, so it never sinks into the ground when the hips are partly lowered)
+    for (const sd of ['l', 'r']) { L.refresh(this.leg[sd].ft); (this.leg[sd].was || (this.leg[sd].was = new Vector3())).copyFrom(this.leg[sd].ft.getAbsolutePosition()); }
     L.refresh(this.pel); const P0 = this.pel.getAbsolutePosition().clone();
     this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)));
     if (!this.hipSign) {   // (which way is 'lead hip forward' on this rig: try it, keep the answer)
@@ -124,20 +127,26 @@ export class Surf {
       const Tg = root.add(F.scale(f)).addInPlace(R.scale(lat)).addInPlace(U.scale(this.ankle + hover));
       // over rolling ground each foot skims ITS ground (a rise under the lead foot lifts it); over water or off a ledge the land is far
       // below: then his own level. Kept within what a leg can reach from the hips
-      if (s.ground && s.world?.groundAt) { const gy = Math.max(s.world.groundAt(Tg.x, Tg.z), s.waterY ?? -1e9); Tg.y = clamp(gy, root.y - .35, root.y + .6) + this.ankle + hover; }   // (a knee can fold that far: on a side slope the uphill foot comes right up)
+      if (s.ground && s.world?.groundAt) {
+        // on a steep bank the ground beside him can be far above or below his hips: bring that foot in toward his middle (a narrower,
+        // shorter stance, the way anyone stands across a slope) until its ground is within what a leg can reach
+        let gy = Math.max(s.world.groundAt(Tg.x, Tg.z), s.waterY ?? -1e9);
+        for (let k = 0; k < 4 && (gy > root.y + .42 || gy < root.y - .3); k++) { Tg.x = root.x + (Tg.x - root.x) * .55; Tg.z = root.z + (Tg.z - root.z) * .55; gy = Math.max(s.world.groundAt(Tg.x, Tg.z), s.waterY ?? -1e9); }
+        Tg.y = clamp(gy, root.y - .35, root.y + .6) + this.ankle + hover; }   // (a knee can fold that far: on a side slope the uphill foot comes right up)
       // (each foot's spot is eased a touch, kept relative to his body so it never lags at 45 m/s: a step in the ground reads as a
       //  quick lift, never a one-frame jerk of the knee)
       const o = this.ft[sd] || (this.ft[sd] = Tg.subtract(root)); const ko = 1 - Math.exp(-dt / .035); o.x += (Tg.x - root.x - o.x) * ko; o.y += (Tg.y - root.y - o.y) * ko; o.z += (Tg.z - root.z - o.z) * ko;
       if (this.w < .02) o.copyFrom(Tg.subtract(root)); Tg.copyFrom(root).addInPlace(o);
+      if (w < .999) Vector3.LerpToRef(this.leg[sd].was, Tg, w, Tg);
       const pole = F.scale(1).addInPlace(R.scale(sgn[sd] * .3)).normalize();
       const g = this.leg[sd], B = [g.up, g.lo, g.ft]; if (B.some(b => !b?.rotationQuaternion)) continue;
       B.forEach((b, i) => { g.clip[i].copyFrom(b.rotationQuaternion); b.rotationQuaternion.copyFrom(g.rest[i]); }); L.refresh(g.ft);
       this.solve(g, Tg, pole, 1);
       // the foot: lead points ahead, turned in a touch; back foot turned out (the surfer's stance); both tip onto their edges with the lean
       const turn0 = lead ? -.25 * sgn[sd] : .95 * sgn[sd], turn = turn0 + (1.35 * sgn.r - turn0) * this.stop, fd = F.scale(Math.cos(turn)).addInPlace(R.scale(Math.sin(turn))).normalize();
-      if (this.foot[sd]) L.orientNode(g.ft, this.foot[sd].toe, this.foot[sd].up, fd, edge, .9);
+      if (this.foot[sd]) L.orientNode(g.ft, this.foot[sd].toe, this.foot[sd].up, fd, edge, .9 * w);
       // over the clip, by weight (shortest way round)
-      B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(g.clip[i]); else if (w < .999) Quaternion.SlerpToRef(g.clip[i], q, w, q); }); L.refresh(g.ft);
+      B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(g.clip[i]); else if (i === 2 && w < .999) Quaternion.SlerpToRef(g.clip[i], q, w, q); }); L.refresh(g.ft);   // (thigh and calf: always the solve, to the blended spot; the foot's turn blends)
     }
   }
   // 2-bone IK for a leg (thigh -> calf -> foot), the same maths as the arms (limbs.js)
