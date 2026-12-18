@@ -53,6 +53,11 @@ export class Limbs {
     this.hands = { l: new Hand(ch, 'l'), r: new Hand(ch, 'r') }; ch.hands = this.hands;
     this.arm = {}; for (const s of ['l', 'r']) this.arm[s] = ['upperarm', 'lowerarm', 'hand'].map(b => ({ node: n(b + '_' + s), half: LAG[b], q: null, v: new Vector3() }));
     this.chest = n('spine_03'); this.neck = n('neck_01'); this.pel = n('pelvis');
+    // 0.50 TORSO FOLLOW-THROUGH: the chest settles a beat after the hips, the neck after the chest, the head last ("successive breaking
+    // of joints", Richard Williams). Tiny lags: weight, not wobble
+    this.torso = [['spine_03', .018], ['neck_01', .026], ['Head', .034]].map(([b, half]) => ({ node: n(b), half, q: null, v: new Vector3() }));
+    this.clav = [n('clavicle_l'), n('clavicle_r')];
+    this.effort = 0; this.breath = Math.random() * 6;   // 0.50 EFFORT BREATHING (see breathe())
     this.s = {};                        // what the player told us this frame (feel)
     this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0 };   // eased weights
     this.vel = {};
@@ -62,7 +67,7 @@ export class Limbs {
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
   // 0.50 forget all motion memory at once (world/guard.js, after a bad pose)
-  reset() { for (const s of ['l', 'r']) for (const a of this.arm[s]) { a.q = null; a.v.setAll(0); } this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
+  reset() { for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
   // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
   feel(s) { this.s = s; }
   // a shot: the trigger finger presses (combat.js / gun.fire())
@@ -105,7 +110,7 @@ export class Limbs {
     const st = ch.style, dead = ch.state.F === 'Death01' || (ch.dead > 0);
     // far troopers (beyond the detail range: a few pixels) keep their last hand pose: no work
     if (!this.hero && ch.det === false) return;
-    if (this.hero && st && !dead) this.act(dt);
+    if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
     this.followThrough(dt, dead);
     this.shapeHands(dt, dead);
   }
@@ -116,7 +121,7 @@ export class Limbs {
     // while the gun is up the gun arm must be exact; the support arm too (it holds the gun)
     const k = 1 - clamp(up * 1.5);
     this.ease('lagBoost', 0, .25, dt);
-    for (const s of ['l', 'r']) for (const a of this.arm[s]) {
+    for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) {
       const nd = a.node; if (!nd?.rotationQuaternion) continue;
       if (!a.q || k <= .001 || dead) { a.q = (a.q || new Quaternion()).copyFrom(nd.rotationQuaternion); a.v.setAll(0); continue; }
       if (!isFinite(nd.rotationQuaternion.w)) continue;   // (the first frames after loading can hand us a bad pose: never take it in)
@@ -207,6 +212,22 @@ export class Limbs {
       this.brushAt = this.hands.l.tip('middle');
     } else this.brushAt = null;
     s.world?.brush?.(this.brushAt);
+  }
+
+  // ---- 0.50 EFFORT BREATHING. The style layer breathes only when he stands still. Real breathing follows effort: The Last of Us Part II
+  // uses six levels "from small breathing all the way up to exhausted". Here: effort climbs while he sprints, rushes and jumps (a few
+  // seconds of sprint = out of breath) and falls slowly once he stops; the breath gets faster (15 -> 44 a minute) and deeper (the chest
+  // lifts, the shoulders rise and fall, the head bobs a touch the other way). Quieter while aiming: a shooter holds the breath steady.
+  breathe(dt) {
+    const s = this.s, st = this.ch.style, hard = s.rush ? 1 : !s.ground ? .6 : clamp((s.speed - 4.5) / 3.5);
+    this.effort += (hard - this.effort) * (1 - Math.exp(-dt / (hard > this.effort ? 2.2 : 7)));
+    const e = this.effort, rate = .25 + .48 * e; this.breath += dt * rate * Math.PI * 2;
+    if (e < .04) return;
+    const b = Math.sin(this.breath), inhale = Math.max(0, b), quiet = 1 - .7 * clamp((st.supportW || 0) * 1.5), k = e * quiet;
+    const R = this.ch.root.getDirection(Vector3.RightReadOnly), F = this.ch.root.getDirection(Vector3.Forward());
+    this.chest?.rotate(R, -.05 * b * k, Space.WORLD);                                   // chest opens and closes
+    this.clav[0]?.rotate(F, .045 * inhale * k, Space.WORLD); this.clav[1]?.rotate(F, -.045 * inhale * k, Space.WORLD);   // shoulders ride up on each breath
+    this.neck?.rotate(R, .02 * b * k, Space.WORLD);                                    // head stays level
   }
 
   // ---- 3. HAND SHAPES

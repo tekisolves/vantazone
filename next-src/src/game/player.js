@@ -156,6 +156,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // jump). Standing ~1.2 m high; full sprint ~1.75 m high and ~7.5 m long (was ~1.2 m / 4.6 m).
       const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = P.rush ? RUSH.jumpH : P.wallRun > 0 ? 1.5 : 1.2 + .55 * runJ;
       P.jumpBuf = 0; P.vy = Math.sqrt(2 * G * (jh - .05)); P.ground = false; P.jumped = true; P.jumpedAir = true; input.crouch = false;
+      P.dipV = (P.dipV ?? 0) - .9;   // 0.50 PUSH-OFF: the knees give and the body drives up through them (the dip spring springs back as he leaves the ground): weight, without a single frame of delay
       // RUNNING LEAP: a running jump drives forward too (+25% at a sprint), so it covers ground instead of floating up
       const boost = P.rush ? 1.04 : 1 + .25 * runJ; P.vx *= boost; P.vz *= boost;
       if (P.wallRun > 0) { P.vx += P.wrN.x * 6.5; P.vz += P.wrN.z * 6.5; P.wallRun = 0; P.wrJump = .35; P.shake = Math.max(P.shake ?? 0, .12); }   // (0.46 off the wall: out and up, keeping the run)
