@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.53.0 (18 Dec 2026): clothes with thickness, an outline against the backdrop, less painted
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how thick each garment's edge is, how round, how light the tip / dark the inside | `src/world/wardrobe.js` `lip()` |
+| which garments get a lip (hair, helmets, shoes, armour plates don't) | `src/world/wardrobe.js` (search 0.52: where this item's triangles start) |
+| the outline: how dark against a bright backdrop, how light against a dark one | `src/style/ink.js` (0.52 OUTLINE AGAINST THE BACKDROP) |
+| how bright the backdrop counts as (sky / land) | `src/style/toon.js` updateCharacterLight (BACKDROP) |
+| how much of the painted fold picture shows | `src/style/toon.js` CLOTH (`paint`) |
+
+- **Thickness (every character):** each open edge of a garment (hem, cuff, collar, waistband, strap edge) rolls over in a rounded lip and
+  turns inward by the cloth's thickness (suit ~4 mm, belt ~9 mm, coat ~1 cm: higher layers are thicker). Three rings: the face, the tip (a
+  touch lighter, it catches the light: that crisp hem edge), the inside (a touch darker). Skinned like the edge, built once per uniform.
+  Each layer now reads as cloth sitting ON the one below, not paint. Near view only (the far version has no lips).
+- **Outline against the backdrop (every character):** the pen line round clothes is a dark shade of the cloth against a bright world
+  (day sky, sunlit ground) and a quiet light shade of it against a dark one (night, shade). Always the garment's own hue: palette unchanged.
+- **Less painted:** the painted fold picture on cloth is about half as strong (folds keep their shape from the normal map).
+- Budget: hero 23.2k triangles (limit 30k), trooper 20.2k (limit raised 20k -> 21k for the lips). Tests: clothes, shades, hands, limbs,
+  power, hold, smoke, light PASS.
+- **Not done yet / next:** a contrast check on the phone at night (the light line is tuned on a laptop render); the lip doesn't yet show
+  on cut sleeves under the rolled cuff (the cuff covers that edge already).
+
 ## 0.52.1 (18 Dec 2026): no raw-clip flashes
 - **Found:** changing a clip's weight or speed in the game update (after that frame's style / feet / limbs layers had already run) made Babylon write the raw clip frame onto the bones for one frame. Seen as his arm whipping ~90 deg for a single frame on landing a charged jump, and likely behind other one-frame "snaps" seen before. Fix: `chars.js` keeps the shown pose through `update()`, `restart()` and `jumpTo()` (search 0.52 HOLD THE SHOWN POSE); the clip's new time takes effect next frame through every layer.
 - The arm speed limit (`limbs.js limitArms`) now runs truly last and covers hip-ready too (only aiming down the sights is exempt).

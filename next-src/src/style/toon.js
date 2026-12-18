@@ -21,7 +21,7 @@ import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { COMIC } from './ink.js';
+import { COMIC, BACKDROP } from './ink.js';
 import { CAPS } from './caps.js';
 import { HAIR_SWAY, WIND, wind } from '../world/wind.js';
 const ZERO3 = Vector3.Zero();
@@ -53,7 +53,7 @@ const CLOTH = `
   N=normalize(N*sqrt(max(.05,1.-dot(q,q)))+(T*q.x+B*q.y)*1.7);
   vec4 pt=texture2D(clothP,vClothUV); float tr=smoothstep(.25,.75,(1.-pt.a)*2.), gl=floor(abs(vClothT.w)+.5)-1.; alb=mix(alb,vTrim,tr);
   lum=gl>2.5?1.:gl>1.5?1.-tr:gl>.5?tr:0.; lamp=alb;                       // light lines and lamps (looks.js glow): 1 = the trim, 2 = this zone, 3 = both   // piping, stripes and the mark on his back: painted in the item's own trim colour
-  float paint=pt.r/.72; alb*=pow(vec3(paint),vec3(1.75,1.8,1.6));      // valleys go a little cooler
+  float paint=pt.r/.72; alb*=pow(vec3(paint),vec3(.8,.82,.74));       // valleys go a little cooler (0.52: about half as strong: cloth, not a painting of cloth)
   // GANKUTSUOU: the weave doesn't follow the folds; it stands still behind the garment, as if he were cut out of it
   vec3 d=vPositionW-cAnchor; gk=texture2D(clothG,vec2(dot(d,cRight),dot(d,cUp))*2.6).r*vCloth.z;
  }
@@ -118,6 +118,7 @@ export function updateCharacterLight(scene) {
     } else if (l.getClassName() === 'HemisphericLight') {
       const b = clamp(luma(l.diffuse) * l.intensity / 1.1, .42, 1);     // (never darker than .42: you can always read a character, VALORANT's clarity rule)
       tone(L.sky, l.diffuse, .55, .40 * b); tone(L.ground, l.groundColor, .55, .25 * b);
+      BACKDROP.sky = clamp(luma(l.diffuse) * l.intensity, 0, 1.2); BACKDROP.ground = clamp(luma(l.groundColor) * l.intensity * 1.4, 0, 1);   // (0.52 for the clothes' outline, style/ink.js)
     }
   }
 }

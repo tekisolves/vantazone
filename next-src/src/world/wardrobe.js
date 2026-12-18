@@ -33,6 +33,42 @@ function tangents({ p, uv, l, i }) {
   return T;
 }
 
+// 0.52 THE EDGE LIP: cloth has thickness. Every open edge of a garment (hem, cuff, collar, waistband, the edge of a strap) used to be a
+// paper-thin cut, so each layer read as paint on the one below. Now each open edge rolls over in a rounded lip and turns inward by the
+// fabric's thickness (thicker the higher the layer: a second-skin suit ~4 mm, the belt ~9 mm, a coat ~1 cm). Three rings per edge
+// point: on the face, round the tip (a touch lighter: the lip catches the light, which is what gives a hem its crisp edge), and the
+// inside face (a touch darker). Skinned like the edge it grows from, so it moves with the cloth. Done once per uniform at build time.
+function lip(o, tri, triLo, start, layer, t) {
+  const P = o.p, key = v => Math.round(P[v * 3] * 2e4) + ',' + Math.round(P[v * 3 + 1] * 2e4) + ',' + Math.round(P[v * 3 + 2] * 2e4);
+  const id = new Map(), rep = []; const welded = v => { const k = key(v); let i = id.get(k); if (i === undefined) { i = rep.length; id.set(k, i); rep.push(v); } return i; };
+  const edges = new Map();
+  for (let i = start; i < tri.length; i += 3) for (let e = 0; e < 3; e++) { const a = tri[i + e], b = tri[i + (e + 1) % 3], c = tri[i + (e + 2) % 3], A = welded(a), B = welded(b); if (A === B) continue;
+    const k = A < B ? A + '_' + B : B + '_' + A, x = edges.get(k); if (x) x.n++; else edges.set(k, { n: 1, a, b, c }); }
+  const bnd = [...edges.values()].filter(e => e.n === 1); if (!bnd.length) return;
+  // per edge point: the way out of the cloth (in its surface, away from the triangle) and its normal
+  const out = new Map(), V = (v, k) => P[v * 3 + k], nrm = v => { const x = o.l[v * 4], y = o.l[v * 4 + 1], z = o.l[v * 4 + 2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+  for (const e of bnd) { const d = [0, 1, 2].map(k => V(e.b, k) - V(e.a, k)), n = nrm(e.a), m = [0, 1, 2].map(k => (V(e.a, k) + V(e.b, k)) / 2);
+    let w = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]]; const toC = [0, 1, 2].map(k => V(e.c, k) - m[k]);
+    if (w[0] * toC[0] + w[1] * toC[1] + w[2] * toC[2] > 0) w = w.map(x => -x);
+    for (const v of [e.a, e.b]) { const W = welded(v), r = out.get(W) || { v, s: [0, 0, 0] }; for (let k = 0; k < 3; k++) r.s[k] += w[k]; out.set(W, r); } }
+  const ring = new Map(), base = P.length / 3; let nv = 0;
+  for (const [W, r] of out) { const l = Math.hypot(...r.s); if (!(l > 1e-9)) continue; const u = r.s.map(x => x / l), n = nrm(r.v), v = r.v, first = base + nv;
+    // three rings: face (shared spot), round the tip, inside
+    const spots = [[0, 0, n, 1], [.55 * t, -.5 * t, u, 1.12], [0, -t, n.map(x => -x), .78]];
+    for (const [go, dn, nn, shade] of spots) {
+      for (let k = 0; k < 3; k++) P.push(V(v, k) + u[k] * go + n[k] * dn);
+      o.uv.push(o.uv[v * 2], o.uv[v * 2 + 1]); for (let q = 0; q < 4; q++) { o.ji.push(o.ji[v * 4 + q]); o.jw.push(o.jw[v * 4 + q]); }
+      o.c.push(Math.min(1, o.c[v * 4] * shade), Math.min(1, o.c[v * 4 + 1] * shade), Math.min(1, o.c[v * 4 + 2] * shade), o.c[v * 4 + 3]); o.t.push(o.t[v * 3], o.t[v * 3 + 1], o.t[v * 3 + 2]);
+      o.l.push(nn[0], nn[1], nn[2], o.l[v * 4 + 3]); o.s.push(o.s[v * 3], o.s[v * 3 + 1], o.s[v * 3 + 2]); o.layer.push(layer + .1); o.zone.push(o.zone[v]); o.glow.push(1); o.open.push(0); o.tail.push(o.tail[v]); }
+    ring.set(W, first); nv += 3; }
+  for (const e of bnd) { const A = ring.get(welded(e.a)), B = ring.get(welded(e.b)); if (A === undefined || B === undefined) continue;
+    for (let j = 0; j < 2; j++) { const a0 = A + j, a1 = A + j + 1, b0 = B + j, b1 = B + j + 1;
+      for (const [x, y, z] of [[a0, b0, a1], [a1, b0, b1]]) {   // (one side, wound so it faces the way its points' normals do; near view only: far away a lip is under a pixel)
+        const e1 = [0, 1, 2].map(k => P[y * 3 + k] - P[x * 3 + k]), e2 = [0, 1, 2].map(k => P[z * 3 + k] - P[x * 3 + k]), fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const vn = [0, 1, 2].map(k => o.l[x * 4 + k] + o.l[y * 4 + k] + o.l[z * 4 + k]);
+        if (fn[0] * vn[0] + fn[1] * vn[1] + fn[2] * vn[2] >= 0) tri.push(x, z, y); else tri.push(x, y, z); } } }   // (Babylon's front face is clockwise, the opposite of the maths' order)
+}
+
 export async function loadWardrobe(scene, tier) {
   const box = await LoadAssetContainerAsync('./wardrobe.glb', scene), items = {}, K = ['position', 'normal', 'uv', 'matricesIndices', 'matricesWeights', 'color'];
   for (const m of box.meshes) { if (!m.getTotalVertices()) continue; const bits = Uint8Array.from(atob(m.metadata.gltf.extras.cover), c => c.charCodeAt(0));
@@ -53,6 +89,7 @@ export async function loadWardrobe(scene, tier) {
       // clothes were made in: arms straight out along x), w.short = a glove cuff keeps only what lies beyond this. Arm points only (|y-1.45| < .2)
       const arm = v => Math.abs(it.position[v * 3 + 1] - 1.45) < .2, ax = v => Math.abs(it.position[v * 3]);
       const cutOff = (a, b, c) => (w.roll && [a, b, c].some(v => arm(v) && ax(v) > w.roll)) || (w.short && [a, b, c].every(v => ax(v) < w.short));
+      const tri0 = tri.length;   // (0.52: where this item's triangles start, for its edge lip below)
       for (const [from, to] of [[it.idx, tri], [it.lo, triLo]]) for (let t = 0; t < from.length; t += 3) if (seen(from[t], from[t + 1], from[t + 2]) && !cutOff(from[t], from[t + 1], from[t + 2])) to.push(from[t] + base, from[t + 1] + base, from[t + 2] + base);
       // 0.44 COAT TAILS: below the waist the cloth follows the strings of world/coat.js, not his legs
       for (let v = 0; v < it.position.length / 3; v++) { const t = ROWS[w.item] && bindTail(w.item, it.position[v * 3], it.position[v * 3 + 1], it.position[v * 3 + 2], nBones); o.tail.push(t ? 1 : 0); if (t) for (let k = 0; k < 4; k++) { o.ji[(base + v) * 4 + k] = t[k] ? (t[k][0] < 0 ? hipBone : t[k][0]) : 0; o.jw[(base + v) * 4 + k] = t[k] ? t[k][1] : 0; } }
@@ -63,7 +100,8 @@ export async function loadWardrobe(scene, tier) {
         o.c.push(c.r * g, c.g * g, c.b * g, (scalp && amount < .5 ? .55 : 0) + ao * .45); o.t.push(tc.r * g, tc.g * g, tc.b * g);
         o.l.push(it.normal[v * 3], it.normal[v * 3 + 1], it.normal[v * 3 + 2], scalp ? 1 + amount : hair ? 2 : 0);     // material: 0 cloth, 1 skin, 2 hair
         const leg = ['legs', 'thigh', 'knees'].includes(def.slot) && y < .80;
-        o.s.push(sway * (hair ? .5 : 1), outer(v) ? .25 : leg ? (x > 0 ? -1 : 1) : 0, z === 0 ? w.pattern || 0 : 0); o.layer.push(def.layer); o.zone.push(z); o.glow.push(1 + gT + (G.includes(['base', 'second', 'third'][z]) ? 2 : 0)); o.open.push(scalp || hair ? 0 : amount); } }
+        o.s.push(sway * (hair ? .5 : 1), outer(v) ? .25 : leg ? (x > 0 ? -1 : 1) : 0, z === 0 ? w.pattern || 0 : 0); o.layer.push(def.layer); o.zone.push(z); o.glow.push(1 + gT + (G.includes(['base', 'second', 'third'][z]) ? 2 : 0)); o.open.push(scalp || hair ? 0 : amount); }
+      if (!def.slot.startsWith('hair') && def.slot !== 'head' && def.slot !== 'feet' && !def.gear?.armour) lip(   /* (hair, helmets, shoes and armour plates are solid shapes: they have their thickness already) */ o, tri, triLo, tri0, def.layer, Math.min(.011, .0035 + .0013 * def.layer)); }
     // 0.51 THE ROLL: where a sleeve or cuff was cut, a thick folded roll of the same cloth goes round the arm (two turns, slightly uneven),
     // so the cut edge reads as cloth pushed up, not a sliced tube. Skinned like the sleeve points it sits on.
     for (const w of Object.values(look.wears)) { const at = w.roll || w.short; if (!at) continue; const it = items[w.item], def = ITEMS[w.item], col = lin(w.base || '#808080');
