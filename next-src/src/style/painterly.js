@@ -8,6 +8,7 @@
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { COMIC } from './ink.js';
 
 const DEFS = `
 // small value noise (no texture needed)
@@ -66,7 +67,8 @@ const REPAINT = `
  vec3 lit=mix(tone,real,pReal);
  float rim=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),3.)*smoothstep(.2,.6,L);
  color.rgb=alb*lit+pRim*rim*alb*1.4;
- /*INK*/}
+ /*INK*/
+ /*HATCH*/}
 `;
 // pixel footprint shared by every painted material: 2*tan(fov/2) / rendered screen height (pixels)
 const PX = { v: .002, mats: [] };
@@ -94,7 +96,8 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pPx', 'float', PX.v); PX.mats.push(m);
   m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
-  m.Fragment_Definitions(LITE ? DEFS_LITE : DEFS); const PAINT = REPAINT.replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
+  m.Fragment_Definitions((LITE ? DEFS_LITE : DEFS) + COMIC); const hatch = opts.hatch ?? (inked && !opts.ground ? 1 : 0);   // 0.49 comic hatching deep in the shade (style/ink.js COMIC); not on the ground or grass
+  const PAINT = REPAINT.replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

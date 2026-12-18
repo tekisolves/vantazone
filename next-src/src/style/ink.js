@@ -17,6 +17,28 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 
+// 0.49 COMIC INK, after Spider-Verse (Sony Imageworks: ink lines inside the shapes, not only round them, and hatching that IS
+// the shading; "Linework in Spider-Man: Across the Spider-Verse", SIGGRAPH 2023), kept to a light touch:
+//   INNER LINES  where a surface turns away from you inside a shape (the side of the nose, a cheekbone, a knuckle, a fold, the
+//                edge of a sleeve over the chest), drawn with the same pen rules: heavier in shade, finer far away
+//   CREASES      where the real surface folds sharper than its smoothed light (eyelids, lips, knuckles, cloth folds)
+//   HATCHING     parallel pen strokes, only in the deepest shade, laid on the SURFACE (so they move with it, never swim
+//                across it), thinning out with distance until they vanish
+// All in the colour of the thing itself, darker (the 0.44 rule: an accent, never black). COMIC_K below is the one knob.
+export const COMIC_K = { lines: 1, hatch: 1 };
+// GLSL: c = colour so far (linear), Ng = the true surface normal, V = to the eye, P = a point on the surface that moves with it,
+// shd = 0 in full light .. 1 in full shade, Nl = the smoothed light normal (or Ng), d = distance to the eye, k = strength
+export const COMIC = `
+vec3 comicInk(vec3 c,vec3 Ng,vec3 V,vec3 P,float shd,vec3 Nl,float d,float k,float hatchOn){
+ float near=1.-smoothstep(8.,26.,d);
+ float iv=dot(Ng,V),iw=max(fwidth(iv),1e-4),px=mix(.8,1.7,shd)*(.6+.4*near);
+ float inner=(1.-smoothstep(px*.6,px*1.25,iv/iw))*smoothstep(-px*1.6-1.5,-px*.7,iv/iw)*near;
+ float cr=1.-dot(Ng,Nl),crw=max(fwidth(cr),1e-4),crease=smoothstep(.18,.34,cr)*(1.-smoothstep(.0,1.,crw*6.))*near*.8;
+ float hu=dot(P,vec3(.55,.75,.36))*95.,hw=fwidth(hu),tri=abs(fract(hu)-.5)*2.,wl=.42*smoothstep(.58,.92,shd);
+ float hatch=(1.-smoothstep(wl-hw,wl+hw,tri))*step(.001,wl)*(1.-smoothstep(.22,.5,hw))*hatchOn;
+ float a=max(max(inner,crease)*.9,hatch*.5)*k;
+ return mix(c,c*vec3(.40,.34,.43),clamp(a,0.,1.));}
+`;
 // the pen: how wide (m) the line is, for a surface facing `n`, at distance `d` from the camera. `p` = any point on the model (for the wander)
 export const PEN = `
 float inkPen(vec3 n,float d,vec3 p){

@@ -1,5 +1,54 @@
 # VANTA ZONE NEXT: changes
 
+## 0.49.0 (18 Dec 2026): real hands, arms that act, comic ink
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| hand size, finger lengths and thickness, the thumb's angle | `src/world/hands.js` (`FINGERS`, `THUMB`, `PALM`) |
+| a hand shape (relaxed, fist, run, blade, spread, brush, plant...) | `src/world/hands.js` `SHAPES` |
+| how quickly fingers close, the roll from index to little finger | `src/world/hands.js` `Hand.update` (`lag`) |
+| arm follow-through (how much the hand trails) | `src/world/limbs.js` `LAG` |
+| jump / dash / Rush / skid / grass arm acting | `src/world/limbs.js` `act()` |
+| the gun grip (auto-grasp) | `src/world/limbs.js` `solveGrip`, `closeOn` |
+| inner ink lines, creases, hatching (strength) | `src/style/ink.js` `COMIC` |
+| hatching on the world | `src/style/painterly.js` (`opts.hatch`) |
+
+**Why it looked like an action figure.** The hands had no finger bones: the fingers were sculpted into one fixed grip. And the arms
+jumped from pose to pose with nothing trailing behind. Both fixed:
+- **Real hands** (`world/hands.js`). At load the sculpted hands are cut off the body and rebuilt as gloved hands with 15 finger
+  bones each (3 per finger, thumb included), added to the body's own skeleton: no extra draw calls, same light, same ink. Every
+  character gets them, hero and troopers.
+- **Hand shapes**, posed on springs: relaxed (the little finger always curls more than the index), open, spread, fist, a loose
+  sprinter's hand, a flat "blade" at full sprint and in the Rush, brushing, planting on the ground. Closing, the index leads and
+  the little finger follows a beat later, so a hand rolls shut. Fingers trail when the wrist whips round.
+- **Gun grip found by touch** (GraspIt!-style): each finger closes until it touches the pistol. Carrying, the trigger finger lies
+  straight along the frame (trigger discipline); aiming or firing it goes onto the trigger and presses on each shot. The support
+  hand closes round the gun and the gun hand the first time it reaches them.
+- **Follow-through** (`world/limbs.js`): upper arm, forearm and hand each follow their pose through a critically damped spring, the
+  hand a little later than the forearm (Disney's overlapping action; Holden's exact springs, same at 20 and 144 FPS). Off while the
+  gun is up, so aim stays exact.
+- **Arm acting**:
+  - jump: arms drive up on take-off, open wide at the top, go up and out on a high or risky drop, reach forward to land. Sized by
+    the jump: a hop stays small, a sprint leap or a cliff drop is a moment;
+  - dash and Rush: arms trail the blink and whip through after it; carving hard, the inside hand reaches for the ground;
+  - skid stop: the chest leans over and the free hand goes flat on the ground, fingers spread;
+  - tall silver grass: the free hand drifts out and the fingertips brush the plumes, which bend under it; leaving, the hand comes in
+    and closes (Ghost of Tsushima).
+
+**Comic ink, a light touch** (Spider-Verse: lines inside the shapes and hatching that is the shading; `style/ink.js` COMIC):
+- inner lines wherever a surface turns away inside a shape (side of the nose, jaw, fingers, sleeve over the chest), heavier in shade;
+- creases on clothes and hands (not on skin: on a face they read as scars);
+- hatching only deep in shade, laid on the surface so it moves with it, gone with distance; a whisper on skin, none on hair;
+- trees, rocks and buildings get the same hatching in deep shade (not the ground or grass). Same colour rule as before: a darker
+  shade of the thing, never black.
+
+**Tests.** New `tests/hands.py` (finger bones on everyone, shapes really move, the closing roll, sheets of each shape) and
+`tests/limbs.py` (jump arms, grass brush and close, skid hand on the ground, follow-through, aim steady, no bone jumps, film strips
+with `film`).
+**Phone cost.** Phones get lighter hands (5-sided fingers, fewer rings). Worst phone scene (the river) 348k triangles, same as 0.48 (354k):
+the hands cost nothing extra there. That scene was already over the 320k budget before this version; still to fix.
+**Not done / known.** Not measured on the Motorola itself. A hand shape can't yet hold a second weapon (only the pistol exists).
+
 ## 0.48.0 (17 Dec 2026): never stops; the whole body runs, with strength
 **Want to change something? Start here**
 | I want to change... | File |

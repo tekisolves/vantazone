@@ -15,14 +15,20 @@ import { LOOKS, ITEMS } from './looks.js';
 import { ROLE_STATS, equip } from './roles.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Limbs } from './limbs.js';
 export { LOOKS };
+
+// 0.49 a shot presses the trigger finger (world/limbs.js)
+const hookTrigger = c => { const g = c.gear; if (!g || g._hooked) return; const f = g.fire; g.fire = (...a) => { c.limbs?.fired(); return f?.apply(g, a); }; g._hooked = true; };
 
 export class Character {
   // kit.make() builds the body with all its moves; that object BECOMES the character (it only gets this class's methods
   // on top). So player.js, style.js and combat.js keep using it exactly as before.
   constructor(kit, look, opts) {
     const me = kit.make(look, opts); Object.setPrototypeOf(me, new.target.prototype);
-    me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => kit.wear(me, me.look); me.dress(); return me;
+    me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => kit.wear(me, me.look); me.dress();
+    me.limbs = new Limbs(me, { hero: !!opts?.hero });                      // 0.49 real hands, arms that follow through and act (world/limbs.js)
+    return me;
   }
   // change clothes, any time: hero.wear({ outer: null }) takes the vest off, hero.wear({ top: { item: 'tee', base: '#e8dfc8' } })
   // swaps or recolours one slot. `me.look` is plain data, so a saved outfit is just JSON (looks.js lists every item)
@@ -38,7 +44,7 @@ export class Hero extends Character {
     super(kit, { ...LOOKS.hero, skin: SKINS[skin], hair: HAIR[skin] }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
   }
-  async arm() { this.gear = await makeGear(this.scene, this); heroScarf(this); return this; }   // the pistol, dash smears, slide sparks
+  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); heroScarf(this); return this; }   // the pistol, dash smears, slide sparks
 }
 
 export class Enemy extends Character {
@@ -61,7 +67,7 @@ export class Enemy extends Character {
   setRole(role) { this.role = role; if (role !== 'trooper') this.kit2 = equip(this.scene, this, role); Object.assign(this, ROLE_STATS[role] || {}); return this; }
   act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
   // ---- 0.45 what the brain (game/brain.js) asks of the body ----
-  arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; for (const m of g.root.getChildMeshes()) m.isPickable = false; return this; }); }
+  arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; hookTrigger(this); for (const m of g.root.getChildMeshes()) m.isPickable = false; return this; }); }
   // speed in m/s: 0 = hold, up to ~2.2 a walk, above that a run; negative = backing away
   gait(v) {
     const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * a / (clip === 'Walk_Loop' ? 1.6 : 4.4);

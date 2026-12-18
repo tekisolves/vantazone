@@ -16,6 +16,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
 import { makeInertia } from './inertia.js';
+import { HandBuilder } from './hands.js';
 const TWIST_SIGN = 1;                                           // (flip if the torso turns the wrong way)
 
 const hex = h => Color3.FromHexString(h);
@@ -66,6 +67,10 @@ const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Sp
 export async function loadCharKit(scene, assets, tier) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
   const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // 0.42: THE body, for hero and enemies alike (before, enemies had their own). Base body with a face (0.24; each new look gets a new file name so browsers can't show a cached old one)
+  // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
+  // on the loaded model, so every character made from it (hero and troopers) has hands that move
+  { const body = heroBody.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
+    loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 : 8).build(); }   // (phones: lighter hands, 5-sided fingers)
   const anims = await LoadAssetContainerAsync(assets + 'anims.glb', scene);
   // 0.14: extra clips for NEXT only (signal pulse, melee, kneel for the hero landing): tools/build_anims_x.mjs
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);

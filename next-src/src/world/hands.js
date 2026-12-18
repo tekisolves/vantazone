@@ -1,0 +1,313 @@
+// HANDS (0.49): real hands with moving fingers, for every character.
+//
+// Why: until now the fingers were SCULPTED into one fixed grip (no finger bones), so whatever the arms did, the hands stayed
+// a toy's hands: "like Lego, like an action figure". Every film and big game hand has a skeleton: 3 joints per finger and
+// 3 for the thumb (the same bones as Epic's mannequin and the Universal Animation Library), and the animators pose them on
+// every key: open, relaxed, gripping, spread for balance. This file does that for our body, in two parts:
+//
+//   1. HandBuilder (once, at load): cuts the sculpted hands off the body mesh, builds a new gloved hand in their place
+//      (palm, four fingers, thumb, rounded and slightly chunky so it reads at game distance) and adds 15 finger bones per
+//      hand to the body's own skeleton. So the hands are part of the body: no extra draw calls, same light, same ink.
+//   2. Hand (one per hand, per character): poses the fingers every frame from a small library of hand shapes, with a
+//      critically damped spring per joint (Daniel Holden, "Spring-It-On", 2021) and a little delay from the index to the
+//      little finger, so a closing hand ROLLS shut like a real one instead of snapping (overlapping action, Disney's 12
+//      principles). The fingers also trail behind fast hand turns (drag / follow-through), and a gun grip is found by
+//      closing each finger until it touches the grip (the auto-grasp idea from GraspIt!, Miller & Allen 2004).
+//
+// Hand space (the hand bone's own axes on this body, measured from the mesh): +y = toward the fingertips, +z = thumb side,
+// the PALM faces -x on the right hand and +x on the left. All sizes in metres.
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Bone } from '@babylonjs/core/Bones/bone';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+
+// ---- THE SHAPE (hand space, right/left share it; the palm side flips). A strong, slightly stylised adult hand in a glove:
+// palm 9.5 cm long and 8.2 cm wide at the knuckles, fingers a touch thicker than life so they read on a phone screen.
+//   at: [y, z] of the knuckle (MCP) on the palm; len: the three bones (proximal, middle, distal); r: thickness at the
+//   knuckle (tapers to the tip); fan: rest spread (rad, + = toward the thumb)
+export const FINGERS = {
+  index:  { at: [.092,  .027], len: [.037, .022, .019], r: .0118, fan:  .07 },
+  middle: { at: [.097,  .008], len: [.041, .025, .020], r: .0122, fan:  .0 },
+  ring:   { at: [.093, -.011], len: [.039, .024, .019], r: .0114, fan: -.06 },
+  pinky:  { at: [.085, -.029], len: [.031, .018, .017], r: .0099, fan: -.15 },
+};
+// the thumb leaves the palm low on the thumb side, angled forward and a little to the palm side
+export const THUMB = { at: [.018, .024], len: [.036, .029, .025], r: .0138, dir: [.4, .86, .3] };   // dir: [palm-ward, toward fingers, out to the thumb side]
+export const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+const PALM = { y0: -.016, y1: .094, w0: .060, w1: .084, t0: .040, t1: .031 };   // from the wrist (under the glove cuff) to the knuckles
+const SIDES = 8;                       // sides of each finger tube (a rounded octagon; the light normals make it read round). Phones: 6
+export const boneName = (f, i, s) => `fh_${f}${i}_${s}`;   // (NOT the library's index_01_l names: the UAL clips carry tracks for those,
+                                                           //  made for a different hand, and would fight these poses)
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 1. BUILD (once per body model, on the asset container, before any character is made from it)
+// ---------------------------------------------------------------------------------------------------------------------------
+export class HandBuilder {
+  // body: the skinned body mesh in the container; regionOf(v): the body part of a vertex (4 = hands, from its vertex colour)
+  constructor(body, regionOf, sides = 8) {
+    this.sides = sides; this.body = body; this.sk = body.skeleton; this.regionOf = regionOf;
+    this.nextIndex = Math.max(...this.sk.bones.map((b, i) => b._index ?? i)) + 1;   // new bones go after the last joint
+  }
+  build() {
+    const b = this.body, P = Array.from(b.getVerticesData(VertexBuffer.PositionKind)), N = Array.from(b.getVerticesData(VertexBuffer.NormalKind)),
+      C = Array.from(b.getVerticesData(VertexBuffer.ColorKind)), J = Array.from(b.getVerticesData(VertexBuffer.MatricesIndicesKind)),
+      W = Array.from(b.getVerticesData(VertexBuffer.MatricesWeightsKind)), I = Array.from(b.getIndices());
+    this.geo = { P, N, C, J, W, I };
+    const report = {};
+    for (const side of ['l', 'r']) report[side] = this.buildSide(side);
+    // write the new body back (same vertex layout; the sculpted fingers are gone, the new hands appended)
+    b.setVerticesData(VertexBuffer.PositionKind, P, false, 3); b.setVerticesData(VertexBuffer.NormalKind, N, false, 3);
+    b.setVerticesData(VertexBuffer.ColorKind, C, false, 4); b.setVerticesData(VertexBuffer.MatricesIndicesKind, J, false, 4);
+    b.setVerticesData(VertexBuffer.MatricesWeightsKind, W, false, 4); b.setIndices(I);
+    this.sk.prepare(true);
+    return report;
+  }
+  buildSide(side) {
+    const sk = this.sk, hb = sk.bones.find(x => x.name === 'hand_' + side), node = hb._linkedTransformNode;
+    const bind = hb.getAbsoluteInverseBindMatrix().clone().invert();   // hand space -> body mesh space (the T-pose the mesh was modelled in)
+    const inv = hb.getAbsoluteInverseBindMatrix(), g = this.geo, pn = side === 'r' ? -1 : 1;   // pn: which way the palm faces along x
+    const hIdx = hb._index ?? sk.bones.indexOf(hb);
+    // ---- cut: drop every triangle of the sculpted hand past the wrist (the wrist ring stays, under the glove cuff)
+    const local = v => Vector3.TransformCoordinates(new Vector3(g.P[v * 3], g.P[v * 3 + 1], g.P[v * 3 + 2]), inv);
+    const mine = new Map();
+    const isHand = v => { if (this.regionOf(v) !== 4) return false; if (!mine.has(v)) { const q = local(v); mine.set(v, Math.abs(q.x) < .2 && q.y > -.06 && q.y < .25 && Math.abs(q.z) < .12 ? q.y : null); } return mine.get(v) !== null; };
+    const keep = []; let cut = 0;
+    for (let t = 0; t < g.I.length; t += 3) { const a = g.I[t], b = g.I[t + 1], c = g.I[t + 2];
+      if (isHand(a) && isHand(b) && isHand(c) && Math.max(mine.get(a), mine.get(b), mine.get(c)) > PALM.y0 + .012) { cut++; continue; } keep.push(a, b, c); }
+    g.I.length = 0; g.I.push(...keep);
+    // ---- bones: a chain of three per finger, linked to transform nodes under the hand node (so the clips' hand pose carries them)
+    const bones = {}, mk = (name, parentBone, parentNode, pos, rot) => {
+      const tn = new TransformNode(name, node.getScene(), true); tn.parent = parentNode; tn.position.copyFrom(pos); tn.rotationQuaternion = rot.clone();
+      // (pure node: not added to the scene list by itself; it lives in the container's hierarchy, so every character gets a copy)
+      const m = Matrix.Compose(Vector3.One(), rot, pos), bone = new Bone(name, sk, parentBone, m, m.clone(), m.clone(), this.nextIndex++);
+      bone.linkTransformNode(tn); return { bone, tn };
+    };
+    // rest frames. Fingers: straight along +y, fanned about the palm's normal (x). Thumb: its own frame, y along the thumb
+    const chains = {};
+    for (const f of FINGER_NAMES) {
+      const spec = f === 'thumb' ? THUMB : FINGERS[f], base = new Vector3(f === 'thumb' ? pn * .006 : 0, spec.at[0], spec.at[1]);
+      let q0;
+      if (f === 'thumb') { const d = new Vector3(pn * spec.dir[0], spec.dir[1], spec.dir[2]).normalize(), x = new Vector3(pn, 0, 0), xp = x.subtract(d.scale(Vector3.Dot(x, d))).normalize(), z = Vector3.Cross(xp, d).normalize();
+        q0 = Quaternion.FromRotationMatrix(Matrix.FromValues(xp.x, xp.y, xp.z, 0, d.x, d.y, d.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1)); }
+      else q0 = Quaternion.RotationAxis(new Vector3(1, 0, 0), spec.fan);
+      const c = []; let pB = hb, pN = node;
+      for (let i = 0; i < 3; i++) { const pos = i === 0 ? base : new Vector3(0, spec.len[i - 1], 0), rot = i === 0 ? q0 : Quaternion.Identity();
+        const o = mk(boneName(f, i + 1, side), pB, pN, pos, rot); c.push(o); pB = o.bone; pN = o.tn; bones[boneName(f, i + 1, side)] = o; }
+      chains[f] = c;
+    }
+    // ---- geometry, in hand space, then carried to the body's space by the hand's bind matrix
+    const parts = [];
+    parts.push(this.palm(pn, hIdx, chains));
+    for (const f of FINGER_NAMES) parts.push(this.finger(f, chains[f], hIdx, pn));
+    let added = 0;
+    for (const part of parts) {
+      const o = g.P.length / 3, nrm = [];
+      VertexData.ComputeNormals(part.P, part.I, nrm);
+      for (let v = 0; v < part.P.length / 3; v++) {
+        const p = Vector3.TransformCoordinates(new Vector3(part.P[v * 3], part.P[v * 3 + 1], part.P[v * 3 + 2]), bind), n = Vector3.TransformNormal(new Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]), bind).normalize();
+        g.P.push(p.x, p.y, p.z); g.N.push(n.x, n.y, n.z);
+        g.C.push(4 / 255, 1, part.ao[v], 1);                         // region 4 (hands) + full shade + its baked AO (chars.js reads these)
+        g.J.push(...part.J[v]); g.W.push(...part.W[v]);
+      }
+      for (const i of part.I) g.I.push(i + o); added += part.I.length / 3;
+    }
+    return { cut, added, bones: Object.keys(bones).length };
+  }
+  // ---- the palm: a rounded box lofted from the wrist (under the cuff) to the knuckles, closed over the top. Mostly the hand
+  // bone; the knuckle row follows each finger's first bone a little, so a fist bunches the back of the hand like a real one
+  palm(pn, hIdx, chains) {
+    const lite = this.sides < 8, P = [], I = [], J = [], W = [], ao = [], rows = lite ? 6 : 9, ring = lite ? 10 : 14;   // (phones: a lighter palm)
+    for (let r = 0; r <= rows; r++) {
+      const t = r / rows, y = PALM.y0 + (PALM.y1 - PALM.y0) * t, w = PALM.w0 + (PALM.w1 - PALM.w0) * Math.min(1, t * 1.6), th = PALM.t0 + (PALM.t1 - PALM.t0) * t;
+      // the knuckle line slopes down to the little finger, like a real hand (and the top row tucks in to round the edge)
+      const tuck = r === rows ? .78 : r === rows - 1 ? .95 : 1;
+      for (let k = 0; k < ring; k++) {
+        const a = k / ring * Math.PI * 2, cx = Math.cos(a), sz = Math.sin(a);
+        // superellipse cross-section: flat back and palm, round edges (exponent .55 ~ a soft box)
+        const sx = Math.sign(cx) * Math.pow(Math.abs(cx), .55), szz = Math.sign(sz) * Math.pow(Math.abs(sz), .55);
+        let x = sx * th / 2 * tuck, z = szz * w / 2 * tuck, yy = y - (z < 0 ? -z * .25 : 0) * t;   // (little-finger side lower)
+        // the palm side has the thick pads (thenar under the thumb, a cushion under the knuckles): push the palm face out a little
+        if (sx * pn > 0) x += pn * .004 * Math.sin(t * Math.PI) * (1 + .6 * Math.max(0, szz));
+        P.push(x - pn * .002, yy, z);
+        // weights: the hand bone, and near the knuckles a share of the nearest finger's first bone
+        const near = this.nearFinger(z), share = Math.max(0, (t - .72) / .28) * .35;
+        const thumbShare = z > .015 && t < .55 && sx * pn > -.2 ? .3 * (1 - t / .55) : 0;
+        if (thumbShare > 0) { J.push(hIdx, chains.thumb[0].bone._index, 0, 0); W.push(1 - thumbShare, thumbShare, 0, 0); }
+        else if (share > 0) { J.push(hIdx, chains[near][0].bone._index, 0, 0); W.push(1 - share, share, 0, 0); }
+        else { J.push(hIdx, 0, 0, 0); W.push(1, 0, 0, 0); }
+        ao.push(sx * pn > .3 ? .82 : 1);                             // the palm a shade darker (it faces away from the sky)
+      }
+    }
+    for (let r = 0; r < rows; r++) for (let k = 0; k < ring; k++) { const a = r * ring + k, b = r * ring + (k + 1) % ring, c = a + ring, d = b + ring; I.push(a, c, b, b, c, d); }
+    // close the top (knuckle end) with a fan to its centre, and the bottom (hidden in the cuff) too
+    for (const [r, flip] of [[rows, false], [0, true]]) { const o = P.length / 3; let cx = 0, cy = 0, cz = 0; for (let k = 0; k < ring; k++) { cx += P[(r * ring + k) * 3]; cy += P[(r * ring + k) * 3 + 1]; cz += P[(r * ring + k) * 3 + 2]; }
+      P.push(cx / ring, cy / ring + (flip ? 0 : .004), cz / ring); J.push(...J.slice(r * ring * 4, r * ring * 4 + 4)); W.push(...W.slice(r * ring * 4, r * ring * 4 + 4)); ao.push(1);
+      for (let k = 0; k < ring; k++) { const a = r * ring + k, b = r * ring + (k + 1) % ring; flip ? I.push(o, a, b) : I.push(o, b, a); } }
+    return { P, I, J: chunk(J), W: chunk(W), ao };
+  }
+  nearFinger(z) { let best = 'index', d = 9; for (const f of ['index', 'middle', 'ring', 'pinky']) { const e = Math.abs(FINGERS[f].at[1] - z); if (e < d) { d = e; best = f; } } return best; }
+  // ---- one finger: a tapered rounded tube along its three bones, slightly fuller at the joints (knuckles), a domed tip.
+  // Built bone by bone in each bone's REST frame (so the bend happens exactly at the joint) and carried to hand space.
+  finger(f, chain, hIdx, pn) {
+    const S = this.sides;
+    const spec = f === 'thumb' ? THUMB : FINGERS[f], P = [], I = [], J = [], W = [], ao = [];
+    // rest matrices bone -> hand space
+    const M = []; let acc = Matrix.Identity();
+    for (let i = 0; i < 3; i++) { const tn = chain[i].tn, m = Matrix.Compose(Vector3.One(), tn.rotationQuaternion, tn.position); acc = m.multiply(acc); M.push(acc.clone()); }
+    const L = spec.len, total = L[0] + L[1] + L[2], r0 = spec.r, rTip = r0 * .74;
+    const rad = s => r0 + (rTip - r0) * (s / total);                 // taper along the whole finger
+    const idx = i => chain[i].bone._index;
+    // rings: [bone, y in that bone, blend to the NEXT bone (0..1), radius scale]
+    const R = [];
+    const start = f === 'thumb' ? -.012 : -.012;                       // (starts inside the palm: no gap when it bends)
+    R.push([0, start, 0, 1.0]);
+    for (let i = 0; i < 3; i++) {
+      const l = L[i];
+      if (i > 0) R.push([i, .0, 0, 1.05]);                             // the joint itself: a touch fuller (knuckle)
+      if (S < 8) R.push([i, l * .5, 0, 1]); else { R.push([i, l * .35, 0, 1]); R.push([i, l * .7, 0, .99]); }   // (phones: one ring mid-bone)
+      if (i < 2) R.push([i, l - .004, .5, 1.03]);                      // just before the joint: half each, for a clean bend
+    }
+    let s0 = 0;
+    for (const [bi, y, blend, k] of R) {
+      const sAlong = [0, L[0], L[0] + L[1]][bi] + Math.max(0, y), r = rad(sAlong) * k, o = P.length / 3;
+      for (let j = 0; j < S; j++) {
+        const a = j / S * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+        // flatter on the back and palm side (a finger is wider than it is deep), fuller pad on the palm side
+        const x = cx * r * .9 + (cx * pn > 0 ? pn * r * .08 : 0), z = cz * r;
+        const p = Vector3.TransformCoordinates(new Vector3(x, y, z), M[bi]);
+        P.push(p.x, p.y, p.z);
+        if (bi === 0 && y < 0) { J.push(idx(0), hIdx, 0, 0); W.push(.75, .25, 0, 0); }
+        else if (blend > 0) { J.push(idx(bi), idx(bi + 1), 0, 0); W.push(1 - blend, blend, 0, 0); }
+        else { J.push(idx(bi), 0, 0, 0); W.push(1, 0, 0, 0); }
+        ao.push(cx * pn > .5 ? .86 : 1);
+      }
+      s0 = sAlong;
+    }
+    const nR = R.length;
+    for (let r = 0; r < nR - 1; r++) for (let j = 0; j < S; j++) { const a = r * S + j, b = r * S + (j + 1) % S, c = a + S, d = b + S; I.push(a, c, b, b, c, d); }
+    // tip: a dome of two rings and a point, on the last bone
+    const lastY = L[2] * (S < 8 ? .5 : .7), tipLen = L[2] - lastY;
+    let prev = (nR - 1) * S;
+    for (const [dy, sc] of S < 8 ? [[tipLen * .7, .7]] : [[tipLen * .55, .86], [tipLen * .9, .5]]) {
+      const o = P.length / 3, r = rTip * sc;
+      for (let j = 0; j < S; j++) { const a = j / S * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a), p = Vector3.TransformCoordinates(new Vector3(cx * r * .9, lastY + dy, cz * r), M[2]); P.push(p.x, p.y, p.z); J.push(idx(2), 0, 0, 0); W.push(1, 0, 0, 0); ao.push(1); }
+      for (let j = 0; j < S; j++) { const a = prev + j, b = prev + (j + 1) % S, c = o + j, d = o + (j + 1) % S; I.push(a, c, b, b, c, d); }
+      prev = o;
+    }
+    const tip = P.length / 3, pt = Vector3.TransformCoordinates(new Vector3(0, L[2] + rTip * .15, 0), M[2]); P.push(pt.x, pt.y, pt.z); J.push(idx(2), 0, 0, 0); W.push(1, 0, 0, 0); ao.push(1);
+    for (let j = 0; j < S; j++) I.push(prev + j, tip, prev + (j + 1) % S);
+    // the base ring is inside the palm: close it so the outline has no hole
+    const base = P.length / 3, b0 = Vector3.TransformCoordinates(new Vector3(0, start - .002, 0), M[0]); P.push(b0.x, b0.y, b0.z); J.push(idx(0), hIdx, 0, 0); W.push(.75, .25, 0, 0); ao.push(.8);
+    for (let j = 0; j < S; j++) I.push(base, j, (j + 1) % S);
+    return { P, I, J: chunk(J), W: chunk(W), ao };
+  }
+}
+const chunk = a => { const o = []; for (let i = 0; i < a.length; i += 4) o.push(a.slice(i, i + 4)); return o; };
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 2. HAND SHAPES. Each finger: [knuckle bend, middle bend, tip bend, spread]; the thumb: [base bend, across the palm
+// (opposition), middle, tip]. Radians. Values from anatomy (finger joints bend ~90 / 100 / 70 deg at most) and from how
+// animators pose hands: the little finger always curls a little more than the index (the "cascade"), a relaxed hand is
+// never flat, a fist tucks the thumb over the middle finger's second joint.
+// ---------------------------------------------------------------------------------------------------------------------------
+export const SHAPES = {
+  //               thumb                  index                  middle                 ring                   pinky
+  relaxed: { thumb: [.15, .25, .3, .25],   index: [.32, .45, .25, 0],  middle: [.38, .55, .3, 0],  ring: [.45, .62, .34, 0],  pinky: [.52, .7, .38, 0] },
+  open:    { thumb: [-.1, -.35, .1, .05], index: [.06, .1, .06, .1],  middle: [.08, .12, .07, .03], ring: [.1, .14, .08, -.04], pinky: [.13, .18, .1, -.12] },
+  spread:  { thumb: [-.2, -.7, 0, 0],index: [-.08, .04, .04, .28],middle: [-.06, .05, .04, .05], ring: [-.04, .06, .05, -.18], pinky: [0, .08, .06, -.42] },
+  fist:    { thumb: [.5, .7, .7, .5],  index: [1.45, 1.6, .9, 0],  middle: [1.5, 1.65, .95, 0], ring: [1.52, 1.68, .98, 0], pinky: [1.55, 1.7, 1.0, 0] },
+  // a sprinter's hand: loose, slightly cupped, thumb resting on the index (a tense fist slows you down, coaches say)
+  run:     { thumb: [.3, .5, .4, .3],    index: [.45, .7, .4, 0],   middle: [.55, .8, .45, 0],  ring: [.62, .88, .5, 0],  pinky: [.7, .95, .55, 0] },
+  // the "knife hand" of a fast sprint and the Rush: long, flat, fingers together
+  blade:   { thumb: [.1, .25, .15, .1],   index: [.06, .08, .05, -.03], middle: [.06, .08, .05, 0], ring: [.07, .09, .05, .03], pinky: [.09, .1, .06, .06] },
+  // brushing the tall grass: open, soft, fingertips trailing (the stalks run through them)
+  brush:   { thumb: [0, -.1, .2, .15],     index: [.12, .25, .2, .12], middle: [.14, .28, .22, .04], ring: [.16, .3, .24, -.05], pinky: [.2, .34, .26, -.14] },
+  // reaching for the ground in a slide: open and pressed flat, fingers spread to take the weight
+  plant:   { thumb: [-.2, -.6, 0, 0],    index: [-.1, .05, .1, .22], middle: [-.1, .05, .1, .06], ring: [-.08, .06, .1, -.12], pinky: [-.05, .08, .1, -.3] },
+};
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// 3. ONE HAND, live. hand = new Hand(ch, 'r'); each frame: hand.want('run', 1); hand.update(dt)
+// ---------------------------------------------------------------------------------------------------------------------------
+export class Hand {
+  constructor(ch, side) {
+    this.ch = ch; this.side = side; this.pn = side === 'r' ? -1 : 1;
+    const n = name => ch.nodes[name + '_' + ch.tag];
+    this.node = n('hand_' + side);
+    this.j = {}; for (const f of FINGER_NAMES) this.j[f] = [1, 2, 3].map(i => n(boneName(f, i, side)));
+    this.ok = FINGER_NAMES.every(f => this.j[f].every(Boolean));
+    if (!this.ok) return;
+    this.rest = {}; for (const f of FINGER_NAMES) this.rest[f] = this.j[f].map(b => b.rotationQuaternion.clone());
+    // each joint's bend axis and spread axis in its own (rest) frame, worked out by test rotation, so no sign can be wrong:
+    // + bend always moves the finger toward the palm, + spread toward the thumb (+z)
+    const palmN = new Vector3(this.pn, 0, 0);
+    this.axes = {};
+    for (const f of FINGER_NAMES) {
+      this.axes[f] = this.j[f].map((b, i) => {
+        // the bone's rest rotation relative to the HAND (product down the chain)
+        let q = Quaternion.Identity(); for (let k = 0; k <= i; k++) q = q.multiply(this.rest[f][k]);   // (bone -> hand: a.multiply(b) turns by b first, then a)
+        const toLocal = v => { const m = new Matrix(); Matrix.FromQuaternionToRef(q, m); m.transpose(); return Vector3.TransformNormal(v, m).normalize(); };
+        const dirL = new Vector3(0, 1, 0);
+        // bend: toward the palm. For the thumb's first joint, toward the palm AND across it (to the little finger)
+        const want = f === 'thumb' ? toLocal(palmN.scale(.3).add(new Vector3(0, 0, -1)).normalize()) : toLocal(palmN);   // (the thumb bends ACROSS the palm, toward the little finger)
+        let bend = Vector3.Cross(dirL, want).normalize(); if (!this.moves(bend, dirL, want)) bend.scaleInPlace(-1);
+        let spread = toLocal(new Vector3(0, 0, 1)); spread = Vector3.Cross(dirL, spread).normalize(); if (!this.moves(spread, dirL, toLocal(new Vector3(0, 0, 1)))) spread.scaleInPlace(-1);
+        // thumb opposition: about the HAND's long axis, swinging the thumb over the palm
+        let opp = toLocal(new Vector3(0, 1, 0)); if (f === 'thumb' && i === 0) { const across = toLocal(new Vector3(0, 0, -1)); if (!this.moves(opp, dirL, across)) opp.scaleInPlace(-1); }   // (+ swings the thumb in front of the palm)
+        return { bend, spread, opp };
+      });
+    }
+    // state: current angles and their speeds, per finger [4]
+    this.cur = {}; this.vel = {}; this.tgt = {};
+    for (const f of FINGER_NAMES) { this.cur[f] = SHAPES.relaxed[f].slice(); this.vel[f] = [0, 0, 0, 0]; this.tgt[f] = SHAPES.relaxed[f].slice(); }
+    this.mix = []; this.drag = new Vector3(); this.prevQ = null; this.flutter = 0; this.T = Math.random() * 10;
+    this.speed = 1; this.squeeze = 0;
+  }
+  // does a small turn about `axis` move `dir` toward `to`?
+  moves(axis, dir, to) { const q = Quaternion.RotationAxis(axis, .1), m = new Matrix(); Matrix.FromQuaternionToRef(q, m); const d2 = Vector3.TransformNormal(dir, m); return Vector3.Dot(d2, to) > Vector3.Dot(dir, to); }
+  // ask for a shape (name from SHAPES, or an object of the same form) with a weight; the weights are normalised in update()
+  want(shape, w = 1) { if (w > 0) this.mix.push(typeof shape === 'string' ? SHAPES[shape] : shape, w); }
+  // per-frame: blend the wanted shapes, spring each joint toward it, add drag and flutter, write the bones
+  update(dt) {
+    if (!this.ok) return;
+    this.T += dt;
+    const M = this.mix; if (!M.length) M.push(SHAPES.relaxed, 1);
+    let tw = 0; for (let k = 1; k < M.length; k += 2) tw += M[k];
+    for (const f of FINGER_NAMES) for (let i = 0; i < 4; i++) { let s = 0; for (let k = 0; k < M.length; k += 2) s += (M[k]?.[f]?.[i] ?? SHAPES.relaxed[f][i]) * M[k + 1]; this.tgt[f][i] = s / tw; }
+    M.length = 0;
+    // DRAG: when the hand whips round, the fingers trail (they have weight). Hand angular speed about its own bend axis
+    // (sideways turns of the wrist) bends them a little the other way, then they settle (the spring does the settling)
+    const q = this.node.absoluteRotationQuaternion; let wb = 0;
+    if (this.prevQ && dt > 1e-4) { const d = q.multiply(Quaternion.Inverse(this.prevQ)); const ang = 2 * Math.acos(Math.min(1, Math.abs(d.w))); if (ang > 1e-4) { const ax = new Vector3(d.x, d.y, d.z).normalize().scale(Math.sign(d.w) || 1);
+      const m = new Matrix(); this.node.getWorldMatrix().invertToRef(m); const axL = Vector3.TransformNormal(ax, m).normalize(); wb = axL.z * ang / dt * -this.pn; } }
+    this.prevQ = q.clone();
+    const dragB = Math.max(-.35, Math.min(.35, wb * .018));
+    // each finger lags the one before it a touch (index first, little finger last): the closing hand ROLLS
+    const lag = { thumb: .0, index: .0, middle: .012, ring: .024, pinky: .036 };
+    for (const f of FINGER_NAMES) {
+      const half = (.055 + lag[f]) / this.speed, y = 2 * Math.LN2 / half, e = Math.exp(-y * dt);
+      for (let i = 0; i < 4; i++) {
+        let target = this.tgt[f][i] + (i < 3 && f !== 'thumb' ? dragB * (i === 0 ? .6 : 1) : 0);
+        // flutter: small, quick, out-of-step finger movement while brushing grass or in the Rush (life, not noise)
+        if (this.flutter > 0 && i < 3) target += this.flutter * .12 * Math.sin(this.T * 13 + FINGER_NAMES.indexOf(f) * 1.7 + i);
+        if (this.squeeze > 0 && f === 'index' && i > 0) target += this.squeeze * .32;   // the trigger finger presses on a shot
+        // critically damped spring (exact): no overshoot, no jitter, same feel at any frame rate
+        const j0 = this.cur[f][i] - target, j1 = this.vel[f][i] + j0 * y;
+        this.cur[f][i] = e * (j0 + j1 * dt) + target; this.vel[f][i] = e * (this.vel[f][i] - j1 * y * dt);
+      }
+      this.write(f);
+    }
+    this.flutter = 0; this.squeeze = Math.max(0, this.squeeze - dt * 9);
+  }
+  // set one finger's three joints from its angles
+  write(f) {
+    const a = this.cur[f], J = this.j[f], ax = this.axes[f], R = (v, t) => Quaternion.RotationAxis(v, t);
+    // fingers: knuckle = bend + spread, then the middle and tip joints bend. Thumb: base = bend + opposition, then middle, tip
+    const turn = f === 'thumb' ? [R(ax[0].bend, a[0]).multiply(R(ax[0].opp, a[1] * .8)), R(ax[1].bend, a[2]), R(ax[2].bend, a[3])]
+      : [R(ax[0].bend, a[0]).multiply(R(ax[0].spread, a[3])), R(ax[1].bend, a[1]), R(ax[2].bend, a[2])];
+    for (let i = 0; i < 3; i++) this.rest[f][i].multiplyToRef(turn[i], J[i].rotationQuaternion);   // (rest, then the turn in the bone's own frame)
+  }
+  // world position of a fingertip (for tests and the grass)
+  tip(f) { const b = this.j[f][2]; b.computeWorldMatrix(true); const len = f === 'thumb' ? THUMB.len[2] : FINGERS[f].len[2]; return Vector3.TransformCoordinates(new Vector3(0, len, 0), b.getWorldMatrix()); }
+}

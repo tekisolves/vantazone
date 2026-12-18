@@ -35,19 +35,24 @@ function tuft() {   // five stems, each ending in a soft feathered plume
   const v = new VertexData(); v.positions = P; v.colors = C; v.indices = I; v.normals = N; return v;
 }
 
+// 0.49 how thick the silver (tall) grass is at a world point, 0..1 (world/limbs.js uses it: the hero's hand brushes it)
+export function tallGrass(x, z) { const tx = x / T, ty = z / T; return open(tx, ty) ? Math.min(1, inField(tx, ty) * 2.2) : 0; }
 export function buildWonder(scene, tier, world) {
-  let time = 0; const gP = new Vector3(0, -999, 0);
+  let time = 0; const gP = new Vector3(0, -999, 0), gH = new Vector3(0, -999, 0);   // (0.49 gH: the hero's brushing hand, world/limbs.js)
+  if (world) { world.tallGrass = tallGrass; world.brush = p => p ? gH.copyFrom(p) : gH.set(0, -999, 0); }
   // ---- SILVER FIELDS ----
   const R = tier.name === 'HIGH' ? 48 : tier.name === 'MID' ? 34 : 22, SP = tier.name === 'HIGH' ? .85 : tier.name === 'MID' ? 1.05 : 1.65;   // (0.46: a phone lays them a little sparser)
   const grass = new Mesh('silver', scene); tuft().applyToMesh(grass);
   const mat = painterly(scene, 'silver', null, { stroke: .06, real: .4, ink: 0, floor: .7 }); mat.backFaceCulling = false;
-  mat.AddUniform('sTime', 'float', 0); mat.AddUniform('sPlayer', 'vec3', gP);
+  mat.AddUniform('sTime', 'float', 0); mat.AddUniform('sPlayer', 'vec3', gP); mat.AddUniform('sHand', 'vec3', gH);
   mat.Vertex_After_WorldPosComputed(`
     float sh=clamp(position.y,0.,1.2); float wave=pow(.5+.5*sin(dot(worldPos.xz,vec2(.17,.08))-sTime*1.5),2.);
     worldPos.x+=(sin(sTime*1.6+worldPos.x*.5+worldPos.z*.3)*.07+wave*.34)*sh*sh;
     worldPos.z+=(cos(sTime*1.3+worldPos.z*.5)*.05+wave*.14)*sh*sh; worldPos.y-=wave*.1*sh;
     vec2 sd=worldPos.xz-sPlayer.xz; float sl=length(sd)+.001, sk=(1.-smoothstep(.4,2.0,sl))*sh*step(abs(worldPos.y-sPlayer.y),3.);
-    worldPos.xz+=sd/sl*sk*.7; worldPos.y-=sk*.25;`);
+    worldPos.xz+=sd/sl*sk*.7; worldPos.y-=sk*.25;
+    vec3 hd=worldPos.xyz-sHand; float hl=length(hd.xz)+.001, hk=(1.-smoothstep(.05,.42,hl))*smoothstep(.25,.9,sh)*step(abs(hd.y),.45);
+    worldPos.xz+=hd.xz/hl*hk*.16; worldPos.y-=hk*.12;`);   // 0.49 the plumes bend away under his hand as it brushes them
   mat.onBindObservable.add(() => mat.getEffect()?.setFloat('sTime', time));
   grass.material = mat; grass.isPickable = false; grass.receiveShadows = true; grass.alwaysSelectAsActiveMesh = true; grass.hasVertexAlpha = false;
   const max = Math.ceil(Math.PI * R * R / (SP * SP)) + 16, mats = new Float32Array(max * 16), cols = new Float32Array(max * 4);

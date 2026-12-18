@@ -538,6 +538,12 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // 0.47 hit flinch: the same kind of spring, a little softer, kicked by P.vitals.hurt (below)
       P.flinchV = (P.flinchV ?? 0) + (-sty.flinch * 170 - (P.flinchV ?? 0) * 16) * dt; sty.flinch += P.flinchV * dt; sty.flinchF = P.flinchF ?? 1; sty.flinchS = P.flinchS ?? 0;
     }
+    // 0.49 LIMBS: tell the arm-and-hand layer (world/limbs.js) what the body is doing: jump height, the dash, the Rush, the tall grass
+    if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
+      P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
+      ch.limbs.feel({ ground: P.ground, vy: P.vy, height: hgt, peak: P.peakH, speed, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0,
+        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
+        yaw: P.bodyYaw, world, pos: P.pos, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
     // (0.14-0.20 used a two-handed low-ready carry at a run and held the aim standing still: it read as a stiff demo.)

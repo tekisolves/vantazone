@@ -1,0 +1,324 @@
+// LIMBS (0.49): arms and hands that act, for every character. Runs last each frame, on top of the clips, the style layer
+// (world/style.js) and the feet, so it sees the finished pose and only adds what was missing:
+//
+//   1. FOLLOW-THROUGH (all characters). Each arm bone follows its pose through a critically damped spring, the hand a little
+//      later than the forearm and the forearm a little later than the upper arm. That delay down the chain is what animators
+//      call overlapping action / follow-through (Disney's 12 principles; Richard Williams, "The Animator's Survival Kit":
+//      "the hand drags behind the forearm"). Without it every joint arrives at the same instant: the action-figure look.
+//      Springs after Daniel Holden ("Spring-It-On", 2021): exact, so they feel the same at 20 FPS on a phone and at 144.
+//      Never while the gun is up: the sights must stay exactly where the aim put them.
+//   2. ARM ACTING (the hero). Placed by 2-bone IK on top of the pose, eased in and out:
+//      JUMP   take-off: both arms drive up (the arm swing that powers a real jump); the top: arms open wide for balance;
+//             a high or risky drop: arms up and out, fingers spread; just before landing: arms reach forward to take it.
+//             Everything scales with how big the jump is, so a hop stays a hop and a cliff jump is a moment.
+//      DASH / RUSH  the arms sweep back with flat "blade" hands and trail on springs; carving hard, the inside hand reaches
+//             for the ground; the skid stop on one knee puts the free hand flat on the ground, fingers spread to take it.
+//      GRASS  walking or running through the tall silver grass, the free hand drifts out and the fingertips brush the
+//             plumes, which bend under it; leaving the grass the hand comes back in and closes (Ghost of Tsushima).
+//   3. HANDS (world/hands.js): the right shape for each moment (gun grip, trigger discipline, support grip, running hand,
+//      knife-hand sprint, spread in the air, flat on the ground), with the closing roll and finger drag done there.
+//
+// Used by world/character.js: every Character gets `this.limbs = new Limbs(this, { hero })`; player.js calls limbs.feel({...}).
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Space } from '@babylonjs/core/Maths/math.axis';
+import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
+
+// how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
+// second, and a lag much longer than this would eat the swing instead of adding a whip to it
+const LAG = { upperarm: .016, lowerarm: .028, hand: .042 };
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const mix = (a, b, t) => a + (b - a) * t;
+
+// critically damped spring on a rotation (Holden): q moves toward goal, v = angular velocity (scaled axis-angle)
+const _d = new Quaternion(), _e = new Quaternion(), _i = new Quaternion(), _v = new Vector3(), _j1 = new Vector3();
+function toAA(q, out) { const w = clamp(q.w, -1, 1), s = Math.sqrt(Math.max(0, 1 - w * w)), a = 2 * Math.acos(w); if (s < 1e-6) return out.set(q.x * 2, q.y * 2, q.z * 2); return out.set(q.x / s * a, q.y / s * a, q.z / s * a); }
+function fromAA(v, out) { const a = v.length(); if (a < 1e-8) return out.set(v.x / 2, v.y / 2, v.z / 2, 1).normalize(); const s = Math.sin(a / 2) / a; return out.set(v.x * s, v.y * s, v.z * s, Math.cos(a / 2)); }
+function springQ(q, v, goal, half, dt) {
+  const y = 2 * Math.LN2 / half, e = Math.exp(-y * dt);
+  Quaternion.InverseToRef(goal, _i); q.multiplyToRef(_i, _d); if (_d.w < 0) _d.scaleInPlace(-1);   // (shortest way round)
+  toAA(_d, _v);                                                     // j0 = how far off, as an angle about an axis
+  _j1.copyFrom(v).addInPlace(_v.scale(y));                          // j1 = v + j0 y
+  _v.addInPlace(_j1.scale(dt)).scaleInPlace(e); fromAA(_v, _e); _e.multiplyToRef(goal, q);
+  v.subtractInPlace(_j1.scale(y * dt)).scaleInPlace(e);
+}
+
+export class Limbs {
+  constructor(ch, { hero = false } = {}) {
+    this.ch = ch; this.hero = hero; this.scene = ch.scene;
+    const n = b => ch.nodes[b + '_' + ch.tag];
+    this.hands = { l: new Hand(ch, 'l'), r: new Hand(ch, 'r') }; ch.hands = this.hands;
+    this.arm = {}; for (const s of ['l', 'r']) this.arm[s] = ['upperarm', 'lowerarm', 'hand'].map(b => ({ node: n(b + '_' + s), half: LAG[b], q: null, v: new Vector3() }));
+    this.chest = n('spine_03'); this.neck = n('neck_01'); this.pel = n('pelvis');
+    this.s = {};                        // what the player told us this frame (feel)
+    this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0 };   // eased weights
+    this.vel = {};
+    this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
+    this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
+    this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
+    this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
+  }
+  // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
+  feel(s) { this.s = s; }
+  // a shot: the trigger finger presses (combat.js / gun.fire())
+  fired() { this.hands.r.squeeze = 1; this.lastFire = this.T; }
+  // ---- 2-bone IK (shoulder -> elbow -> hand), worked in each bone's PARENT space so the glTF mirror can't flip it
+  aim(bone, child, P, w) {
+    const inv = Matrix.Invert(bone.parent.getWorldMatrix()), tv = Vector3.TransformNormal(P.subtract(bone.getAbsolutePosition()), inv).normalize();
+    const dv = child.position.rotateByQuaternionToRef(bone.rotationQuaternion, new Vector3()).normalize(), q = new Quaternion();
+    Quaternion.FromUnitVectorsToRef(dv, tv, q); if (w < .999) Quaternion.SlerpToRef(Quaternion.Identity(), q, w, q);
+    q.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); this.refresh(child);
+  }
+  refresh(x) { const c = []; while (x) { c.unshift(x); x = x.parent; } for (const y of c) y.computeWorldMatrix(true); }
+  reach(side, T, pole, w) {
+    if (w < .003) return; const [up, lo, ha] = this.arm[side].map(a => a.node);
+    const S = up.getAbsolutePosition().clone(), Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
+    const D = T.subtract(S); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = clamp(d, .12, (Lu + Lf) * .985);
+    const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))).normalize();
+    const c = clamp((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d), -1, 1), s = Math.sqrt(1 - c * c);
+    this.aim(up, lo, S.add(dir.scale(Lu * c)).addInPlace(pl.scale(Lu * s)), w); this.aim(lo, ha, S.add(dir.scale(d)), w);
+  }
+  // turn the hand so its fingers point along `fdir` and its palm faces `pdir` (world), by weight. Worked in the parent's space
+  // with two directions at once (a frame), so the second never undoes the first
+  orient(side, fdir, pdir, w) {
+    if (w < .003) return; const ha = this.arm[side][2].node, pn = side === 'r' ? -1 : 1, inv = Matrix.Invert(ha.parent.getWorldMatrix()), hw = ha.getWorldMatrix();
+    const P = v => Vector3.TransformNormal(v, inv).normalize();
+    const frame = (a, b) => { const x = a.normalize(), y = b.subtract(x.scale(Vector3.Dot(b, x))).normalize(), z = Vector3.Cross(x, y); return Matrix.FromValues(x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1); };
+    const A = frame(P(Vector3.TransformNormal(new Vector3(0, 1, 0), hw)), P(Vector3.TransformNormal(new Vector3(pn, 0, 0), hw))), B = frame(P(fdir), P(pdir));
+    const Rm = A.transpose().multiply(B), q = Quaternion.FromRotationMatrix(Rm);   // (row vectors: v A^T B takes A's frame onto B's)
+    Quaternion.SlerpToRef(Quaternion.Identity(), q, w, q); q.multiplyToRef(ha.rotationQuaternion, ha.rotationQuaternion); this.refresh(ha);
+  }
+  ease(k, v, tau, dt) { this.w[k] += (v - this.w[k]) * (1 - Math.exp(-dt / tau)); }
+  // critically damped ease for a weight (starts and lands softly)
+  spring(k, v, half, dt) { const y = 2 * Math.LN2 / half, j0 = this.w[k] - v, j1 = (this.vel[k] || 0) + j0 * y, e = Math.exp(-y * dt); this.w[k] = e * (j0 + j1 * dt) + v; this.vel[k] = e * ((this.vel[k] || 0) - j1 * y * dt); }
+
+  tick() {
+    const ch = this.ch; if (ch.off || ch.parked) return;
+    const dt = Math.min(.05, this.scene.getEngine().getDeltaTime() / 1000) * (this.scene.animationTimeScale ?? 1); this.T += dt;
+    if (dt <= 0) return;
+    const st = ch.style, dead = ch.state.F === 'Death01' || (ch.dead > 0);
+    // far troopers (beyond the detail range: a few pixels) keep their last hand pose: no work
+    if (!this.hero && ch.det === false) return;
+    if (this.hero && st && !dead) this.act(dt);
+    this.followThrough(dt, dead);
+    this.shapeHands(dt, dead);
+  }
+
+  // ---- 1. FOLLOW-THROUGH
+  followThrough(dt, dead) {
+    const st = this.ch.style, up = st ? Math.max(st.supportW || 0, st.holdDbg && st.supportW > .02 ? 1 : 0) : (this.ch.mind === 'aim' || this.ch.mind === 'fire' ? 1 : 0);
+    // while the gun is up the gun arm must be exact; the support arm too (it holds the gun)
+    const k = 1 - clamp(up * 1.5);
+    this.ease('lagBoost', 0, .25, dt);
+    for (const s of ['l', 'r']) for (const a of this.arm[s]) {
+      const nd = a.node; if (!nd?.rotationQuaternion) continue;
+      if (!a.q || k <= .001 || dead) { a.q = (a.q || new Quaternion()).copyFrom(nd.rotationQuaternion); a.v.setAll(0); continue; }
+      if (!isFinite(nd.rotationQuaternion.w)) continue;   // (the first frames after loading can hand us a bad pose: never take it in)
+      springQ(a.q, a.v, nd.rotationQuaternion, a.half * (1 + this.w.lagBoost), dt);
+      if (!isFinite(a.q.w) || !isFinite(a.v.x)) { a.q.copyFrom(nd.rotationQuaternion); a.v.setAll(0); }
+      // never more than ~35 deg behind: a sudden key pose (the dash) drags the arm along with it instead of leaving it behind
+      // (and a teleport or respawn can't start a long slow swing). Pulled along the way, not snapped: no pop
+      const dq = Math.abs(Quaternion.Dot(a.q, nd.rotationQuaternion)), ang = 2 * Math.acos(Math.min(1, dq)), MAX = .61;
+      if (ang > MAX) { Quaternion.SlerpToRef(a.q, nd.rotationQuaternion, 1 - MAX / ang, a.q); a.v.scaleInPlace(.5); }
+      if (k < .999) Quaternion.SlerpToRef(nd.rotationQuaternion, a.q, k, nd.rotationQuaternion); else nd.rotationQuaternion.copyFrom(a.q);
+    }
+  }
+
+  // ---- 2. ARM ACTING (hero)
+  act(dt) {
+    const s = this.s, st = this.ch.style; if (!s || s.ground === undefined) return;
+    const m = this.ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), R = Vector3.TransformNormal(Vector3.Right(), m).normalize(), U = Vector3.Up();
+    // which side of the body each arm is on (measured, so the mirror can't fool us)
+    this.refresh(this.neck);
+    const sideOf = sd => Math.sign(Vector3.Dot(this.arm[sd][0].node.getAbsolutePosition().subtract(this.neck.getAbsolutePosition()), R)) || (sd === 'r' ? 1 : -1);
+    const sgn = { l: sideOf('l'), r: sideOf('r') };
+    const gunUp = clamp((st.supportW || 0) * 1.4), gunHand = this.ch.gear?.gun && (st.stow ?? 0) < .5;   // gun in the right hand?
+    const armW = { l: 1, r: gunHand ? .55 * (1 - gunUp) : 1 - gunUp };   // how much each arm may act (the gun arm less, never while aiming)
+    // shoulder-frame target: out (along the arm's side), up, forward, in metres of reach
+    const at = (sd, out, up, fwd) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(U.scale(up)).addInPlace(F.scale(fwd));
+    const pole = (sd, out, up, back) => R.scale(sgn[sd] * out).addInPlace(U.scale(up)).addInPlace(F.scale(-back)).normalize();
+
+    // ---------- JUMP / FALL
+    const inAir = !s.ground && !s.dash && !s.wall && !s.vault && !s.climb && !s.glide;
+    // how big a moment this is: a sprint leap is already a show (0.5), a high jump or a long drop adds the rest
+    const big = clamp(.5 * clamp((s.speed - 4) / 3.5) + .6 * clamp(((s.peak ?? 0) - 1) / 2.2) + .5 * clamp((-s.vy - 6) / 8));
+    this.ease('air', inAir && !s.knocked ? 1 : 0, inAir ? .07 : .05, dt);
+    this.bigE = inAir ? Math.max(this.bigE ?? 0, big) : mix(this.bigE ?? 0, 0, 1 - Math.exp(-dt / .12));   // (once big, the jump stays big till he lands)
+    if (this.w.air > .003) {
+      const rise = clamp(s.vy / 5), fall = clamp(-s.vy / 7), tl = s.vy < -.5 ? s.height / -s.vy : 9, land = clamp(1 - (tl - .06) / .2) * (s.height < 1.6 ? 1 : 0);
+      const b = this.bigE, wa = this.w.air * (.15 + .85 * b);             // a small hop: a touch; a big leap: the whole show
+      for (const sd of ['l', 'r']) {
+        // three key poses (top, rising, falling) blended by vertical speed, then the landing reach on top. Slightly
+        // different per arm (the left leads, the right a beat behind and lower: never twins, it reads as alive)
+        const k = sd === 'l' ? 1 : .88;
+        let o = [.5 + .15 * b, .02 + .18 * b, .12], tmp;
+        tmp = [.18, .34 + .1 * b, .34]; o = o.map((x, i) => mix(x, tmp[i], rise * (1 - .5 * b)));             // drive up
+        tmp = [.42 + .1 * b, .18 + .38 * b * k, -.04]; o = o.map((x, i) => mix(x, tmp[i], fall));                 // up and out: balance
+        tmp = [.28, -.12, .36]; o = o.map((x, i) => mix(x, tmp[i], land));                                      // reach to land
+        this.reach(sd, at(sd, o[0], o[1], o[2]), pole(sd, .5, -.5, .6), wa * armW[sd]);
+      }
+      this.airSpread = clamp(b * 1.2 + fall * .6) * this.w.air * (1 - land);
+    } else this.airSpread = 0;
+
+    // ---------- RUSH / DASH: carving hard, the inside hand goes to the ground; blade hands; a whip after the flash step
+    const yaw = s.yaw ?? 0, yr = this.prevYaw == null ? 0 : Math.atan2(Math.sin(yaw - this.prevYaw), Math.cos(yaw - this.prevYaw)) / dt; this.prevYaw = yaw;
+    this.ease('rush', s.rush || s.dash ? 1 : 0, .08, dt);
+    if (s.dash) this.w.lagBoost = 1.2;                                   // the arms trail behind the blink and whip through after it
+    this.ease('carve', s.rush && s.ground ? clamp(Math.abs(yr) / 2.6) * Math.sign(yr) : 0, .1, dt);
+    if (Math.abs(this.w.carve) > .02) {
+      const sd = this.w.carve > 0 ? (sgn.l > 0 ? 'l' : 'r') : (sgn.l < 0 ? 'l' : 'r');   // the hand on the inside of the turn
+      const g = s.world ? s.world.groundAt(s.pos.x, s.pos.z) : 0, H = at(sd, .42, 0, -.1); H.y = Math.max(g + .06, H.y - .9 * Math.abs(this.w.carve));
+      this.reach(sd, H, pole(sd, .8, .2, .4), Math.abs(this.w.carve) * armW[sd]);
+      this.carveHand = sd;
+    } else this.carveHand = null;
+
+    // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
+    this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
+    if (this.w.plant > .003) {
+      // the chest leans over toward that hand (a body reaching for the floor bends at the waist, it doesn't stretch the arm)
+      const sh = this.arm.l[0].node.getAbsolutePosition().subtract(this.chest.getAbsolutePosition()), lean = -Math.sign(Vector3.Cross(F, sh).y) || 1;
+      for (const b of ['spine_02', 'spine_03']) { const nd = this.ch.nodes[b + '_' + this.ch.tag]; nd?.rotate(F, lean * .4 * this.w.plant, Space.WORLD); nd?.rotate(R, .2 * this.w.plant, Space.WORLD); }
+      this.refresh(this.arm.l[2].node);
+      const g = s.world ? s.world.groundAt(s.pos.x, s.pos.z) : this.ch.root.position.y;
+      const H = this.arm.l[0].node.getAbsolutePosition().add(R.scale(sgn.l * .24)).addInPlace(F.scale(.12)); H.y = g + .03;
+      this.reach('l', H, pole('l', .6, .3, .5), this.w.plant * armW.l);
+      // fingers angled down to the ground and spread, the heel of the hand up: the way a sprinter's hand touches down in a slide
+      this.orient('l', F.scale(.5).addInPlace(R.scale(sgn.l * .3)).addInPlace(U.scale(-.8)).normalize(), U.scale(-.5).addInPlace(F.scale(-.6)).normalize(), this.w.plant * .9);
+      this.reach('r', at('r', .5, .05, .05), pole('r', .5, -.5, .4), this.w.plant * armW.r * .7);
+    }
+
+    // ---------- TALL GRASS: the free hand drifts out and brushes the tops (Ghost of Tsushima)
+    const brushOK = s.ground && s.grass > .15 && s.speed > .6 && s.speed < 7.5 && !s.rush && !s.aiming && gunUp < .1 && !s.skid;
+    this.ease('grass', brushOK ? clamp(s.grass * 1.6) : 0, brushOK ? .32 : .22, dt);
+    if (this.wasGrass > .5 && this.w.grass < .5) this.w.clench = 1;       // leaving the grass: the hand comes in and closes
+    this.wasGrass = this.w.grass; this.ease('clench', 0, .35, dt);
+    if (this.w.grass > .003) {
+      const sd = 'l', ph = (this.ch.state.phase || 0) * Math.PI * 2, top = (s.world ? s.world.groundAt(s.pos.x, s.pos.z) : 0) + (s.grassTop ?? .82);
+      const H = at(sd, .3 + .05 * Math.sin(ph), 0, -.05 + .06 * Math.sin(ph + 1)); H.y = Math.max(top - .02 + .025 * Math.sin(ph * 2), H.y - .7);
+      this.reach(sd, H, pole(sd, .7, -.2, .5), this.w.grass * armW[sd]);
+      // the palm faces down and back, the fingers trail behind the hand (the stalks comb through them)
+      this.orient(sd, F.scale(-.55).addInPlace(U.scale(-.55)).addInPlace(R.scale(sgn[sd] * .3)).normalize(), U.scale(-.8).addInPlace(F.scale(-.3)).normalize(), this.w.grass * .85);
+      this.brushAt = this.hands.l.tip('middle');
+    } else this.brushAt = null;
+    s.world?.brush?.(this.brushAt);
+  }
+
+  // ---- 3. HAND SHAPES
+  shapeHands(dt, dead) {
+    const ch = this.ch, st = ch.style, H = this.hands, s = this.s || {};
+    if (!H.l.ok || !H.r.ok) return;
+    if (!this.grip && ch.gear?.gun) this.solveGrip();
+    if (this.supportPending && st && st.supportW > .97) this.solveSupport();
+    const gunOn = ch.gear?.gun && ch.gear.gun.isEnabled(false);
+    if (this.force) { H.l.want(this.force.l); H.r.want(this.force.r); }
+    else if (dead) { H.l.want('relaxed'); H.r.want(gunOn && this.grip ? this.grip.carry : 'relaxed'); H.l.want('open', .6); H.r.want('open', .3); }
+    else {
+      const v = this.hero ? (s.speed ?? 0) : ch.state.L === 'Jog_Fwd_Loop' ? 4.4 : ch.state.L === 'Walk_Loop' ? 1.5 : 0, run = clamp((v - 2.2) / 2.4), sprint = clamp((v - 6.4) / 1.6);
+      // RIGHT: the gun. Finger along the frame when carrying (trigger discipline, what every instructor teaches), on the
+      // trigger when the gun is up or just fired; no gun: the same hand as the left
+      const up = st ? (st.supportW || 0) : (ch.mind === 'aim' || ch.mind === 'fire' ? 1 : 0), hot = clamp(up * 1.5) || (this.T - this.lastFire < .6 ? 1 : 0);
+      if (gunOn && this.grip) { H.r.want(this.grip.carry, 1 - hot); H.r.want(this.grip.trigger, hot); }
+      else this.freeHand(H.r, v, run, sprint, 1);
+      // LEFT: support grip on the gun, or free
+      const sup = st ? clamp((st.supportW || 0) * 1.25) : 0;
+      if (sup > .01 && this.support) H.l.want(this.support, sup);
+      if (sup < .99) this.freeHand(H.l, v, run, sprint, 1 - sup);
+      if (this.w.grass > .02) { H.l.want('brush', this.w.grass * 3); H.l.flutter = this.w.grass * clamp(v / 2); }
+      if (this.w.clench > .05) H.l.want('fist', this.w.clench * 1.5);
+      if (this.w.plant > .02) H.l.want('plant', this.w.plant * 4);
+      if (this.carveHand) H[this.carveHand].want('plant', Math.abs(this.w.carve) * 3);
+      if (st && st.push >= 0) { const t = st.push; H.l.want(t < .3 ? 'open' : 'spread', 4); }   // the Refusal: the hand opens, then spreads as the blast leaves it
+      if (st && (st.foldW || 0) > .3) { H.l.want('fist', st.foldW * .7); H.r.want('fist', st.foldW * .5 * (gunOn ? 0 : 1)); }   // arms folded: the hands hold the arms
+      if (this.hero && this.airSpread > .02) { H.l.want('spread', this.airSpread * 3); if (!gunOn) H.r.want('spread', this.airSpread * 3); }
+      if (this.hero && this.w.rush > .05) { H.l.want('blade', this.w.rush * 2.5); H.l.flutter = Math.max(H.l.flutter, this.w.rush * .5); if (!gunOn) H.r.want('blade', this.w.rush * 2.5); }
+      if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
+      if (ch.kb || ch.air) { H.l.want('spread', 3); }                    // thrown by the push (troopers)
+    }
+    H.l.speed = H.r.speed = this.w.rush > .3 ? 1.6 : 1;
+    H.l.update(dt); H.r.update(dt);
+  }
+  // a hand with nothing in it: relaxed standing and walking, a loose sprinter's hand at a run, long and flat at a full sprint
+  freeHand(h, v, run, sprint, w) {
+    if (w <= .001) return;
+    h.want('relaxed', w * (1 - run)); h.want('run', w * run * (1 - sprint)); h.want('blade', w * sprint * .8); h.want('run', w * sprint * .2);
+  }
+
+  // ---- THE GRIP: close each finger of the gun hand until it touches the gun (GraspIt!-style auto-grasp), once. The index
+  // gets two answers: resting straight along the frame (carry) and wrapped on the trigger (aim, fire)
+  solveGrip() {
+    const ch = this.ch, gun = ch.gear.gun, hand = this.hands.r; if (!hand.ok) return;
+    const key = gun.getChildMeshes().map(m => m.getTotalVertices()).join('/');
+    if (GRIPS.has(key)) { this.grip = GRIPS.get(key); this.supportPending = !!this.hero && !this.grip.support; this.support = this.grip.support || null; return; }
+    this.refresh(hand.node);
+    const toHand = Matrix.Invert(hand.node.getWorldMatrix()), pts = gunPoints(gun, toHand);
+    this.grip = { carry: closeOn(hand, pts, toHand, false), trigger: closeOn(hand, pts, toHand, true), pts: pts.length, support: null };
+    GRIPS.set(key, this.grip); this.supportPending = !!this.hero;
+  }
+  // the support hand (left): the first time it is fully on the gun (aiming), close its fingers round the gun AND the gun hand
+  solveSupport() {
+    this.supportPending = false; const L = this.hands.l, R = this.hands.r, gun = this.ch.gear?.gun; if (!L.ok || !gun) return;
+    this.refresh(L.node); const toHand = Matrix.Invert(L.node.getWorldMatrix()), pts = gunPoints(gun, toHand);
+    for (const f of FINGER_NAMES) for (let i = 0; i < 3; i++) { const b = R.j[f][i]; b.computeWorldMatrix(true); const len = i < 2 ? R.j[f][i + 1].position.y : .02;
+      for (let k = 0; k <= 4; k++) { const p = Vector3.TransformCoordinates(new Vector3(0, len * k / 4, 0), b.getWorldMatrix().multiply(toHand)); if (p.length() < .16) pts.push(p); } }
+    // and the back of the gun hand (its palm box)
+    { const m = R.node.getWorldMatrix().multiply(toHand); for (let y = 0; y <= .1; y += .01) for (let z = -.04; z <= .045; z += .01) pts.push(Vector3.TransformCoordinates(new Vector3(.016, y, z), m)); }
+    this.support = closeOn(L, pts, toHand, true); if (this.grip) this.grip.support = this.support;
+  }
+}
+const GRIPS = new Map();   // the grip for each gun model, solved once and shared by everyone holding one
+// points on a gun's surface (corners, edge middles and centres of its triangles), in a hand's space, kept only near the hand
+// and thinned to one per 4 mm cell (enough to stop a finger, a few thousand at most)
+function gunPoints(gun, toHand) {
+  const pts = [], seen = new Set();
+  for (const mesh of gun.getChildMeshes()) {
+    const P = mesh.getVerticesData(VertexBuffer.PositionKind), I = mesh.getIndices(); if (!P || !I) continue;
+    mesh.computeWorldMatrix(true); const m = mesh.getWorldMatrix().multiply(toHand);
+    const add = (x, y, z) => { const p = Vector3.TransformCoordinates(new Vector3(x, y, z), m); if (p.length() > .16) return; const k = Math.round(p.x / .004) + ',' + Math.round(p.y / .004) + ',' + Math.round(p.z / .004); if (!seen.has(k)) { seen.add(k); pts.push(p); } };
+    for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      add(P[a], P[a + 1], P[a + 2]); add((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3);
+      add((P[a] + P[b]) / 2, (P[a + 1] + P[b + 1]) / 2, (P[a + 2] + P[b + 2]) / 2); }
+  }
+  return pts;
+}
+
+// close a hand's fingers onto a point cloud (in that hand's space). For each finger, bend the knuckle (with the other two
+// joints following the way a real finger does: middle ~1.1x, tip ~0.7x of it) until a point of the finger touches the
+// gun, then bend the middle and the tip joint on their own until they touch too. Thumb last, wrapping the other side.
+function closeOn(hand, pts, toHand, triggerFinger) {
+  const shape = {}, save = {}; for (const f of FINGER_NAMES) save[f] = hand.cur[f].slice();
+  // how many sample points along the finger touch the gun (0 = clear)
+  const contacts = (f, r) => {
+    hand.write(f); const J = hand.j[f]; let n = 0;
+    for (let i = 0; i < 3; i++) J[i].computeWorldMatrix(true);
+    const len = f === 'thumb' ? [.036, .030, .026] : null;
+    for (let i = f === 'thumb' ? 1 : 0; i < 3; i++) {   // (the thumb's root sits in the ball of the hand, which presses on the grip anyway)
+      const m = J[i].getWorldMatrix().multiply(toHand), L = i < 2 ? J[i + 1].position.y : (len ? len[2] : .02);
+      for (let k = 1; k <= 3; k++) { const p = Vector3.TransformCoordinates(new Vector3(0, L * k / 3, 0), m);
+        for (const q of pts) if (Vector3.DistanceSquared(p, q) < r * r) { n++; break; } }
+    }
+    return n;
+  };
+  const touches = (f, r) => contacts(f, r) > 0;
+  for (const f of FINGER_NAMES) {
+    const a = hand.cur[f]; a.fill(0); const r = f === 'thumb' ? .012 : .0105;
+    if (f === 'index' && !triggerFinger) { a.splice(0, 4, .12, .08, .05, .02); shape[f] = a.slice(); continue; }   // straight along the frame
+    // the thumb: often it starts INSIDE the grip (the grip fills the space a relaxed thumb hangs in), so search its base for the
+    // most wrapped place that is clear (swung furthest round the front, then bent most), then curl its two joints to touch
+    if (f === 'thumb') {
+      let best = null, bestN = 99;
+      for (let o = 1.4; o >= -.8; o -= .1) for (let b = 1.0; b >= -.3; b -= .1) { a[0] = b; a[1] = o; a[2] = a[3] = 0; const n = contacts(f, r); if (n < bestN) { bestN = n; best = [b, o]; } if (n === 0) break; }
+      [a[0], a[1]] = best;
+      const base = contacts(f, r);
+      for (const j of [2, 3]) { for (let k = 0; k < 30; k++) { a[j] += .04; if (contacts(f, r) > base) { a[j] -= .04; break; } } }
+      shape[f] = a.slice(); continue;
+    }
+    // knuckle with the others following
+    let t = 0; for (; t < 1.7; t += .04) { if (f === 'thumb') { a[0] = t * .6; a[1] = t * .8; a[2] = t * .5; a[3] = t * .3; } else { a[0] = t; a[1] = t * 1.1; a[2] = t * .7; } if (touches(f, r)) break; }
+    t = Math.max(0, t - .04); if (f === 'thumb') { a[0] = t * .6; a[1] = t * .8; a[2] = t * .5; a[3] = t * .3; } else { a[0] = t; a[1] = t * 1.1; a[2] = t * .7; }
+    // then the middle and tip joints on their own
+    for (const j of f === 'thumb' ? [2, 3] : [1, 2]) { for (let k = 0; k < 30; k++) { a[j] += .04; if (touches(f, r)) { a[j] -= .04; break; } } }
+    shape[f] = a.slice();
+  }
+  for (const f of FINGER_NAMES) { hand.cur[f] = save[f]; hand.write(f); }
+  return shape;
+}
