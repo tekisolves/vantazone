@@ -203,6 +203,8 @@ export class HandBuilder {
     return { P, I, J: chunk(J), W: chunk(W), ao };
   }
 }
+// scratch objects shared by every hand (JavaScript is single-threaded, so one set is enough)
+const TQ1 = new Quaternion(), TQ2 = new Quaternion(), TQ3 = new Quaternion(), TV1 = new Vector3(), TV2 = new Vector3(), TM1 = new Matrix();
 const chunk = a => { const o = []; for (let i = 0; i < a.length; i += 4) o.push(a.slice(i, i + 4)); return o; };
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -261,7 +263,7 @@ export class Hand {
     // state: current angles and their speeds, per finger [4]
     this.cur = {}; this.vel = {}; this.tgt = {};
     for (const f of FINGER_NAMES) { this.cur[f] = SHAPES.relaxed[f].slice(); this.vel[f] = [0, 0, 0, 0]; this.tgt[f] = SHAPES.relaxed[f].slice(); }
-    this.mix = []; this.drag = new Vector3(); this.prevQ = null; this.flutter = 0; this.T = Math.random() * 10;
+    this.mix = []; this.drag = new Vector3(); this.prevQ = new Quaternion(); this.hasPrev = false; this.flutter = 0; this.T = Math.random() * 10;
     this.speed = 1; this.squeeze = 0;
   }
   // does a small turn about `axis` move `dir` toward `to`?
@@ -278,10 +280,12 @@ export class Hand {
     M.length = 0;
     // DRAG: when the hand whips round, the fingers trail (they have weight). Hand angular speed about its own bend axis
     // (sideways turns of the wrist) bends them a little the other way, then they settle (the spring does the settling)
+    // (0.50: worked in shared scratch objects: no new objects per frame, so no garbage-collector stutter on phones)
     const q = this.node.absoluteRotationQuaternion; let wb = 0;
-    if (this.prevQ && dt > 1e-4) { const d = q.multiply(Quaternion.Inverse(this.prevQ)); const ang = 2 * Math.acos(Math.min(1, Math.abs(d.w))); if (ang > 1e-4) { const ax = new Vector3(d.x, d.y, d.z).normalize().scale(Math.sign(d.w) || 1);
-      const m = new Matrix(); this.node.getWorldMatrix().invertToRef(m); const axL = Vector3.TransformNormal(ax, m).normalize(); wb = axL.z * ang / dt * -this.pn; } }
-    this.prevQ = q.clone();
+    if (this.hasPrev && dt > 1e-4) { Quaternion.InverseToRef(this.prevQ, TQ1); q.multiplyToRef(TQ1, TQ2); const ang = 2 * Math.acos(Math.min(1, Math.abs(TQ2.w)));
+      if (ang > 1e-4 && Number.isFinite(ang)) { TV1.set(TQ2.x, TQ2.y, TQ2.z).normalize().scaleInPlace(Math.sign(TQ2.w) || 1);
+        this.node.getWorldMatrix().invertToRef(TM1); Vector3.TransformNormalToRef(TV1, TM1, TV2); TV2.normalize(); wb = TV2.z * ang / dt * -this.pn; } }
+    this.prevQ.copyFrom(q); this.hasPrev = true;
     const dragB = Math.max(-.35, Math.min(.35, wb * .018));
     // each finger lags the one before it a touch (index first, little finger last): the closing hand ROLLS
     const lag = { thumb: .0, index: .0, middle: .012, ring: .024, pinky: .036 };
@@ -295,6 +299,7 @@ export class Hand {
         // critically damped spring (exact): no overshoot, no jitter, same feel at any frame rate
         const j0 = this.cur[f][i] - target, j1 = this.vel[f][i] + j0 * y;
         this.cur[f][i] = e * (j0 + j1 * dt) + target; this.vel[f][i] = e * (this.vel[f][i] - j1 * y * dt);
+        if (!Number.isFinite(this.cur[f][i] + this.vel[f][i])) { this.cur[f][i] = SHAPES.relaxed[f][i]; this.vel[f][i] = 0; }   // (0.50 never keep a bad number)
       }
       this.write(f);
     }
@@ -302,12 +307,16 @@ export class Hand {
   }
   // set one finger's three joints from its angles
   write(f) {
-    const a = this.cur[f], J = this.j[f], ax = this.axes[f], R = (v, t) => Quaternion.RotationAxis(v, t);
+    const a = this.cur[f], J = this.j[f], ax = this.axes[f], R = Quaternion.RotationAxisToRef;
     // fingers: knuckle = bend + spread, then the middle and tip joints bend. Thumb: base = bend + opposition, then middle, tip
-    const turn = f === 'thumb' ? [R(ax[0].bend, a[0]).multiply(R(ax[0].opp, a[1] * .8)), R(ax[1].bend, a[2]), R(ax[2].bend, a[3])]
-      : [R(ax[0].bend, a[0]).multiply(R(ax[0].spread, a[3])), R(ax[1].bend, a[1]), R(ax[2].bend, a[2])];
-    for (let i = 0; i < 3; i++) this.rest[f][i].multiplyToRef(turn[i], J[i].rotationQuaternion);   // (rest, then the turn in the bone's own frame)
+    if (f === 'thumb') { R(ax[0].bend, a[0], TQ1); R(ax[0].opp, a[1] * .8, TQ2); TQ1.multiplyToRef(TQ2, TQ3); }
+    else { R(ax[0].bend, a[0], TQ1); R(ax[0].spread, a[3], TQ2); TQ1.multiplyToRef(TQ2, TQ3); }
+    this.rest[f][0].multiplyToRef(TQ3, J[0].rotationQuaternion);                     // (rest, then the turn in the bone's own frame)
+    R(ax[1].bend, f === 'thumb' ? a[2] : a[1], TQ1); this.rest[f][1].multiplyToRef(TQ1, J[1].rotationQuaternion);
+    R(ax[2].bend, f === 'thumb' ? a[3] : a[2], TQ1); this.rest[f][2].multiplyToRef(TQ1, J[2].rotationQuaternion);
   }
+  // 0.50 back to a calm relaxed hand at once (world/guard.js, after a bad pose)
+  reset() { if (!this.ok) return; for (const f of FINGER_NAMES) { this.cur[f] = SHAPES.relaxed[f].slice(); this.vel[f].fill(0); this.write(f); } this.hasPrev = false; this.squeeze = 0; }
   // world position of a fingertip (for tests and the grass)
   tip(f) { const b = this.j[f][2]; b.computeWorldMatrix(true); const len = f === 'thumb' ? THUMB.len[2] : FINGERS[f].len[2]; return Vector3.TransformCoordinates(new Vector3(0, len, 0), b.getWorldMatrix()); }
 }

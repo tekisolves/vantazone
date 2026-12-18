@@ -6,6 +6,7 @@
 //    hides and shades what is under it, for any combination. Clothes can be changed while the game runs (Character.wear)
 //  - SPRINGS: the top and each leg trail a little behind the body and swing back (follow-through, the animator's rule)
 import { makeTails, bindTail, ROWS } from './coat.js';
+import { roomy } from './guard.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -104,7 +105,7 @@ export async function loadWardrobe(scene, tier) {
     // They all read the SAME points on the graphics card, and so does everybody else in this uniform
     const B = built.get(key); const geo2 = (k, idx) => { if (!B[k] || B[k].isDisposed()) { const v = new VertexData(); v.positions = o.p; v.indices = idx; v.normals = o.l.filter((_, i) => i % 4 < 3); v.uvs = o.uv; v.colors = o.c; v.matricesIndices = o.ji; v.matricesWeights = o.jw;
       const g = B[k] = new Geometry('fit' + k + Geometry.RandomId(), scene, v, false); for (const [n, d, c] of [['lightN', o.l, 4], ['cloth', o.s, 3], ['clothT', o.clothT, 4], ['trimC', o.t, 3]]) g.setVerticesData(n, d, false, c); } return B[k]; };
-    const piece = (name, k, idx, material) => { const m = new Mesh(name + ch.tag, scene); geo2(k, idx).applyToMesh(m);
+    const piece = (name, k, idx, material) => { const m = new Mesh(name + ch.tag, scene); geo2(k, idx).applyToMesh(m); roomy(m);
       m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion ? body.rotationQuaternion.clone() : null; m.scaling.copyFrom(body.scaling);
       m.skeleton = body.skeleton; m.numBoneInfluencers = 4; m.material = material; m.hasVertexAlpha = true; m.isPickable = false; m.receiveShadows = material === mat; m.alwaysSelectAsActiveMesh = body.alwaysSelectAsActiveMesh; m.setEnabled(body.isEnabled(false)); return m; };
     const m = piece('outfit_', 'hi', o.i, mat), far = look.wears.hair ? null : piece('outfitfar_', 'lo', o.lo, mat), pen = piece('outfitink_', 'ink', (phone && !look.wears.hair ? o.lo : o.i).filter((_, i, a) => { const t = i - i % 3; return o.zone[a[t]] !== 10 && o.zone[a[t + 1]] !== 10; }), inkM);   // (the hero is never far)
@@ -117,10 +118,10 @@ export async function loadWardrobe(scene, tier) {
     // springs: each follows one bone, pulled back by a soft spring (about 3 swings a second, settling quickly)
     const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), anchor: ch.root.position }; for (const x of m.extra) x.worn = w; let isFar = false;
     const zero = [w.T, w.L, w.R], s0 = () => { for (const s of zero) { s.lag.setAll(0); s.at = null; } };   // (nobody sees a sleeve swing at 30 m)
-    w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
+    w.reset = s0; w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
       if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0); if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * 2.2; if (isFar) { s0(w); return; } }
       const dt = Math.min(.04, scene.getEngine().getDeltaTime() / 1000);
-      for (const s of [w.T, w.L, w.R]) { const p = s.node.getAbsolutePosition(); if (!s.at || Vector3.DistanceSquared(s.at, p) > 1) { s.at = p.clone(); s.v.setAll(0); }   // (a teleport is not a gust of wind)
+      for (const s of [w.T, w.L, w.R]) { const p = s.node.getAbsolutePosition(); if (!s.at || !(Vector3.DistanceSquared(s.at, p) <= 1)) { s.at = p.clone(); s.v.setAll(0); }   // (0.50: a bad number is treated like a teleport: start again)   // (a teleport is not a gust of wind)
         for (let k = 0; k < 2; k++) { const h = dt / 2; for (const a of ['x', 'y', 'z']) { s.v[a] += ((p[a] - s.at[a]) * 420 - s.v[a] * 24) * h; s.at[a] += s.v[a] * h; } }
         s.at.subtractToRef(p, s.lag); const l = s.lag.length(); s.lag.scaleInPlace(l > 1e-5 ? .075 * Math.tanh(l / .16) / l : 0); } });   // (never more than 7.5 cm)
     return m;

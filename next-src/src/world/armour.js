@@ -6,6 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ink } from '../style/toon.js';
+import { roomy } from './guard.js';   // (0.50 a box for every pose)
 
 const lin = h => Color3.FromHexString(h).toLinearSpace();
 const BLACK = lin('#3b3e48'), DARK = lin('#1d1f26'), STEEL = lin('#6a6e79'), BONE = lin('#ded7c8'), EMBER = lin('#ff4a2c'), PAINT = lin('#cfc9bd');
@@ -146,7 +147,7 @@ export function armour(ch, scene) {
   const m = new Mesh('armour' + ch.tag, scene), v = new VertexData(); v.positions = o.p; v.indices = o.i; v.normals = o.n; v.colors = o.c; v.matricesIndices = o.ji; v.matricesWeights = o.jw; v.applyToMesh(m);
   m.setVerticesData('lightN', o.ln, false, 4);
   m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion ? body.rotationQuaternion.clone() : null; m.scaling.copyFrom(body.scaling);
-  m.skeleton = sk; m.numBoneInfluencers = 4; m.material = ch.heroMat; m.hasVertexAlpha = true; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = body.alwaysSelectAsActiveMesh;
+  m.skeleton = sk; roomy(m); m.numBoneInfluencers = 4; m.material = ch.heroMat; m.hasVertexAlpha = true; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = body.alwaysSelectAsActiveMesh;
   m.renderOutline = true; m.outlineWidth = .006; m.outlineColor = ink(scene, '#0b0a10');
   ch.meshes.push(m); ch.armour = m; return m;
 }

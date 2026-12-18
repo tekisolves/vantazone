@@ -20,6 +20,9 @@ export function makeInertia(scene, root, nodes, signature, half = .075) {
         Quaternion.InverseToRef(q, qi); b.last.multiplyToRef(qi, qo); toArrow(qo, b.x); if (b.x.length() > 2.6) b.x.setAll(0);
         Quaternion.InverseToRef(b.prev, qi); b.last.multiplyToRef(qi, qo); toArrow(qo, b.v); b.v.scaleInPlace(.6 / dt); const l = b.v.length(); if (l > 7) b.v.scaleInPlace(7 / l); }
       else if (live > 0) for (const a of ['x', 'y', 'z']) { const j = b.v[a] + b.x[a] * Y, k = j * dt; b.x[a] = e * (b.x[a] + k); b.v[a] = e * (b.v[a] - k * Y); }   // critically damped, solved exactly (Holden, "Spring-It-On")
+      if (!Number.isFinite(b.x.x + b.x.y + b.x.z + b.v.x + b.v.y + b.v.z)) { b.x.setAll(0); b.v.setAll(0); }   // (0.50: a bad number never stays in here)
       if (live > 0) { toTurn(b.x, qo); qo.multiplyToRef(q, q); }
       b.prev.copyFrom(b.last); b.last.copyFrom(q); } });
+  // 0.50 forget everything (world/guard.js calls this if the pose ever went bad)
+  return { reset() { live = 0; for (const b of bones) { b.x.setAll(0); b.v.setAll(0); b.last.copyFrom(b.node.rotationQuaternion); b.prev.copyFrom(b.last); } } };
 }

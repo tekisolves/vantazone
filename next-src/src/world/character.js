@@ -16,6 +16,7 @@ import { ROLE_STATS, equip } from './roles.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Limbs } from './limbs.js';
+import { BodyGuard } from './guard.js';
 export { LOOKS };
 
 // 0.49 a shot presses the trigger finger (world/limbs.js)
@@ -28,6 +29,7 @@ export class Character {
     const me = kit.make(look, opts); Object.setPrototypeOf(me, new.target.prototype);
     me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => kit.wear(me, me.look); me.dress();
     me.limbs = new Limbs(me, { hero: !!opts?.hero });                      // 0.49 real hands, arms that follow through and act (world/limbs.js)
+    me.guard = new BodyGuard(me);                                          // 0.50 last: a bad number in any bone is put right at once (world/guard.js)
     return me;
   }
   // change clothes, any time: hero.wear({ outer: null }) takes the vest off, hero.wear({ top: { item: 'tee', base: '#e8dfc8' } })

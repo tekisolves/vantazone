@@ -17,6 +17,7 @@ import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMas
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
 import { makeInertia } from './inertia.js';
 import { HandBuilder } from './hands.js';
+import { roomy } from './guard.js';
 const TWIST_SIGN = 1;                                           // (flip if the torso turns the wrong way)
 
 const hex = h => Color3.FromHexString(h);
@@ -127,6 +128,7 @@ export async function loadCharKit(scene, assets, tier) {
       m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
       m.material = heroMat; m.renderOutline = true; m.outlineWidth = 1.5; m.outlineColor = ink(scene);
       m.isPickable = false; m.receiveShadows = true;
+      roomy(m); if (!opts.npc) m.alwaysSelectAsActiveMesh = true;   // 0.50 never judged off-screen by a T-pose box (world/guard.js); the hero is always drawn
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
@@ -229,13 +231,22 @@ export async function loadCharKit(scene, assets, tier) {
           state.u = wt > .01 ? u / wt : 0; } else state.u = 0;
       } };
     // 0.44: smooth changes between moves (world/inertia.js). Runs on the clips, before the style layer
-    makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075);
+    // 0.50 CLIP SANITY. Babylon's clip blend can hand back a bad number (NaN) for a bone on a frame where several clips share it and
+    // the first two in its list both have weight 0 (their 0/0 share; seen on spine_02 right after loading). One bad frame is harmless
+    // on its own, but every layer that remembers (inertia, cloth sway, coat strings) used to keep it for ever: clothes gone, the body
+    // under them hidden. So: straight after the clips, any bad bone gets this bone's last good clip pose. Counted in ch.clipFixes.
+    { const watched = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), good = watched.map(n => n.rotationQuaternion.clone());
+      ch.clipFixes = 0;
+      scene.onAfterAnimationsObservable.add(() => { for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
+        if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
+    const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075);
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
     // 0.22: the hero is the plain base body for now (no clothes, scarf, cape or gauntlet): the look gets rebuilt on it.
     // ?gear=1 brings the old gear back for comparison.
     if (!opts.npc && new URLSearchParams(location.search).get('gear') === '1') ch.runner = dressRunner(scene, ch, heroMat, { regions });
+    ch.inertia = inertia;                              // (0.50 world/guard.js resets it if a pose ever goes bad)
     if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
     if (!opts.npc) ch.feet = makeFeet(scene, ch);     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;

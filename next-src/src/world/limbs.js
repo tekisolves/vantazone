@@ -31,17 +31,20 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
 
 // critically damped spring on a rotation (Holden): q moves toward goal, v = angular velocity (scaled axis-angle)
-const _d = new Quaternion(), _e = new Quaternion(), _i = new Quaternion(), _v = new Vector3(), _j1 = new Vector3();
+const _d = new Quaternion(), _e = new Quaternion(), _i = new Quaternion(), _v = new Vector3(), _j1 = new Vector3(), _t = new Vector3();
 function toAA(q, out) { const w = clamp(q.w, -1, 1), s = Math.sqrt(Math.max(0, 1 - w * w)), a = 2 * Math.acos(w); if (s < 1e-6) return out.set(q.x * 2, q.y * 2, q.z * 2); return out.set(q.x / s * a, q.y / s * a, q.z / s * a); }
 function fromAA(v, out) { const a = v.length(); if (a < 1e-8) return out.set(v.x / 2, v.y / 2, v.z / 2, 1).normalize(); const s = Math.sin(a / 2) / a; return out.set(v.x * s, v.y * s, v.z * s, Math.cos(a / 2)); }
 function springQ(q, v, goal, half, dt) {
   const y = 2 * Math.LN2 / half, e = Math.exp(-y * dt);
   Quaternion.InverseToRef(goal, _i); q.multiplyToRef(_i, _d); if (_d.w < 0) _d.scaleInPlace(-1);   // (shortest way round)
   toAA(_d, _v);                                                     // j0 = how far off, as an angle about an axis
-  _j1.copyFrom(v).addInPlace(_v.scale(y));                          // j1 = v + j0 y
-  _v.addInPlace(_j1.scale(dt)).scaleInPlace(e); fromAA(_v, _e); _e.multiplyToRef(goal, q);
-  v.subtractInPlace(_j1.scale(y * dt)).scaleInPlace(e);
+  _v.scaleToRef(y, _t); _j1.copyFrom(v).addInPlace(_t);            // j1 = v + j0 y   (0.50: scratch vectors, no garbage)
+  _j1.scaleToRef(dt, _t); _v.addInPlace(_t).scaleInPlace(e); fromAA(_v, _e); _e.multiplyToRef(goal, q);
+  _j1.scaleToRef(y * dt, _t); v.subtractInPlace(_t).scaleInPlace(e);
 }
+
+// scratch objects (0.50: no new objects every frame)
+const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
 export class Limbs {
   constructor(ch, { hero = false } = {}) {
@@ -58,23 +61,26 @@ export class Limbs {
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
+  // 0.50 forget all motion memory at once (world/guard.js, after a bad pose)
+  reset() { for (const s of ['l', 'r']) for (const a of this.arm[s]) { a.q = null; a.v.setAll(0); } this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
   // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
   feel(s) { this.s = s; }
   // a shot: the trigger finger presses (combat.js / gun.fire())
   fired() { this.hands.r.squeeze = 1; this.lastFire = this.T; }
   // ---- 2-bone IK (shoulder -> elbow -> hand), worked in each bone's PARENT space so the glTF mirror can't flip it
   aim(bone, child, P, w) {
-    const inv = Matrix.Invert(bone.parent.getWorldMatrix()), tv = Vector3.TransformNormal(P.subtract(bone.getAbsolutePosition()), inv).normalize();
-    const dv = child.position.rotateByQuaternionToRef(bone.rotationQuaternion, new Vector3()).normalize(), q = new Quaternion();
-    Quaternion.FromUnitVectorsToRef(dv, tv, q); if (w < .999) Quaternion.SlerpToRef(Quaternion.Identity(), q, w, q);
-    q.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); this.refresh(child);
+    bone.parent.getWorldMatrix().invertToRef(SM); P.subtractToRef(bone.getAbsolutePosition(), SV1); Vector3.TransformNormalToRef(SV1, SM, SV2); SV2.normalize();
+    child.position.rotateByQuaternionToRef(bone.rotationQuaternion, SV3).normalize();
+    if (SV2.lengthSquared() < .5 || SV3.lengthSquared() < .5) return;   // (0.50: no turn toward a zero-length direction: that is how bad numbers are born)
+    Quaternion.FromUnitVectorsToRef(SV3, SV2, SQ); if (w < .999) Quaternion.SlerpToRef(QI, SQ, w, SQ);
+    SQ.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); this.refresh(child);
   }
-  refresh(x) { const c = []; while (x) { c.unshift(x); x = x.parent; } for (const y of c) y.computeWorldMatrix(true); }
+  refresh(x) { const c = this._chain || (this._chain = []); c.length = 0; while (x) { c.push(x); x = x.parent; } for (let i = c.length - 1; i >= 0; i--) c[i].computeWorldMatrix(true); }
   reach(side, T, pole, w) {
     if (w < .003) return; const [up, lo, ha] = this.arm[side].map(a => a.node);
     const S = up.getAbsolutePosition().clone(), Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
     const D = T.subtract(S); let d = D.length(); const dir = D.scale(1 / Math.max(d, 1e-4)); d = clamp(d, .12, (Lu + Lf) * .985);
-    const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))).normalize();
+    const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))); if (pl.lengthSquared() < 1e-6) return; pl.normalize();   // (0.50: a pole straight along the arm has no answer: skip)
     const c = clamp((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d), -1, 1), s = Math.sqrt(1 - c * c);
     this.aim(up, lo, S.add(dir.scale(Lu * c)).addInPlace(pl.scale(Lu * s)), w); this.aim(lo, ha, S.add(dir.scale(d)), w);
   }
