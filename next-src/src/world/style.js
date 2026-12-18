@@ -313,7 +313,7 @@ export function makeStyle(scene, ch) {
       // 0.48 PLANT (a hard stop or reversal, player.js): the free arm goes out in front for balance and stops swinging (eased, never a snap)
       ez('plantW', p.plant || 0, (p.plant || 0) > (p.plantW || 0) ? .06 : .14);
       const free0 = mix(mix(preset(FREE_ARM, p.vArm), preset(SWAG_ARM, p.vArm), p.swagW), air, p.airW),
-        free = p.plantW > .002 ? mix(free0, [.75, .05, 1.0, 1.0, .35, .05], p.plantW * .8) : free0, gun = mix(preset(GUN_ARM, p.vArm), air, p.airW * .6);
+        free = p.plantW > .002 ? mix(free0, [.75, .05, 1.0, 1.0, .35, .05], p.plantW * .8) : free0, gun = mix(mix(preset(GUN_ARM, p.vArm), air, p.airW * .6), free0, ch.holster ? ch.holster.bare : 0);   // (0.51 gun holstered: the right arm swings like the left)
       const aphi = p.leapK > .01 ? phi + (((p.leapSide > 0 ? Math.PI / 2 : -Math.PI / 2) - phi + Math.PI * 3) % (Math.PI * 2) - Math.PI) * p.airW : phi;
       placeArm(-1, free, aphi, p.freeW);
       placeArm(1, gun, aphi + Math.PI, p.carryW);
@@ -351,7 +351,7 @@ export function makeStyle(scene, ch) {
     const gun = ch.gear && ch.gear.gun, hR = ARM.r[2];
     if (gun && hR && !GH.cal) calibrateGun(ch.gear.hold, hR);
     if (GH.cal && p.aimPt) {
-      const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW);
+      const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW) * (1 - (ch.holster ? ch.holster.bare : 0));
       refresh(hR);
       const rs = Math.sign(Vector3.Dot(armR.getAbsolutePosition().subtract(neck.getAbsolutePosition()), R)) || 1;
       if (upW > .002) {
@@ -400,16 +400,30 @@ export function makeStyle(scene, ch) {
     // stillness of somebody who isn't worried. Two beats, like a person: the gun hand goes behind the hip first, THEN the arms close.
     // Every target is measured from his chest, so breathing and the coat carry them along.
     ez('foldW', p.fold, p.fold ? .16 : .07); p.stow += ((p.fold || p.away ? 1 : 0) - p.stow) * (1 - Math.exp(-dt / .12));
-    if (ch.gear?.gun) { const show = p.stow < .55; if (ch.gear.gun.isEnabled(false) !== show) ch.gear.gun.setEnabled(show); }
+    if (ch.holster && ch.holster.auto) { if (p.fold) ch.holster.put(); }   // 0.51: a real holster: the gun goes in it (and stays until he draws)
+    else if (ch.gear?.gun) { const show = p.stow < .55; if (ch.gear.gun.isEnabled(false) !== show) ch.gear.gun.setEnabled(show); }
     if (p.foldW > .002) { const t = p.foldW, reach = Math.min(1, t * 2.4) * (1 - Math.max(0, Math.min(1, (t - .42) / .3))), close = Math.max(0, Math.min(1, (t - .30) / .62)), cl = close * close * (3 - 2 * close); refresh(neck);
       const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), air = Math.sin(cl * Math.PI) * .10, b = Math.sin(breath) * .006;
-      if (reach > .002) armIK('r', at(.26, -.40, -.10), U.scale(-.4).addInPlace(R.scale(.8)).addInPlace(F.scale(-.6)).normalize(), reach);        // the hand goes back to the belt
+      if (reach > .002 && !(ch.holster && ch.holster.auto)) armIK('r', at(.26, -.40, -.10), U.scale(-.4).addInPlace(R.scale(.8)).addInPlace(F.scale(-.6)).normalize(), reach);        // the hand goes back to the belt
       if (cl > .002) {
         armIK('r', at(-.125, -.075 + b, .262 + air), U.scale(-1).addInPlace(R.scale(.75)).addInPlace(F.scale(.15)).normalize(), cl);                    // right forearm on top, hand on the left arm
         armIK('l', at(.135, -.130 + b, .205 + air), U.scale(-1).addInPlace(R.scale(-.75)).addInPlace(F.scale(.10)).normalize(), cl);                    // left one under it, hand tucked by the ribs
         const hr = ARM.r[2], hl = ARM.l[2]; orientBone(hr, HAND.fingers, R.scale(-.86).addInPlace(U.scale(.42)).addInPlace(F.scale(-.2)).normalize(), cl); orientBone(hr, HAND.thumb, U.scale(.8).addInPlace(F.scale(-.35)).normalize(), cl);
         orientBone(hl, HAND.fingers, R.scale(.90).addInPlace(U.scale(.10)).addInPlace(F.scale(-.30)).normalize(), cl); orientBone(hl, HAND.thumb, U, cl * .8);
         rot(clavL, R, .05 * cl * SIGN); rot(clavR, R, .05 * cl * SIGN); rot(neck, R, .05 * cl * SIGN); rot(head, R, .06 * cl * SIGN); } }
+
+    // ---- 0.51 HOLSTER / DRAW (world/holster.js): the right hand goes down to the thigh holster, the gun changes hands, the hand comes
+    // back. Last in the arm chain, so it wins over the gun hold for the moment it lasts. Elbow back and out, like a real draw.
+    if (ch.holster) { const Ho = ch.holster; Ho.update(dt);
+      if (Ho.reach > .002) { const g = Ho.target(), hR = ARM.r[2], w = Ho.reach;
+        // first the body helps: a side bend that drops the right shoulder toward the holster (which way is "toward" on this mirrored rig
+        // is measured once, not guessed), so the arm can get there without stretching
+        if (Ho.lean === undefined && spine[1]) { refresh(armR); const y0 = armR.getAbsolutePosition().y; rot(spine[1], F, .1); refresh(armR); Ho.lean = armR.getAbsolutePosition().y < y0 ? 1 : -1; rot(spine[1], F, -.1); }
+        for (const sp of spine) rot(sp, F, (Ho.lean || 1) * .20 * w / spine.length);
+        rot(clavR, F, (Ho.lean || 1) * .12 * w); refresh(hR);
+        armIK('r', g.pos, U.scale(-.2).addInPlace(F.scale(-1)).addInPlace(R.scale(.35)).normalize(), w);
+        if (GH.cal) { refresh(hR); orientBone(hR, GH.barrel, g.barrel, w); orientBone(hR, GH.up, g.top, w); }
+        refresh(hR); Ho.miss = Vector3.Distance(hR.getAbsolutePosition(), g.pos); } }   // (how far the hand is from the grip: tests/holster.py)
 
     // ---- 0.44 THE REFUSAL. One open hand, and everything around him is told no. Built like an animator would: GATHER (the hand floats up,
     // slowly, the weight sinks), RELEASE (a short, sure reach, the palm opens), HOLD (nothing moves but the coat), SETTLE (it sinks back).

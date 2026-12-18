@@ -27,7 +27,7 @@ with sync_playwright() as p:
         for _ in range(6): E("H.step(25)")
         E("Object.assign(H.view,{a:.5,d:1.1,h:1.62,th:1.6});H.step(2);VZN.scene.player.update=()=>{};VZN.scene.combat.update=()=>{};VZN.scene.player.ch.style.hold=true;VZN.scene.animationTimeScale=0")
         on = img(E(SHOT)); E(HIDE + '(0)'); off = img(E(SHOT)); E(HIDE + '(1)')
-        mask = cv2.erode((np.abs(on - off).sum(2) > .06).astype(np.uint8), np.ones((5, 5))) > 0; top = np.quantile(lum(on)[mask], .995)
+        mask = cv2.erode((np.abs(on - off).sum(2) > .06).astype(np.uint8), np.ones((5, 5))) > 0; mask &= ~(on[..., 2] - on[..., 0] > .25); top = np.quantile(lum(on)[mask], .995)   # (0.51 mask: not the suit's Signal lines: they glow on purpose, and with the coat off they show)
         check('NO FLASH', top < .85, f'{tod}: brightest spot on him {top * 100:.0f}% white')
         if tod == 'night':   # (dark sky behind him: a pale outline shows most here)
             o = E("[VZN.scene.imageProcessingConfiguration.applyByPostProcess,VZN.scene.player.ch.meshes[0].outlineColor.asArray()]"); check('INK', max(o[1]) < (.03 if o[0] else .12), f'outline colour handed over {max(o[1]):.3f} (dark on screen)')

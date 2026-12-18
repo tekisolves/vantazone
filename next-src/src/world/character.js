@@ -9,6 +9,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { makeGear } from './fx.js';
 import { armour } from './armour.js';
 import { heroScarf } from './cape.js';
+import { Holster } from './holster.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
@@ -26,7 +27,7 @@ export class Character {
   // kit.make() builds the body with all its moves; that object BECOMES the character (it only gets this class's methods
   // on top). So player.js, style.js and combat.js keep using it exactly as before.
   constructor(kit, look, opts) {
-    const me = kit.make(look, opts); Object.setPrototypeOf(me, new.target.prototype);
+    const me = kit.make(look, opts); Object.setPrototypeOf(me, new.target.prototype); me.kit = kit;
     me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => kit.wear(me, me.look); me.dress();
     me.limbs = new Limbs(me, { hero: !!opts?.hero });                      // 0.49 real hands, arms that follow through and act (world/limbs.js)
     me.guard = new BodyGuard(me);                                          // 0.50 last: a bad number in any bone is put right at once (world/guard.js)
@@ -46,7 +47,7 @@ export class Hero extends Character {
     super(kit, { ...LOOKS.hero, skin: SKINS[skin], hair: HAIR[skin] }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
   }
-  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); heroScarf(this); return this; }   // the pistol, dash smears, slide sparks
+  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm')) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
 }
 
 export class Enemy extends Character {

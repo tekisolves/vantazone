@@ -143,7 +143,7 @@ export class Limbs {
     this.refresh(this.neck);
     const sideOf = sd => Math.sign(Vector3.Dot(this.arm[sd][0].node.getAbsolutePosition().subtract(this.neck.getAbsolutePosition()), R)) || (sd === 'r' ? 1 : -1);
     const sgn = { l: sideOf('l'), r: sideOf('r') };
-    const gunUp = clamp((st.supportW || 0) * 1.4), gunHand = this.ch.gear?.gun && (st.stow ?? 0) < .5;   // gun in the right hand?
+    const gunUp = clamp((st.supportW || 0) * 1.4), gunHand = this.ch.gear?.gun && (st.stow ?? 0) < .5 && (!this.ch.holster || this.ch.holster.inHand);   // gun in the right hand?
     const armW = { l: 1, r: gunHand ? .55 * (1 - gunUp) : 1 - gunUp };   // how much each arm may act (the gun arm less, never while aiming)
     // shoulder-frame target: out (along the arm's side), up, forward, in metres of reach
     const at = (sd, out, up, fwd) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(U.scale(up)).addInPlace(F.scale(fwd));
@@ -236,7 +236,7 @@ export class Limbs {
     if (!H.l.ok || !H.r.ok) return;
     if (!this.grip && ch.gear?.gun) this.solveGrip();
     if (this.supportPending && st && st.supportW > .97) this.solveSupport();
-    const gunOn = ch.gear?.gun && ch.gear.gun.isEnabled(false);
+    const gunOn = ch.gear?.gun && ch.gear.gun.isEnabled(false) && (!ch.holster || ch.holster.inHand);   // (0.51: holstered = an empty hand)
     if (this.force) { H.l.want(this.force.l); H.r.want(this.force.r); }
     else if (dead) { H.l.want('relaxed'); H.r.want(gunOn && this.grip ? this.grip.carry : 'relaxed'); H.l.want('open', .6); H.r.want('open', .3); }
     else {

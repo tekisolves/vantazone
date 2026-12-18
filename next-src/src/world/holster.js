@@ -1,0 +1,98 @@
+// HOLSTER (0.51): the pistol goes into the drop-leg holster on his right thigh, and comes out again.
+//
+// How it works, simply:
+//   - A "seat" (an empty node) is fixed to the right thigh bone, right where the holster's pocket is. It is found once, from the
+//     holster garment's own shape (world/wardrobe.js items.drop), so if the holster moves on the leg the seat moves with it.
+//   - The gun's root node normally hangs off the right hand. Holstering: the hand reaches down to the seat, and at the moment it
+//     gets there the gun is handed over to the seat (re-parented). Drawing is the same thing backwards, faster.
+//   - The seat is placed so the gun sits muzzle down along the thigh, top of the slide facing forward, grip back and up, ready for
+//     the hand. Because the gun's root is in the hand's own space, "the hand on the gun in the holster" = the hand exactly at the seat.
+//   - world/style.js asks this class two things each frame: `reach` (how far the right hand is pulled to the holster, 0..1, with
+//     `target()` for where) and `bare` (0..1, how far the right arm should move like an empty hand).
+//
+// States: 'hand' (drawn) -> 'out' (putting it away) -> 'in' (holstered) -> 'draw' (taking it out) -> 'hand'.
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+
+const OUT = .50, OUT_SWAP = .24;     // putting it away: whole move (s), when the hand is on the holster and lets go
+const DRAW = .32, DRAW_SWAP = .13;   // drawing is quicker, like a trained draw: hand on the grip at .13 s, gun up by .32 s
+// where the gun sits, in the holster garment's own (made-in) space, metres: x = his left (+) / right (-), y = up, z = forward.
+// TOP = the hand's point (the gun's root = his wrist when holding it), just above the holster's mouth, on the outside of the thigh.
+const TOP = { out: .012, up: .03, fwd: -.08 };   // (the barrel runs ~9 cm in front of the wrist point, so the wrist point sits that far back)
+const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+
+export class Holster {
+  // ch: the hero (needs ch.gear from arm(), and the drop holster worn on thighR)
+  constructor(ch) {
+    this.ch = ch; this.scene = ch.scene; this.state = 'hand'; this.t = 0; this.auto = true;   // (auto: he holsters it himself when he folds his arms; tests of the gun hold turn it off)
+    this.reach = 0; this.bare = 0; this.seat = null;
+    this.gun = ch.gear.gun; this.home = { parent: this.gun.parent, pos: this.gun.position.clone() };   // where the gun hangs in the hand
+    this._p = new Vector3(); this._d = new Vector3(); this._f = new Vector3();
+  }
+  get inHand() { return this.gun.parent !== this.seat || !this.seat; }
+  get ready() { return this.state === 'hand'; }                     // gun out and settled: may aim, fire, reload
+  get holstered() { return this.state === 'in'; }
+  put() { if (this.state === 'hand' && this.build()) { this.state = 'out'; this.t = 0; } }
+  draw() { if (this.state === 'in') { this.state = 'draw'; this.t = 0; } else if (this.state === 'out' && this.t < OUT_SWAP) { this.state = 'hand'; } }   // (caught before it was let go: just keep it)
+  toggle() { this.state === 'hand' ? this.put() : this.draw(); }
+  // straight to holstered / drawn with no animation (respawn, tests)
+  snap(inside) { if (inside) { if (!this.build()) return; this.give(this.seat); this.state = 'in'; this.bare = 1; } else { this.give(null); this.state = 'hand'; this.bare = 0; } this.reach = 0; this.t = 0; }
+
+  // the seat, made once: everything is measured on the holster garment and the thigh bone in the pose the clothes were made in
+  build() {
+    if (this.seat) return true;
+    const ch = this.ch, sk = ch.meshes.find(m => m.skeleton)?.skeleton, thigh = sk?.bones.find(b => b.name.startsWith('thigh_r')), calf = sk?.bones.find(b => b.name.startsWith('calf_r'));
+    const P = ch.kit?.wear?.items?.drop?.position, node = thigh?._linkedTransformNode;
+    if (!P || !node || !calf) return false;
+    // the holster's outer pocket: its points out past the thigh's middle (x < -.2), their top and their middle front-to-back
+    let top = -9, x = 0, z = 0, n = 0;
+    for (let v = 0; v < P.length / 3; v++) if (P[v * 3] < -.2) { top = Math.max(top, P[v * 3 + 1]); x += P[v * 3]; z += P[v * 3 + 2]; n++; }
+    if (!n) return false;
+    const T = new Vector3(x / n - TOP.out, top + TOP.up, z / n + TOP.fwd);               // the wrist point, made-in space
+    const at = b => Vector3.TransformCoordinates(Vector3.Zero(), b.getAbsoluteInverseBindMatrix().clone().invert());
+    const D = at(calf).subtract(at(thigh)).normalize(), F0 = new Vector3(0, 0, 1);          // down the thigh; forward (+z on this body)
+    const F = F0.subtract(D.scale(Vector3.Dot(F0, D))).normalize();
+    // the gun's axes must keep the handedness they have in his hand (this rig is mirrored somewhere between made-in space and the
+    // world): build the seat, compare its world handedness with the gun's as it hangs now, and flip the side axis if they differ
+    const det = W => { const a = Vector3.TransformNormal(Vector3.Right(), W), b = Vector3.TransformNormal(Vector3.Up(), W), c = Vector3.TransformNormal(Vector3.Forward(), W); return Math.sign(Vector3.Dot(a, Vector3.Cross(b, c))) || 1; };
+    this.gun.computeWorldMatrix(true); const want = det(this.gun.getWorldMatrix());
+    const seat = new TransformNode('holsterSeat', this.scene); seat.parent = node;
+    for (const side of [1, -1]) {
+      // made-in (mesh) space rows: x' = side * (D x F), y' (barrel) = D, z' (top of the slide) = F, then the wrist point T.
+      // Into the thigh bone's own space through its inverse bind matrix (mesh and skeleton share a parent on this body)
+      const X = Vector3.Cross(D, F).scale(side), M = Matrix.FromValues(X.x, X.y, X.z, 0, D.x, D.y, D.z, 0, F.x, F.y, F.z, 0, T.x, T.y, T.z, 1);
+      const s = new Vector3(), q = new Quaternion(), p = new Vector3(); M.multiply(thigh.getAbsoluteInverseBindMatrix()).decompose(s, q, p);
+      seat.position.copyFrom(p); seat.rotationQuaternion = q; seat.scaling.copyFrom(s); seat.computeWorldMatrix(true);
+      if (det(seat.getWorldMatrix()) === want) break;
+    }
+    this.seat = seat; return true;
+  }
+  // hand the gun to the seat (or back to the hand: where = null)
+  give(where) {
+    const g = this.gun;
+    if (where) { g.parent = where; g.position.setAll(0); g.rotationQuaternion = Quaternion.Identity(); g.rotation.setAll(0); }
+    else { g.parent = this.home.parent; g.position.copyFrom(this.home.pos); g.rotationQuaternion = null; g.rotation.setAll(0); }
+    g.computeWorldMatrix(true);
+  }
+  // where the right hand goes to hold the gun in the holster (world): position, barrel direction, top direction
+  target() {
+    const s = this.seat; s.computeWorldMatrix(true); const W = s.getWorldMatrix();
+    W.getTranslationToRef(this._p); Vector3.TransformNormalToRef(Vector3.Up(), W, this._d); Vector3.TransformNormalToRef(Vector3.Forward(), W, this._f);
+    return { pos: this._p, barrel: this._d.normalize(), top: this._f.normalize() };
+  }
+  // once a frame (world/style.js calls it before posing the arms)
+  update(dt) {
+    this.t += dt;
+    if (this.state === 'out') {
+      if (this.t >= OUT_SWAP && this.inHand) this.give(this.seat);
+      this.reach = this.t < OUT_SWAP ? smooth(this.t / OUT_SWAP) : 1 - smooth((this.t - OUT_SWAP) / (OUT - OUT_SWAP));
+      if (this.t >= OUT) { this.state = 'in'; this.reach = 0; }
+    } else if (this.state === 'draw') {
+      if (this.t >= DRAW_SWAP && !this.inHand) this.give(null);
+      this.reach = this.t < DRAW_SWAP ? smooth(this.t / DRAW_SWAP) : 1 - smooth((this.t - DRAW_SWAP) / (DRAW - DRAW_SWAP));
+      if (this.t >= DRAW) { this.state = 'hand'; this.reach = 0; }
+    } else this.reach = 0;
+    // the arm swings like an empty hand while the gun is away; eased so the arm never snaps
+    this.bare += ((this.inHand ? 0 : 1) - this.bare) * (1 - Math.exp(-dt / .09));
+  }
+}

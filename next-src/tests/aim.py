@@ -21,7 +21,7 @@ HARNESS = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,E=VZN.engine;E.stopRende
    for(const n of ['pelvis','spine_01','spine_02','neck_01','Head','hand_l','hand_r','foot_l','foot_r','thigh_l','thigh_r'])
      {const v=b(n);o[n]={f:(v.x-pel.x)*fx+(v.z-pel.z)*fz,r:(v.x-pel.x)*rx+(v.z-pel.z)*rz,u:v.y-P.pos.y};}
    o.phase=ch.state.phase||0;o.speed=Math.hypot(P.vx,P.vz);o.tac=ch.style.pose.tac||0;o.U=ch.state.U;o.carry=ch.style.carryW;o.modes=(ch.feet.modes||[]).join('/');return o;};
- P.pos.set(250,S.worldGround(250,141.8),141.8);P.yaw=-1.2;P.bodyYaw=-1.2;P.pitch=0;
+ if(ch.holster)ch.holster.auto=false;P.pos.set(250,S.worldGround(250,141.8),141.8);P.yaw=-1.2;P.bodyYaw=-1.2;P.pitch=0;
  // a clean 'studio': trees, rocks, bushes and grass tufts hidden so nothing stands between the camera and the hero
  for(const m of S.meshes)if(/^(puff|rock|Rock|tree|pine|Pine|Common|Twisted|Dead|Bush|Flower|lm|beam)/.test(m.name))m.layerMask=0;
  window.H={inp,view,step:n=>{for(let i=0;i<n;i++)S.render()},shot:()=>{S.render();return E.getRenderingCanvas().toDataURL('image/jpeg',.85)},measure,

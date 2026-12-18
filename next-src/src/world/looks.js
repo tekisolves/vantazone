@@ -33,12 +33,14 @@ export const ITEMS = {
 export const LOOKS = {
   // THE HERO (0.44): a second skin with thin lines of Signal light, and over it a long coat the colour of the night sky that opens on
   // a crimson lining when he moves. Dark gloves pushed down in folds, slim joggers, bone-white runners. Gold only where the eye should stop.
-  hero: { gloves: '#2a2a31', wears: {
+  // 0.51: the coat is off for now so his animation reads. Suit sleeves rolled up to mid-forearm (roll: where the sleeve stops, m from the
+  // middle in the made-in T pose), gloves cut down to short wrist cuffs (short: keep only beyond this), duty belt, drop-leg holster on the right thigh.
+  hero: { gloves: '#2a2a31', scarf: false, wears: {
     hair: { item: 'dreads' },
-    top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'] },
-    outer: { item: 'coat', base: '#34333d', second: '#a12c3a', trim: '#b8a47c' },
-    hands: { item: 'gloves', base: '#2a2a31' },
-    waist: { item: 'cinch', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
+    top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'], roll: .545 },
+    hands: { item: 'gloves', base: '#2a2a31', short: .655 },
+    waist: { item: 'belt', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
+    thighR: { item: 'drop', base: '#2a2a31', second: '#3a3636', third: '#c79a45' },
     legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },
     feet: { item: 'shoes', base: '#c9c1b2', second: '#d8d0c2', third: '#a12c3a', trim: '#8ff5e4', glow: ['trim'] },
     wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },

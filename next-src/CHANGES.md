@@ -1,5 +1,32 @@
 # VANTA ZONE NEXT: changes
 
+## 0.51.0 (18 Dec 2026): coat off, rolled sleeves, short gloves, thigh holster
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what he wears (coat back on, colours, sash) | src/world/looks.js `LOOKS.hero` (`outer`, `scarf: false`) |
+| how far the sleeves are rolled / how short the gloves are | src/world/looks.js `roll` / `short` on `top` / `hands` |
+| the rolled cuff (thickness, turns) | src/world/wardrobe.js "THE ROLL" |
+| where the gun sits in the holster | src/world/holster.js `TOP` |
+| how fast he holsters / draws | src/world/holster.js `OUT`, `DRAW` |
+| the key / button | src/game/input.js (H, D-pad down, touch HOLSTER) |
+
+- **Coat and red sash off** so his animation reads. Duty belt instead of the coat belt (`scarf: false` on a look skips the sash).
+- **Rolled sleeves, short gloves**: the suit sleeve now stops at mid-forearm with a rolled cuff of the same cloth; the gloves are cut
+  down to short wrist cuffs; the forearm skin in between shows. Done at build time in the wardrobe (`roll` / `short` on a worn
+  item), so any look can use it.
+- **Thigh holster** (new class `Holster`, src/world/holster.js): H / D-pad down / touch HOLSTER puts the gun in the drop-leg
+  holster or draws it. The hand really goes to the holster (arm IK, a small side bend so the shoulder drops), the gun changes
+  hands at the moment the hand is on it, then the arm comes back. Holster 0.5 s, draw 0.33 s.
+  - Aim or fire with it holstered = quick draw first (no shot from the holster; holding fire shoots once it's out).
+  - Holstered, his right arm swings like an empty hand. No reloading with it in the holster.
+  - Left alone, he now holsters it himself when he folds his arms (it used to just vanish). Reaching for it unfolds the arms at once.
+- Tests: new `tests/holster.py` (LOOK, PUT, BARE, FIRE, AIM, FOLD). Updated for the new look: `push` FOLD (gun holstered, then
+  drawn and shot in 0.33 s), `clothes` SWAP (takes the gloves off, as there's no coat), `light` NO FLASH (ignores the suit's
+  glowing Signal lines, now visible). Gun-hold tests switch auto-holster off (`holster.auto = false`).
+- All tests pass: smoke, aim, gun, hold, stance, push, hits, rush, anime, touch, hands, limbs, light, shades, clothes, play,
+  explore, guard, wind, breath, phone, holster. (perf not re-run: the coat's gone, so fewer triangles than 0.50.)
+
 ## 0.50.0 (18 Dec 2026): never invisible, hair in the wind, breathing, phone safety
 **Want to change something? Start here**
 | I want to change... | File |

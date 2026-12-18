@@ -104,7 +104,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.23 AIM DOWN SIGHTS (input.aim: right mouse / LT / touch AIM). P.ads eases 0 -> 1 in ~0.2 s (a pistol's ADS time in
     // CoD-style shooters). Can't aim while dashing, sliding or in the hero-landing pose. While aiming, look sensitivity
     // scales with the zoom (tan of half the FOV, the usual 'same feel at any zoom' rule), so the aim doesn't feel faster.
-    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0);
+    // 0.51 HOLSTER: H / D-pad down / the touch HOLSTER button puts the gun in the thigh holster or draws it. Aiming or firing with
+    // the gun put away draws it first (a quick draw, ~0.3 s); the first click only draws, holding fire shoots once it's out.
+    const hol = ch.holster;
+    if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
+    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
     P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / .07)); P.aiming = canAim;
     const sensK = 1 - (1 - Math.tan(ADS_FOV / 2) / Math.tan(.5)) * P.ads;
     P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
@@ -432,7 +436,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk' || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
     const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
-    const carry = (P.shotT > 1.5 || tac) && !crouch && !special && !oneShot && !P.aiming;   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
+    const carry = (P.shotT > 1.5 || tac || (hol && !hol.inHand)) && !crouch && !special && !oneShot && !P.aiming;   // (0.51: holstered = arms down too)   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
     P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
     const rest = P.stillT > .25;
@@ -489,7 +493,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('look', rest ? Math.max(-.75, Math.min(.75, -P.legOff * .45 + (P.glance ?? 0))) : 0, P.glance ? .35 : .2);
       ease('lookP', rest ? Math.max(-.3, Math.min(.35, P.pitch * .35)) : 0, .2);
       // 0.44 left alone for 3 s: the gun goes away and the arms fold (style.js). Anything he does undoes it at once
-      sty.fold = rest && P.stillT > 3 && sty.push < 0 && !(P.kneelT > 0) ? 1 : 0;
+      sty.fold = rest && P.stillT > 3 && sty.push < 0 && !(P.kneelT > 0) && !input.fire && !input.aim && !(hol && hol.state === 'draw') ? 1 : 0;   // (0.51: reaching for the gun unfolds the arms at once)
       const keyPose = P.knocked > 0 || P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
@@ -529,7 +533,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.ads = P.ads;
       // 0.39 the point the crosshair is on (40 m out along the camera): the gun hold points the gun at it (style.js)
       sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
-      sty.support = !carry && !tac && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
+      sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
       sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)

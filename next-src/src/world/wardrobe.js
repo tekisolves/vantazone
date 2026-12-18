@@ -48,7 +48,11 @@ export async function loadWardrobe(scene, tier) {
       for (const [a, b] of [['p', 'position'], ['uv', 'uv'], ['ji', 'matricesIndices'], ['jw', 'matricesWeights']]) for (const x of it[b]) o[a].push(x);
       // (the lining of a coat is only ever seen near its edges and in the open skirt: the rest isn't kept)
       const seen = (a, b, c) => !def.lined || [a, b, c].some(v => Math.round(it.color[v * 4] * 255) !== 1 || it.color[v * 4 + 1] < .98 || it.position[v * 3 + 1] < 1.08);
-      for (const [from, to] of [[it.idx, tri], [it.lo, triLo]]) for (let t = 0; t < from.length; t += 3) if (seen(from[t], from[t + 1], from[t + 2])) to.push(from[t] + base, from[t + 1] + base, from[t + 2] + base);
+      // 0.51 ROLLED SLEEVES and SHORT CUFFS: w.roll = the sleeve stops this far out along the arm (m from the middle, in the pose the
+      // clothes were made in: arms straight out along x), w.short = a glove cuff keeps only what lies beyond this. Arm points only (|y-1.45| < .2)
+      const arm = v => Math.abs(it.position[v * 3 + 1] - 1.45) < .2, ax = v => Math.abs(it.position[v * 3]);
+      const cutOff = (a, b, c) => (w.roll && [a, b, c].some(v => arm(v) && ax(v) > w.roll)) || (w.short && [a, b, c].every(v => ax(v) < w.short));
+      for (const [from, to] of [[it.idx, tri], [it.lo, triLo]]) for (let t = 0; t < from.length; t += 3) if (seen(from[t], from[t + 1], from[t + 2]) && !cutOff(from[t], from[t + 1], from[t + 2])) to.push(from[t] + base, from[t + 1] + base, from[t + 2] + base);
       // 0.44 COAT TAILS: below the waist the cloth follows the strings of world/coat.js, not his legs
       for (let v = 0; v < it.position.length / 3; v++) { const t = ROWS[w.item] && bindTail(w.item, it.position[v * 3], it.position[v * 3 + 1], it.position[v * 3 + 2], nBones); o.tail.push(t ? 1 : 0); if (t) for (let k = 0; k < 4; k++) { o.ji[(base + v) * 4 + k] = t[k] ? (t[k][0] < 0 ? hipBone : t[k][0]) : 0; o.jw[(base + v) * 4 + k] = t[k] ? t[k][1] : 0; } }
       const outer = v => o.tail[base + v] && it.position[v * 3 + 1] < .95 && Math.round(it.color[v * 4] * 255) === 0;                                             // (the outside of a tail: see toon.js, 'nearer to you')
@@ -59,6 +63,33 @@ export async function loadWardrobe(scene, tier) {
         o.l.push(it.normal[v * 3], it.normal[v * 3 + 1], it.normal[v * 3 + 2], scalp ? 1 + amount : hair ? 2 : 0);     // material: 0 cloth, 1 skin, 2 hair
         const leg = ['legs', 'thigh', 'knees'].includes(def.slot) && y < .80;
         o.s.push(sway * (hair ? .5 : 1), outer(v) ? .25 : leg ? (x > 0 ? -1 : 1) : 0, z === 0 ? w.pattern || 0 : 0); o.layer.push(def.layer); o.zone.push(z); o.glow.push(1 + gT + (G.includes(['base', 'second', 'third'][z]) ? 2 : 0)); o.open.push(scalp || hair ? 0 : amount); } }
+    // 0.51 THE ROLL: where a sleeve or cuff was cut, a thick folded roll of the same cloth goes round the arm (two turns, slightly uneven),
+    // so the cut edge reads as cloth pushed up, not a sliced tube. Skinned like the sleeve points it sits on.
+    for (const w of Object.values(look.wears)) { const at = w.roll || w.short; if (!at) continue; const it = items[w.item], def = ITEMS[w.item], col = lin(w.base || '#808080');
+      for (const side of [1, -1]) {
+        // the sleeve's own points in a thin slice at the cut: their middle and how far out they reach = the roll's centre and size
+        const near = []; for (let v = 0; v < it.position.length / 3; v++) { const x = it.position[v * 3]; if (Math.sign(x) === side && Math.abs(Math.abs(x) - at) < .012 && Math.abs(it.position[v * 3 + 1] - 1.45) < .2) near.push(v); }
+        if (near.length < 6) continue;
+        let cy = 0, cz = 0; for (const v of near) { cy += it.position[v * 3 + 1]; cz += it.position[v * 3 + 2]; } cy /= near.length; cz /= near.length;
+        let r = 0; for (const v of near) r = Math.max(r, Math.hypot(it.position[v * 3 + 1] - cy, it.position[v * 3 + 2] - cz));
+        const src = near[0], base = o.p.length / 3, RING = 18, TUBE = 6, turns = w.roll ? [[.0, .0065, .9], [-.011, .0055, .88]] : [[0, .004, .95]];
+        const dir = w.roll ? -1 : 1;   // (a sleeve rolls up toward the elbow, a glove cuff folds over toward the hand)
+        let vi = 0;
+        for (const [dx, tr, k] of turns) {
+          const start = o.p.length / 3;
+          for (let i = 0; i < RING; i++) for (let j = 0; j < TUBE; j++) {
+            const a = i / RING * Math.PI * 2, b = j / TUBE * Math.PI * 2, lump = 1 + .12 * Math.sin(a * 3 + dx * 90) * Math.sin(a * 2), R = (r * .82 + tr * .5) * k + tr * Math.cos(b) * lump;
+            const x = side * (at + dir * (dx + tr * .6) + tr * Math.sin(b) * dir * side * side), y = cy + Math.cos(a) * R, z = cz + Math.sin(a) * R;
+            o.p.push(x, y, z); o.uv.push(.5, .5); for (let q = 0; q < 4; q++) { o.ji.push(it.matricesIndices[src * 4 + q]); o.jw.push(it.matricesWeights[src * 4 + q]); }
+            const nx = Math.sin(b) * dir * side * .6, ny = Math.cos(a) * Math.cos(b), nz = Math.sin(a) * Math.cos(b), nl = Math.hypot(nx, ny, nz) || 1, shade = .86 + .14 * Math.cos(b);
+            const g = .74 + .30 * Math.min(1, Math.max(0, y / 1.55)); o.c.push(col.r * g * shade, col.g * g * shade, col.b * g * shade, .45 * (.7 + .3 * Math.cos(b))); o.t.push(col.r, col.g, col.b);
+            o.l.push(nx / nl, ny / nl, nz / nl, 0); o.s.push(0, 0, 0); o.layer.push(def.layer + .2); o.zone.push(0); o.glow.push(1); o.open.push(0); o.tail.push(0);
+          }
+          for (let i = 0; i < RING; i++) for (let j = 0; j < TUBE; j++) { const A = start + i * TUBE + j, B = start + ((i + 1) % RING) * TUBE + j, C = start + i * TUBE + (j + 1) % TUBE, D = start + ((i + 1) % RING) * TUBE + (j + 1) % TUBE;
+            for (const L of [tri, triLo]) L.push(A, B, C, C, B, D); }
+        }
+      }
+    }
     // LAYERS: for every point, look at what lies on top of it. Deep under a higher layer: don't draw it. Next to its edge:
     // a soft contact shadow. This is what stops clothes looking like stickers, or like they float on top of each other.
     const CELL = .05, grid = new Map(), id = (a, b, c) => (a + 64) * 16384 + (b + 8) * 128 + c + 64, cell = x => Math.floor(x / CELL);
@@ -88,7 +119,7 @@ export async function loadWardrobe(scene, tier) {
     for (let t = 0; t < tri.length; t += 3) if (!(gone[tri[t]] && gone[tri[t + 1]] && gone[tri[t + 2]])) o.i.push(tri[t], tri[t + 1], tri[t + 2]);
     for (let t = 0; t < triLo.length; t += 3) if (!(gone[triLo[t]] && gone[triLo[t + 1]] && gone[triLo[t + 2]])) o.lo.push(triLo[t], triLo[t + 1], triLo[t + 2]);
     // his skin: covered parts are left out, and it gets the same contact shadow along every edge
-    const names = Object.values(look.wears).map(w => w.item), hid = i => names.some(n => items[n].covers(i)), I = bodyGeo.idx, keep = [], P = bodyGeo.pos, N = bodyGeo.nrm, skinShade = new Float32Array(P.length / 3);
+    const W0 = Object.values(look.wears), names = W0.map(w => w.item), P0 = bodyGeo.pos, bare = i => W0.some(w => w.roll) && Math.abs(P0[i * 3 + 1] - 1.45) < .2 && Math.abs(P0[i * 3]) > Math.max(...W0.map(w => w.roll || 0)) - .004 && Math.abs(P0[i * 3]) < Math.max(...W0.map(w => w.short || 0), .5) + .004, hid = i => !bare(i) && names.some(n => items[n].covers(i)), I = bodyGeo.idx, keep = [], P = bodyGeo.pos, N = bodyGeo.nrm, skinShade = new Float32Array(P.length / 3);
     for (let i = 0; i < I.length; i += 3) if (!(hid(I[i]) && hid(I[i + 1]) && hid(I[i + 2]))) keep.push(I[i], I[i + 1], I[i + 2]);
     for (let v = 0; v < skinShade.length; v++) { const n = Math.hypot(N[v * 4], N[v * 4 + 1], N[v * 4 + 2]) || 1; skinShade[v] = under(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 4] / n, N[v * 4 + 1] / n, N[v * 4 + 2] / n, 0); }
     o.under = Array.from(gone.keys()).filter(v => gone[v]);
@@ -96,7 +127,9 @@ export async function loadWardrobe(scene, tier) {
   }
 
   // dress `ch` in look.wears (looks.js). Can be called again any time: the old outfit is taken off first
-  return function wear(ch, look) {
+  wearFn.items = items;   // (0.51 the raw pieces, for tools that need a garment's shape: world/holster.js)
+  return wearFn;
+  function wearFn(ch, look) {
     const body = ch.meshes.find(m => m.skeleton && !m.name.startsWith('outfit')); if (ch.outfit) { scene.onBeforeCameraRenderObservable.remove(ch.outfit.worn.tick); for (const x of [ch.outfit, ...ch.outfit.extra]) { const i = ch.meshes.indexOf(x); if (i >= 0) ch.meshes.splice(i, 1); x.dispose(false, false); } }
     const geo = ch.bare = ch.bare || { idx: Array.from(body.getIndices()), pos: body.getVerticesData('position'), nrm: body.getVerticesData('lightN'), col: Float32Array.from(body.getVerticesData('color')) };   // (his body as it was before any clothes)
     ch.baseBones = ch.baseBones || body.skeleton.bones.length; hipBone = body.skeleton.bones.findIndex(b => b.name.startsWith('pelvis'));

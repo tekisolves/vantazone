@@ -2,7 +2,7 @@
 #   TYPES:   Hero and Enemy are both Characters, each its own type, and they don't share one piece of look
 #   PAINT:   the painted folds reach the screen (they were once silently switched off in the shader)
 #   LAYERS:  standing, aiming, walking, jogging, sprinting: next to no cloth from a lower layer comes out through a higher one
-#   SWAP:    a piece comes off, another goes on, colours change, and back again, with nothing left behind
+#   SWAP:    a piece comes off (the gloves: 0.51 the coat is off by default), another goes on, colours change, and back again, nothing left behind
 #   BUDGET:  one draw call per outfit; triangles under the limit
 import re, io, base64
 import numpy as np, cv2
@@ -41,7 +41,7 @@ with sync_playwright() as p:
         for _ in range(1 if name in ('stand', 'aim') else 3): w = max(w, pokes()); E("H.step(6)")
         worst[name] = w
     check('LAYERS', max(worst.values()) < .02, 'specks of a lower layer showing through, share of the layer above: ' + ', '.join(f'{k} {v * 100:.1f}%' for k, v in worst.items()))
-    r = E("""(()=>{const c=VZN.scene.player.ch,n=()=>[c.outfit.getTotalIndices()/3,c.meshes.length,VZN.scene.meshes.length],a=n(),old=JSON.parse(JSON.stringify(c.look.wears));c.wear({outer:null});const b=n();c.wear({outer:{item:'cuirass',base:'#223344'},top:{base:'#e8dfc8'}});const d=n();
+    r = E("""(()=>{const c=VZN.scene.player.ch,n=()=>[c.outfit.getTotalIndices()/3,c.meshes.length,VZN.scene.meshes.length],a=n(),old=JSON.parse(JSON.stringify(c.look.wears));c.wear({hands:null});const b=n();c.wear({outer:{item:'cuirass',base:'#223344'},top:{base:'#e8dfc8'}});const d=n();
       for(const k of Object.keys(c.look.wears))if(!old[k])delete c.look.wears[k];Object.assign(c.look.wears,old);c.dress();H.step(2);return [a,b,d,n()]})()"""); check('SWAP', r[0] == r[3] and r[1][0] < r[0][0] and r[2][0] != r[1][0], f'triangles {r[0][0]:.0f} -> {r[1][0]:.0f} -> {r[2][0]:.0f} -> {r[3][0]:.0f}, nothing left behind')
     n = E("[VZN.scene.player.ch,VZN.scene.combat.foes[0]].map(c=>[c.outfit.getTotalIndices()/3,c.outfit.subMeshes.length])"); check('BUDGET', n[0][0] < 30000 and n[1][0] < 20000 and n[0][1] == n[1][1] == 1, f'hero {n[0][0]:.0f} triangles, trooper {n[1][0]:.0f}, one draw each')
     check('ERRORS', not errs, str(errs[:2])); b.close()

@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw
 import base64, io, sys, math
 tag = sys.argv[1] if len(sys.argv) > 1 else 'now'
-HARNESS = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,E=VZN.engine;E.stopRenderLoop();E.getDeltaTime=()=>1000/60;S.useConstantAnimationDeltaTime=true;
+HARNESS = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,E=VZN.engine;if(ch.holster)ch.holster.auto=false;E.stopRenderLoop();E.getDeltaTime=()=>1000/60;S.useConstantAnimationDeltaTime=true;
  const I=S.input,inp={x:0,y:0,sprint:false,fire:false};
  I.poll=function(){I.move.x=inp.x;I.move.y=inp.y;I.sprint=inp.sprint&&inp.y>.3;I.walk=false;I.mag=Math.min(1,Math.hypot(inp.x,inp.y));I.jump=false;I.roll=false;I.crouchTap=false;
    I.fire=inp.fire;if(inp.fire)I.pending=true;I.reload=I.pulse=I.melee=I.shoulder=false;};
