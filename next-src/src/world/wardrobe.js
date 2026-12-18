@@ -106,7 +106,7 @@ export async function loadWardrobe(scene, tier) {
     // They all read the SAME points on the graphics card, and so does everybody else in this uniform
     const B = built.get(key); const geo2 = (k, idx) => { if (!B[k] || B[k].isDisposed()) { const v = new VertexData(); v.positions = o.p; v.indices = idx; v.normals = o.l.filter((_, i) => i % 4 < 3); v.uvs = o.uv; v.colors = o.c; v.matricesIndices = o.ji; v.matricesWeights = o.jw;
       const g = B[k] = new Geometry('fit' + k + Geometry.RandomId(), scene, v, false); for (const [n, d, c] of [['lightN', o.l, 4], ['cloth', o.s, 3], ['clothT', o.clothT, 4], ['trimC', o.t, 3]]) g.setVerticesData(n, d, false, c); } return B[k]; };
-    const piece = (name, k, idx, material) => { const m = new Mesh(name + ch.tag, scene); geo2(k, idx).applyToMesh(m); roomy(m);
+    const piece = (name, k, idx, material) => { const m = new Mesh(name + ch.tag, scene); geo2(k, idx).applyToMesh(m); roomy(m, look.wears.hair ? 1.15 : .55);
       m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion ? body.rotationQuaternion.clone() : null; m.scaling.copyFrom(body.scaling);
       m.skeleton = body.skeleton; m.numBoneInfluencers = 4; m.material = material; m.hasVertexAlpha = true; m.isPickable = false; m.receiveShadows = material === mat; m.alwaysSelectAsActiveMesh = body.alwaysSelectAsActiveMesh; m.setEnabled(body.isEnabled(false)); return m; };
     const m = piece('outfit_', 'hi', o.i, mat), far = look.wears.hair ? null : piece('outfitfar_', 'lo', o.lo, mat), pen = piece('outfitink_', 'ink', (phone && !look.wears.hair ? o.lo : o.i).filter((_, i, a) => { const t = i - i % 3; return o.zone[a[t]] !== 10 && o.zone[a[t + 1]] !== 10; }), inkM);   // (the hero is never far)

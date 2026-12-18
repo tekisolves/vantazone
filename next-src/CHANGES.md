@@ -1,5 +1,53 @@
 # VANTA ZONE NEXT: changes
 
+## 0.50.0 (18 Dec 2026): never invisible, hair in the wind, breathing, phone safety
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what happens when a bone goes bad (put back, logged as `pose`) | `src/world/guard.js` |
+| the clip blend fix (bad bone right after the clips) | `src/world/chars.js` (search 0.50 CLIP SANITY) |
+| how big the characters' on-screen boxes are | `src/world/guard.js` `roomy()` |
+| the wind (direction, gusts, strength) | `src/world/wind.js` |
+| how much the hair sways | `src/world/wind.js` `HAIR_SWAY` |
+| effort breathing (how fast he gets out of breath, how deep) | `src/world/limbs.js` `breathe()` |
+| chest / neck / head follow-through | `src/world/limbs.js` (`this.torso`) |
+| push-off on jumps | `src/game/player.js` (search 0.50 PUSH-OFF) |
+| when a hot phone thins the grass | `src/quality.js` (search 0.50 HEAT), `src/style/caps.js` |
+| shader warm-up behind the loading screen | `src/main.js` (search 0.50 SHADER WARM-UP) |
+
+**The invisible hero: what was found.**
+- Babylon's clip blending can hand back a bad number (NaN) for a bone when several clips share it and the first two in its list
+  both weigh 0. Caught happening on the hero's spine right after loading. One bad frame is harmless, but every layer that remembers
+  last frame (move smoothing, the clothes' sway, the coat strings, the arm springs) kept a bad number for ever: clothes gone, and the
+  body under them is hidden on purpose, so he looked gone. Now: any bad bone straight after the clips gets its last good pose
+  (`ch.clipFixes` counts them); every memory layer drops a bad number by itself; and a final guard after all layers puts back the last
+  good pose and wipes the memory if anything still slips through (logged as `pose` in `VZN.SAFE`).
+- The box the engine uses to decide if a character is on screen was measured in the T-pose and was only 28 cm deep (it doesn't follow
+  the animation: a known Babylon / three.js behaviour). The hero's body and clothes now have a box of 2.3 m each way and he is always
+  drawn; troopers get 1.1 m (deep enough for lying down or kneeling, small enough that phones don't draw the ones just off screen).
+- Per-frame garbage removed from the hands and arm springs (no new objects every frame: no garbage-collector stutter on phones).
+
+**One wind** (`world/wind.js`): grass, silver plumes, coat, scarf and hair read the same wind (direction, gusts, clock), the way Ghost
+of Tsushima tunes everything to the same wind. The grass waves now roll downwind and turn with it.
+**Hair:** every lock sways (spring-bone idea, done in the shader for ~170 locks at no CPU cost): the hanging locs swing most, the
+standing ones flutter at the tips, they carry on when his head turns or stops (a spring on the head), the timing differs from lock to
+lock, and nothing is ever pushed into his skull. The ink line sways with it.
+**Breathing with effort:** a few seconds of sprint, Rush or jumping leaves him out of breath (15 -> 44 breaths a minute, chest and
+shoulders heaving); it fades slowly; quieter while aiming.
+**Torso follow-through:** chest, neck and head each settle a beat after the one below (off while aiming).
+**Push-off:** every jump starts with the knees giving and the body driving up through them, on the same frame (no delay).
+**Phone safety:**
+- shaders of everything hidden at the start are compiled behind the loading screen: the first shot, push, Rush and jump now compile 0
+  new shaders mid-game (each used to be a freeze);
+- the existing automatic resolution now has a second step for a hot phone: still under 30 FPS for 8 s at the lowest resolution, the
+  grass and plumes thin out; back after 20 s at 50+;
+- on chips without high-precision pixel maths the comic hatching is switched off (it would flicker there). `?lowp` forces it.
+**Not done, on purpose:** blinks and eye movement. The hero's eyes are behind dark round glasses and the troopers wear sealed helmets,
+so nobody would see them. When a face is ever visible, that's the next thing.
+**Tests:** new `guard.py`, `wind.py`, `breath.py`, `phone.py`. All old tests pass except `perf` (triangles at the river), which was
+already over budget: it swings between ~320k and ~440k from run to run, depending on where the patrol is (the hero alone is ~105k:
+his outfit and its ink line). Next job if wanted: lighter far troopers and a lighter hero outfit on phones.
+
 ## 0.49.0 (18 Dec 2026): real hands, arms that act, comic ink
 **Want to change something? Start here**
 | I want to change... | File |

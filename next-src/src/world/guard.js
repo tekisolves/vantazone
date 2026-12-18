@@ -40,8 +40,8 @@ export class BodyGuard {
   }
 }
 
-// give a skinned mesh a box big enough for every pose it can take (arms up, lying down, reaching for the ground): 2.3 m in each direction
-// around its middle at least. Mesh space; Babylon keeps it until the mesh's points are replaced.
+// give a skinned mesh a box big enough for every pose it can take (arms up, lying down, reaching for the ground): 2 x half in each
+// direction around its middle at least (hero 2.3 m; troopers 1.1 m, so a phone doesn't draw the ones just off the screen's edge). Mesh space; Babylon keeps it until the mesh's points are replaced.
 export function roomy(mesh, half = 1.15) {
   const b = mesh.getBoundingInfo(), c = b.boundingBox.center, e = b.boundingBox.extendSize;
   const h = new Vector3(Math.max(e.x, half), Math.max(e.y, half), Math.max(e.z, half));

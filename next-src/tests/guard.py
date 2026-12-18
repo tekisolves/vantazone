@@ -32,6 +32,6 @@ with sync_playwright() as p:
     check('SHOWN', s and E(BAD) == 0, 'hero body drawn, every bone a real number')
     bx = E("""(()=>{const all=[VZN.scene.player.ch,...VZN.scene.combat.foes];let lo=9;for(const c of all)for(const m of c.meshes.filter(x=>x.skeleton)){const e=m.getBoundingInfo().boundingBox.extendSize;lo=Math.min(lo,e.x,e.y,e.z)}
       return [lo,VZN.scene.player.ch.meshes.filter(x=>x.skeleton).every(m=>m.alwaysSelectAsActiveMesh)]})()""")
-    check('BOX', bx[0] >= 1.14 and bx[1], f'smallest half-size of any character box {bx[0]:.2f} m (was 0.14), hero always drawn {bx[1]}')
+    check('BOX', bx[0] >= .54 and bx[1], f'smallest half-size of any character box {bx[0]:.2f} m (was 0.14; hero 1.15, troopers 0.55), hero always drawn {bx[1]}')
     check('ERRORS', not errs, str(errs[:2])); b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')

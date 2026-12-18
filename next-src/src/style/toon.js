@@ -22,6 +22,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { COMIC } from './ink.js';
+import { CAPS } from './caps.js';
 import { HAIR_SWAY, WIND, wind } from '../world/wind.js';
 const ZERO3 = Vector3.Zero();
 
@@ -97,7 +98,7 @@ const SHADE = `
  c+=cSky*(alb*.5+.012)*f*f*f*clamp(N.y+.25,0.,1.)*.35*(1.-.6*hair);    // a breath of sky on the top edges, never a line
  c=mix(c,lamp*1.15,lum);                                              // (a lamp keeps its own colour in any shadow, at any hour)
  /*CHARGE*/
- c=comicInk(c,normalize(vNormalW),viewDirectionW,vHead,1.-key.g,mix(N,normalize(vNormalW),skin),distance(vPositionW,vEyePosition.xyz),cInk,(1.-.7*skin)*(1.-hair));
+ c=comicInk(c,normalize(vNormalW),viewDirectionW,vHead,1.-key.g,mix(N,normalize(vNormalW),skin),distance(vPositionW,vEyePosition.xyz),cInk,(1.-.7*skin)*(1.-hair)*cHatch);
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}                           // back to screen values, which is what the rest of the game's shaders hand on
 `;
 // the light every character shares, worked out once per frame from the world's own sun, sky and camera
@@ -148,7 +149,8 @@ export function toon(scene, name, opts = {}) {
     m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;' + HAIR_SWAY);   // 0.50 + the hair's own sway
     const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', wind); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); effect.setFloat('charge', w.charge || 0); effect.setFloat('chargeT', w.chargeT || 0); } };
   }
-  m.AddUniform('cInk', 'float', 1); m.Fragment_Definitions(COMIC + 'varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
+  m.AddUniform('cInk', 'float', 1); m.AddUniform('cHatch', 'float', CAPS.lowp ? 0 : 1);   // (0.50 cHatch: no hatching on low-precision chips: style/caps.js)
+  m.Fragment_Definitions(COMIC + 'varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
   m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
   m.transparencyMode = 0;                       // OPAQUE. Vertex alpha used to make Babylon draw characters as see-through (alpha-blended)
   if (!seen.has(scene)) { seen.add(scene); scene.onBeforeCameraRenderObservable.add(() => updateCharacterLight(scene)); }

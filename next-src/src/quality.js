@@ -29,18 +29,27 @@ export function pickTier() {
 }
 
 // Adaptive resolution. Target 60 fps; below 45 for a second -> fewer pixels, above 58 -> more (slowly, no flicker).
+import { CAPS } from './style/caps.js';
+
 export function adaptiveResolution(engine, tier) {
   // start from the device pixel ratio: a 3x phone screen at full res is 9x the pixels of 1x
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   let scale = Math.min(tier.maxScale, Math.max(tier.minScale, tier.name === 'HIGH' ? dpr / 1.5 : tier.phone ? dpr / 1.6 : dpr / 1.25));
   engine.setHardwareScalingLevel(scale);   // hardware scaling level: above 1 renders fewer pixels
-  let t = 0, frames = 0, tried = null, lockT = 0;
+  let t = 0, frames = 0, tried = null, lockT = 0, slowT = 0, fastT = 0;
   return function tick(dt) {
     t += dt; frames++;
     if (t < 1) return scale;
     const fps = frames / t; t = 0; frames = 0; lockT--;
     // (0.8: a hidden or background tab runs at a few FPS on purpose; that used to drop the resolution for good. Ignore it.)
     if (document.hidden || fps < 8) return scale;
+    // 0.50 HEAT. A phone that gets hot slows its chips down (thermal throttling: "a game that starts at 60fps can drop to 30fps or lower").
+    // Fewer pixels is the first answer (below). If it is STILL under 30 a second for 8 s with nothing left to take from the resolution,
+    // shed load: grass and plumes thin out (CAPS.shed, read the next time they are laid). Back to full once it holds 50+ for 20 s.
+    const cannot = scale >= tier.maxScale - .01 || lockT > 0;
+    slowT = fps < 30 && cannot ? slowT + 1 : 0; fastT = fps > 50 ? fastT + 1 : 0;
+    if (!CAPS.shed && slowT >= 8) { CAPS.shed = 1; slowT = 0; }
+    if (CAPS.shed && fastT >= 20) { CAPS.shed = 0; fastT = 0; }
     // 0.43: fewer pixels only help when pixels are the problem. If a step down didn't make it at least 5% faster, the phone is
     // busy elsewhere: give the sharpness back and leave it alone for half a minute (it used to go blurry for nothing)
     if (tried && tried.n++ >= 2) { if (fps < tried.fps * 1.05) { scale = tried.scale; lockT = 30; } tried = null; }

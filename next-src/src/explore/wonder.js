@@ -12,6 +12,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly } from '../style/painterly.js';
 import { WIND } from '../world/wind.js';
+import { CAPS } from '../style/caps.js';
 import { T, EXW, X0, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS } from './land.js';
 
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -63,6 +64,7 @@ export function buildWonder(scene, tier, world) {
     for (let i = Math.floor((px - R) / SP); i <= (px + R) / SP; i++) for (let j = Math.floor((pz - R) / SP); j <= (pz + R) / SP; j++) {
       const r1 = hash(i, j), r2 = hash(j, i + 3), x = (i + r1) * SP, z = (j + r2) * SP, d = Math.hypot(x - px, z - pz); if (d > R) continue;
       const tx = x / T, ty = z / T, f = inField(tx, ty); if (f <= 0 || !open(tx, ty) || hash(i + 9, j) > .25 + f * 2) continue;
+      if (CAPS.shed && hash(i + 5, j - 2) < .45) continue;   // (0.50 a hot, slow phone: fewer plumes)
       const s = (.7 + hash(i - 4, j + 8) * .6) * Math.min(1, (R - d) / (R * .25)) * Math.min(1, .45 + f * 2);
       Quaternion.FromEulerAnglesToRef(0, r1 * 6.28, 0, q); sc.set(s, s * (.85 + r2 * .35), s); tr.set(x, heightM(x, z) - .04, z); Matrix.ComposeToRef(sc, q, tr, m); m.copyToArray(mats, n * 16);
       const v = .86 + hash(i, j + 5) * .26, warm = hash(i + 1, j + 1) < .18; cols[n * 4] = .74 * v; cols[n * 4 + 1] = (warm ? .62 : .72) * v; cols[n * 4 + 2] = (warm ? .50 : .72) * v; cols[n * 4 + 3] = 1;

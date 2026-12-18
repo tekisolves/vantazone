@@ -6,22 +6,25 @@ installSafety();   // 0.48 FIRST: every frame callback gets its own safety net (
 import { installIdentity } from './style/identity.js';
 installIdentity();   // fonts + colour tokens first, so the loading screen is already in the game's own type
 import { pickTier, adaptiveResolution } from './quality.js';
+import { CAPS } from './style/caps.js';
 import { testScene } from './testScene.js';
 import { lookScene } from './lookScene.js';
 import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
 
-export const VERSION = '0.49.0';
+export const VERSION = '0.50.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias || tier.phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
-const res = adaptiveResolution(engine, tier);
+const Q0 = new URLSearchParams(location.search), res = adaptiveResolution(engine, tier);
+// 0.50 does this chip do high-precision maths in pixel shaders? (style/caps.js) Must be known before any material is made
+CAPS.lowp = Q0.has('lowp') || !engine.getCaps().highPrecisionShaderSupported;   // (?lowp forces it, for tests)
 // step 3: the playable slice. ?look = step 2's look test, ?test = step 1's plain scene
 const Q = new URLSearchParams(location.search);
 const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
 if (!Q.has('test') && !Q.has('look')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
 const hud = document.getElementById('hud');
-window.VZN = { engine, scene, tier, VERSION, SAFE };                        // handle for tests and debugging
+window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, res };                        // handle for tests and debugging
 
 let hudT = 0;
 engine.runRenderLoop(safeFrame(() => {   // (0.48: a frame that throws is skipped, never the end of the game)
@@ -45,4 +48,14 @@ addEventListener('resize', () => engine.resize());
     clearTimeout(giveUp); giveUp = setTimeout(() => say('Graphics stopped by the device<br><br><b>Tap to reload</b>', true), 8000); });
   engine.onContextRestoredObservable.add(() => { clearTimeout(giveUp); if (note) note.style.display = 'none'; });
 }
-scene.executeWhenReady(() => { VZN.ready = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 450); });
+// 0.50 SHADER WARM-UP. On the web every shader is compiled the first time it is used, which freezes the game for up to a few hundred ms
+// each ("shader jank"); phones have no lasting shader cache to hide it. The first push, the first Rush streak, the first muzzle flash:
+// each was a hitch. So while the loading screen is still up, every material on a mesh that is hidden right now is compiled for that mesh.
+// (Capped at 6 s: a slow phone still gets into the game; anything left compiles when first used, as before.)
+async function warmUp() {
+  const jobs = []; if (Q0.has('nowarm')) return;   // (?nowarm: skip, for comparing)
+  for (const m of scene.meshes) { const mat = m.material; if (!mat || !mat.forceCompilationAsync || (m.isEnabled() && m.isVisible)) continue;
+    jobs.push(mat.forceCompilationAsync(m, { useInstances: !!m.hasInstances || !!m.hasThinInstances }).catch(() => {})); }
+  await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); VZN.warmed = jobs.length;
+}
+scene.executeWhenReady(async () => { await warmUp(); VZN.ready = true; const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 450); });

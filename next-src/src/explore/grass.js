@@ -11,6 +11,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
 import { WIND } from '../world/wind.js';
+import { CAPS } from '../style/caps.js';
 import { T, EXW, X0, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TILE_TH } from './land.js';
 
 function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (vertex colour)
@@ -65,7 +66,7 @@ export function buildGrass(scene, tier) {
       const r1 = hash(i, j), r2 = hash(j, i + 7), x = (i + r1) * SP, z = (j + r2) * SP, d = Math.hypot(x - px, z - pz);
       if (d > R) continue;
       const tx = x / T, ty = z / T; if (!grassy(tx, ty)) continue;
-      if (hash(i + 3, j - 5) < .08) continue;                                      // little gaps: grass is never a carpet
+      if (hash(i + 3, j - 5) < (CAPS.shed ? .45 : .08)) continue;                 // little gaps: grass is never a carpet (0.50: a hot, slow phone: far fewer)
       const edge = Math.min(1, (R - d) / (R * .3));                                // shrink toward the edge of the circle
       const s = (.75 + hash(i - 9, j + 2) * .7) * edge;
       Quaternion.FromEulerAnglesToRef(0, r1 * 6.28, 0, q); sc.set(s, s * (.8 + r2 * .5), s); tr.set(x, heightM(x, z) - .03, z);

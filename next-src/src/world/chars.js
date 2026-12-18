@@ -128,7 +128,8 @@ export async function loadCharKit(scene, assets, tier) {
       m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
       m.material = heroMat; m.renderOutline = true; m.outlineWidth = 1.5; m.outlineColor = ink(scene);
       m.isPickable = false; m.receiveShadows = true;
-      roomy(m); if (!opts.npc) m.alwaysSelectAsActiveMesh = true;   // 0.50 never judged off-screen by a T-pose box (world/guard.js); the hero is always drawn
+      roomy(m, opts.npc ? .55 : 1.15); if (!opts.npc) m.alwaysSelectAsActiveMesh = true;   // 0.50 never judged off-screen by a T-pose box (world/guard.js); the hero is always drawn. Troopers: a 1.1 m deep box (was 0.28), not
+      // the hero's 2.3 m, which made phones draw troopers standing just off the edge of the screen (+116k triangles at the river)
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
