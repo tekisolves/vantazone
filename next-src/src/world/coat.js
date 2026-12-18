@@ -35,8 +35,8 @@ export function bindTail(kind, x, y, z, first) {
 }
 
 // wind shared by everything that hangs on people: a steady breeze with slow gusts (m/s2)
-export const wind = new Vector3(); let windT = 0;
-export function blow(dt) { windT += dt; const g = .42 + .58 * Math.max(0, Math.sin(windT * .43) * .6 + Math.sin(windT * 1.07 + 1.3) * .4); wind.set(Math.cos(windT * .07 + .6), 0, Math.sin(windT * .07 + .6)).scaleInPlace(FEEL.gust * g); }
+// (0.50: the wind now lives in world/wind.js, shared with the grass, the silver plumes and his hair; same numbers as before)
+import { wind, blow, WIND } from './wind.js'; export { wind, blow };
 
 export function makeTails(ch, skeleton, mesh, kind) {
   const n = k => ch.nodes[k + '_' + ch.tag], hipN = n('pelvis'), hipB = skeleton.bones.find(b => b.name.startsWith('pelvis')), R = ROWS[kind], first = skeleton.bones.length, C = SIDE * 2;
@@ -53,7 +53,7 @@ export function makeTails(ch, skeleton, mesh, kind) {
 function out(p, a, b, ra, rb, ox, oz) { const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz))), x = p.x - a.x - abx * t, y = p.y - a.y - aby * t, z = p.z - a.z - abz * t, r = ra + (rb - ra) * t, o = x * ox + z * oz, s2 = x * x + y * y + z * z - o * o;
     if (s2 >= r * r) return 0; const need = Math.sqrt(r * r - s2) - o; return need > 0 && need < r * 2.6 ? need : 0; }
   function step(h, speed) { const M = WEAVE[kind], K = 1 - M.air;
-    for (let c = 0; c < C; c++) { const e = c % SIDE, flutter = Math.sin(windT * 9 + c * 1.7) * .5 + Math.sin(windT * 5.3 + c * .9) * .5, sgn = c < SIDE ? 1 : -1;
+    for (let c = 0; c < C; c++) { const e = c % SIDE, flutter = Math.sin(WIND.t * 9 + c * 1.7) * .5 + Math.sin(WIND.t * 5.3 + c * .9) * .5, sgn = c < SIDE ? 1 : -1;
       for (let r = 1; r < 4; r++) { const p = pos[c][r], o = old[c][r], g = goal[c][r], w = r / 3, s = FEEL.shape[r - 1] * M.shape;
         // the front edges catch the air and swing outward; the further down, the more everything moves
         const open = (e === 0 ? 1 : e === 1 ? .45 : 0) * w * (1.3 + Math.min(6, speed) * .55), gx = wind.x * M.wind * w + side.x * sgn * open + fwd.x * flutter * speed * .35 * w, gz = wind.z * M.wind * w + side.z * sgn * open + fwd.z * flutter * speed * .35 * w, gy = -FEEL.gravity * .55 * M.grav + flutter * speed * .28 * w;

@@ -11,6 +11,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly } from '../style/painterly.js';
+import { WIND } from '../world/wind.js';
 import { T, EXW, X0, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS } from './land.js';
 
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -44,16 +45,15 @@ export function buildWonder(scene, tier, world) {
   const R = tier.name === 'HIGH' ? 48 : tier.name === 'MID' ? 34 : 22, SP = tier.name === 'HIGH' ? .85 : tier.name === 'MID' ? 1.05 : 1.65;   // (0.46: a phone lays them a little sparser)
   const grass = new Mesh('silver', scene); tuft().applyToMesh(grass);
   const mat = painterly(scene, 'silver', null, { stroke: .06, real: .4, ink: 0, floor: .7 }); mat.backFaceCulling = false;
-  mat.AddUniform('sTime', 'float', 0); mat.AddUniform('sPlayer', 'vec3', gP); mat.AddUniform('sHand', 'vec3', gH);
+  mat.AddUniform('sTime', 'float', 0); mat.AddUniform('sPlayer', 'vec3', gP); mat.AddUniform('sHand', 'vec3', gH); const sW = new Vector3(1, .5, 0); mat.AddUniform('sWind', 'vec3', sW);
   mat.Vertex_After_WorldPosComputed(`
-    float sh=clamp(position.y,0.,1.2); float wave=pow(.5+.5*sin(dot(worldPos.xz,vec2(.17,.08))-sTime*1.5),2.);
-    worldPos.x+=(sin(sTime*1.6+worldPos.x*.5+worldPos.z*.3)*.07+wave*.34)*sh*sh;
-    worldPos.z+=(cos(sTime*1.3+worldPos.z*.5)*.05+wave*.14)*sh*sh; worldPos.y-=wave*.1*sh;
+    float sh=clamp(position.y,0.,1.2); float wave=pow(.5+.5*sin(dot(worldPos.xz,sWind.xz)*.19-sTime*1.5),2.)*(.5+.6*sWind.y);   // (0.50 one wind)
+    worldPos.xz+=(sWind.xz*wave*.36+vec2(sin(sTime*1.6+worldPos.x*.5+worldPos.z*.3)*.07,cos(sTime*1.3+worldPos.z*.5)*.05))*sh*sh; worldPos.y-=wave*.1*sh;
     vec2 sd=worldPos.xz-sPlayer.xz; float sl=length(sd)+.001, sk=(1.-smoothstep(.4,2.0,sl))*sh*step(abs(worldPos.y-sPlayer.y),3.);
     worldPos.xz+=sd/sl*sk*.7; worldPos.y-=sk*.25;
     vec3 hd=worldPos.xyz-sHand; float hl=length(hd.xz)+.001, hk=(1.-smoothstep(.05,.42,hl))*smoothstep(.25,.9,sh)*step(abs(hd.y),.45);
     worldPos.xz+=hd.xz/hl*hk*.16; worldPos.y-=hk*.12;`);   // 0.49 the plumes bend away under his hand as it brushes them
-  mat.onBindObservable.add(() => mat.getEffect()?.setFloat('sTime', time));
+  mat.onBindObservable.add(() => { mat.getEffect()?.setFloat('sTime', WIND.t); sW.set(WIND.dir.x, WIND.k, WIND.dir.z); });
   grass.material = mat; grass.isPickable = false; grass.receiveShadows = true; grass.alwaysSelectAsActiveMesh = true; grass.hasVertexAlpha = false;
   const max = Math.ceil(Math.PI * R * R / (SP * SP)) + 16, mats = new Float32Array(max * 16), cols = new Float32Array(max * 4);
   grass.thinInstanceSetBuffer('matrix', mats, 16, false); grass.thinInstanceSetBuffer('color', cols, 4, false);

@@ -10,6 +10,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
+import { WIND } from '../world/wind.js';
 import { T, EXW, X0, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TILE_TH } from './land.js';
 
 function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (vertex colour)
@@ -39,17 +40,15 @@ export function buildGrass(scene, tier) {
   const mesh = new Mesh('grass', scene); clump().applyToMesh(mesh);
   const mat = painterly(scene, 'grass', null, { stroke: .1, real: .55, ink: 0 }); mat.backFaceCulling = false;
   // wind: the higher up the blade (position.y), the more it moves; a slow gust band rolls across the field
-  mat.AddUniform('gTime', 'float', 0);
+  mat.AddUniform('gTime', 'float', 0); const gW = new Vector3(1, .5, 0); mat.AddUniform('gWind', 'vec3', gW);   // (0.50 xz: wind direction, y: how hard: world/wind.js)
   const gP = new Vector3(0, -999, 0); mat.AddUniform('gPlayer', 'vec3', gP);   // 0.18: grass parts around you as you move through it
   mat.Vertex_After_WorldPosComputed(`
     float gh=clamp(position.y*2.4,0.,1.);
-    float gust=pow(.5+.5*sin(dot(worldPos.xz,vec2(.21,.09))-gTime*1.3),3.);
-    worldPos.x+=(sin(gTime*2.1+worldPos.x*.7+worldPos.z*.4)*.05+gust*.12)*gh;
-    worldPos.z+=(cos(gTime*1.7+worldPos.z*.6)*.04+gust*.05)*gh;
+    float gust=pow(.5+.5*sin(dot(worldPos.xz,gWind.xz)*.23-gTime*1.3),3.)*(.5+.6*gWind.y);   // (0.50 the island's one wind: the waves roll downwind)
+    worldPos.xz+=gWind.xz*gust*.13*gh+vec2(sin(gTime*2.1+worldPos.x*.7+worldPos.z*.4)*.05,cos(gTime*1.7+worldPos.z*.6)*.04)*gh;
     vec2 gd=worldPos.xz-gPlayer.xz; float gl=length(gd)+.001, gk=(1.-smoothstep(.35,1.6,gl))*gh*step(abs(worldPos.y-gPlayer.y),2.);
     worldPos.xz+=gd/gl*gk*.38; worldPos.y-=gk*.14;`);
-  let t = 0; mat.onBindObservable.add(() => { mat.getEffect()?.setFloat('gTime', t); });
-  scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
+  mat.onBindObservable.add(() => { mat.getEffect()?.setFloat('gTime', WIND.t); gW.set(WIND.dir.x, WIND.k, WIND.dir.z); });
   mesh.material = mat; mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
   mesh.hasVertexAlpha = false;
 

@@ -16,6 +16,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { HAIR_SWAY, WIND, wind } from '../world/wind.js';
+const ZERO3 = Vector3.Zero();
 
 // 0.49 COMIC INK, after Spider-Verse (Sony Imageworks: ink lines inside the shapes, not only round them, and hatching that IS
 // the shading; "Linework in Spider-Man: Across the Spider-Verse", SIGGRAPH 2023), kept to a light touch:
@@ -56,10 +58,10 @@ worldPos.xyz+=inkN*inkPen(inkN,(viewProjection*worldPos).w,positionUpdated)*offs
 // the outline of clothes: same pen, and it swings with the cloth (toon.js FOLLOW-THROUGH)
 export function inkCloth(scene) {
   const m = new CustomMaterial('inkCloth', scene); m.disableLighting = true; m.diffuseColor = m.specularColor = Color3.Black(); m.emissiveColor = new Color3(.17, .155, .19)   /* (times the cloth's own colour) */; m.sideOrientation = 0;   // (the copy shows its far walls only)
-  for (const n of ['lagT', 'lagL', 'lagR']) m.AddUniform(n, 'vec3', Vector3.Zero());
+  for (const n of ['lagT', 'lagL', 'lagR', 'lagH', 'cHead', 'cWind']) m.AddUniform(n, 'vec3', Vector3.Zero()); m.AddUniform('cTime', 'float', 0);   // (0.50 the line sways with the hair)
   m.AddAttribute('cloth'); m.AddAttribute('lightN'); m.Vertex_Definitions('attribute vec3 cloth;attribute vec4 lightN;' + PEN);
-  m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x; vec3 ikN=normalize(mat3(finalWorld)*lightN.xyz+1e-6); worldPos.xyz+=ikN*inkPen(ikN,(viewProjection*worldPos).w,position)*(lightN.w<.5||lightN.w>1.985?1.:0.);');   // (the thin part of the fade is skin: no line round it)
-  const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); } };
+  m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;' + HAIR_SWAY + ' vec3 ikN=normalize(mat3(finalWorld)*lightN.xyz+1e-6); worldPos.xyz+=ikN*inkPen(ikN,(viewProjection*worldPos).w,position)*(lightN.w<.5||lightN.w>1.985?1.:0.);');   // (the thin part of the fade is skin: no line round it)
+  const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', wind); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); } };
   return m;
 }
 
