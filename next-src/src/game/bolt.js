@@ -27,6 +27,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function makeBolts(scene, { tier = {}, groundAt = () => 0, solidAt = () => false, foes = () => [], onHit = () => {}, onBurst = () => {} } = {}) {
   const mat = (name, hex, a) => { const m = new StandardMaterial(name, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); m.alpha = a; m.alphaMode = 1; m.backFaceCulling = false; m.disableDepthWrite = true; return m; };
   const coreM = mat('boltCore', '#E9FFFA', 1), glowM = mat('boltGlow', '#6FF2DE', .55), trailM = mat('boltTrail', '#6FF2DE', .4);
+  glowM.alphaMode = 2; glowM.emissiveColor = Color3.FromHexString('#3FE0CC');   // 0.56: the halo blends normally (not added), so the orb still reads against a bright day sky
   const seg = tier.phone ? 8 : 12;
   // the orb in his palm while he charges
   const orb = CreateSphere('boltOrb', { diameter: 1, segments: seg }, scene), orbGlow = CreateSphere('boltOrbGlow', { diameter: 1, segments: seg }, scene);
@@ -41,8 +42,15 @@ export function makeBolts(scene, { tier = {}, groundAt = () => 0, solidAt = () =
     root.setEnabled(false); trail.setEnabled(false);
     return { root, core, glow, trail, off: 0, live: 0, v: new Vector3(), k: 0, hit: new Set() };
   });
+  // 0.56 THE BURST at his knuckles (a fully charged strike): a white-hot ball that blows out and fades in a third of a second, with a
+  // Signal-blue shock shell round it
+  const boomC = CreateSphere('boomCore', { diameter: 1, segments: seg }, scene), boomS = CreateSphere('boomShell', { diameter: 1, segments: seg + 4 }, scene);
+  const boomM = mat('boomCore', '#F4FFFC', 1), shellM = mat('boomShell', '#6FF2DE', .5); boomC.material = boomM; boomS.material = shellM;
+  for (const m of [boomC, boomS]) { m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false); }
+  let boomT = -1, boomK = 0;
   let t = 0;
   const api = {
+    boom(at, k) { boomT = 0; boomK = k; boomC.position.copyFrom(at); boomS.position.copyFrom(at); boomC.setEnabled(true); boomS.setEnabled(true); },
     BOLT,
     // while charging: put the orb in the palm (world point), sized by the charge 0..1; hide with k < 0
     orb(at, k) {
@@ -59,6 +67,10 @@ export function makeBolts(scene, { tier = {}, groundAt = () => 0, solidAt = () =
     },
     update(dt) {
       t += dt;
+      if (boomT >= 0) { boomT += dt; const u = boomT / (.22 + .08 * boomK), e = 1 - Math.pow(1 - Math.min(1, u), 3);
+        boomC.scaling.setAll((.35 + .85 * boomK) * (.3 + .7 * e) * (1 - .6 * Math.max(0, u - .5))); boomS.scaling.setAll((1 + 2.6 * boomK) * e);   // (0.56: kept under ~3.6 m across, so it bursts in front of him and never swallows the camera)
+        boomM.alpha = Math.max(0, 1 - u * 1.3); shellM.alpha = .55 * Math.max(0, 1 - u);
+        if (u >= 1) { boomT = -1; boomC.setEnabled(false); boomS.setEnabled(false); } }
       for (const B of pool) {
         if (B.off > 0 && (B.off -= dt) <= 0) B.trail.setEnabled(false);   // (the trail fades out after the bolt is gone)
         if (B.live <= 0) continue;

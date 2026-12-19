@@ -89,7 +89,7 @@ export async function explore(engine, tier) {
   // HALCYON: a small pool of troopers that holds the Signals (game/mission.js)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
   const audio = makeAudio();
-  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, sound: audio.play, hum: audio.hum, origin: { x: 96 * T, z: 52 * T - 20 } });
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)

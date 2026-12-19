@@ -115,8 +115,9 @@ export function makeInput(canvas, hud) {
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
-    for (const a of ['crouch', 'reload', 'melee', 'holster']) button(a, () => { tap[a] = 1; });
-    button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push, HOLD = charge a Signal bolt
+    for (const a of ['crouch', 'reload', 'holster']) button(a, () => { tap[a] = 1; });
+    button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
+    button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
     if (I.magicOn) button('magic', () => { tap.magic = 1; });   // (only once magic is switched on, game/magic.js)
     ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
@@ -179,8 +180,10 @@ export function makeInput(canvas, hud) {
     // 0.46 SIGNAL RUSH: the dash button HELD (Q, RB / R1, the SLIDE button): tap = flash step, keep holding = Rush
     let rollHeld = keys.has('KeyQ') || !!I.troll; for (const g of pads) if (g && g.buttons[5] && g.buttons[5].pressed) rollHeld = true;
     I.rollHeld = rollHeld;
-    let pulseHeld = keys.has('KeyF') || !!I.tpulse; for (const g of pads) if (g && g.buttons[3] && g.buttons[3].pressed) pulseHeld = true;   // 0.53 held: the Signal bolt charges
+    let pulseHeld = keys.has('KeyF') || !!I.tpulse; for (const g of pads) if (g && g.buttons[3] && g.buttons[3].pressed) pulseHeld = true;   // 0.56 held: the Almighty sphere
     I.pulseHeld = pulseHeld;
+    let meleeHeld = keys.has('KeyV') || !!I.tmelee; for (const g of pads) if (g && g.buttons[11] && g.buttons[11].pressed) meleeHeld = true;   // 0.56 held: the fist charges
+    I.meleeHeld = meleeHeld;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
     // the press is latched until this poll, like the fire button (I.pending)

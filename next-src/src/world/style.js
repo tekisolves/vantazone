@@ -108,6 +108,7 @@ export function makeStyle(scene, ch) {
     carry: 0, carryW: 0, carryTau: .15,            // gun arm placed by the arm controller (gun down / carried), weight
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
     fold: 0, foldW: 0, stow: 0,                    // 0.44: arms folded (0..1), and how far the gun is put away
+    ward: -1, wardW: 0, wardFreeR: true,               // 0.56: the Almighty held (charge 0..1, -1 = not now), its eased weight; the right hand joins once the gun is away
     push: -1,                                      // 0.44: the Refusal (the push): seconds since it began, -1 = not now (combat.js sets it)
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0,
@@ -441,6 +442,15 @@ export function makeStyle(scene, ch) {
       const hl = ARM.l[2]; orientBone(hl, HAND.fingers, U.scale(.62 + .38 * go).addInPlace(F.scale(.55 - .45 * go)).addInPlace(R.scale(.35 * (1 - go))).normalize(), on); orientBone(hl, HAND.thumb, R.scale(1).addInPlace(U.scale(.12)).normalize(), on);
       for (const [b, q] of fingers) Quaternion.SlerpToRef(b.rotationQuaternion, q, on * (.35 + .65 * go), b.rotationQuaternion);
       for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(head, R, (.10 * sink - .05 * rise) * SIGN);  } }
+    // ---- 0.56 THE ALMIGHTY, held: both hands before his chest, palms facing, the orb between them; the fuller, the wider apart and the
+    // higher the chest. (Here and not in limbs.js: this layer's arm IK is the one the push and at-ease poses use, and it holds.)
+    p.wardW = (p.wardW ?? 0) + (((p.ward ?? -1) >= 0 ? 1 : 0) - (p.wardW ?? 0)) * (1 - Math.exp(-dt / ((p.ward ?? -1) >= 0 ? .1 : .07)));
+    if (p.wardW > .003) { const k = Math.max(0, p.ward ?? 0), w = p.wardW * p.wardW * (3 - 2 * p.wardW), tr = .005 * k * Math.sin(breath * 9); refresh(neck);
+      for (const sp of spine) rot(sp, R, -.035 * k * w * SIGN);   // (the chest lifts a little)
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), g = .07 + .07 * k;
+      for (const [sd, sg] of [['l', -1], ['r', 1]]) { if (sd === 'r' && p.wardFreeR === false) continue;
+        armIK(sd, at(sg * g, -.02 + .05 * k + tr, .36 + .05 * k), R.scale(sg * .9).addInPlace(U.scale(-.35)).addInPlace(F.scale(-.2)).normalize(), w);
+        orientBone(ARM[sd][2], HAND.fingers, U.scale(.6).addInPlace(F.scale(.6)).normalize(), w * .9); } }
   });
   return p;
 }

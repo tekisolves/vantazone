@@ -25,6 +25,7 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
 import { Anatomy } from './anatomy.js';
 import { Surf } from './surf.js';
+const SIGN_UP = 1;   // (0.56: a world rotation of the chest about his right axis by + bends him forward, as the skid-stop lean below; - lifts the chest)
 
 // how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
 // second, and a lag much longer than this would eat the swing instead of adding a whip to it
@@ -61,7 +62,7 @@ export class Limbs {
     this.clav = [n('clavicle_l'), n('clavicle_r')];
     this.effort = 0; this.breath = Math.random() * 6;   // 0.50 EFFORT BREATHING (see breathe())
     this.s = {};                        // what the player told us this frame (feel)
-    this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0, bolt: 0, throw: 0 };   // eased weights
+    this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0, bolt: 0, throw: 0, ward: 0, coil: 0, strike: 0, hook: 0, guard: 0 };   // eased weights
     this.vel = {};
     this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
@@ -254,6 +255,48 @@ export class Limbs {
       const len = Vector3.Distance(sh, this.arm.l[1].node.getAbsolutePosition()) + Vector3.Distance(this.arm.l[1].node.getAbsolutePosition(), this.arm.l[2].node.getAbsolutePosition());
       this.reach('l', sh.add(d.scale(len * .96)), U.scale(-.8).addInPlace(R.scale(sgn.l * .4)).normalize(), this.w.throw);
       this.orient('l', U.scale(.75).addInPlace(d.scale(.25)).normalize(), d, this.w.throw * .9); }
+    // ---------- 0.56 THE ALMIGHTY: both hands come in before his chest, palms facing, the Signal held between them. The fuller it is, the
+    // wider the hands are forced apart, the higher the chest lifts and the stiller he gets (power reads as calm); the fingers spread and
+    // tremble against it. Pain's held push, his own way: an old word held in the hands.
+    const free = { l: 1, r: gunHand ? 0 : 1 - gunUp };   // (the right hand joins once the gun is in the holster: combat.js puts it away)
+    this.spring('ward', (s.wardK ?? -1) >= 0 ? 1 : 0, (s.wardK ?? -1) >= 0 ? .09 : .07, dt);
+    // (the arms themselves are placed by world/style.js, 0.56 THE ALMIGHTY; this layer shapes the hands, below)
+    // ---------- 0.56 THE COIL: one fist chambered at the hip, knuckles down, elbow driven back; the shoulders wound away from the target;
+    // the other hand out in front as a guard, open, a karate stance under a street fighter's weight. It shakes as it fills.
+    this.spring('coil', (s.coilK ?? -1) >= 0 ? 1 : 0, (s.coilK ?? -1) >= 0 ? .07 : .04, dt);
+    const cs = s.coilSide === 'l' ? 'l' : 'r', co = cs === 'l' ? 'r' : 'l';
+    if (this.w.coil > .003) { const k = Math.max(0, s.coilK ?? 0), wc = clamp(this.w.coil), T = this.T || 0, sh = .004 + .012 * k * k;
+      this.chest?.rotate(U, sgn[cs] * (.18 + .22 * k) * wc, Space.WORLD); this.chest?.rotate(R, .06 * k * wc * SIGN_UP, Space.WORLD); this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
+      const jit = new Vector3(Math.sin(T * 47) * sh, Math.sin(T * 53 + 1) * sh, Math.sin(T * 41 + 2) * sh);
+      this.reach(cs, at(cs, .07, -.46 + .03 * k, -.10 - .10 * k).addInPlace(jit), pole(cs, .45, -.2, .9), wc * free[cs]);
+      this.orient(cs, F.scale(.9).addInPlace(U.scale(-.2)).normalize(), U.scale(1).addInPlace(R.scale(-sgn[cs] * .2)).normalize(), wc * free[cs] * .9);
+      this.reach(co, at(co, -.04, -.04, .38), pole(co, .7, -.4, .3), wc * free[co] * .85);
+      this.orient(co, U.scale(.8).addInPlace(F.scale(.3)).normalize(), F.scale(1).addInPlace(R.scale(-sgn[co] * .25)).normalize(), wc * free[co] * .8); }
+    // ---------- 0.56 THE GUARD: between strikes of a combo both fists come up by the chin, elbows in, the way any boxer or karateka
+    // holds between punches (hands never drop to the sides mid-fight); the striking arm leaves it and comes back to it
+    this.spring('guard', (s.guardT ?? 0) > 0 && (s.coilK ?? -1) < 0 ? 1 : 0, (s.guardT ?? 0) > 0 ? .06 : .16, dt);
+    if (this.w.guard > .003) { const wg = clamp(this.w.guard);
+      for (const sd of ['l', 'r']) { const lead = sd === 'l' ? 1 : 0;   // (the lead hand a little further out)
+        this.reach(sd, at(sd, -.07, -.1 + .02 * lead, .2 + .08 * lead), pole(sd, .5, -.8, .2), wg * free[sd] * .95);
+        this.orient(sd, U.scale(.75).addInPlace(F.scale(.35)).normalize(), F.scale(-.2).addInPlace(R.scale(-sgn[sd] * .9)).normalize(), wg * free[sd] * .8); } }
+    // ---------- 0.56 THE STRIKE: the coil lets go. The shoulders unwind past square and the fist drives straight down the line to the
+    // crosshair, the arm all but locked at the end; the guard hand snaps back to the hip (the pull that powers every straight punch).
+    this.spring('strike', (s.strikeT ?? 0) > .12 ? 1 : 0, (s.strikeT ?? 0) > .12 ? .022 : .07, dt);   // (out in ~1/20 s, back in ~1/8: a punch snaps out and is pulled back)
+    const ss = s.strikeSide === 'l' ? 'l' : 'r', so = ss === 'l' ? 'r' : 'l';
+    if (this.w.strike > .003) { const wk = clamp(this.w.strike), d = (s.strikeDir || F).clone(); d.normalize();
+      this.chest?.rotate(U, -sgn[ss] * (.26 + .12 * (s.strikeK ?? 1)) * wk, Space.WORLD);   // (the shoulder drives through: a quick jab a little, a full strike all the way) this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
+      const sh = this.arm[ss][0].node.getAbsolutePosition(), len = Vector3.Distance(sh, this.arm[ss][1].node.getAbsolutePosition()) + Vector3.Distance(this.arm[ss][1].node.getAbsolutePosition(), this.arm[ss][2].node.getAbsolutePosition());
+      this.reach(ss, sh.add(d.scale(len * (.95 + .04 * (s.strikeK ?? 1)))), U.scale(-.6).addInPlace(R.scale(sgn[ss] * .6)).normalize(), wk * free[ss]);
+      this.orient(ss, d, U.scale(-1).addInPlace(R.scale(-sgn[ss] * .3)).normalize(), wk * free[ss] * .9);
+      this.reach(so, at(so, .06, -.34, -.1), pole(so, .45, -.2, .9), wk * free[so] * .8); }
+    // ---------- 0.56 THE HOOK (the third strike of the combo): the lead arm swings round flat, elbow up at shoulder height, the fist
+    // travelling from out wide across to his centre line, the hips and shoulders turning it through
+    this.spring('hook', (s.hookT ?? 0) > .04 ? 1 : 0, (s.hookT ?? 0) > .04 ? .03 : .08, dt);
+    if (this.w.hook > .003) { const wh = clamp(this.w.hook), u = clamp(1 - (s.hookT ?? 0) / .3), e = u * u * (3 - 2 * u);
+      this.chest?.rotate(U, sgn.l * (.3 - .65 * e) * wh, Space.WORLD); this.refresh(this.arm.l[2].node);
+      this.reach('l', at('l', .36 - .42 * e, -.02 + .03 * Math.sin(e * 3.14), .12 + .2 * e), R.scale(sgn.l * .85).addInPlace(U.scale(.35)).addInPlace(F.scale(-.2)).normalize(), wh);   // (elbow out to the side at shoulder height, not up)
+      this.orient('l', F.scale(.4 + .6 * e).addInPlace(R.scale(-sgn.l * (.8 - .5 * e))).normalize(), U.scale(-.3).addInPlace(F.scale(-.9)).normalize(), wh * .9);
+      this.reach('r', at('r', .02, -.08, .26), pole('r', .7, -.4, .4), wh * free.r * .7); }
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
     this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
     if (this.w.plant > .003) {
@@ -332,6 +375,13 @@ export class Limbs {
       // 0.52 swept back: long fingers that flutter in the wind with speed, and spread as he fights for balance (the inside hand of a hard lean most)
       if (this.w.bolt > .05) { H.l.want('relaxed', this.w.bolt * 2); H.l.want('open', this.w.bolt * 2); H.l.flutter = Math.max(H.l.flutter, this.w.bolt * .35 * Math.max(0, s.boltK ?? 0)); }   // 0.54 cupped round the orb, fingers twitching with the charge
       if (this.w.throw > .05) H.l.want('spread', this.w.throw * 6);   // (thrown: the hand flies open)
+      // 0.56 the Almighty: open hands, fingers spread hard against what they hold; the coil: a fist that tightens as it fills, the guard open;
+      // the strike: fist; the hook: fist
+      if (this.w.ward > .05) { const k = Math.max(0, s.wardK ?? 0); for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; H[sd].want('open', this.w.ward * 2); H[sd].want('spread', this.w.ward * (1 + 3 * k)); H[sd].flutter = Math.max(H[sd].flutter, this.w.ward * .5 * k); } }
+      if (this.w.coil > .05) { const cs = s.coilSide === 'l' ? 'l' : 'r', co = cs === 'l' ? 'r' : 'l'; if (!(cs === 'r' && gunOn)) H[cs].want('fist', this.w.coil * 6); if (!(co === 'r' && gunOn)) H[co].want('blade', this.w.coil * 3); }
+      if (this.w.strike > .05) { const ss = s.strikeSide === 'l' ? 'l' : 'r'; if (!(ss === 'r' && gunOn)) H[ss].want('fist', this.w.strike * 8); const so = ss === 'l' ? 'r' : 'l'; if (!(so === 'r' && gunOn)) H[so].want('fist', this.w.strike * 3); }
+      if (this.w.hook > .05) H.l.want('fist', this.w.hook * 8);
+      if (this.w.guard > .05) for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; H[sd].want('fist', this.w.guard * 4); }
       const sf = this.surf; if (sf && sf.sw > .05 && this.w.bolt < .5 && this.w.throw < .5) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
         for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('blade', sf.sw * 2.5 * (1 - e)); h.want('spread', sf.sw * 3 * e); h.flutter = Math.max(h.flutter, sf.sw * wind * .9); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)

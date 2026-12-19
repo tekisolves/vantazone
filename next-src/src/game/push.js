@@ -17,7 +17,13 @@ const S = Effect.ShadersStore, HEAD = 'precision highp float;uniform mat4 world,
 // the shell: only its rim shows, like the edge of a soap bubble, with thin bands sliding up it
 S.pushShellVertexShader = HEAD + 'attribute vec3 position,normal;varying vec3 n,w;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;n=normalize(mat3(world)*normal);gl_Position=viewProjection*p;}';
 S.pushShellFragmentShader = HEAD + `varying vec3 n,w;void main(){vec3 v=normalize(eye-w);float f=1.-abs(dot(normalize(n),v));float rim=pow(f,3.2);float band=.5+.5*sin(w.y*5.-time*26.);
- float a=(rim*1.5+pow(f,9.)*1.1+rim*band*.5)*fade;vec3 c=mix(vec3(.30,.95,.85),vec3(1.,1.,.96),pow(f,7.));gl_FragColor=vec4(c*a,1.);}`;
+ float a=(rim*1.5+pow(f,9.)*1.1+rim*band*.5+.05+.04*band)*fade;vec3 c=mix(vec3(.30,.95,.85),vec3(1.,1.,.96),pow(f,7.));gl_FragColor=vec4(c*a,1.);}`;
+// 0.56 the HELD sphere: the same rim, plus a faint body and slow lines of force running over it, so it still reads when it fills the
+// screen (seen face-on a rim alone is invisible)
+S.pushHoldVertexShader = S.pushShellVertexShader;
+S.pushHoldFragmentShader = HEAD + `varying vec3 n,w;void main(){vec3 v=normalize(eye-w);float f=1.-abs(dot(normalize(n),v));float rim=pow(f,3.);
+ float L=pow(abs(sin(w.y*6.-time*4.)),22.)+.7*pow(abs(sin((w.x+w.z)*4.3+time*2.6+sin(w.y*3.))),26.)+.5*pow(abs(sin((w.x-w.z)*5.1-time*3.1)),30.);
+ float a=(rim*1.4+pow(f,9.)*.9+.07+L*(.22+.25*k))*fade;vec3 c=mix(vec3(.30,.95,.85),vec3(1.,1.,.96),pow(f,7.)*.8+L*.3);gl_FragColor=vec4(c*a,1.);}`;
 // the ground: his own mark (the open ring with its stem) draws itself, then the ring runs outward and leaves a scar of light
 S.pushRingVertexShader = HEAD + 'attribute vec3 position;varying vec2 q;void main(){q=position.xz;gl_Position=viewProjection*world*vec4(position,1.);}';
 S.pushRingFragmentShader = HEAD + `varying vec2 q;uniform float gather;void main(){float r=length(q)*2.;float an=atan(q.x,q.y);float a=0.;
@@ -30,7 +36,7 @@ S.pushDustVertexShader = HEAD + `attribute vec3 position;attribute vec2 corner;v
  vec3 c=at+vec3(cos(an)*r,.25+.5*position.z+1.5*s*go+.35*sin(time*1.3+an*3.)*go,sin(an)*r);vec3 f=normalize(eye-c),x=normalize(cross(vec3(0.,1.,0.),f)),y=cross(f,x);float z=(.35+1.25*position.z)*(.4+.9*go);q=corner;a=fade*smoothstep(0.,.06,k)*smoothstep(1.5,4.,distance(eye,c));gl_Position=viewProjection*vec4(c+x*corner.x*z+y*corner.y*z*.7,1.);}`;
 S.pushDustFragmentShader = HEAD + 'varying vec2 q;varying float a;uniform vec3 tint;void main(){float d=1.-length(q);gl_FragColor=vec4(tint,smoothstep(0.,.75,d)*a*.75);}';
 
-export const PUSH = { reach: 13, grow: .55 };
+export const PUSH = { reach: 16, grow: .55 };   // 0.56: a tap push reaches 16 m (was 13); a full Almighty 38 (combat.js ALMIGHTY)
 export function makePush(scene, tier, groundAt = () => 0) {
   const mat = (n, o) => { const m = new ShaderMaterial(n, scene, { vertex: n, fragment: n }, { attributes: ['position', 'normal', 'corner'], uniforms: ['world', 'viewProjection', 'eye', 'k', 'fade', 'time', 'gather', 'at', 'reach', 'tint'], needAlphaBlending: true }); m.backFaceCulling = false; m.disableDepthWrite = true; if (o) m.alphaMode = 1; return m; };
   const shell = CreateSphere('pushShell', { diameter: 2, segments: tier.phone ? 14 : 24 }, scene); shell.material = mat('pushShell', 1);
@@ -41,13 +47,25 @@ export function makePush(scene, tier, groundAt = () => 0) {
   // the light lies ON the ground, hills included: once per push every corner of the ring's grid is set to the height of the land under it
   const gp = ring.getVerticesData('position'); const drape = yaw => { const c = Math.cos(yaw), s = Math.sin(yaw), W = R * 2; ring.rotation.y = yaw; ring.scaling.set(W, 1, W);
     for (let i = 0; i < gp.length; i += 3) { const x = gp[i] * W, z = gp[i + 2] * W, wx = at.x + x * c + z * s, wz = at.z - x * s + z * c; gp[i + 1] = Math.max(-3, Math.min(3, groundAt(wx, wz) - at.y)); } ring.updateVerticesData('position', gp); };
+  // 0.56 THE ALMIGHTY SPHERE: while PULSE is held, a second shell of the same clear air stands round him, breathing, its bands running
+  // faster as it fills. Same shader as the blast's shell, so the held sphere and the push read as one power.
+  const orbShell = CreateSphere('pushHold', { diameter: 2, segments: tier.phone ? 16 : 28 }, scene); orbShell.material = mat('pushHold', 1); orbShell.isPickable = false; orbShell.alwaysSelectAsActiveMesh = true; orbShell.setEnabled(false); orbShell.alphaIndex = 32; orbShell.farSee = true;
+  let holdK = 0, holdR = 0, holdOn = false; const holdAt = new Vector3();
   const at = new Vector3(); let t = -1, hit = .34, T = 0, R = PUSH.reach;   // (R: this push's reach; 0.46 a Rush push goes further)
   // the grass and the crowns read this: where, how far the wave has run (m), how strong it still is
   const wave = { at: new Vector3(0, -999, 0), k: new Vector3(0, 0, 0) };
+  let shown = 0;
+  function holdUpdate(dt) { shown += ((holdOn ? 1 : 0) - shown) * (1 - Math.exp(-dt / (holdOn ? .07 : .05)));
+    if (shown < .01) { orbShell.setEnabled(false); return; } orbShell.setEnabled(true);
+    const breathe = 1 + .025 * Math.sin(T * 5.2) + .012 * Math.sin(T * 13.7) * holdK; orbShell.position.copyFrom(holdAt); orbShell.scaling.setAll(Math.max(.05, holdR * breathe * (.55 + .45 * shown)));
+    const M = orbShell.material; M.setVector3('eye', scene.activeCamera.globalPosition); M.setFloat('time', T * (.35 + .65 * holdK)); M.setFloat('fade', shown * (.45 + .5 * holdK)); M.setFloat('k', holdK); }
   return { wave, get busy() { return t >= 0; },
     start(pos, when, yaw = 0, reach = PUSH.reach) { R = reach; at.copyFrom(pos); drape(yaw); hit = when; t = 0; ring.setEnabled(true); },
+    // at = the sphere's centre (null = let go), r = its radius (m), k = its charge 0..1
+    hold(c, r = 0, k = 0) { if (c) { holdAt.copyFrom(c); holdR = r; holdK = k; holdOn = true; } else holdOn = false; },
+    get holding() { return holdOn; },
     follow(pos) { if (t >= 0 && t < hit) at.copyFrom(pos); },                             // (he may still be walking while he gathers)
-    update(dt) { if (t < 0) { wave.k.y = Math.max(0, wave.k.y - dt * .8); return; } t += dt; T += dt; const g = Math.min(1, t / hit), k = Math.max(0, (t - hit) / PUSH.grow), e = 1 - Math.pow(1 - Math.min(1, k), 3), out = Math.max(0, 1 - Math.max(0, t - hit) / 1.25);
+    update(dt) { T += t < 0 ? dt : 0; holdUpdate(dt); if (t < 0) { wave.k.y = Math.max(0, wave.k.y - dt * .8); return; } t += dt; T += dt; const g = Math.min(1, t / hit), k = Math.max(0, (t - hit) / PUSH.grow), e = 1 - Math.pow(1 - Math.min(1, k), 3), out = Math.max(0, 1 - Math.max(0, t - hit) / 1.25);
       const eye = scene.activeCamera.globalPosition, go = t >= hit; ring.position.set(at.x, at.y + .07, at.z); shell.position.set(at.x, at.y + .9, at.z); shell.scaling.setAll(Math.max(.01, e * R)); shell.setEnabled(go && k < 1.5); dust.setEnabled(go && out > 0);
       for (const m of all) { const M = m.material; M.setVector3('eye', eye); M.setFloat('time', T); } shell.material.setFloat('fade', Math.max(0, 1 - k / 1.4) ** 1.5 * .9); ring.material.setFloat('k', e); ring.material.setFloat('fade', go ? Math.max(0, 1 - k / 1.5) : 0); ring.material.setFloat('gather', go ? Math.max(0, 1 - k * 1.6) : g * g * (3 - 2 * g));
       dust.material.setFloat('k', Math.min(1, k / 1.8)); dust.material.setFloat('fade', out); dust.material.setFloat('reach', R * .8); dust.material.setVector3('at', at); const f = scene.fogColor; dust.material.setColor3('tint', { r: f.r * .55 + .32, g: f.g * .52 + .28, b: f.b * .45 + .22 });

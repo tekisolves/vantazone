@@ -15,6 +15,8 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   const boltMat = glow('bolt', new Color3(1, .42, .2)), aimMat = glow('aimline', new Color3(1, .3, .16), .55);
   const line = (name, mat, w) => { const m = CreateBox(name, { size: 1 }, scene); m.material = mat; m.isPickable = false; m.scaling.set(w, w, 1); m.setEnabled(false); return m; };
   const bolts = Array.from({ length: 14 }, () => ({ m: line('bolt', boltMat, .055), p: new Vector3(), d: new Vector3(), life: 0, dmg: 0, from: new Vector3(), speed: BOLT }));
+  // 0.56 the hero's sphere (the Almighty) and loaded fist send bolts back: what they now hit is HALCYON (combat.js gives us the troopers)
+  let allFoes = []; const mineMat = glow('boltMine', new Color3(.44, .95, .87));
   const ATTACK = ['peek', 'aim', 'fire', 'wind', 'charge'];   // (0.46 what counts toward 'only two attack at once')
 
   // ---- what is solid ----
@@ -97,6 +99,18 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     for (const b of bolts) {
       if (b.life <= 0) continue;
       const next = b.p.add(b.d.scale(b.speed * dt)), stop = reach(b.p, next);
+      if (b.mine) {   // sent back by the hero: it hunts HALCYON now and can't touch him
+        for (const f of allFoes) { if (f.dead) continue; const c = f.ch.root.position, cy = c.y + 1.1 * (f.k || 1);
+          const vx = next.x - b.p.x, vy = next.y - b.p.y, vz = next.z - b.p.z, L2 = vx * vx + vy * vy + vz * vz || 1e-6, q = Math.max(0, Math.min(1, ((c.x - b.p.x) * vx + (cy - b.p.y) * vy + (c.z - b.p.z) * vz) / L2));
+          if (q <= stop && Math.hypot(b.p.x + vx * q - c.x, b.p.y + vy * q - cy, b.p.z + vz * q - c.z) < .55) { player.onReflectHit?.(f, b.dmg, b.p.add(new Vector3(vx * q, vy * q, vz * q))); b.life = 0; break; } }
+        b.p.copyFrom(next); b.life -= stop < 1 ? 9 : dt; if (b.life <= 0) { b.m.setEnabled(false); b.m.material = boltMat; b.mine = false; } else { b.m.position.copyFrom(b.p); b.m.scaling.z = 2.2; } continue; }
+      const W = player.ward;
+      if (W) {   // does this step of the bolt touch the sphere, or the space just in front of the loaded fist?
+        const vx = next.x - b.p.x, vy = next.y - b.p.y, vz = next.z - b.p.z, L2 = vx * vx + vy * vy + vz * vz || 1e-6, q = Math.max(0, Math.min(1, ((W.at.x - b.p.x) * vx + (W.at.y - b.p.y) * vy + (W.at.z - b.p.z) * vz) / L2));
+        const hx = b.p.x + vx * q, hy = b.p.y + vy * q, hz = b.p.z + vz * q, dd = Math.hypot(hx - W.at.x, hy - W.at.y, hz - W.at.z);
+        const front = W.cone < 0 || ((hx - W.at.x) * W.F.x + (hz - W.at.z) * W.F.z) / (Math.hypot(hx - W.at.x, hz - W.at.z) || 1) > W.cone;
+        if (q <= stop && dd < W.r && front) { const hit = new Vector3(hx, hy, hz), back = b.from.add(new Vector3(0, 1.1, 0)).subtract(hit); back.normalize();
+          b.p.copyFrom(hit); b.d.copyFrom(back); b.speed *= 1.4; b.dmg = b.dmg * 2 + 25; b.life = 1.6; b.mine = true; b.m.material = mineMat; b.m.lookAt(hit.add(back)); player.onReflect?.(hit, W.k); continue; } }
       // you: a standing capsule, .34 m round and 1.75 m tall
       const ux = next.x - b.p.x, uy = next.y - b.p.y, uz = next.z - b.p.z, L = ux * ux + uz * uz || 1e-6;
       const t = Math.max(0, Math.min(1, ((player.pos.x - b.p.x) * ux + (player.pos.z - b.p.z) * uz) / L)), y = b.p.y + uy * t - player.pos.y;
@@ -137,6 +151,10 @@ export function makeBrain(scene, world, player, sound = () => {}) {
       f.moveBy(f.ldir.x * step, f.ldir.z * step); f.lran += step; f.turn(Math.atan2(f.ldir.x, f.ldir.z), dt, 20);
       if (f.state.L !== 'Jog_Fwd_Loop' || f.rateL !== 2.4) { f.lower('Jog_Fwd_Loop', 2.4); f.rateL = 2.4; }
       const hx = player.pos.x - p.x, hz = player.pos.z - p.z;
+      const W = player.ward;   // 0.56 into the sphere or onto the loaded fist: he bounces off it, thrown back and open
+      if (W && !f.lhit && Math.hypot(hx, hz) < W.r + .5 && (W.cone < 0 || -(hx * W.F.x + hz * W.F.z) / (Math.hypot(hx, hz) || 1) > W.cone)) {
+        f.lhit = true; f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); f.throw?.(-f.ldir.x, -f.ldir.z, .9); f.hurt?.(40, 'chest', true);
+        player.onReflect?.(p.add(new Vector3(0, 1.1, 0)), W.k); return true; }
       if (!f.lhit && Math.hypot(hx, hz) < 1.15 && Math.abs(player.pos.y - p.y) < 1.6 && !(player.rollT > 0)) {   // (a flash step through him is safe)
         f.lhit = true; player.vitals?.hurt(LANCE.dmg, p); player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt');
         f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); }
@@ -204,6 +222,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   return {
     free, clear, reach, bolts, think,
     update(dt) { calm -= dt; moveBolts(dt); },
+    setFoes(f) { allFoes = f; }, fire, bolts,   // (fire, bolts: for tests/almighty.py)
     rest(foes, t = 5) { calm = t; for (const b of bolts) { b.life = 0; b.m.setEnabled(false); } for (const f of foes) if (!f.dead && f.mind !== 'patrol') { f.mind = 'return'; f.backT = 0; f.stagger = 0; aimOff(f); f.kit2?.showPath?.(null); f.kit2?.glow?.(0); } },
     alert,
     // a shot (yours) was heard

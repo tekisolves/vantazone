@@ -1,5 +1,54 @@
 # VANTA ZONE NEXT: changes
 
+## 0.56.0 (19 Dec 2026): the Almighty, fists that charge, a superhuman base kit, real sounds
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the Almighty: how long it takes to fill, sphere size, reach, power, drain, walking speed | `src/game/combat.js` `ALMIGHTY` |
+| the combo and the charged strike: timings, damage, reach, when the bolt / the burst come in, the fist's guard | `src/game/combat.js` `MELEE` |
+| the Almighty pose (two hands round the orb) | `src/world/style.js` (search 0.56 THE ALMIGHTY) |
+| the coil, the strike, the hook | `src/world/limbs.js` (search 0.56) |
+| how the sphere looks | `src/game/push.js` (pushHold shader, holdUpdate) |
+| the burst at his knuckles | `src/game/bolt.js` `boom()` |
+| what bounces off (bolts, lancers) | `src/game/brain.js` (search 0.56) |
+| jump / charged jump / Rush hop / flash step numbers | `src/game/player.js` `jh` (search 0.56 superhuman), `CHARGE`, `RUSH.jumpH`, `FLASH` |
+| the recorded sounds and the hums | `src/game/audio.js` (search 0.56), files in `public/sfx` (credits in `public/sfx/CREDITS.md`) |
+
+- **The Almighty (hold PULSE: F / Y / the PULSE button):** after 0.2 s the gun goes into the holster, his other hand comes in and the Signal
+  gathers between his palms. A 360 deg sphere of force forms round him and grows over 2 s (1.3 m to 2.1 m across). It stays up as long as you
+  hold, with lines of force running over it and a deep hum. He can walk inside it, slowly, and anyone who walks into it is shoved out.
+  **Nothing gets through it:** troopers' bolts go back at whoever fired them (twice the damage), and a lancer who charges into it bounces off,
+  thrown and hurt. Let go and the whole sphere goes out at once: up to 38 m and 2.3x as hard as a tap push. It drains the Signal a little
+  while held. **Tap PULSE is still the push** (now 16 m, 3.5 s cooldown, was 13 m / 5 s).
+- **Melee (V / R3 / the MELEE button), tap:** a real combo. Jab (lead hand), cross (rear hand), hook (lead hand, the elbow out at shoulder
+  height, hips turning through). A tap within 0.65 s of the last carries the chain on. The hook ends it and throws. Quick strikes keep the gun: the
+  cross is thrown with the gun hand, as before (putting the gun away mid-combo dragged the cross down into a guard).
+- **Melee, hold: the coil.** The Rush power gathers in the next fist of the chain, which glows and shakes as it fills. He coils: the fist
+  chambered at his hip, elbow back, shoulders wound away from the target, the guard hand out in front, weight sunk 7-18 cm (knees bend,
+  feet stay planted). He squares up to the crosshair and stalks forward slowly. A loaded right fist puts the gun in the holster first. **The loaded fist turns back anything from in front**
+  (bolts, lancers). From behind you're open.
+- **Melee, let go: the strike.** The whole body unwinds into one straight punch down the crosshair line while the guard hand snaps back to the
+  hip, and the body goes with it (a lunge). Damage 70 at a touch up to 260 full, reach 3.2 m up to 9 m. Past 30% the Signal leaves the fist as
+  a bolt (the old held-PULSE bolt now lives here). Past 75% it **bursts at his knuckles**, a white-hot blast (kept under ~3.6 m across so it never swallows the camera) that hits everyone within 4.5 m.
+- **Superhuman base kit (Khaya: "I should be the ceiling"):**
+  - tap jump about 1.7 m (was 1.2)
+  - full charged jump 15 m (was 9)
+  - Rush charged jump 12.5 m (was 7.5)
+  - tap jump at a run about 2.3 m (was 1.75), Rush hop 3 m (was 2.3)
+  - the Rush itself stays at 45 m/s: at 54 the charged Rush jump went off by itself over every crest (he left the ground), so it's held back
+  - flash step about 7.5 m in the same 0.13 s blink, ready again after 0.45 s (was 4.7 m / 0.6 s). It eases off to ~37 m/s at its very end, so a Rush that grows out of it builds up to speed instead of braking (braking sat the surf stance back: `power.py` STANCE caught it)
+- **Real sounds (CC0, from the packs Khaya picked):** Kenney Impact + Sci-fi, Independent.nu hits/punches, artisticdude swishes, bart's shield
+  sounds. 27 small mono MP3s, about 380 KB, loaded after the first click or touch. They layer over the coded sounds, so nothing goes silent
+  before they load. Every take is picked at random with a slight pitch change. The sphere and the loaded fist hum while held, pitch rising
+  with the charge.
+- The orb's halo now blends normally instead of adding light, so it shows against a bright day sky (it used to wash out to white). Same for the Rush bolt.
+- Help text (O) updated for all three control schemes. Touch layout unchanged (MELEE can now be held, like PULSE).
+- **New test `tests/almighty.py`:** SPHERE, REFLECT, LANCE, ALMIGHTY, COMBO, COIL, FISTGUARD, STRIKE, NUMBERS, SMOOTH, ERRORS. `power.py` updated
+  for the new numbers (its BOLT check now checks the Almighty; RUSHJUMP still asks for > 5 m: on that test's rolling ground the charge goes off at
+  the first crest he leaves, so it can't show the full 12.5).
+- Outside view (a grain of salt): an untouchable sphere with no time limit is very strong once PvP comes. The drain on the Signal is the
+  hook for balancing it later (e.g. no sphere at 0 Signal).
+
 ## 0.55.0 (19 Dec 2026): the running leap, at ease, hands that answer
 | I want to change... | File |
 |---|---|

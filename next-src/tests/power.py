@@ -94,8 +94,8 @@ with sync_playwright() as p:
         return peak, air_after, sig
     E("window.FRN=0")
     tap = jump_peak(4); full = jump_peak(75); run = jump_peak(3, True)
-    check('TAP', 1.0 < tap[0] < 1.5, f"tap: {tap[0]:.2f} m high")
-    check('CHARGE', 8.2 < full[0] < 9.6 and full[2] > .7, f"held 1.25 s: {full[0]:.2f} m high (ceiling 9), Signal {full[2]:.2f} while charging")
+    check('TAP', 1.5 < tap[0] < 1.9, f"tap: {tap[0]:.2f} m high")
+    check('CHARGE', 13.5 < full[0] < 16 and full[2] > .7, f"held 1.25 s: {full[0]:.2f} m high (ceiling 15), Signal {full[2]:.2f} while charging")
     check('RUNJUMP', run[1] is not None and run[1] <= 2, f"at a sprint: in the air {run[1]} frame(s) after the press, {run[0]:.2f} m high")
     E("window.SEC='signal'")
     # ---- signal: locks glow and arcs for the Rush and the push; nothing at rest
@@ -107,11 +107,10 @@ with sync_playwright() as p:
     # ---- 0.54 base power: bolt, push mid-dash, charged Rush jump, cracks
     E("window.SEC='base';GO();H.step(30);VZN.scene.player.rushE=1;H.inp.pulse=1;H.inp.pulseHeld=true")
     orb = 0
-    for i in range(90):
+    for i in range(140):
         E("H.step(1)"); orb = max(orb, E("VZN.scene.getMeshByName('boltOrb').isEnabled()?VZN.scene.getMeshByName('boltOrb').scaling.x:0"))
-    k = E("VZN.scene.player.boltK"); e0 = E("VZN.scene.player.rushE"); E("H.inp.pulseHeld=false;H.step(3)")
-    live = E("VZN.scene.combat.bolts.live()"); e1 = E("VZN.scene.player.rushE"); thr = E("VZN.scene.player.ch.limbs.w.throw")
-    check('BOLT', k > .95 and orb > .15 and live == 1 and e0 - e1 > .25 and thr > .3, f"held 1.5 s: charge {k:.2f}, orb {orb:.2f} m, thrown ({live} in flight), cost {e0 - e1:.2f} of the Signal, throwing arm {thr:.2f}")
+    k = E("VZN.scene.player.wardK"); sph = E("VZN.scene.getMeshByName('pushHold').isEnabled()"); E("H.inp.pulseHeld=false;H.step(3)"); out = E("VZN.scene.player.ch.style.push")
+    check('BOLT', k > .95 and orb > .15 and sph and out >= 0, f"0.56: held PULSE 2.3 s = the Almighty: charge {k:.2f}, orb between the hands {orb:.2f} m, sphere {sph}, let go: the push went out ({out:.2f}); the bolt now leaves a charged fist (tests/almighty.py)")
     E("H.step(330);GO();H.step(20);H.inp.y=1;H.step(20);H.inp.roll=1;H.step(3)"); dash = E("VZN.scene.player.rollT>0")   # (the wait: the push from the SIGNAL check has a 5 s cooldown)
     E("H.inp.pulse=1;H.inp.pulseHeld=true;H.step(2);H.inp.pulseHeld=false;H.step(4)"); pushed = E("VZN.scene.player.ch.style.push")
     check('DASHPUSH', dash and pushed >= 0, f"tapped PULSE mid flash step (dashing {dash}): the push went off (push clock {pushed:.2f})")
@@ -120,7 +119,7 @@ with sync_playwright() as p:
     E("H.inp.jump=true;H.step(75);H.inp.jump=false"); pk = 0
     for i in range(120):
         E("H.step(1)"); pk = max(pk, E("VZN.scene.player.pos.y-VZN.scene.worldGround(VZN.scene.player.pos.x,VZN.scene.player.pos.z)"))
-    check('RUSHJUMP', pk > 5, f"charged jump out of the Rush: {pk:.1f} m over the ground below him at the top (ceiling 7.5)")
+    check('RUSHJUMP', pk > 5, f"charged jump out of the Rush: {pk:.1f} m over the ground below him at the top (ceiling 12.5)")
     check('CRACKS', cr, f"2.5 s into the Rush the ground is cracking: {cr}")
     E("H.inp.rollHeld=false;H.inp.y=0;H.step(120)")
     # ---- 0.54 running leap (air-run) and at ease

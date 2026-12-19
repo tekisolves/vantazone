@@ -189,7 +189,8 @@ export function makeFeet(scene, ch) {
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
     f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
-    const net = (f.liftE + f.bobOff) * f.w - f.drop;   // (net of the lift, the bob smoothing (0.26) and the hip drop)
+    f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
+    const net = (f.liftE + f.bobOff) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;   // (net of the lift, the bob smoothing (0.26) and the hip drop)
     if (Math.abs(net) > .001) {
       pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(net), inv, v1);
       pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);
