@@ -1,5 +1,32 @@
 # VANTA ZONE NEXT: changes
 
+## 0.58.0 (19 Dec 2026): wall-walk on everything
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| speeds on a wall, the wall jump, how fast he turns onto it, which roof edges take him over | `src/game/wallwalk.js` `WALLWALK` |
+| when a wall takes him (walking into it, the Rush) | `src/game/wallwalk.js` `W.try` |
+| corners, over the top, down to the ground | `src/game/wallwalk.js` `W.update` |
+| the body's turn onto the wall and back | `src/game/wallwalk.js` `W.pose` |
+| the camera on a wall | `src/game/player.js` (search 0.58 on a wall the body sticks out) |
+| the Signal at his feet on a wall | `src/game/combat.js` (search 0.58 the Signal holding his feet) |
+
+- **The Signal holds his feet to any wall.** Walk into a wall taller than a vault (building fronts, the tower, big crates, tree
+  trunks) and he steps onto it: his feet on the face, his body straight out from it, walking and running on it the way he does on
+  the ground, with the Signal glowing at his feet. This replaces the old wall climb (rock faces keep the rock climb: they're land).
+- **Move anywhere on it.** Stick up = up the wall, sideways = along it, as the camera sees it. Sprint to run on it.
+- **Round corners** onto the next face, **onto the next building** on the same street front, **onto a wall in the way** (inner corners).
+- **Over the top** onto the roof, walking straight on. **Down to the ground**, stepping off.
+- **Off a roof edge at a walk he goes over onto the wall below**, walking down it (Spider-Man). Sprint, Rush or jump off the edge
+  to leap instead. The stick keeps meaning what it meant through the turn, so holding forward keeps him going down.
+- **Rush (hold Q) on a wall:** 15 m/s, straight up if you don't steer, on the Rush meter; over the top he carries on in the Rush.
+- **Leave a wall:** jump = a wall jump, out and up (another wall takes him again after 0.3 s); crouch = let go.
+- No fists on a wall (his feet hold it). Climbing no longer costs stamina.
+- New test: `tests/wallwalk.py` (onto the wall, along and round the corner, over the top, off a roof edge and down, wall jump,
+  Rush up, the body never snaps).
+- How the best do it (Spider-Man, Spyder, Catlike Coding's climbing): the body aligned to the surface, wall-relative controls,
+  the input latched through transitions, corners turned over ~0.15 s. Our colliders are boxes, so every edge is exact.
+
 ## 0.57.0 (19 Dec 2026): real martial arts, a guard that powers up, troopers who fight back, power you can see move
 **Want to change something? Start here**
 | I want to change... | File |

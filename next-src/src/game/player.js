@@ -11,6 +11,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { makeCracks } from '../world/cracks.js';
 import { makeRushFx } from '../world/rushfx.js';
 
+import { makeWallWalk } from './wallwalk.js';
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 16.0, ACC = 14;   // 0.52: sprint doubled (8 -> 16 m/s; Khaya)
 const SPRINT_POSE = 8.0;   // (0.52: the body's sprint look - lean, arm drive - is full from here, as before the speed was doubled)   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
@@ -41,8 +42,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
+  // 0.58 WALL-WALK (game/wallwalk.js): the Signal holds his feet to any wall
+  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain,
+    enter: () => { ch.clearFull(); ch.holster?.put?.(); opt.sound?.('coil', .5); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
+    corner: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .3); },
+    top: (yaw, rush) => { if (rush && input.rollHeld && P.rushE > RUSH.min) startRush(yaw, true); } });
 
   function collide() {                                          // push the body out of any box taller than a step
+    if (P.mode === 'wall') return;                                // (0.58 on a wall the wall-walk keeps him on the face)
     for (const c of world.cols) {
       if (c.top <= P.pos.y + STEP) continue;
       const nx = Math.max(c.x0, Math.min(P.pos.x, c.x1)), nz = Math.max(c.z0, Math.min(P.pos.z, c.z1));
@@ -56,7 +63,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (world.circlesNear) for (const c of world.circlesNear(P.pos.x, P.pos.z)) {   // Explore: tree trunks and rocks are circles
       if (c.top <= P.pos.y + STEP) continue;
       const dx = P.pos.x - c.cx, dz = P.pos.z - c.cz, d = Math.hypot(dx, dz), m = R + c.r;
-      if (d < m && d > 1e-5) { P.pos.x = c.cx + dx / d * m; P.pos.z = c.cz + dz / d * m; }
+      if (d < m && d > 1e-5) { P.pos.x = c.cx + dx / d * m; P.pos.z = c.cz + dz / d * m; if (c.top - P.pos.y > 2) P.wall = { c, circ: true, nx: dx / d, nz: dz / d }; }   // (0.58 a trunk is a wall to walk up)
     }
   }
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
@@ -102,7 +109,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     try { ch.clearFull?.(); } catch (e) { }
     cam.position.set(good.x, good.y + 2, good.z - 3);
   };
-  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); }
+  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
     P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
     // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
     // until he lands; then the landing dip takes over. You keep control the whole time (it is a hit, not a cutscene).
@@ -203,9 +210,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
     // 0.28 JUMP ARC (standard platformer feel): full gravity on the way up, a short hang near the top (60%), a faster
     // fall (130%): snappy and athletic instead of floaty. Same height as before (~1.2 m).
-    else if (P.mode !== 'climb') { P.vy -= G * (P.ground ? 1 : P.vy > 1.2 ? 1 : P.vy > -1.2 ? .6 : 1.3) * dt; P.vy = Math.max(P.vy, -40); }
+    else if (P.mode !== 'climb' && P.mode !== 'wall') { P.vy -= G * (P.ground ? 1 : P.vy > 1.2 ? 1 : P.vy > -1.2 ? .6 : 1.3) * dt; P.vy = Math.max(P.vy, -40); }
     P.pos.y += P.vy * dt;
-    if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
+    if (P.mode === 'wall') { }
+    else if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
     else if (P.pos.y > fl + .05) P.ground = false;
 
@@ -214,10 +222,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
     const wall = P.wall; P.wall = null;
     const hdg = P.rush ? { x: Math.sin(P.rushYaw), z: Math.cos(P.rushYaw) } : fwd, spd0 = Math.hypot(P.vx, P.vz);
-    if (P.mode === 'walk' && opt.traversal && wall && (input.move.y > .5 || P.rush) && (P.stam > .05 || P.rush) && P.rollT <= 0 && !(P.wallRun > 0)
-        && (-wall.nx * hdg.x - wall.nz * hdg.z) > .55 && wall.c.top - P.pos.y > 1.1 && !(spd0 > 4.5 && wall.c.top - P.pos.y <= VAULT_MAX && P.ground)) {
-      if (P.rush) { P.rush = false; P.rushClimb = true; } else P.rushClimb = false;   // (0.46 a Rush into a wall runs straight up it)
-      P.mode = 'climb'; P.climbWall = wall; ch.full('Sprint_Loop', .55); }
+    // 0.58: a box wall or a trunk is walked on now (wallwalk.js), not climbed; a roof edge at a walk takes him over onto the wall below
+    if (opt.traversal) ww.try(wall, input, hdg, dt);
+    if (P.mode === 'wall') ww.update(dt, input, right, jumpEdge);
     // 0.46 ROCK FACES: land too steep to walk up (P.steep, set while moving) is climbed like a wall: push into it with stamina,
     // or Rush into one too steep even to run. He goes up the face itself and steps off on top where it eases.
     if (P.mode === 'walk' && opt.traversal && P.steep && P.ground && (input.move.y > .5 || P.rush) && (P.stam > .05 || P.rush) && !(P.rollT > 0)) {
@@ -364,6 +371,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
+    else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
     else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const d = wrap(P.yaw - P.bodyYaw), rate = 14 * dt; P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
@@ -424,6 +432,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.wasGround = P.ground; P.snapY = (P.snapY ?? 0) * Math.exp(-dt / .05); if (Math.abs(P.snapY) < 1e-3) P.snapY = 0; }
     ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
+    ww.pose(ch, dt);   // 0.58 the body onto the wall and back
 
     // 3. Legs.
     const crouch = (input.crouch || (P.charging && P.chargeT > CHARGE.min && !P.rush)) && P.ground;   // (0.56 the coil sinks him in the limbs layer, not with the crouch clip: the crouch walk read as sneaking)   // (0.52: a charging jump sinks into a crouch)
@@ -439,7 +448,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.jumped = false;
     }
     const hgt = P.pos.y - fl;
-    if (!P.ground && P.wrK > .5) { ch.loco(Math.min(speed, 9.5), 1, false); st.fallL = 'loco'; P.air += dt; }   // (0.46 on the wall his legs RUN: a full stride, along the wall)
+    if (P.mode === 'wall') { ch.loco(Math.min(ww.speed ?? 0, 9.5), 1, false); st.fallL = 'loco'; P.air = 0; }   // (0.58 on the wall he walks and runs, the ground clips)
+    else if (!P.ground && P.wrK > .5) { ch.loco(Math.min(speed, 9.5), 1, false); st.fallL = 'loco'; P.air += dt; }   // (0.46 on the wall his legs RUN: a full stride, along the wall)
     else if (!P.ground) {
       if (airPose && st.L !== 'NinjaJump_Land' && !(st.L === 'NinjaJump_Start' && P.air < .3)) ch.lower(((P.leapK ?? 0) > .3 && P.vy > .5) || P.rush || P.wallRun > 0 || P.vaultT > 0 ? 'Jump_Loop' : 'NinjaJump_Idle_Loop');   // (0.46: a Rush leap stays a long bound, never the tuck: at 15 m/s it lands running)
       // the landing clip starts ~0.1 s before touchdown (its first frame IS the tuck): legs open and reach for the
@@ -582,7 +592,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
       ch.limbs.feel({ ground: P.ground, vy: P.vy, height: hgt, peak: P.peakH, speed, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0,
-        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
+        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb' || P.mode === 'wall', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
         yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: P.leapK ?? 0, boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
@@ -625,7 +635,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true;
       for (const c of trunks) if (y < c.top && (x - c.cx) ** 2 + (z - c.cz) ** 2 < (c.r + .15) ** 2) return true; return false; };   // (0.45: tree trunks and rocks too, not only walls)
     const trunks = world.circlesNear ? world.circlesNear(P.pos.x, P.pos.z) : [];
-    const head = new Vector3(P.pos.x, P.pos.y + P.eye + 1.0 * P.fast, P.pos.z);   // (0.52 up to 1 m higher at full Rush)
+    const head = new Vector3(P.pos.x, P.pos.y + P.eye + 1.0 * P.fast, P.pos.z);
+    if (ww.k > 0 && ww.n) { const k = ww.k; head.x += ww.n.x * 1.05 * k; head.z += ww.n.z * 1.05 * k; head.y -= (P.eye - .55) * k; }   // (0.58 on a wall the body sticks out from it: follow the body)   // (0.52 up to 1 m higher at full Rush)
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
     P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);

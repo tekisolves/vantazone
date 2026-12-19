@@ -1,0 +1,162 @@
+// 0.58 WALL-WALK (Khaya: "parkour and wall-walk on everything, like Spider-Man but using vanta").
+//
+// The Signal holds his feet to any wall: building fronts, crates, the tower, tree trunks. He stands on the wall the way
+// he stands on the ground (feet on it, body straight out from it) and walks or runs on it in any direction, round its
+// corners, over the top onto the roof, down to the ground, and back off a roof's edge onto the wall below.
+//
+// How the best do it, and what we take:
+//  - SURFACE-ALIGNED BODY (Spider-Man, Spyder, Catlike Coding's climbing): the body's up is the wall's normal and the
+//    feet stay on the face; the run cycle plays as on the ground, so it reads as walking, not as a climb.
+//  - WALL-RELATIVE CONTROLS: stick up = up the wall, stick sideways = along it, the way the camera sees it.
+//  - LATCHED INPUT through transitions (Spider-Man, Mario Galaxy): when the surface turns under him (over a roof edge,
+//    round a corner) the stick keeps meaning what it meant until you let go, so holding "forward" over a roof edge
+//    keeps him walking down the wall instead of flipping back up.
+//  - CORNERS without a snap: the colliders are boxes, so every edge is known exactly (no ray guessing). Outer corners
+//    wrap him round onto the next face; inner corners (a second wall in the way) step him onto it; the body turns
+//    through the corner over ~0.15 s.
+//  - A clear way off: jump = a wall jump out and up; crouch = let go; sprint or Rush off a roof edge = leap, a walk = stick.
+// Box walls only take this (and tree trunks); rock faces keep the 0.46 rock climb (they're land, not walls).
+import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
+
+export const WALLWALK = {
+  walk: 3.4, run: 6.8, rush: 15,     // speeds on the wall (m/s): stick, sprint, Rush (Q held, on the Rush meter)
+  acc: 24, rushAcc: 70,              // how fast he gets to speed on it
+  enter: .2,                         // seconds for the body to turn onto the wall
+  jumpOut: 7.5, jumpUp: 6.2,         // the wall jump: out from the wall and up (m/s)
+  reStick: .3,                       // after a jump off, this long before a wall takes him again
+  edgeWrapMax: 6.2,                  // walking off a roof edge slower than this (m/s) takes him over onto the wall; faster = a leap
+  edgeDrop: 2.5,                     // only edges with at least this drop below (no curbs, no crates)
+};
+const EPS = .03, UP = new Vector3(0, 1, 0), M = new Matrix();
+
+export function makeWallWalk(P, world, hooks = {}) {
+  const W = { s: null, k: 0, q: new Quaternion(), fwd: new Vector3(0, 1, 0), v: new Vector3(), latch: null, off: new Vector3(), cool: 0, lastTop: null };
+  P.ww = W; W.world = world;   // (tests read the colliders here)
+  const plane = s => s.ax === 'x' ? (s.sg > 0 ? s.c.x1 : s.c.x0) : (s.sg > 0 ? s.c.z1 : s.c.z0);
+  const normal = (s, p) => {
+    if (s.circ) { const dx = p.x - s.c.cx, dz = p.z - s.c.cz, d = Math.hypot(dx, dz) || 1; return new Vector3(dx / d, 0, dz / d); }
+    return s.ax === 'x' ? new Vector3(s.sg, 0, 0) : new Vector3(0, 0, s.sg); };
+  const tangent = n => new Vector3(-n.z, 0, n.x);
+  const onFace = (s, p) => { if (s.circ) { const n = normal(s, p); p.x = s.c.cx + n.x * (s.c.r + EPS); p.z = s.c.cz + n.z * (s.c.r + EPS); }
+    else if (s.ax === 'x') p.x = plane(s) + s.sg * EPS; else p.z = plane(s) + s.sg * EPS; return p; };
+  const inBox = (c, x, y, z, m = 0) => x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m && y < c.top && y > (c.bot ?? -99);
+  const boxAt = (x, y, z, not) => { for (const c of world.cols) if (c !== not && inBox(c, x, y, z)) return c; return null; };
+  const baseAt = (x, z, y) => { let h = world.groundAt(x, z); for (const c of world.cols) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && c.top <= y + .1) h = Math.max(h, c.top); return h; };
+  const faceOf = (c, nx, nz) => Math.abs(nx) >= Math.abs(nz) ? { c, ax: 'x', sg: Math.sign(nx) || 1 } : { c, ax: 'z', sg: Math.sign(nz) || 1 };
+
+  // ---- on: start walking on surface s (from the ground, the air, or a roof edge)
+  function on(s, opts = {}) {
+    const from = P.pos.clone(); W.s = s; W.yaw = P.bodyYaw ?? 0; P.mode = 'wall'; P.ground = false; P.vx = P.vz = P.vy = 0;
+    P.rush = false; P.wallRun = 0; P.rollT = 0; P.climbWall = null;
+    const p = onFace(s, P.pos); if (opts.y !== undefined) p.y = opts.y;
+    W.off.copyFrom(from).subtractInPlace(p);            // the body slides onto the face as it turns (never a pop)
+    const n = normal(s, p);
+    W.fwd.copyFrom(opts.fwd ?? UP); W.v.copyFrom(opts.v ?? W.fwd.scale(Math.min(4, opts.speed ?? 2)));
+    W.latch = opts.latch ?? null; W.rushing = !!opts.rush;
+    W.q.copyFrom(target(n));
+    hooks.enter?.(s); }
+  function off(kind, n) { P.mode = 'walk'; W.s = null; W.latch = null;
+    // upright again by the shortest turn (the wall's normal back to up): heading up the wall = facing it, heading down = facing out, along = along
+    if (n) { const fx = W.fwd.x - n.x * W.fwd.y, fz = W.fwd.z - n.z * W.fwd.y; if (fx * fx + fz * fz > 1e-4) P.bodyYaw = Math.atan2(fx, fz); }
+    hooks.leave?.(kind); }
+
+  function target(n) {
+    let f = W.fwd.subtract(n.scale(Vector3.Dot(W.fwd, n))); if (f.lengthSquared() < 1e-3) f = UP.subtract(n.scale(n.y)); f.normalize();
+    const r = Vector3.Cross(n, f); Matrix.FromXYZAxesToRef(r, n, f, M); return Quaternion.FromRotationMatrix(M); }
+
+  // ---- try: called each frame in walk mode: a wall to step onto, or a roof edge to go over
+  W.try = (wall, input, hdg, dt) => {
+    W.cool = Math.max(0, W.cool - dt);
+    if (P.mode !== 'walk' || W.cool > 0 || P.rollT > 0 || P.kneelT > 0 || P.knocked > 0) return false;
+    // 1. into a wall: pushing into it (or a Rush into it), and it's taller than a vault
+    if (wall && (input.move.y > .5 || P.rush) && (-wall.nx * hdg.x - wall.nz * hdg.z) > .55 && wall.c.top - P.pos.y > 1.1) {
+      const spd = Math.hypot(P.vx, P.vz);
+      if (wall.circ && (P.rush || spd > WALLWALK.run)) return false;   // (a tree only takes him at a walk or a run: a Rush or a flat-out sprint through the woods goes round them)
+      if (!(spd > 4.5 && wall.c.top - P.pos.y <= 1.35 && P.ground)) {   // (the speed vault takes low ones at a run)
+        const s = wall.circ ? { c: wall.c, circ: true } : faceOf(wall.c, wall.nx, wall.nz);
+        const rush = P.rush || (input.rollHeld && P.rushE > 0);
+        on(s, { y: P.pos.y + .08, speed: Math.max(2, spd * .8), rush }); return true; } }
+    // 2. off a roof edge at a walk: over onto the wall below, head first down it (Spider-Man)
+    if (P.ground) { W.lastTop = null; for (const c of world.cols) if (Math.abs(c.top - P.pos.y) < .06 && inBox(c, P.pos.x, c.top - .01, P.pos.z, .12)) { W.lastTop = c; break; } }
+    else if (W.lastTop && P.sinceGround < .12 && !P.jumped && !(P.jumpedAir) && P.vy <= .2 && !P.rush && !input.sprint && Math.hypot(P.vx, P.vz) < WALLWALK.edgeWrapMax
+             && Math.hypot(input.move.x, input.move.y) > .3) {
+      const c = W.lastTop, x = P.pos.x, z = P.pos.z;
+      const over = [x - c.x1, c.x0 - x, z - c.z1, c.z0 - z], m = Math.max(...over), i = over.indexOf(m);
+      if (m > -.05 && c.top - baseAt(x + (i === 0 ? .6 : i === 1 ? -.6 : 0), z + (i === 2 ? .6 : i === 3 ? -.6 : 0), c.top - 1) > WALLWALK.edgeDrop) {
+        const s = i < 2 ? { c, ax: 'x', sg: i === 0 ? 1 : -1 } : { c, ax: 'z', sg: i === 2 ? 1 : -1 };
+        const sp = Math.max(1.5, Math.hypot(P.vx, P.vz));
+        W.lastTop = null;
+        on(s, { y: c.top - .1, fwd: new Vector3(0, -1, 0), v: new Vector3(0, -sp, 0), latch: { up: new Vector3(0, -1, 0), rt: hooks.right?.() ?? new Vector3(1, 0, 0) } });
+        return true; } }
+    return false; };
+
+  // ---- update: one frame on the wall
+  W.update = (dt, input, camRight, jumpEdge) => {
+    const s = W.s; let p = P.pos, n = normal(s, p), t = tangent(n);
+    { const f = onFace(s, p.clone()); if (Vector3.DistanceSquared(f, p) > .25 || p.y > s.c.top + .5 || p.y < -50) { off('lost'); return; } }   // (moved off the wall by something else: a respawn, a teleport)
+    // controls: stick up = up the wall, sideways = along it as the camera sees it; latched through transitions
+    const mx = input.move.x, my = input.move.y, mag = Math.min(1, Math.hypot(mx, my));
+    if (mag < .2) W.latch = null;
+    const rt0 = t.scale(Vector3.Dot(t, camRight) >= 0 ? 1 : -1);
+    if (!W.latch && mag >= .2) W.latch = { up: UP.clone(), rt: rt0 };
+    const up = W.latch?.up ?? UP, rt = W.latch ? W.latch.rt.subtract(n.scale(Vector3.Dot(W.latch.rt, n))).normalize() : rt0;
+    const rush = (W.rushing || input.rollHeld) && input.rollHeld && P.rushE > 0;
+    if (!input.rollHeld) W.rushing = false;
+    const top = rush ? WALLWALK.rush : input.sprint ? WALLWALK.run : WALLWALK.walk;
+    const want = up.scale(my).addInPlace(rt.scale(mx)); if (want.length() > 1) want.normalize(); want.scaleInPlace(top);
+    if (rush && mag < .2) want.copyFrom(UP.scale(top));                        // (a Rush up a wall runs on by itself, as in 0.46)
+    if (rush) { P.rushE = Math.max(0, P.rushE - dt * (hooks.rushDrain ?? .2) * 1.2); P.rushIdle = 0; }
+    { const d = want.subtract(W.v), dl = d.length(), mxd = (rush ? WALLWALK.rushAcc : WALLWALK.acc) * dt; if (dl > mxd) W.v.addInPlace(d.scale(mxd / dl)); else W.v.copyFrom(want); }
+    W.v.subtractInPlace(n.scale(Vector3.Dot(W.v, n)));                          // (stays in the face)
+    if (W.v.length() > .3) W.fwd.copyFrom(W.v).normalize();
+    W.speed = W.v.length(); W.rush = rush;
+    // ways off
+    if (jumpEdge) { off('jump', n); P.vx = n.x * WALLWALK.jumpOut + W.v.x * .5; P.vz = n.z * WALLWALK.jumpOut + W.v.z * .5; P.vy = WALLWALK.jumpUp + Math.max(0, W.v.y) * .35;
+      P.pos.addInPlace(n.scale(.35)); P.jumped = true; P.jumpedAir = true; P.jumpSpeed = 5; W.cool = WALLWALK.reStick; return; }
+    if (input.crouchTap) { off('drop', n); P.vx = n.x * 1.5; P.vz = n.z * 1.5; P.vy = 0; P.pos.addInPlace(n.scale(.35)); W.cool = WALLWALK.reStick; return; }
+    // move on the face
+    const q = p.add(W.v.scale(dt));
+    // inner corner: another wall in the way along the face (beside a building, a crate against a wall)
+    { const along = W.v.subtract(UP.scale(W.v.y)), al = along.length();
+      if (al > .3) { const dir = along.scale(1 / al), pr = q.add(dir.scale(.45)).addInPlace(n.scale(.5)), c2 = boxAt(pr.x, q.y + .3, pr.z, s.c);
+        if (c2 && c2.top - q.y > .6) { const ns = faceOf(c2, -dir.x, -dir.z); W.s = ns; onFace(ns, P.pos.copyFrom(q).addInPlace(n.scale(.2)));
+          if (W.latch) W.latch.rt = n.scale(Vector3.Dot(W.latch.rt, dir) >= 0 ? 1 : -1);
+          W.v.copyFrom(n.scale(al)).addInPlace(UP.scale(W.v.y)); hooks.corner?.(); return; } } }
+    // outer corner / flush neighbour along a box face
+    if (!s.circ) {
+      const ua = s.ax === 'x' ? 'z' : 'x', lo = ua === 'x' ? s.c.x0 : s.c.z0, hi = ua === 'x' ? s.c.x1 : s.c.z1, u = q[ua];
+      if (u > hi || u < lo) {
+        const sgn = u > hi ? 1 : -1, edge = sgn > 0 ? hi : lo, overU = Math.abs(u - edge);
+        const tdir = ua === 'x' ? new Vector3(sgn, 0, 0) : new Vector3(0, 0, sgn);
+        const behind = q.subtract(n.scale(.15)), c2 = boxAt(behind.x, q.y + .2, behind.z, s.c);
+        if (c2) { const ns = faceOf(c2, n.x, n.z); W.s = ns; onFace(ns, P.pos.copyFrom(q)); return; }   // (the next building on the same street front)
+        const ns = { c: s.c, ax: ua, sg: sgn };                                          // round the corner onto the side face
+        const np = q.clone(); np[ua] = edge + sgn * EPS; const nAx = s.ax; np[nAx] = plane(s) - n[nAx] * Math.min(overU, .3);
+        W.s = ns; onFace(ns, P.pos.copyFrom(np));
+        if (W.latch) W.latch.rt = n.scale(Vector3.Dot(W.latch.rt, tdir) >= 0 ? -1 : 1);
+        const vt = Math.abs(Vector3.Dot(W.v, tdir)); W.v.copyFrom(n.scale(-vt)).addInPlace(UP.scale(W.v.y)); hooks.corner?.(); return; } }
+    // over the top
+    if (q.y >= s.c.top - .02 && W.v.y > 0) {
+      if (s.circ) { q.y = s.c.top - .02; W.v.y = 0; }
+      else { const k = W.v.y; off('top', n); P.pos.copyFrom(q).subtractInPlace(n.scale(.55)); P.pos.y = s.c.top; P.ground = true; P.vy = 0;
+        const fw = Math.max(2.2, Math.min(9, Math.abs(k) * .7)); P.vx = -n.x * fw; P.vz = -n.z * fw;
+        hooks.top?.(Math.atan2(-n.x, -n.z), rush); return; } }
+    // down to the ground
+    { const out = q.add(n.scale(.45)), b = baseAt(out.x, out.z, q.y);
+      if (q.y <= b + .02 && W.v.y <= 0) { off('ground', n); P.pos.copyFrom(out); P.pos.y = b; P.ground = true; P.vy = 0; P.vx = W.v.x + n.x; P.vz = W.v.z + n.z; return; }
+      q.y = Math.max(q.y, b); }
+    P.pos.copyFrom(q); onFace(W.s, P.pos);
+  };
+
+  // ---- pose: called after the root is placed. Turns the body onto the wall (and back off it) without a snap.
+  W.pose = (ch, dt) => {
+    const want = P.mode === 'wall' ? 1 : 0;
+    W.k += (want - W.k) * (1 - Math.exp(-dt / (want ? WALLWALK.enter * .45 : .09)));
+    if (W.k < .002 && !want) { W.k = 0; if (ch.root.rotationQuaternion) ch.root.rotationQuaternion = null; W.off.setAll(0); return; }
+    if (want) { const n = normal(W.s, P.pos); Quaternion.SlerpToRef(W.q, target(n), 1 - Math.exp(-dt / .085), W.q); W.n = n; }
+    const r = ch.root.rotation, qu = Quaternion.FromEulerAngles(r.x, r.y, r.z);
+    ch.root.rotationQuaternion = Quaternion.Slerp(qu, W.q, W.k);
+    W.off.scaleInPlace(Math.exp(-dt / .07)); ch.root.position.addInPlace(W.off);
+  };
+  return W;
+}
