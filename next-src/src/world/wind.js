@@ -32,6 +32,7 @@ export const HAIR_SWAY = `
   float hang=clamp(cloth.x*2.,0.,1.),top=clamp((position.y-1.74)/.12,0.,1.),free=hang+.6*top;
   float ph=dot(position,vec3(31.,17.,23.));
   vec3 hs=lagH*1.4+cWind*(.62+.38*sin(cTime*6.3+ph)+.25*sin(cTime*11.+ph*1.7))*(.010+.008*hang);
+  hs+=(vec3(0.,1.,0.)*(.028+.02*sin(cTime*23.+ph))+cWind*.006)*cSurge*cSurge*(.4+hang);   // 0.57 THE SURGE: the power lifts and crackles through his locks (cSurge = his Signal: Rush, push, power-up)
   hs*=free; vec3 toC=worldPos.xyz-cHead; float tl=length(toC); toC/=max(tl,1e-4); hs-=toC*min(0.,dot(hs,toC));
   worldPos.xyz+=hs;}
 `;

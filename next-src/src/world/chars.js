@@ -1,7 +1,7 @@
 // CHARACTERS: loads the body + animation library once, then makes as many characters as needed.
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
-import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -64,8 +64,9 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 // frame jump threw the clip back to its first frame. A crawl keeps the frame and still counts as playing, so it keeps
 // its share of the blend; at 1/1000 speed it drifts about one frame a minute.)
 const HOLD = 1e-3;
-const HOLD_END = /Death01|Hit_Knockback/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
-const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_/;   // played once, then the layer falls back
+const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
+const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|^M_(?!.*_Loop$)/;
+const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
@@ -84,7 +85,9 @@ export async function loadCharKit(scene, assets, tier) {
   const animsX = await LoadAssetContainerAsync('./anims_x.glb', scene);
   // 0.28: the ninja jump (start / in the air / land) from Universal Animation Library 2 (CC0), same build tool, KEEP=...
   const animsX2 = await LoadAssetContainerAsync('./anims_x3.glb', scene);   // (0.47: + Hit_Knockback; new name so no browser keeps the old file)
-  for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups]) g.stop();
+  // 0.57: melee, power and hit-reaction clips (Mixamo, retargeted onto this rig by tools/retarget_mixamo.mjs; names start M_)
+  const animsM = await LoadAssetContainerAsync('./anims_m.glb', scene);
+  for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
   const heroMat = toon(scene, 'hero');
@@ -142,7 +145,7 @@ export async function loadCharKit(scene, assets, tier) {
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
-      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name) || animsX2.animationGroups.find(a => a.name === name); if (!g) return;
+      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name) || animsX2.animationGroups.find(a => a.name === name) || animsM.animationGroups.find(a => a.name === name); if (!g) return;
       const c = g.clone(name + '_' + layer + '_' + tag, t => nodes[t.name + '_' + tag] || t);
       if (masks[layer]) { c.mask = masks[layer]; c.removeUnmaskedAnimations(); }   // legs-only clips drop their arm tracks (and back): half the work
       const fps = c.targetedAnimations[0]?.animation.framePerSecond || 30;
@@ -152,6 +155,8 @@ export async function loadCharKit(scene, assets, tier) {
     // troopers (opts.npc) only get the clips they use: walk, jog, idle, aim, shoot, hits, death (fewer clips = less work per frame)
     const want = n => !opts.npc || /Walk|Jog|Idle|Death|Hit|Pistol_Aim|Pistol_Shoot/.test(n);   // (Hit covers Hit_Knockback too)
     LOWER_CLIPS.filter(want).forEach(n => add('L', n)); UPPER_CLIPS.filter(want).forEach(n => add('U', n)); FULL_CLIPS.filter(want).forEach(n => add('F', n)); if (opts.npc) add('F', 'Fixing_Kneeling');   // (0.44: troopers get back up over one knee after the push)
+    // 0.57 MELEE: every M_ clip on the full-body layer for the hero; troopers get what the dark path fights and falls with
+    for (const g of animsM.animationGroups) if (!opts.npc || M_NPC.test(g.name)) add('F', g.name);
     if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
       for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
@@ -201,6 +206,7 @@ export async function loadCharKit(scene, assets, tier) {
       // hold a full-body clip at a point (0..1): the anime "key pose" trick, used for the hero landing (0.14)
       pose(name, frac) { const c = layers.F[name]; if (!c) return; jumpTo(c, frac); state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
+      play(name, from = 0, speed = 1) { const c = layers.F[name]; if (!c) return false; restart(c, from, speed); c.g.speedRatio = speed; state.F = name; state.posed = false; return true; },   // 0.57 a full-body clip from a point in it (0..1), at a speed (game/melee.js)
       clearFull() { state.F = null; state.posed = false; },
       busy(name) { return state.U === name || state.F === name; },
       sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
@@ -258,6 +264,24 @@ export async function loadCharKit(scene, assets, tier) {
       scene.onAfterAnimationsObservable.add(() => { for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
         if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
     const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075);
+    // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
+    // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
+    // So the clip's pose (after the inertia blend) is kept here, and just before drawing (onBeforeRender runs after every
+    // onAfterAnimations layer) every body bone is turned back toward it by ch.clipHold: 1 while an M_ clip plays, eased in and out.
+    // A power that draws on top of a clip (the coiled fist, the Almighty's hands) sets ch.clipFree = the bones it wants left alone.
+    { const held = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), snap = held.map(n => n.rotationQuaternion.clone()), base = held.map(n => n.name.slice(0, -tag.length - 1));
+      const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null;
+      ch.clipHold = 0; ch.clipFree = null;
+      scene.onAfterAnimationsObservable.add(() => { const dt = Math.min(.1, scene.getEngine().getDeltaTime() / 1000), want = state.F && /^M_/.test(state.F) ? 1 : 0;
+        hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
+        if (want && state.F !== lastM) { xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
+        if (want) lastM = state.F; else lastM = null;
+        if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / .075), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
+        if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) pelSnap.copyFrom(pel.position); });   // (clip over: the last clip pose is kept and faded out of, not snapped away)
+      scene.onBeforeRenderObservable.add(() => { if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); return; } const w = ch.clipHold, free = ch.clipFree;
+        for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }
+        if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position);
+        for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); } }); }
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });

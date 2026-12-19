@@ -109,7 +109,7 @@ with sync_playwright() as p:
     orb = 0
     for i in range(140):
         E("H.step(1)"); orb = max(orb, E("VZN.scene.getMeshByName('boltOrb').isEnabled()?VZN.scene.getMeshByName('boltOrb').scaling.x:0"))
-    k = E("VZN.scene.player.wardK"); sph = E("VZN.scene.getMeshByName('pushHold').isEnabled()"); E("H.inp.pulseHeld=false;H.step(3)"); out = E("VZN.scene.player.ch.style.push")
+    k = E("VZN.scene.player.wardK"); sph = E("VZN.scene.getMeshByName('pushHold').isEnabled()"); E("H.inp.pulseHeld=false;H.step(3)"); out = E("(()=>{const P=VZN.scene.player;return P.fighter?.name==='almighty'?0:P.ch.style.push})()")   # 0.57: the release plays the mocap area cast (melee.js almighty), style.push is held at -1 under it
     check('BOLT', k > .95 and orb > .15 and sph and out >= 0, f"0.56: held PULSE 2.3 s = the Almighty: charge {k:.2f}, orb between the hands {orb:.2f} m, sphere {sph}, let go: the push went out ({out:.2f}); the bolt now leaves a charged fist (tests/almighty.py)")
     E("H.step(330);GO();H.step(20);H.inp.y=1;H.step(20);H.inp.roll=1;H.step(3)"); dash = E("VZN.scene.player.rollT>0")   # (the wait: the push from the SIGNAL check has a 5 s cooldown)
     E("H.inp.pulse=1;H.inp.pulseHeld=true;H.step(2);H.inp.pulseHeld=false;H.step(4)"); pushed = E("VZN.scene.player.ch.style.push")

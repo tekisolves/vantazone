@@ -61,7 +61,7 @@ worldPos.xyz+=inkN*inkPen(inkN,(viewProjection*worldPos).w,positionUpdated)*offs
 export const BACKDROP = { sky: .8, ground: .45 };
 export function inkCloth(scene) {
   const m = new CustomMaterial('inkCloth', scene); m.disableLighting = true; m.diffuseColor = m.specularColor = Color3.Black(); m.emissiveColor = new Color3(.17, .155, .19)   /* (times the cloth's own colour) */; m.sideOrientation = 0;   // (the copy shows its far walls only)
-  for (const n of ['lagT', 'lagL', 'lagR', 'lagH', 'cHead', 'cWind']) m.AddUniform(n, 'vec3', Vector3.Zero()); m.AddUniform('cTime', 'float', 0);   // (0.50 the line sways with the hair)
+  for (const n of ['lagT', 'lagL', 'lagR', 'lagH', 'cHead', 'cWind']) m.AddUniform(n, 'vec3', Vector3.Zero()); m.AddUniform('cTime', 'float', 0); m.AddUniform('cSurge', 'float', 0);   // (0.50 the line sways with the hair; 0.57 and lifts with it)
   // 0.52 OUTLINE AGAINST THE BACKDROP: the pen line round clothes is a DARK shade of the cloth where the world behind is bright (day sky,
   // sunlit ground) and a LIGHT shade of it where the world behind is dark (night, deep shade), so every garment's edge separates from
   // what is behind it, the way Arcane and Spider-Verse rim a figure against its background. Always the garment's own hue: the palette
@@ -77,7 +77,7 @@ export function inkCloth(scene) {
  color.rgb=mix(lite,color.rgb,smoothstep(.22,.42,bg));}`);
   m.AddAttribute('cloth'); m.AddAttribute('lightN'); m.Vertex_Definitions('attribute vec3 cloth;attribute vec4 lightN;' + PEN);
   m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;' + HAIR_SWAY + ' vec3 ikN=normalize(mat3(finalWorld)*lightN.xyz+1e-6); worldPos.xyz+=ikN*inkPen(ikN,(viewProjection*worldPos).w,position)*(lightN.w<.5||lightN.w>1.985?1.:0.);');   // (the thin part of the fade is skin: no line round it)
-  const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); effect.setFloat('bgSky', BACKDROP.sky); effect.setFloat('bgGround', BACKDROP.ground); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', wind); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); } };
+  const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); effect.setFloat('bgSky', BACKDROP.sky); effect.setFloat('bgGround', BACKDROP.ground); const w = mesh && mesh.worn; if (w) { effect.setFloat('cSurge', w.charge ?? 0);  effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', wind); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); } };
   return m;
 }
 

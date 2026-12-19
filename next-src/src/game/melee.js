@@ -1,0 +1,77 @@
+// 0.57 MELEE: one framework for every fighter (the hero now, troopers of the dark path, any NPC later, and every learnt path).
+//
+// What it borrows from the best (research notes in the project: claude/vantazone-melee-research.md):
+//  - each move is ANTICIPATION -> HIT -> RECOVERY, written as times in its clip (the retarget tool found the frames where the fist or
+//    foot is furthest out: src/game/moves_data.json "peaks");
+//  - a CANCEL WINDOW after the hit: a press during a move is buffered and the next move starts the moment the window opens, so a
+//    combo flows into itself (Ninja Storm, Devil May Cry: post-hit cancels); a press before the window is never lost;
+//  - HIT-STOP sized per move (a jab 2-3 frames, a finisher 5+), the reaction matched to the hit (light flinch, heavy stagger,
+//    stun, launch), and the power visibly carried by the limb that lands it.
+// A PATH is just a table of moves + a combo order. SIGNAL (below) is the base kit every player has; a learnt path will be another
+// table with the same fields (its own clips, damage, reactions, the colour of its power), and the dark path is the troopers' one.
+import DATA from './moves_data.json';
+
+const LEN = Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length]));
+
+// times are in the CLIP's own seconds. from: where the move starts in the clip (skips a slow wind-up); speed: play rate; hits: the
+// clip times it lands (one or several); cancel: from this clip time a buffered press starts the next move; end: the move is over
+// (the stance takes back). lunge: m/s forward at the start (the body goes with the blow). stop: hit-stop (s). react: what it does
+// to whoever it hits. limb: the bone that lands it (the power is drawn flowing down that arm or leg).
+export const SIGNAL = {
+  name: 'signal', colour: '#6FF2DE',
+  combo: ['jab', 'cross', 'flurry', 'sweep'],
+  moves: {
+    jab:    { clip: 'M_Jab', from: .20, speed: 1.7, hits: [.40], cancel: .47, end: .78, limb: ['hand_l'], dmg: [38], reach: 2.5, cone: .45, lunge: 3.5, stop: [.04], react: ['light'] },
+    cross:  { clip: 'M_Punch', from: .10, speed: 1.5, hits: [.37], cancel: .45, end: .70, limb: ['hand_r'], dmg: [44], reach: 2.6, cone: .45, lunge: 4, stop: [.05], react: ['light'] },
+    flurry: { clip: 'M_Combo', from: 1.44, speed: 1.3, hits: [1.66, 1.89], cancel: 1.98, end: 2.25, limb: ['hand_l', 'hand_r'], dmg: [30, 36], reach: 2.6, cone: .4, lunge: 3, stop: [.035, .055], react: ['light', 'heavy'] },
+    sweep:  { clip: 'M_Roundhouse', from: .42, speed: 1.35, hits: [1.0], cancel: 1.3, end: 1.55, limb: ['foot_l'], dmg: [80], reach: 3.0, cone: .2, lunge: 5, stop: [.09], react: ['launch'] },
+    // the charged strike (hold MELEE): the coil is drawn by the limbs layer, the release is this clip; combat.js scales it with the charge
+    heavy:  { clip: 'M_Punch', from: .16, speed: 1.8, hits: [.37], cancel: .55, end: .78, limb: ['hand_r'], dmg: [70], reach: 3.2, cone: .55, lunge: 6, stop: [.07], react: ['launch'] },
+    // the flying knee (running into a trooper in the Rush): knee, elbow, a last punch; he loses his speed doing it
+    knee:   { clip: 'M_Knee', from: .14, speed: 1.4, hits: [.37, .83, 1.33], cancel: 1.45, end: 1.62, limb: ['foot_r', 'hand_r', 'hand_l'], dmg: [50, 35, 70], reach: 2.8, cone: .3, lunge: 7, stop: [.06, .04, .09], react: ['heavy', 'light', 'launch'] },
+    dodge:  { clip: 'M_Dodge_Back', from: .42, speed: 1.8, hits: [], cancel: 1.05, end: 1.35, lunge: -8 },
+    kip:    { clip: 'M_Kip_Up', from: .12, speed: 1.45, hits: [], cancel: 1.6, end: 1.9, lunge: 4 },
+    // the Almighty let go (2H area attack: both palms out); the push itself is combat.js's
+    almighty: { clip: 'M_Area', from: .45, speed: 1.25, hits: [], cancel: 1.1, end: 1.4, lunge: 0 },
+  },
+};
+
+// THE DARK PATH (HALCYON's troopers): slower, heavier, and always the same tell, so a player can learn them: the fist goes dark
+// violet and a low hum starts TELL seconds before the blow lands. Block it, step out of it, or hit first.
+export const DARK = {
+  name: 'dark', colour: '#7A3CFF', tell: .45,
+  combo: ['jab', 'hook'],
+  moves: {
+    jab:  { clip: 'M_Jab', from: .05, speed: 1.15, hits: [.40], cancel: .62, end: .95, limb: ['hand_l'], dmg: [12], reach: 2.1, cone: .5, lunge: 2, stop: [.03], react: ['light'] },
+    hook: { clip: 'M_Hook', from: .45, speed: 1.1, hits: [1.0], cancel: 1.2, end: 1.5, limb: ['hand_r'], dmg: [20], reach: 2.2, cone: .45, lunge: 3, stop: [.05], react: ['heavy'] },
+    kick: { clip: 'M_Kick', from: .75, speed: 1.15, hits: [1.16], cancel: 1.5, end: 1.8, limb: ['foot_r'], dmg: [24], reach: 2.6, cone: .35, lunge: 2, stop: [.06], react: ['heavy'] },
+  },
+};
+
+// a move player for one character. hooks: onStart(m), onHit(m, i), onEnd(m). ch must have play(clip, fromFrac, speed) + clearFull()
+export function makeFighter(ch, path, hooks = {}) {
+  let cur = null, name = null, t = 0, hitI = 0, queued = null;
+  const F = {
+    path,
+    get move() { return cur; }, get name() { return name; }, get t() { return t; },
+    get busy() { return !!cur; },
+    get open() { return !cur || t >= cur.cancel; },            // in the cancel window (or idle): a new move may start
+    get active() { return !!cur && hitI < cur.hits.length; },  // a blow still to land
+    // seconds (game time) until the next blow lands, or -1
+    get toHit() { return cur && hitI < cur.hits.length ? (cur.hits[hitI] - t) / cur.speed : -1; },
+    start(n, opt = {}) { const m = (opt.path || path).moves[n]; if (!m) return false; const sp = m.speed * (opt.speed || 1);
+      cur = { ...m, speed: sp }; name = n; t = m.from; hitI = 0; queued = null;
+      ch.play(m.clip, m.from / (LEN[m.clip] || 1), sp); hooks.onStart?.(cur, n); return true; },
+    // press during a move: kept, and started when the cancel window opens
+    queue(n) { if (!cur || t >= cur.cancel) return F.start(n); queued = n; return false; },
+    stop() { if (cur) { cur = null; name = null; queued = null; ch.clearFull(); } },
+    update(dt) {
+      if (!cur) return;
+      t += dt * cur.speed;
+      while (hitI < cur.hits.length && t >= cur.hits[hitI]) hooks.onHit?.(cur, hitI++, name);
+      if (queued && t >= cur.cancel) { const q = queued; queued = null; F.start(q); return; }
+      if (t >= cur.end) { const m = cur, n = name; cur = null; name = null; if (ch.state.F === m.clip) ch.clearFull(); hooks.onEnd?.(m, n); }
+    },
+  };
+  return F;
+}

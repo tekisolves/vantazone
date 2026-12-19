@@ -86,6 +86,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
+  P.startRush = (yaw, keepFx) => { if (!P.rush && P.rushE > RUSH.min) startRush(yaw ?? P.yaw, keepFx); };   // 0.57 (the flying knee: still holding Q, he bursts back into the Rush)
   // 0.46 knocked by something big (a lancer's charge): thrown off his feet in that direction, a Rush is broken
   // 0.48 NaN GUARD (safety.js): checked every frame after the update. If any number of the hero's state went bad (a
   // divide by zero, a bad ground sample...), he goes back to his last good position, standing, still, and the error is
@@ -112,7 +113,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const lk = input.consumeLook();
     // 0.20 INPUT BUFFER: a jump or dash pressed up to 0.15 s too early (still in the air, mid-dash, mid-landing) still
     // happens the moment it can, instead of being lost. Every action game does this; it's why controls feel 'tight'.
-    P.jumpBuf = input.jump ? .15 : Math.max(0, (P.jumpBuf ?? 0) - dt);
+    P.jumpBuf = input.jump && !(P.actT > 0) ? .15 : Math.max(0, (P.jumpBuf ?? 0) - dt);   // (0.57 no jump out of a melee move: the kip-up is its jump)
     // 0.52 CHARGED JUMP: pressed slow on the ground = a charge starts; while held nothing jumps; on release the jump goes (tap or charge)
     { const slow = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.wallRun > 0) && !(P.kneelT > 0) && (P.rush || Math.hypot(P.vx, P.vz) < CHARGE.maxSpeed);   // (0.54: in the Rush too: he sinks deeper in the stance and keeps riding)
       if (input.jump && !P.jHeld && slow) { P.charging = true; P.chargeT = 0; }
@@ -122,7 +123,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
         else { P.charging = false; P.chargeK = P.chargeT < CHARGE.min ? 0 : Math.min(1, (P.chargeT - CHARGE.min) / (CHARGE.full - CHARGE.min)); P.chargeK = P.chargeK * (2 - P.chargeK); P.jumpBuf = .15; P.chargeT = 0; } }
       P.jHeld = !!input.jump;
       P.charge = P.charging ? Math.min(1, Math.max(0, (P.chargeT - CHARGE.min) / (CHARGE.full - CHARGE.min))) : 0; }
-    P.rollBuf = input.roll ? .15 : Math.max(0, (P.rollBuf ?? 0) - dt);
+    P.rollBuf = input.roll && !P.blocking ? .15 : Math.max(0, (P.rollBuf ?? 0) - dt);   // (0.57: blocking, the flash key is the dodge: combat.js)
+    P.actT = Math.max(0, (P.actT ?? 0) - dt);   // 0.57 a melee move or power is playing (game/melee.js): he can't flash, Rush or run out of it
     // 0.23 AIM DOWN SIGHTS (input.aim: right mouse / LT / touch AIM). P.ads eases 0 -> 1 in ~0.2 s (a pistol's ADS time in
     // CoD-style shooters). Can't aim while dashing, sliding or in the hero-landing pose. While aiming, look sensitivity
     // scales with the zoom (tan of half the FOV, the usual 'same feel at any zoom' rule), so the aim doesn't feel faster.
@@ -147,6 +149,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.kneelT > 0) sp = 0;
     if ((P.wardK ?? -1) >= 0) sp = Math.min(sp, JOG * .45);   // 0.56 holding the Almighty: he walks, steady, inside it
     if ((P.coilK ?? -1) >= 0) sp = Math.min(sp, JOG * (.6 - .3 * P.coilK));   // 0.56 coiled: weight sunk, a slow stalk forward
+    if (P.actT > 0) sp = 0;   // 0.57 a melee move carries him itself (its lunge); the stick waits
+    if (P.blocking) sp = Math.min(sp, JOG * .35);   // 0.57 guarding / charging: a slow step
     if (P.charging && P.chargeT > CHARGE.min && !P.rush) sp *= .25;               // (0.52 gathering a charged jump: rooted, a slow shuffle at most)                                         // (hero landing: hold the pose)
     const ml = Math.hypot(input.move.x, input.move.y) || 1, mvx = input.move.x / ml, mvy = input.move.y / ml;
     if (mvy < 0 && (P.aiming || (P.shotT ?? 9) < 1.5)) sp *= 1 - .3 * -mvy;   // (0.28: only back-pedalling is slower; a free run toward the camera is a run)
@@ -263,7 +267,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // you're pushing (forward if none), afterimage smears behind, then a crouched brake pose. Works in the air too
     // (once per jump). 0.6 s cooldown. Movement and aim stay yours the whole time.
     P.flashCd = (P.flashCd ?? 0) - dt;
-    if (P.rollBuf > 0 && P.rollT <= 0 && P.flashCd <= 0 && P.mode === 'walk' && (P.ground || !P.airDashed) && !(P.kneelT > 0)) {
+    if (P.rollBuf > 0 && P.rollT <= 0 && P.flashCd <= 0 && P.mode === 'walk' && (P.ground || !P.airDashed) && !(P.kneelT > 0) && !(P.actT > 0)) {
       P.rollBuf = 0;
       const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
       const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
@@ -291,9 +295,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
     P.rushIdle = (P.rushIdle ?? 9) + dt;
     if (!input.rollHeld) P.rushLatch = false;
-    if (!P.rush && input.rollHeld && !P.rushLatch && P.rollBuf > 0 && P.flashCd > 0 && P.rollT <= 0 && P.rushE > RUSH.min && P.mode === 'walk' && !(P.kneelT > 0) && !P.aiming) {   // pressed again inside the blink's cooldown: straight into the Rush
+    if (!P.rush && input.rollHeld && !P.rushLatch && P.rollBuf > 0 && P.flashCd > 0 && P.rollT <= 0 && P.rushE > RUSH.min && P.mode === 'walk' && !(P.kneelT > 0) && !P.aiming && !(P.actT > 0)) {   // pressed again inside the blink's cooldown: straight into the Rush
       P.rollBuf = 0; const ml2 = Math.hypot(input.move.x, input.move.y); startRush(ml2 > .2 ? Math.atan2(fwd.x * mvy + right.x * mvx, fwd.z * mvy + right.z * mvx) : P.yaw); }
-    if (P.rush && (!input.rollHeld || P.rushE <= 0 || P.mode !== 'walk' || P.kneelT > 0 || input.aim || input.fire)) endRush();
+    if (P.rush && (!input.rollHeld || P.rushE <= 0 || P.mode !== 'walk' || P.kneelT > 0 || input.aim || input.fire || P.actT > 0)) endRush();
     if (P.rush) {
       const ml2 = Math.hypot(input.move.x, input.move.y), want = ml2 > .2 ? Math.atan2(fwd.x * mvy + right.x * mvx, fwd.z * mvy + right.z * mvx) : P.yaw;
       const d = wrapA(want - P.rushYaw), rate = (P.ground ? RUSH.turn : RUSH.airTurn) * (Math.abs(d) > 2.2 ? 1.8 : 1) * dt, step = Math.max(-rate, Math.min(rate, d));
@@ -348,7 +352,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // turns and runs where you go (the camera is free). Aiming, or within 1.5 s of a shot, he strafes: the body stays
     // on the aim, the legs turn toward the move at most ~60 deg and the rest of the twist goes up the spine; past ~115
     // deg he back-pedals. (Before: always strafing, legs up to 75 deg one way and the chest 72 back: a corkscrew.)
-    const combat = !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
+    const combat = !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0 || P.actT > 0 || !!P.blocking;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
     P.combatK = (P.combatK ?? 0) + ((combat ? 1 : 0) - (P.combatK ?? 0)) * (1 - Math.exp(-dt / .12));
     let dir = 1, legOff = 0;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
@@ -362,7 +366,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
-    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0) { const d = wrap(P.yaw - P.bodyYaw), rate = 14 * dt; P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
+    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const d = wrap(P.yaw - P.bodyYaw), rate = 14 * dt; P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
     else if (speed > .6 || !P.ground) {
       const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
@@ -594,7 +598,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // hair are one thing: you read the power, not the move.
     P.signalBurst = Math.max(0, (P.signalBurst ?? 0) - dt * 1.6);
     const pushK = ch.style && ch.style.push >= 0 && ch.style.push < .7 ? 1 - ch.style.push / .7 : 0;
-    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.rollT > 0 ? .85 : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
+    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
     P.signal = (P.signal ?? 0) + (sigWant - (P.signal ?? 0)) * (1 - Math.exp(-dt / (sigWant > (P.signal ?? 0) ? .08 : .35)));
     // 0.54 CRACKS: the longer the Rush is held the harder each footfall breaks the ground (hairlines at first, wide glowing breaks after ~4 s);
     // a charging jump splits the ground under him as it builds, and a charged jump leaves a burst where he took off
@@ -647,7 +651,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   };
   P.cam = cam; P.ch = ch; P.vitals = makeVitals();
   // 0.47 every hit shows on his body: a kick of the flinch spring, sized by the damage, pointing away from where it came from
-  { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down; h0(n, from); if (was || n <= 0) return;
+  { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down;
+      // 0.57 DEFENCE: inside a dodge nothing lands; a block takes 80% off anything from in front (P.onBlocked lets combat.js answer it)
+      if (P.dodgeT > 0 && n > 0) { P.onDodged?.(from); return; }
+      if (P.blocking && n > 0 && from) { const a = Math.atan2(from.x - P.pos.x, from.z - P.pos.z) - (P.bodyYaw ?? P.yaw); if (Math.cos(a) > .1) { n = Math.round(n * .2); P.onBlocked?.(from, n); } }
+      h0(n, from); if (was || n <= 0) return;
       let f = 1, sd = 0; if (from) { const a = Math.atan2(from.x - P.pos.x, from.z - P.pos.z) - (P.bodyYaw ?? P.yaw); f = Math.cos(a); sd = Math.sin(a); }
       P.flinchF = f; P.flinchS = sd; P.flinchV = (P.flinchV ?? 0) + Math.min(9, 3 + n * .3); P.shake = Math.max(P.shake ?? 0, Math.min(.35, n / 60)); }; } P.glides = !!opt.traversal;
   return P;

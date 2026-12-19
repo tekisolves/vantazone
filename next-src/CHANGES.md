@@ -1,5 +1,44 @@
 # VANTA ZONE NEXT: changes
 
+## 0.57.0 (19 Dec 2026): real martial arts, a guard that powers up, troopers who fight back, power you can see move
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| a move's timing, damage, reach, cancel window, hit-stop, lunge, what it does to them | `src/game/melee.js` `SIGNAL.moves` |
+| the combo order (the base path) | `src/game/melee.js` `SIGNAL.combo` |
+| troopers' hand-to-hand moves and how long their tell is | `src/game/melee.js` `DARK` |
+| a new path's own melee (later) | `src/game/melee.js`: copy `SIGNAL`, change clips/numbers/colour, hand it to `makeFighter` |
+| guard, power up, dodge, kip-up, flying knee, when troopers close in and attack | `src/game/combat.js` (search 0.57) |
+| how fast the power-up fills the Signal | `src/game/combat.js` `CHARGE_UP` |
+| the motes that run through the bodies | `src/world/flow.js` |
+| how the clip's own pose is kept over the walking layers, the blend between moves | `src/world/chars.js` (search CLIP HOLD) |
+| how hits land on them (which reaction) | `src/world/character.js` `react()` |
+| the hair lifting with the power | `src/world/wind.js` `HAIR_SWAY` (cSurge) |
+| the animations themselves | `public/anims_m.glb`, made by `tools/retarget_mixamo.mjs` (the Mixamo pack Khaya picked, put onto our rig) |
+
+- **Mocap martial arts.** The melee now plays real captured moves from the Mixamo pack, put onto the hero's skeleton (16 clips, 464 KB):
+  lead jab, cross, a punch flurry, a roundhouse that throws, the flying knee, block, back dodge, corkscrew kip-up, the power-up, the
+  two-hand area cast, and the hit reactions. The walking and gun layers no longer override a move: the clip's own arms and legs are
+  shown, and one move blends into the next over about 0.1 s instead of cutting.
+- **Melee, tap (V / R3 / MELEE):** jab, cross, flurry, roundhouse. Each move has a wind-up, the hit (on the frame the fist or foot is
+  furthest out), and a recovery. Press during a move and it is buffered: the next move starts the moment the window opens, so timing
+  your presses is the skill. Each hit has its own hit-stop and the trooper reacts to what hit him (head snap, body, rib, thrown).
+- **Melee, hold:** the coil and the power strike stay (0.56), now on the new body.
+- **Guard (hold R / pad X / hold RELOAD on touch):** gun away, fists up. From in front it takes 80% off. Hit him with a heavy and
+  his guard breaks.
+- **Power up: keep holding the guard.** After 0.5 s he drops into the power-up stance, fists clenched, the Signal pouring through
+  him, his hair lifting. It refills the Signal and the Rush and then overcharges: every Rush ability that follows is stronger.
+- **Dodge: Q while guarding.** A quick step back, untouchable while it lasts. **Jump during or just after it:** the corkscrew kip-up.
+- **The flying knee: Rush into a trooper.** Knee, elbow, punch. He loses his speed doing it; **still holding Q, he bursts back into the
+  Rush**; let go and he stops. Jump instead and the Rush leap clears him.
+- **Troopers fight back hand to hand (the dark path).** Get within 2.4 m and they square up and throw jabs, hooks and kicks. Every attack
+  has a tell you can learn: purple power runs down the limb that's coming, with a low sound, about half a second before it lands. Block it,
+  dodge it, or beat it. Chain more than two hits on one and he may read the combo and block.
+- **Living magic.** Motes of power travel along the bones: down the arm into the striking fist, down the leg into a kick, up the spine
+  in the power-up, and through the troopers in purple before they hit.
+- New test: `tests/melee.py` (combo, clip hold, heavy, knee, guard, charge, dodge/kip, dark melee, smoothness of every bone, errors).
+- Credits: animations from Adobe Mixamo (free to use in projects; the raw FBX files are not in the repo, only the retargeted file).
+
 ## 0.56.0 (19 Dec 2026): the Almighty, fists that charge, a superhuman base kit, real sounds
 **Want to change something? Start here**
 | I want to change... | File |

@@ -115,7 +115,8 @@ export function makeInput(canvas, hud) {
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
-    for (const a of ['crouch', 'reload', 'holster']) button(a, () => { tap[a] = 1; });
+    for (const a of ['crouch', 'holster']) button(a, () => { tap[a] = 1; });
+    button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; });   // 0.57: held with the gun away = guard, then charge
     button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
@@ -182,6 +183,9 @@ export function makeInput(canvas, hud) {
     I.rollHeld = rollHeld;
     let pulseHeld = keys.has('KeyF') || !!I.tpulse; for (const g of pads) if (g && g.buttons[3] && g.buttons[3].pressed) pulseHeld = true;   // 0.56 held: the Almighty sphere
     I.pulseHeld = pulseHeld;
+    // 0.57 GUARD / CHARGE: hold R (X on a pad, RELOAD on touch) with the gun put away: a block at once, and past half a second the power-up
+    let guardHeld = keys.has('KeyR') || !!I.treload; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) guardHeld = true;
+    I.guardHeld = guardHeld;
     let meleeHeld = keys.has('KeyV') || !!I.tmelee; for (const g of pads) if (g && g.buttons[11] && g.buttons[11].pressed) meleeHeld = true;   // 0.56 held: the fist charges
     I.meleeHeld = meleeHeld;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }

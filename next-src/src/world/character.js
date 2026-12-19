@@ -94,6 +94,16 @@ export class Enemy extends Character {
     if (thrown) return false;
     if (!this.air && !this.down) { this.full(part === 'head' ? 'Hit_Head' : 'Hit_Chest'); this.hitT = .5; } return false;
   }
+  // ---- 0.57 REACTIONS to a blow, matched to it (light: the head snaps or he folds at the waist; heavy: the big rib hit, a stagger;
+  // stun: he reels, open). (dx, dz): which way it came from him. Blows that launch use throw() below instead.
+  react(kind, dx = 0, dz = 0) {
+    if (this.boss || this.air || this.down > 0 || this.dead) return;
+    const clip = kind === 'light' ? (Math.random() < .5 ? 'M_Hit_Head2' : 'M_Hit_Body') : kind === 'heavy' ? 'M_Hit_Rib' : 'M_Stunned';
+    this.play?.(clip, kind === 'stun' ? .1 : 0, kind === 'light' ? 1.5 : 1.2); this.hitT = kind === 'light' ? .4 : kind === 'heavy' ? .75 : 1.4;
+    this.meleeT = 0; this.fighter?.stop(); this.blockT = 0; this.yawTo = Math.atan2(-dx, -dz);
+    const push = kind === 'light' ? .18 : .42; this.off2 += dx * push; this.z += dz * push; }
+  // true if he is guarding against a blow from `from` (the dark path reads a combo after two hits: game/combat.js decides when)
+  guarding(from) { if (!(this.blockT > 0) || this.air || this.down > 0) return false; const a = Math.atan2(from.x - this.root.position.x, from.z - this.root.position.z) - this.yaw; return Math.cos(a) > .2; }
   // ---- 0.44 THROWN by the push: a real flight (speed + gravity), he lands on his back, slides, comes up over one knee and goes on.
   // (dx, dz) = which way, f = how hard (0..1)
   throw(dx, dz, f) {
@@ -151,7 +161,8 @@ export class Enemy extends Character {
     if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }
     else if (this.air || this.down > 0) { this.brain?.stop(this); this.fly(dt); }
     else if (!this.dead) {
-      if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.clearFull(); }   // (flinching: he can't act)
+      if (this.hitT > 0) { this.hitT -= dt; if (this.hitT > 0 && this.yawTo !== undefined) this.turn(this.yawTo, dt, 9); if (this.hitT <= 0) this.clearFull(); }   // (flinching: he can't act)
+      else if (this.meleeT > 0 || this.blockT > 0) { this.meleeT = Math.max(0, (this.meleeT || 0) - dt); this.blockT = Math.max(0, (this.blockT || 0) - dt); if (this.blockT <= 0 && this.state.F === 'M_Block') this.clearFull(); }   // 0.57 fighting hand to hand (game/combat.js runs the moves)
       else if (!(this.brain && this.brain.think(this, dt, this.foes)) ) this.walk(dt);
       this.stand(); }
     if (!off) { this.alive(dt, hero); this.update(dt); }

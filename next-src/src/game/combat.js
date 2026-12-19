@@ -3,6 +3,7 @@
 // body (4 hits), or the world (dust puff). Feedback: muzzle flash, tracer, hit marker, kill counter, recoil.
 // The troopers patrol the street; dead ones fall (Death01) and a fresh one walks in from the far end.
 // Since 0.45 they see, hear, take cover and shoot back: game/brain.js.
+import { makeFighter, SIGNAL as SIGNAL_PATH, DARK } from './melee.js';   // 0.57 the move framework: the base kit (Signal) and the troopers' dark path
 import { guard, report, finite } from '../safety.js';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -14,6 +15,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
 import { makeFlash, makeGun } from '../world/gun.js';
 import { makeBrain } from './brain.js';
+import { makeFlow } from '../world/flow.js';   // 0.57 the power seen running through bodies
 import { makePush, PUSH } from './push.js';
 import { PUSH_HIT } from '../world/style.js';
 import { ROLE_ORDER } from '../world/roles.js';
@@ -44,7 +46,11 @@ export const MELEE = {
   boom: .75,      // above this it bursts at his knuckles: the explosion (every trooper within 4.5 m)
   guard: [1.3, 1.9], // how far in front of him the loaded fist turns attacks away (m)
 };
-const ORDER = ['l', 'r', 'l'];   // jab (lead, left), cross (rear, right), hook (lead)
+export const CHARGE_UP = {
+  after: .5,      // s of guarding (hold R with the gun away) before he starts to power up
+  rate: .45,      // Signal per second while powering up (the Rush meter: every Rush power draws on it)
+  over: .35,      // once full, the overcharge builds at this rate: up to +50% on the next blows and pushes
+};
 export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   // opt.tier = the device's quality, opt.origin = where the patrol walks
   const OX = opt.origin ? opt.origin.x : 0, OZ = opt.origin ? opt.origin.z : 0;   // where the patrol lanes are (Explore puts them on the map)
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
@@ -135,59 +141,128 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg, at); return; } if (fo.hurt(Math.round(dmg), 'chest', true)) { scored(); killFx(fo, at, 1); } };
   player.onReflect = (at, k) => { sound('reflect', .7 + .3 * k); zap.bolt(at, at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5)), .12, .8); player.signalBurst = Math.max(player.signalBurst ?? 0, .5); hud.feed?.('REFLECTED'); };
   brain.setFoes?.(foes);
-  // ---- 0.56 MELEE (V / R3 / MELEE). TAP: jab, cross, hook - a strike inside MELEE.window of the last carries the combo on, the hook
-  // ends it and throws. HOLD: the Rush power gathers in the next fist of the chain and he COILS: fist chambered at the hip, shoulders wound
-  // back, the guard hand out in front, weight sunk; the fist glows and trembles as it fills. LET GO: the whole body unwinds into one straight
-  // punch. A small charge hits hard; past MELEE.bolt the Signal goes on out of the fist as a bolt; past MELEE.boom it bursts at the knuckles.
-  let queued = 0, meleeHold = -1, comboT = 9, strikeK = 0, strikeHit = -1, strikeSide = 'r';
+  // ---- 0.57 MELEE (V / R3 / MELEE), on the move framework (game/melee.js) with real fighters' motion (Mixamo, retargeted).
+  // TAP: jab -> cross -> flurry -> roundhouse; a press during a move is kept and the next one starts the moment the cancel window
+  // opens, so the chain flows. HOLD: the Rush gathers in the rear fist, he COILS (limbs layer); let go: the heavy straight, scaled by
+  // the charge (bolt past MELEE.bolt, burst past MELEE.boom). RUSHING INTO A TROOPER: the flying knee (knee, elbow, punch); he
+  // loses his speed doing it; still holding Q, he bursts back into the Rush; not, he stops; jump instead and the Rush leap clears him.
+  // GUARD (hold R / X / RELOAD with the gun away): blocks 80% from in front; the flash key while guarding = the dodge; jump in or just
+  // after a dodge = the corkscrew kip-up out of it. Keep holding R past half a second: the POWER-UP (fills the Signal for every Rush power).
+  let meleeHold = -1, comboT = 9, comboI = 0, strikeK = 0, kneeRush = false, guardT = 0, dodgeEnd = 9, chargeHum = 0;   // (dodgeEnd: seconds since the last dodge ended)
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const boneAt = n => { const b = player.ch.nodes?.[n + '_' + player.ch.tag]; return b ? b.getAbsolutePosition().clone() : chest({ ch: player.ch, k: 1 }); };
+  const hf = makeFighter(player.ch, SIGNAL_PATH, {
+    onStart(m, n) { const f = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)), back = m.lunge < 0;
+      if (n !== 'knee') { player.vx += f.x * m.lunge; player.vz += f.z * m.lunge; }
+      player.actT = (m.end - m.from) / m.speed; player.shotT = 9; comboT = 0;
+      if (n === 'dodge') { player.dodgeT = .42; sound('swing', .9); player.shake = Math.max(player.shake ?? 0, .08); }
+      else if (n === 'kip') { player.vy = 6.4; player.ground = false; player.dodgeT = .5; sound('swing', 1); player.signalBurst = Math.max(player.signalBurst ?? 0, .6); }
+      else if (m.hits.length) sound('swing', .65 + .1 * comboI);
+      player.flow?.(m.limb?.[0], n === 'heavy' ? .6 + .4 * strikeK : .35); },
+    onHit(m, i, n) {
+      const limb = m.limb[i], at = boneAt(limb), k = n === 'heavy' ? strikeK : 0, over = 1 + .5 * (player.over ?? 0);
+      const reach = m.reach * (n === 'heavy' ? lerp(1, 2.8, k) : 1), cone = n === 'heavy' ? lerp(m.cone, .2, k) : m.cone;
+      const hit = inFront(reach, cone);
+      player.flow?.(limb, 1);   // the power reaches the fist or foot as it lands
+      for (const fo of hit) {
+        const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length(); d.scaleInPlace(1 / (l || 1));
+        const dmg = Math.round(m.dmg[i] * (n === 'heavy' ? lerp(1, 3.7, k) * (1 - .4 * l / reach) : 1) * over * (kneeRush ? 1.2 : 1));
+        if (fo.kit2?.hp > 0 && facing(fo)) { if (!shieldHit(fo, dmg * 1.6)) continue; }
+        if (fo.guarding?.(player.pos)) { if (k > .3) { fo.blockT = 0; hud.feed?.('GUARD BROKEN'); } else { sound('reflect', .5); zap.bolt(at, chest(fo), .12, .5); hud.feed?.('BLOCKED'); darkFlow(fo).burst('hand_l', .6); continue; } }   // (a trooper who read it blocks; a charged blow breaks it)
+        const kind = m.react[i], launch = kind === 'launch' || k > .3;
+        if (launch) fo.throw(d.x, d.z, Math.min(1.6, (n === 'heavy' ? .5 + 1.1 * k : .55) * over));
+        const dead = fo.hurt(dmg, 'chest', true);   // (true: no stock flinch: the reaction below is matched to the blow)
+        if (!launch && !dead) { fo.react?.(kind, d.x, d.z); readCombo(fo); }
+        zap.bolt(at, chest(fo), .16 + .1 * k, .6 + .6 * k); hud.mark(dead ? 'kill' : 'on'); if (dead) { scored(); killFx(fo, at, 1 + k); }
+      }
+      if (hit.length) { sound('punch', .75 + .1 * i + .25 * k); hitStop((m.stop?.[i] ?? .04) * (1 + k)); player.shake = Math.max(player.shake ?? 0, .12 + .1 * (m.stop?.[i] ?? 0) * 10 + .4 * k); player.camPunch?.(.6 + k); }
+      if (n === 'heavy') charged(k, at, hit);
+    },
+    onEnd(m, n) {
+      if (n === 'knee') { kneeRush = false; if (input.rollHeld) { player.startRush(player.yaw, false); player.signalBurst = 1; sound('rush'); } }   // still holding Q: up and away again
+      if (n === 'dodge') dodgeEnd = 0;
+    },
+  });
+  player.fighter = hf;
+  const flowFx = makeFlow(scene, player.ch, SIGNAL_PATH.colour);
+  player.flow = (limb, k) => { if (limb === 'all' || k < 1) flowFx.pulse(limb, k); else flowFx.burst(limb, k); };
+  // ---- 0.57 THE DARK PATH IN HAND-TO-HAND: a trooper within reach fights with his fists (game/melee.js DARK). Every blow has the
+  // same tell (his fist darkens to violet and the dark power runs down his arm for DARK.tell seconds, with a low hum), so it can be
+  // learnt: block it, dodge out of it, or hit him first (a blow interrupts his). After two of your blows land on him in a row he may
+  // read the combo and guard (a charged strike breaks a guard).
+  const darkFx = new Map();   // foe -> flow (made for the few fighting up close)
+  const darkFlow = fo => { let f = darkFx.get(fo); if (!f) { if (darkFx.size >= 4) { const [k0, f0] = darkFx.entries().next().value; f0.dispose(); darkFx.delete(k0); } f = makeFlow(scene, fo.ch, DARK.colour, { n: 12 }); darkFx.set(fo, f); } return f; };
+  function darkMelee(dt) {
+    for (const [fo, f] of darkFx) { f.update(dt); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
+    for (const fo of foes) {
+      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark') { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
+      const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
+        onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },
+        onHit(m, i) { const q = fo.ch.root.position, ex = player.pos.x - q.x, ez = player.pos.z - q.z, l = Math.hypot(ex, ez), face = (ex * Math.sin(fo.yaw) + ez * Math.cos(fo.yaw)) / (l || 1);
+          darkFlow(fo).burst(m.limb[i], 1);
+          if (l < m.reach && face > m.cone && Math.abs(player.pos.y - q.y) < 1.4) { player.vitals.hurt(m.dmg[i], q); sound('punch', .55); hitStop(m.stop[i]); player.shake = Math.max(player.shake ?? 0, .15); }
+          else sound('swing', .5); },
+      });
+      const F = fo.fighter;
+      if (F.busy) { F.update(dt * (scene.animationTimeScale ?? 1)); fo.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - fo.yaw), Math.cos(Math.atan2(dx, dz) - fo.yaw)) * (1 - Math.exp(-dt * 6));
+        if (F.toHit > 0 && F.toHit < DARK.tell) { darkFlow(fo).pulse(F.move.limb[0], 1 - F.toHit / DARK.tell); if (!fo.told) { fo.told = true; sound('coil', .35); } } else fo.told = false;
+        continue; }
+      if (d < 2.4 && Math.abs(player.pos.y - p.y) < 1.4 && !player.vitals.down) {
+        fo.punchCd = (fo.punchCd ?? .6 + Math.random() * .8) - dt;
+        fo.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - fo.yaw), Math.cos(Math.atan2(dx, dz) - fo.yaw)) * (1 - Math.exp(-dt * 8)); fo.meleeT = Math.max(fo.meleeT || 0, .2);   // squared up to you, not wandering off
+        if (fo.punchCd <= 0 && !(fo.blockT > 0)) { const r = Math.random(), n = d > 2.05 ? 'kick' : (fo.dark2 = !fo.dark2) ? 'jab' : r < .5 ? 'hook' : 'kick'; F.start(n); fo.punchCd = 1.1 + Math.random() * .9; fo.combo = 0; }
+      } else fo.punchCd = undefined;
+    }
+  }
+  // (a trooper taking two of your blows in a row may read the third and guard it)
+  const readCombo = fo => { if (fo.readCombo === false) return; fo.combo = (fo.combo || 0) + 1; if (fo.combo >= 2 && !(fo.blockT > 0) && Math.random() < .35) { fo.blockT = .9; fo.play?.('M_Block', .3, 1.2); fo.combo = 0; } };
+  player.onBlocked = (from, n) => { sound('reflect', .6); player.shake = Math.max(player.shake ?? 0, .1); guardT = .2; player.flow?.('hand_l', .7); };
+  player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
   function melee(dt, busy) {
-    comboT += dt; meleeCd -= dt; player.guardT = comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   /* (the guard stays up a moment after the last strike) */ player.strikeT = Math.max(0, player.strikeT - dt); player.hookT = Math.max(0, player.hookT - dt);
-    if (comboT > MELEE.window && meleeHold < 0) combo = 0;
-    if (input.melee && meleeHold < 0 && !busy && meleeCd <= 0) { meleeHold = 0; strikeSide = ORDER[combo % 3]; player.ch.holster?.put(); }   // (fists: the gun goes to the holster at once; the jab, thrown with the free left hand, covers the draw-down)
-    if (queued > 0 && ((queued -= dt) <= 0 || !player.ch.holster || player.ch.holster.state === 'in')) { queued = 0; jab(); }   // a cross waiting for the right hand to come back from the holster
+    const T = dt * (scene.animationTimeScale ?? 1);
+    hf.update(T); flowFx.update(dt); darkMelee(dt); if (player.coilK >= 0) flowFx.pulse('hand_r', .3 + .7 * player.coilK); if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
+    comboT += dt; meleeCd -= dt; dodgeEnd += dt; player.dodgeT = Math.max(0, (player.dodgeT ?? 0) - dt);
+    player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   // fists stay up a moment after the last blow
+    player.strikeT = 0; player.hookT = 0;
+    if (!hf.busy && comboT > MELEE.window) comboI = 0;
+    const hol = player.ch.holster, fists = !hol || !hol.inHand;
+    // THE FLYING KNEE: rushing on the ground, a trooper close ahead
+    if (player.rush && player.ground && !hf.busy && !kneeRush) {
+      const tgt = inFront(3.4, .55)[0];
+      if (tgt) { kneeRush = true; player.endRush(); player.vx *= .18; player.vz *= .18; hol?.put(); hf.start('knee'); player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .25); return; }
+    }
+    // GUARD and the POWER-UP (hold R with the gun away)
+    const guarding = input.guardHeld && fists && !busy && !hf.busy && !player.rush && meleeHold < 0;
+    if (guarding) { guardT += dt; if (guardT < CHARGE_UP.after) { player.blocking = 'guard'; if (player.ch.state.F !== 'M_Block') player.ch.pose('M_Block', .32); }
+      else { player.blocking = 'charge'; if (player.ch.state.F !== 'M_Power_Up') player.ch.pose('M_Power_Up', .44);
+        const was = player.rushE ?? 1; player.rushE = Math.min(1, was + CHARGE_UP.rate * dt); if (was >= 1) player.over = Math.min(1, (player.over ?? 0) + CHARGE_UP.over * dt);
+        pulseCd = Math.max(0, pulseCd - dt); boltCd -= dt; player.rushIdle = 9; player.chargeK = Math.min(1, (guardT - CHARGE_UP.after) / 1.2);
+        player.flow?.('all', .5 + .5 * player.chargeK); chargeHum = 1; } }
+    else if (player.blocking) { player.blocking = false; guardT = 0; player.chargeK = 0; if (/^M_(Block|Power_Up)$/.test(player.ch.state.F)) player.ch.clearFull(); }
+    opt.hum?.('coil', Math.max(player.coilK >= 0 ? .25 + .75 * player.coilK : 0, chargeHum ? .3 + .5 * (player.chargeK ?? 0) : 0)); chargeHum = 0;
+    // the dodge: flash key while guarding; the corkscrew kip-up: jump in a dodge or just after it (or getting up off the ground)
+    if (player.blocking && input.roll && !hf.busy) { player.blocking = false; guardT = 0; hf.start('dodge'); return; }
+    if (input.jump && (hf.name === 'dodge' || dodgeEnd < .35 || (player.knocked > 0 && player.ground)) && hf.name !== 'kip') { hf.start('kip'); return; }   // (only out of a dodge or off his back: a jump after a landing kneel is a jump)
+    if (input.melee && meleeHold < 0 && !busy && !player.blocking) { meleeHold = 0; if (hol?.inHand) hol.put(); }
     if (meleeHold >= 0) {
       if ((input.meleeHeld || meleeHold < 1 / 30) && !busy) { meleeHold += dt;
-        if (meleeHold > MELEE.tap) { if (player.coilK < 0) { sound('coil'); if (strikeSide === 'r') player.ch.holster?.put(); }   // (the press already sent the gun to the holster: fists only)
-          player.coilSide = strikeSide; player.coilK = Math.min(1, (meleeHold - MELEE.tap) / MELEE.full); } }
-      else { const k = player.coilK; meleeHold = -1; player.coilK = -1; if (!busy) { if (k >= 0) strike(Math.max(.08, k)); else if (strikeSide === 'r' && player.ch.holster && player.ch.holster.state === 'out') queued = .3; else jab(); } }
+        if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) { sound('coil'); hf.stop(); }
+          player.coilSide = 'r'; player.coilK = Math.min(1, (meleeHold - MELEE.tap) / MELEE.full); } }
+      else { const k = player.coilK; meleeHold = -1; player.coilK = -1;
+        if (!busy) { if (hol?.inHand) hol.snap?.(true);   // (a blow thrown with the gun still in hand: it goes to the holster now)
+          if (k >= 0) { strikeK = Math.max(.08, k); hf.start('heavy'); sound('strike', .5 + .5 * strikeK); player.signalBurst = Math.max(player.signalBurst ?? 0, .4 + .6 * strikeK); comboI = 0; }
+          else { const n = SIGNAL_PATH.combo[comboI % SIGNAL_PATH.combo.length]; if (hf.queue(n) || hf.busy) comboI++; } } }
     }
-    if (meleeT >= 0 && (meleeT -= dt) < 0) land();
-    if (strikeHit >= 0 && (strikeHit -= dt) < 0) landStrike();
   }
-  function jab() {
-    const n = combo % 3; meleeCd = MELEE.gap; comboT = 0; meleeT = n === 2 ? .12 : .1; meleeN = n; meleeRush = !!player.rush; sound('swing', .7 + .15 * n);
-    // 0.56 all three are drawn by the limbs layer (world/limbs.js THE STRIKE / THE HOOK), not the library's punch clips: those played with the
-    // gun pose on top and the cross read as raising the pistol. Jab and cross are short straight punches down the crosshair line, the hook a flat swing.
-    if (n === 2) player.hookT = .3; else { player.strikeT = .22; player.strikeSide = n === 0 ? 'l' : 'r'; player.strikeDir = punchDir(); player.strikeK = 0; }
-    combo = (combo + 1) % 3;
-    const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); player.vx += f.x * (3.2 + n); player.vz += f.z * (3.2 + n);   // a short lunge, longer on the hook
-  }
-  let meleeN = 0;
-  // the line a punch travels: where his body faces (he squares to the crosshair while striking), tilted up or down with the camera's aim
-  const punchDir = () => { const c = scene.activeCamera.getDirection(Vector3.Forward()), y = Math.max(-.5, Math.min(.5, c.y)), h = Math.sqrt(1 - y * y); return new Vector3(Math.sin(player.bodyYaw) * h, y, Math.cos(player.bodyYaw) * h); };
-  function land() { const n = meleeN, hit = inFront(meleeRush ? 3.4 : MELEE.range, meleeRush ? .3 : .45);
-    // 0.46 RUSH STRIKE: a strike at full Rush lands with the speed behind it: 80, thrown, a bolt through him; a shield takes it instead
-    for (const fo of hit) { if (fo.kit2?.hp > 0 && facing(fo)) { shieldHit(fo, meleeRush ? 120 : MELEE.dmg[n]); continue; }
-      const d = fo.ch.root.position.subtract(player.pos); d.y = 0; d.normalize();
-      if (meleeRush || n === 2) { fo.throw(d.x, d.z, meleeRush ? .8 : .55); zap.bolt(chest(player), chest(fo), .22, meleeRush ? 1.3 : .8); if (fo.hurt(meleeRush ? 80 : MELEE.dmg[n], 'chest', true)) { scored(); killFx(fo, player.pos, 1.2); } hud.mark('on'); }
-      else hurt(fo, MELEE.dmg[n]); }
-    if (hit.length) { sound('punch', .8 + .1 * n); hitStop(meleeRush ? .09 : .05 + .02 * n); player.shake = Math.max(player.shake ?? 0, meleeRush ? .4 : .18 + .06 * n); } }
-  function strike(k) {
-    strikeK = k; player.strikeT = .34; player.strikeSide = strikeSide; strikeHit = .07; meleeCd = MELEE.gap + .1; comboT = 0; combo = (combo + 1) % 3;
-    player.strikeDir = punchDir(); player.strikeK = k;
-    const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); player.vx += f.x * (4 + 8 * k); player.vz += f.z * (4 + 8 * k);   // the body goes with the fist
-    sound('strike', .5 + .5 * k); player.signalBurst = Math.max(player.signalBurst ?? 0, .4 + .6 * k);
-  }
-  function landStrike() { const k = strikeK, at = fist(player.strikeSide), lerp = (a, b) => a + (b - a) * k;
-    const hit = inFront(lerp(MELEE.reach[0], MELEE.reach[1]), lerp(MELEE.cone[0], MELEE.cone[1]));
-    for (const fo of hit) { const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length(); d.scaleInPlace(1 / (l || 1)); const fall = 1 - .45 * l / lerp(MELEE.reach[0], MELEE.reach[1]);
-      if (fo.kit2?.hp > 0 && facing(fo)) { if (!shieldHit(fo, lerp(90, 400))) continue; }
-      fo.throw(d.x, d.z, Math.min(1.6, .5 + 1.1 * k * fall)); zap.bolt(at, chest(fo), .25, .8 + k); if (fo.hurt(Math.round(lerp(MELEE.hit[0], MELEE.hit[1]) * fall), 'chest', true)) { scored(); killFx(fo, at, 1 + k); } hud.mark('on'); }
+  // the charged strike's extras: past MELEE.bolt the Signal goes on out of the fist as a bolt; past MELEE.boom it bursts at his knuckles
+  function charged(k, at, hit) {
     if (k > MELEE.bolt && boltCd <= 0) { const cam = scene.activeCamera, aim = cam.position.add(cam.getDirection(Vector3.Forward()).scale(60)), dir = aim.subtract(at).normalize();
       bolts.fire(at, dir, (k - MELEE.bolt) / (1 - MELEE.bolt)); boltCd = BOLT.cd; player.boltDir = dir; }
     if (k > MELEE.boom) { const b = (k - MELEE.boom) / (1 - MELEE.boom); bolts.boom(at, b); sound('boom', .6 + .4 * b); player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * b);
       for (const fo of foes) { if (fo.dead || hit.includes(fo)) continue; const d = fo.ch.root.position.subtract(at); d.y = 0; const l = d.length(); if (l > 4.5) continue; d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .6 + .5 * b); if (fo.hurt(Math.round(60 + 80 * b), 'chest', true)) { scored(); killFx(fo, at, 1.3); } } }
-    sound(hit.length ? 'punch' : 'swing', 1); hitStop(hit.length ? .06 + .08 * k : .02); player.shake = Math.max(player.shake ?? 0, .2 + .45 * k); }
+    if (k > .6) player.over = Math.max(0, (player.over ?? 0) - .5);   // (a big blow spends the overcharge)
+  }
   // 0.23 SPREAD: hip fire is a little loose (wider when moving, ~3 deg at a sprint); aiming down sights is dead-on
   // standing and nearly so walking. The crosshair opens and closes with it, so you can see your accuracy.
   function coneNow() { const sp = Math.hypot(player.vx, player.vz), a = player.ads || 0;
@@ -257,7 +332,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
       bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt);
       if (almighty >= 0) {   // THE ALMIGHTY goes out: no gather (he gathered while you held), the blast leaves at once
-        const k = almighty; pulseCd = PULSE_CD; sound('almighty', .6 + .4 * k); pulseT = .06; player.ch.style.push = PUSH_HIT - .06; rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
+        const k = almighty; pulseCd = PULSE_CD; sound('almighty', .6 + .4 * k); pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
         push.start(player.pos, .06, player.bodyYaw, reach); player.calmT = .6; if (player.ch.runner) player.ch.runner.glow = 1; player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .3 + .4 * k);
         player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * k); }
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)

@@ -4,7 +4,7 @@
 #   REFLECT  a trooper's bolt fired into the sphere comes back and hurts HALCYON; the hero takes nothing
 #   LANCE    a lancer charging into the sphere bounces off (thrown), the hero is not hit
 #   ALMIGHTY let go after 2 s: a trooper 25 m out is thrown (a tap push reaches 16)
-#   COMBO    three quick taps of MELEE: jab, cross, hook; the hook throws
+#   COMBO    three quick taps of MELEE: jab, cross, flurry (0.57 mocap fighter)
 #   COIL     holding MELEE: the next fist of the chain chambers by his hip, behind his chest, the shoulders wind back, he sinks; the fist glows
 #   FISTGUARD while coiled a bolt from in front is turned back; one from behind still hits him
 #   STRIKE   let go at full: the arm drives out toward the crosshair (hand > .45 m in front of the chest), a trooper 7 m ahead is thrown,
@@ -26,7 +26,7 @@ with sync_playwright() as p:
     E("(()=>{const B=VZN.scene.combat.brain;window.THINK=B.think;VZN.scene.mission.update=()=>{};B.think=()=>false})()")
     E("""(()=>{const ch=VZN.scene.player.ch,nodes=ch.meshes.find(m=>m.skeleton).skeleton.bones.map(b=>b._linkedTransformNode).filter(n=>n?.rotationQuaternion);
       window.JUMP={max:0,who:''};let prev=null,pp=null;VZN.scene.onAfterRenderObservable.add(()=>{const q=nodes.map(n=>n.rotationQuaternion.clone());const P0=VZN.scene.player.pos,tp=pp&&Math.hypot(P0.x-pp.x,P0.z-pp.z,P0.y-pp.y)>2.5;pp=P0.clone();if(tp||window.NOWATCH){prev=q;return}
-      if(prev)for(let i=0;i<q.length;i++){if(/thigh|calf|foot|ball/.test(nodes[i].name))continue;const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;if(a>JUMP.max){JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'')}}prev=q})})()""")
+      if(prev)for(let i=0;i<q.length;i++){if(/thigh|calf|foot|ball/.test(nodes[i].name))continue;const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;if(a>JUMP.max){JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'')+' F '+VZN.scene.player.ch.state.F+' hold '+VZN.scene.player.ch.clipHold?.toFixed(2)+' dt '+VZN.scene.getEngine().getDeltaTime().toFixed(0)}}prev=q})})()""")
     E("(()=>{window.GO=()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw=2.73;P.pitch=0;P.wardK=-1;P.coilK=-1}})()")
     # foes: park all but n, put them where we want (dist, angle off his facing)
     E("""(()=>{window.PLACE=(spots)=>{const C=VZN.scene.combat,P=VZN.scene.player;C.foes.forEach((f,i)=>{const s=spots[i];if(!s){f.parked=true;f.root.setEnabled(false);f.lane={x:0,z:0};f.root.position.set(0,0,0);return}
@@ -66,13 +66,15 @@ with sync_playwright() as p:
     # ---- COMBO
     E("window.SEC='combo';PLACE([[1.6,0]]);H.step(5);window.F0=VZN.scene.combat.foes[0].hp")
     seq = []
-    for i in range(3):
-        E("H.inp.melee=1;H.inp.meleeHeld=true;H.step(2);H.inp.meleeHeld=false"); E("H.step(4)")
-        if i == 1: E("H.step(0)")
-        seq.append(E("(()=>{const P=VZN.scene.player,c=P.ch;return [P.strikeT>0&&P.strikeSide==='l',P.strikeT>0&&P.strikeSide==='r',P.hookT>0]})()")); E("H.step(14)")
-    E("H.step(20)"); cf = E(FD % 1)
-    kinds = ['hook' if s[2] else 'jab' if s[0] else 'cross' if s[1] else '?' for s in seq]
-    check('COMBO', kinds == ['jab', 'cross', 'hook'] and cf[0][1] < 400 - 100, f"three taps: {' -> '.join(kinds)}, trooper took {400 - cf[0][1]}, thrown by the hook {cf[0][2]}")
+    for i in range(3):   # 0.57: the combo is the mocap fighter (melee.js); tapping on each cancel window chains jab, cross, flurry
+        E("H.inp.melee=1;H.inp.meleeHeld=true;H.step(2);H.inp.meleeHeld=false;H.inp.melee=0")
+        for k in range(40):
+            E("H.step(1)"); n = E("VZN.scene.player.fighter?.name||null")
+            if n and (not seq or seq[-1] != n): seq.append(n); break
+        E("H.step(8)")
+    E("H.step(40)"); cf = E(FD % 1)
+    kinds = seq
+    check('COMBO', kinds == ['jab', 'cross', 'flurry'] and cf[0][1] < 400 - 100, f"three taps: {' -> '.join(kinds)}, trooper took {400 - cf[0][1]}, knocked {cf[0][2]}")
     E("H.step(120);GO();H.step(30)")
     # ---- COIL + FISTGUARD
     E("window.SEC='coil';PLACE([[15,0],[15,3.14]]);VZN.scene.player.ch.holster?.snap(false);H.step(5);H.inp.melee=1;H.inp.meleeHeld=true;H.step(100)")
