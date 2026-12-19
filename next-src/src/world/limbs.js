@@ -232,6 +232,8 @@ export class Limbs {
       this.carveHand = sd;
     } else this.carveHand = null;
 
+    // ---------- 0.54 RUNNING LEAP: air-run legs and high arm circles (world/surf.js leap); the jump arms above step aside for it
+    const lw = this.surf ? this.surf.leap(dt, s, F, R, U, sgn, { l: 1 - gunUp, r: gunHand ? .6 * (1 - gunUp) : 1 - gunUp }) : 0;
     // ---------- 0.52 SWEPT-BACK ARMS (Rush, flash step), balancing; the gun arm too unless the gun is up
     // (the left arm leaves the sweep for the ground in the skid stop: two IKs on one arm at full weight fought every frame)
     const plantNow = (s.skid || s.kneel) && s.ground ? 1 : 0;
@@ -324,7 +326,7 @@ export class Limbs {
       if (this.w.plant > .02) H.l.want('plant', this.w.plant * 4);
       if (this.carveHand) H[this.carveHand].want('plant', Math.abs(this.w.carve) * 3);
       if (st && st.push >= 0) { const t = st.push; H.l.want(t < .3 ? 'open' : 'spread', 4); }   // the Refusal: the hand opens, then spreads as the blast leaves it
-      if (st && (st.foldW || 0) > .3) { H.l.want('fist', st.foldW * .7); H.r.want('fist', st.foldW * .5 * (gunOn ? 0 : 1)); }   // arms folded: the hands hold the arms
+      if (st && (st.easeH || 0) > .3) { H.r.want('open', st.easeH * 1.4); H.r.want('relaxed', st.easeH * .6); H.l.want('relaxed', st.easeH * 1.5); }   // 0.54 at ease: the hip hand lies flat-ish on the belt, the hanging one loose
       if (this.hero && this.airSpread > .02) { H.l.want('spread', this.airSpread * 3); if (!gunOn) H.r.want('spread', this.airSpread * 3); }
       if (this.hero && this.w.rush > .05) { H.l.want('blade', this.w.rush * 2.5); H.l.flutter = Math.max(H.l.flutter, this.w.rush * .5); if (!gunOn) H.r.want('blade', this.w.rush * 2.5); }
       // 0.52 swept back: long fingers that flutter in the wind with speed, and spread as he fights for balance (the inside hand of a hard lean most)
@@ -335,6 +337,12 @@ export class Limbs {
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
       if (ch.kb || ch.air) { H.l.want('spread', 3); }                    // thrown by the push (troopers)
     }
+    // 0.54 hands that answer the body: landing from a jump the fingers splay to take it, then settle; and never perfectly still at rest
+    // (a slow, small drift of every finger: a live hand, not a statue)
+    if (!dead) { const air = s.ground === false; if (this.wasAir && !air) this.w.land = Math.min(1, .35 + Math.abs(this.lastVy || 0) / 12); this.wasAir = air; this.lastVy = s.vy ?? 0;
+      this.w.land = Math.max(0, (this.w.land || 0) - dt / .3);
+      if (this.w.land > .02) { H.l.want('spread', this.w.land * 2.5); if (!gunOn) H.r.want('spread', this.w.land * 2.5); }
+      H.l.flutter = Math.max(H.l.flutter, .2); if (!gunOn) H.r.flutter = Math.max(H.r.flutter, .2); }
     H.l.speed = H.r.speed = this.w.rush > .3 ? 1.6 : 1;
     H.l.update(dt); H.r.update(dt);
   }

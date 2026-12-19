@@ -54,7 +54,7 @@ export class Surf {
         this.foot[s] = { toe: Vector3.TransformCoordinates(new Vector3(hb.m[12], hb.m[13], hb.m[14]), ib).normalize(), up: Vector3.TransformNormal(new Vector3(0, 1, 0), ib).normalize() }; } }
     this.w = 0; this.wv = 0; this.sw = 0; this.swv = 0;   // weights: surf body, swept arms (and their spring speeds)
     this.v = new Vector3(); this.a = new Vector3(); this.prev = null; this.lean = new Vector3(); this.T = Math.random() * 20;
-    this.hipSign = 0; this.hf = null; this.ft = {}; this.effort = 0; this.speedK = 0; this.side = 0;
+    this.hipSign = 0; this.hf = null; this.ft = {}; this.lw = 0; this.lwv = 0; this.effort = 0; this.speedK = 0; this.side = 0;
   }
   spring(k, kv, goal, half, dt) { const y = 2 * Math.LN2 / half, j0 = this[k] - goal, j1 = this[kv] + j0 * y, e = Math.exp(-y * dt); this[k] = e * (j0 + j1 * dt) + goal; this[kv] = e * (this[kv] - j1 * y * dt); }
 
@@ -158,6 +158,35 @@ export class Surf {
     const pl = pole.subtract(dir.scale(Vector3.Dot(pole, dir))); if (pl.lengthSquared() < 1e-6) return; pl.normalize();
     const c = clamp((Lu * Lu + d * d - Lf * Lf) / (2 * Lu * d), -1, 1), sn = Math.sqrt(1 - c * c);
     L.aim(g.up, g.lo, S.add(dir.scale(Lu * c)).addInPlace(pl.scale(Lu * sn)), w); L.aim(g.lo, g.ft, S.add(dir.scale(d)), w);
+  }
+
+  // ---- 0.54 THE RUNNING LEAP: a jump at a run keeps RUNNING in the air (a long jumper's hitch-kick, the air-run in Fortnite's and
+  // anime's big leaps): the legs cycle, knee driving forward and the foot coming up behind, and the arms swing high and wide in big
+  // opposite circles, the way a long jumper keeps the body from tipping forward. It eases in just after take-off and out just before the
+  // landing, so the landing clip takes it. Legs solved from their rest pose like the stance (no flips). leap: 0..1 (how much of a run)
+  leap(dt, s, F, R, U, sgn, armW) {
+    const want = !s.ground && (s.leap || 0) > .3 && !s.rush && !s.wall && !s.vault && !s.climb && !s.glide && !s.dash && (s.height ?? 9) > (s.vy < 0 ? .55 : .15);
+    this.spring('lw', 'lwv', want ? 1 : 0, want ? .07 : .05, dt); this.lw = clamp(this.lw ?? 0, 0, 1);
+    if (this.lw < .003) { this.lph = 0; return 0; }
+    const L = this.L, w = this.lw, root = L.ch.root.position;
+    this.lph = (this.lph ?? 0) + dt * Math.PI * 2 * 1.7;   // ~1.7 cycles a second
+    for (const sd of ['l', 'r']) {
+      const g = this.leg[sd], B = [g.up, g.lo, g.ft]; if (B.some(b => !b?.rotationQuaternion)) continue;
+      L.refresh(g.ft); (g.was || (g.was = new Vector3())).copyFrom(g.ft.getAbsolutePosition());
+      const th = this.lph + (sd === 'l' ? 0 : Math.PI), hip = g.up.getAbsolutePosition().clone(), c = Math.cos(th), sn = Math.sin(th);
+      // the foot's loop under the hip: forward and low (reaching), up behind (heel toward the seat), knee driving through
+      const T = hip.add(F.scale(.36 * c)).addInPlace(U.scale(-.78 + (sn > 0 ? .30 * sn : .08 * sn) + (c < 0 ? .12 * -c : 0))).addInPlace(R.scale(sgn[sd] * .04));
+      Vector3.LerpToRef(g.was, T, w, T);
+      B.forEach((b, i) => { g.clip[i].copyFrom(b.rotationQuaternion); b.rotationQuaternion.copyFrom(g.rest[i]); }); L.refresh(g.ft);
+      this.solve(g, T, F.add(U.scale(.1)).normalize(), 1);
+      B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(g.clip[i]); else if (i === 2) Quaternion.SlerpToRef(g.clip[i], q, w, q); }); L.refresh(g.ft);
+    }
+    // arms: big, high, opposite circles (each arm against the leg on its own side)
+    for (const sd of ['l', 'r']) { const ww = w * (armW[sd] ?? 1); if (ww < .003) continue;
+      const th = this.lph + (sd === 'l' ? Math.PI : 0), S = L.arm[sd][0].node.getAbsolutePosition();
+      const T = S.add(U.scale(.30 + .22 * Math.sin(th))).addInPlace(F.scale(.26 * Math.cos(th))).addInPlace(R.scale(sgn[sd] * (.28 + .06 * Math.sin(th))));
+      L.reach(sd, T, R.scale(sgn[sd] * .7).addInPlace(F.scale(-.4)).addInPlace(U.scale(-.3)).normalize(), ww); }
+    return w;
   }
 
   // ---- the arms behind him (Rush and flash step), balancing. armW: how much each arm may do (the gun arm less while aiming)

@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.55.0 (19 Dec 2026): the running leap, at ease, hands that answer
+| I want to change... | File |
+|---|---|
+| the air-run (leg loop, cycle speed, arm circles) | `src/world/surf.js` `leap()` |
+| the at-ease pose (hip hand, hanging arm) | `src/world/style.js` (search 0.54 AT EASE) |
+| landing finger splay, resting finger drift | `src/world/limbs.js` (search 0.54 hands that answer) |
+
+- **Running leap:** a jump at a run keeps RUNNING in the air (a long jumper's hitch-kick, the air-run of Fortnite's and anime's big
+  leaps): legs loop under the hips (knee drives forward, foot comes up behind) at ~1.7 cycles a second, arms swing high and wide in
+  opposite circles against the legs. Eases in after take-off, out just before landing (the landing clip takes it). Rest-pose IK: no flips.
+  A standing jump keeps the ninja tuck; the Rush keeps its stance.
+- **At ease (replaces the folded arms, Khaya):** left alone for 3 s the gun goes into the thigh holster, then the right hand settles on the
+  hip (heel of the hand on the belt, fingers forward and down, elbow out), the left arm hangs loose; the head keeps glancing round and the
+  chest follows the glance a little. Any input breaks it at once, as before.
+- **Hands:** landing, the fingers splay to take it and settle in ~0.3 s; at rest every free finger drifts a little (never a statue).
+- Tests: `power` adds LEAP and EASE: PASS. limbs, hands, push, holster, smoke PASS.
+
 ## 0.54.0 (19 Dec 2026): the base power grows up: Signal bolt, push mid-dash, charged Rush jump, ground cracks
 **Want to change something? Start here**
 | I want to change... | File |

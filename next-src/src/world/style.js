@@ -403,15 +403,19 @@ export function makeStyle(scene, ch) {
     ez('foldW', p.fold, p.fold ? .16 : .07); p.stow += ((p.fold || p.away ? 1 : 0) - p.stow) * (1 - Math.exp(-dt / .12));
     if (ch.holster && ch.holster.auto) { if (p.fold) ch.holster.put(); }   // 0.51: a real holster: the gun goes in it (and stays until he draws)
     else if (ch.gear?.gun) { const show = p.stow < .55; if (ch.gear.gun.isEnabled(false) !== show) ch.gear.gun.setEnabled(show); }
-    if (p.foldW > .002) { const t = p.foldW, reach = Math.min(1, t * 2.4) * (1 - Math.max(0, Math.min(1, (t - .42) / .3))), close = Math.max(0, Math.min(1, (t - .30) / .62)), cl = close * close * (3 - 2 * close); refresh(neck);
-      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), air = Math.sin(cl * Math.PI) * .10, b = Math.sin(breath) * .006;
-      if (reach > .002 && !(ch.holster && ch.holster.auto)) armIK('r', at(.26, -.40, -.10), U.scale(-.4).addInPlace(R.scale(.8)).addInPlace(F.scale(-.6)).normalize(), reach);        // the hand goes back to the belt
-      if (cl > .002) {
-        armIK('r', at(-.125, -.075 + b, .262 + air), U.scale(-1).addInPlace(R.scale(.75)).addInPlace(F.scale(.15)).normalize(), cl);                    // right forearm on top, hand on the left arm
-        armIK('l', at(.135, -.130 + b, .205 + air), U.scale(-1).addInPlace(R.scale(-.75)).addInPlace(F.scale(.10)).normalize(), cl);                    // left one under it, hand tucked by the ribs
-        const hr = ARM.r[2], hl = ARM.l[2]; orientBone(hr, HAND.fingers, R.scale(-.86).addInPlace(U.scale(.42)).addInPlace(F.scale(-.2)).normalize(), cl); orientBone(hr, HAND.thumb, U.scale(.8).addInPlace(F.scale(-.35)).normalize(), cl);
-        orientBone(hl, HAND.fingers, R.scale(.90).addInPlace(U.scale(.10)).addInPlace(F.scale(-.30)).normalize(), cl); orientBone(hl, HAND.thumb, U, cl * .8);
-        rot(clavL, R, .05 * cl * SIGN); rot(clavR, R, .05 * cl * SIGN); rot(neck, R, .05 * cl * SIGN); rot(head, R, .06 * cl * SIGN); } }
+    // ---- 0.54 AT EASE (replaces the folded arms, Khaya 18 Dec). Left alone: the gun goes into the holster first, THEN the right hand settles
+    // on his hip (heel of the hand on the belt, fingers forward and down, thumb back, elbow out to the side) and the left arm hangs loose,
+    // elbow soft, hand by the thigh. The head keeps its slow look around (player.js glances); the chest turns a little with it. Measured
+    // from his chest, so breathing and the weight shift carry it.
+    { const inH = !ch.holster || ch.holster.state === 'in'; p.easeH = (p.easeH ?? 0) + ((p.fold && inH ? 1 : 0) - (p.easeH ?? 0)) * (1 - Math.exp(-dt / (p.fold && inH ? .22 : .08)));
+      const t = Math.min(p.foldW, p.easeH);
+      if (t > .002) { refresh(neck); const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), b = Math.sin(breath) * .005, e = t * t * (3 - 2 * t);
+        if (head && p.look) rot(spine[2], U, p.look * .18 * e);                                                                          // (the chest follows the glance a little)
+        armIK('r', at(.215, -.455 + b, -.035), R.scale(1).addInPlace(F.scale(-.45)).addInPlace(U.scale(.1)).normalize(), e);           // right hand on the hip, elbow out and back
+        armIK('l', at(-.235, -.64 + b, .05), F.scale(-.55).addInPlace(R.scale(-.35)).addInPlace(U.scale(-.2)).normalize(), e);           // left arm loose by his side
+        const hr = ARM.r[2], hl = ARM.l[2];
+        orientBone(hr, HAND.fingers, F.scale(.5).addInPlace(U.scale(-.8)).addInPlace(R.scale(.12)).normalize(), e); orientBone(hr, HAND.thumb, F.scale(-.75).addInPlace(U.scale(.35)).normalize(), e * .8);
+        orientBone(hl, HAND.fingers, U.scale(-.96).addInPlace(F.scale(.12)).normalize(), e * .7); orientBone(hl, HAND.thumb, F.scale(.9).addInPlace(R.scale(.2)).normalize(), e * .6); } }
 
     // ---- 0.51 HOLSTER / DRAW (world/holster.js): the right hand goes down to the thigh holster, the gun changes hands, the hand comes
     // back. Last in the arm chain, so it wins over the gun hold for the moment it lasts. Elbow back and out, like a real draw.
