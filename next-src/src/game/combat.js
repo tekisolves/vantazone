@@ -18,6 +18,7 @@ import { makePush, PUSH } from './push.js';
 import { PUSH_HIT } from '../world/style.js';
 import { ROLE_ORDER } from '../world/roles.js';
 import { makeZap } from './zap.js';
+import { makeBolts, BOLT } from './bolt.js';
 import '@babylonjs/core/Culling/ray';
 
 const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
@@ -50,6 +51,22 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // Both land with HIT-STOP: everything's animation freezes for ~70 ms on impact (the classic action-game trick,
   // Nintendo's Sakurai and every fighting game): the hit reads as solid. Physics and input keep running.
   const push = makePush(scene, opt.tier || {}, (x, z) => world.groundAt(x, z));   // 0.44 THE REFUSAL (game/push.js): the pulse now goes out in every direction
+  // 0.54 THE SIGNAL BOLT (game/bolt.js): hold PULSE to gather it in the left palm, let go to throw it at the crosshair
+  const facingFoe = fo => { const d = player.pos.subtract(fo.ch.root.position); return Math.cos(Math.atan2(d.x, d.z) - (fo.yaw ?? fo.ch.root.rotation?.y ?? 0)) > .3; };
+  const bolts = makeBolts(scene, { tier: opt.tier || {}, groundAt: (x, z) => world.groundAt(x, z),
+    solidAt: (x, y, z) => world.cols.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.top && y > (c.bot ?? -99)),
+    foes: () => foes,
+    onHit: (fo, B, dmg, at) => { hud.mark('on'); sound('hit'); zap.bolt(at, chest(fo), .2, .6 + B.k);
+      if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg * 1.3, at); return; }
+      if (B.k > .55) { const d = fo.ch.root.position.subtract(player.pos); d.y = 0; d.normalize(); fo.throw(d.x, d.z, .45 + .6 * B.k); }
+      if (fo.hurt(Math.round(dmg), 'chest', true)) { scored(); killFx(fo, player.pos, .8 + B.k * .6); hitStop(.05 + .03 * B.k); }
+      // a full bolt's charge jumps on: to the two nearest troopers within 8 m
+      if (B.k > .8) { const near = foes.filter(f => f !== fo && !f.dead && Vector3.Distance(f.ch.root.position, fo.ch.root.position) < 8).sort((a, b) => Vector3.Distance(a.ch.root.position, fo.ch.root.position) - Vector3.Distance(b.ch.root.position, fo.ch.root.position)).slice(0, 2);
+        for (const f of near) { zap.bolt(chest(fo), chest(f), .3, 1.2); if (f.hurt(35, 'chest', true)) { scored(); killFx(f, fo.ch.root.position, .8); } } } },
+    onBurst: (at, k) => { for (let i = 0; i < 2 + Math.round(4 * k); i++) { const b = at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).scale(1.2 + 2 * k)); zap.bolt(at, b, .18, .5 + k); }
+      player.ch.limbs?.s?.world?.crack?.(at, .4 + k); } });
+  let holdT = -1, boltCd = 0;
+  const palm = () => { const h = player.ch.hands?.l?.node; if (!h) return chest({ ch: player.ch, k: 1 }); h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(.035, .06, 0), h.getWorldMatrix()); };
   let pulseCd = 0, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, reach = PUSH.reach, rushPush = false, hitList = [];
   function hitStop(t) { stopT = t; scene.animationTimeScale = .04; }
   function hurt(fo, dmg, part = 'chest') {
@@ -111,7 +128,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
-    foes, push, brain, add, zap, shieldHit,   // (0.46 zap + shieldHit: for tests)
+    foes, push, brain, add, zap, shieldHit, bolts,   // (0.46 zap + shieldHit: for tests)
     update(dt) {
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
@@ -126,10 +143,30 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       pulseCd -= dt; meleeCd -= dt;
       hud.cool('pulse', 1 - pulseCd / 5);
       const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
+      // 0.54 PULSE: a TAP is the push, a HOLD charges a Signal bolt (released: thrown). Both work mid-dash and mid-Rush (the base power
+      // doesn't stop for a move); not while climbing, gliding or reloading
+      const pulseBusy = rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
+      boltCd -= dt;
+      let doPush = false;
+      if (input.pulse && holdT < 0 && !pulseBusy) holdT = 0;
+      if (holdT >= 0) {
+        if (input.pulseHeld && !pulseBusy) { holdT += dt; player.boltK = holdT > BOLT.tap ? Math.min(1, (holdT - BOLT.tap) / BOLT.charge) : -1; }
+        else {
+          if (!pulseBusy && holdT <= BOLT.tap) doPush = true;
+          else if (!pulseBusy && player.boltK >= 0 && boltCd <= 0) {   // throw: the energy it costs comes off the Signal (the Rush meter); short of it, a weaker bolt
+            const want = BOLT.cost[0] + (BOLT.cost[1] - BOLT.cost[0]) * player.boltK, have = Math.max(0, player.rushE ?? 1), k = want > have ? player.boltK * have / want : player.boltK;
+            player.rushE = Math.max(0, (player.rushE ?? 1) - Math.min(want, have)); player.rushIdle = 0; boltCd = BOLT.cd;
+            const from = palm(), cam = scene.activeCamera, aim = cam.position.add(cam.getDirection(Vector3.Forward()).scale(60)), dir = aim.subtract(from).normalize();
+            bolts.fire(from, dir, Math.max(.05, k)); player.boltThrowT = .24; player.boltDir = dir; sound('rush'); player.shake = Math.max(player.shake ?? 0, .06 + .18 * k); player.signalBurst = Math.max(player.signalBurst ?? 0, .4 + .6 * k);
+          }
+          holdT = -1; player.boltK = -1; }
+      }
+      player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
+      bolts.orb(player.boltK >= 0 ? palm() : null, player.boltK ?? -1); bolts.update(dt);
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
       // 0.46 RUSH PUSH: pushed out of a Rush, it carries the charge: 30% further (17 m) and 20% harder, and he doesn't stop to do it (no calm)
-      if (input.pulse && pulseCd <= 0 && !busy) { pulseCd = 5; sound('pulse'); pulseT = PUSH_HIT; player.ch.style.push = 0; rushPush = !!player.rush; reach = PUSH.reach * (rushPush ? 1.3 : 1);
-        push.start(player.pos, PUSH_HIT, player.bodyYaw, reach); if (rushPush) { player.endRush(); sound('chain'); } else player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
+      if (doPush && pulseCd <= 0) { pulseCd = 5; sound('pulse'); pulseT = PUSH_HIT; player.ch.style.push = 0; rushPush = !!player.rush || player.rollT > 0;   /* (0.54: out of the flash step too) */ reach = PUSH.reach * (rushPush ? 1.3 : 1);
+        push.start(player.pos, PUSH_HIT, player.bodyYaw, reach); if (rushPush) { if (player.rush) player.endRush(); sound('chain'); } else player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
         if ((pulseT -= dt) < 0) { player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
       // the blast reaches each trooper when the shell does, not all at the same moment

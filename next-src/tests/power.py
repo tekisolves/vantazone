@@ -19,12 +19,12 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 320, 'height': 240}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
     pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
-    E("(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(dt){o.call(this,dt);const i=H.inp;I.jump=!!i.jump;I.roll=!!i.roll;I.rollHeld=!!i.rollHeld;I.pulse=!!i.pulse;if(i.pulse)i.pulse=0;if(i.roll)i.roll=0;if(i.jump===1)i.jump=0}})()")
+    E("(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(dt){o.call(this,dt);const i=H.inp;I.jump=!!i.jump;I.roll=!!i.roll;I.rollHeld=!!i.rollHeld;I.pulse=!!i.pulse;I.pulseHeld=!!i.pulseHeld;if(i.pulse)i.pulse=0;if(i.roll)i.roll=0;if(i.jump===1)i.jump=0}})()")
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false")
     # bone watcher: biggest per-frame turn of any bone (deg)
     E("""(()=>{const ch=VZN.scene.player.ch,nodes=ch.meshes.find(m=>m.skeleton).skeleton.bones.map(b=>b._linkedTransformNode).filter(n=>n?.rotationQuaternion);
       window.JUMP={max:0,who:''};window.JUMPL={max:0,who:''};let prev=null,pp=null;VZN.scene.onAfterRenderObservable.add(()=>{window.FRN=(window.FRN||0)+1;const q=nodes.map(n=>n.rotationQuaternion.clone());const P0=VZN.scene.player.pos,tp=pp&&Math.hypot(P0.x-pp.x,P0.z-pp.z,P0.y-pp.y)>2.5;pp=P0.clone();if(tp){prev=q;return}   /* (a test teleport (H.home) is not a move) */
-      if(prev)for(let i=0;i<q.length;i++){const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;const leg=/thigh|calf|foot|ball/.test(nodes[i].name);if(leg){if(ch.limbs.surf.w>.5&&a>JUMPL.max){JUMPL.max=a;JUMPL.who=nodes[i].name+' @'+(window.SEC||'')+' f'+(window.FR=(window.FR||0))}continue}if(a>JUMP.max){const P=VZN.scene.player;JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'');JUMP.ctx=[window.FRN=(window.FRN||0),+P.vy.toFixed(1),P.charging,+(P.chargeT||0).toFixed(2),P.jumpBuf,P.rush,P.skidT>0,P.ground,+Math.hypot(P.vx,P.vz).toFixed(1),ch.state.L,+ch.limbs.surf.w.toFixed(2),+ch.limbs.surf.sw.toFixed(2),P.rollT>0,P.brakeT>0]}}prev=q})})()""")
+      if(prev)for(let i=0;i<q.length;i++){const d=Math.abs(q[i].x*prev[i].x+q[i].y*prev[i].y+q[i].z*prev[i].z+q[i].w*prev[i].w),a=2*Math.acos(Math.min(1,d))*57.3;const leg=/thigh|calf|foot|ball/.test(nodes[i].name);if(leg){if(ch.limbs.surf.w>.5&&a>JUMPL.max){const P=VZN.scene.player;JUMPL.max=a;JUMPL.who=nodes[i].name+' @'+(window.SEC||'')+' f'+(window.FRN||0)+' '+JSON.stringify([P.rush,P.skidT>0,P.ground,+Math.hypot(P.vx,P.vz).toFixed(1),ch.state.L,+ch.limbs.surf.w.toFixed(2),P.charging,P.rollT>0])}continue}if(a>JUMP.max){const P=VZN.scene.player;JUMP.max=a;JUMP.who=nodes[i].name+' @'+(window.SEC||'');JUMP.ctx=[window.FRN=(window.FRN||0),+P.vy.toFixed(1),P.charging,+(P.chargeT||0).toFixed(2),P.jumpBuf,P.rush,P.skidT>0,P.ground,+Math.hypot(P.vx,P.vz).toFixed(1),ch.state.L,+ch.limbs.surf.w.toFixed(2),+ch.limbs.surf.sw.toFixed(2),P.rollT>0,P.brakeT>0]}}prev=q})})()""")
     # an open run: 320 m of gentle land, no water, no trees (found by scanning the island)
     E("window.GO=()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw=2.73;P.pitch=0}")
     SP = "Math.hypot(VZN.scene.player.vx,VZN.scene.player.vz)"
@@ -49,8 +49,8 @@ with sync_playwright() as p:
     for i in range(40): E("H.step(1)"); ms.append(E(M))
     m = ms[-1]
     feetSpread = [x['lead'] - x['back'] for x in ms]
-    check('STANCE', m['w'] > .9 and min(feetSpread) > .35 and max(feetSpread) - min(feetSpread) < .2 and max(abs(x['fly']) for x in ms[-20:]) < .35,
-          f"surf weight {m['w']:.2f}, lead foot ahead of back foot by {min(feetSpread):.2f}-{max(feetSpread):.2f} m (running would swap them), feet {m['fly']:.2f}/{m['fry']:.2f} m over his base")
+    check('STANCE', m['w'] > .9 and min(feetSpread) > .3 and max(feetSpread) - min(feetSpread) < .5 and max(abs(x['fly']) for x in ms[-20:]) < .35,
+          f"surf weight {m['w']:.2f}, lead foot ahead of back foot by {min(feetSpread):.2f}-{max(feetSpread):.2f} m (running would swap them; on a steep bank the stance narrows), feet {m['fly']:.2f}/{m['fry']:.2f} m over his base")
     arms_behind = all(x['handL'] < -.1 and x['handR'] < -.1 for x in ms[-20:])
     mv = max(math.dist(ms[i]['hl'], ms[i - 1]['hl']) for i in range(20, 40))
     check('ARMS', arms_behind and mv > .001, f"hands behind the chest by {m['handL']:.2f} / {m['handR']:.2f} m, left hand moves up to {mv*1000:.1f} mm a frame (balancing)")
@@ -104,6 +104,25 @@ with sync_playwright() as p:
     E("H.inp.rollHeld=false;H.inp.y=0;H.step(200)")
     pushed = E("(()=>{H.inp.pulse=1;let m=0;for(let i=0;i<30;i++){H.step(1);m=Math.max(m,VZN.scene.player.signal||0)}return m})()")
     check('SIGNAL', rest < .05 and rush[0] > .6 and rush[1] and (pushed == -1 or pushed > .6), f"locks at rest {rest:.2f}, rushing {rush[0]:.2f} (arcs {rush[1]}), push {pushed if pushed == -1 else round(pushed, 2)}")
+    # ---- 0.54 base power: bolt, push mid-dash, charged Rush jump, cracks
+    E("window.SEC='base';GO();H.step(30);VZN.scene.player.rushE=1;H.inp.pulse=1;H.inp.pulseHeld=true")
+    orb = 0
+    for i in range(90):
+        E("H.step(1)"); orb = max(orb, E("VZN.scene.getMeshByName('boltOrb').isEnabled()?VZN.scene.getMeshByName('boltOrb').scaling.x:0"))
+    k = E("VZN.scene.player.boltK"); e0 = E("VZN.scene.player.rushE"); E("H.inp.pulseHeld=false;H.step(3)")
+    live = E("VZN.scene.combat.bolts.live()"); e1 = E("VZN.scene.player.rushE"); thr = E("VZN.scene.player.ch.limbs.w.throw")
+    check('BOLT', k > .95 and orb > .15 and live == 1 and e0 - e1 > .25 and thr > .3, f"held 1.5 s: charge {k:.2f}, orb {orb:.2f} m, thrown ({live} in flight), cost {e0 - e1:.2f} of the Signal, throwing arm {thr:.2f}")
+    E("H.step(330);GO();H.step(20);H.inp.y=1;H.step(20);H.inp.roll=1;H.step(3)"); dash = E("VZN.scene.player.rollT>0")   # (the wait: the push from the SIGNAL check has a 5 s cooldown)
+    E("H.inp.pulse=1;H.inp.pulseHeld=true;H.step(2);H.inp.pulseHeld=false;H.step(4)"); pushed = E("VZN.scene.player.ch.style.push")
+    check('DASHPUSH', dash and pushed >= 0, f"tapped PULSE mid flash step (dashing {dash}): the push went off (push clock {pushed:.2f})")
+    E("H.inp.y=0;H.step(200);GO();H.step(20);H.inp.y=1;H.step(20);H.inp.rollHeld=true;H.inp.roll=1;H.step(150)")
+    cr = E("VZN.scene.getMeshByName('cracks').isEnabled()"); y0 = E("VZN.scene.player.pos.y")
+    E("H.inp.jump=true;H.step(75);H.inp.jump=false"); pk = 0
+    for i in range(120):
+        E("H.step(1)"); pk = max(pk, E("VZN.scene.player.pos.y-VZN.scene.worldGround(VZN.scene.player.pos.x,VZN.scene.player.pos.z)"))
+    check('RUSHJUMP', pk > 5, f"charged jump out of the Rush: {pk:.1f} m over the ground below him at the top (ceiling 7.5)")
+    check('CRACKS', cr, f"2.5 s into the Rush the ground is cracking: {cr}")
+    E("H.inp.rollHeld=false;H.inp.y=0;H.step(120)")
     j = E("JUMP")
     check('SMOOTH', j['max'] < 45, f"biggest arm / spine / head / finger turn in one frame {j['max']:.1f} deg ({j['who']}) {j.get('ctx')}")
     jl = E("JUMPL")

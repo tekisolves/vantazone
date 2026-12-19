@@ -70,7 +70,7 @@ with sync_playwright() as p:
     chk(abs(math.atan2(math.sin(d), math.cos(d))) > 1.35 and mx < .085, f"steering carves: turned {abs(d)*57.3:.0f} deg (stick right = 90 deg off the view) in 0.65 s, never more than {mx*57.3:.1f} deg a frame")
     chk(all(x['sp'] > 10 for x in s), f"a hard carve keeps the speed up (lowest {min(x['sp'] for x in s):.1f} m/s)")
     # 4. Rush jump
-    E('H.inp.x=0;H.inp.y=1'); watch(20); a = E(ST); E('H.inp.jump=true'); s = watch(60, 'jump', 5); top = max(x['y'] for x in s) - a['y']
+    E('H.inp.x=0;H.inp.y=1'); watch(20); a = E(ST); E('H.inp.jump=true'); s0 = watch(3); E('H.inp.jump=false'); s = s0 + watch(57, 'jump', 5); top = max(x['y'] for x in s) - a['y']   # (0.54: in the Rush a jump goes on release: holding it charges a bigger one)
     land = next((x for x in s[3:] if x['g']), s[-1])
     chk(top > 1.9 and math.hypot(land['x'] - a['x'], land['z'] - a['z']) > 9, f"Rush jump: {top:.2f} m high, {math.hypot(land['x'] - a['x'], land['z'] - a['z']):.1f} m long, still rushing after: {s[-1]['rush']}")
     # 5. let go, pushing on: straight into a sprint

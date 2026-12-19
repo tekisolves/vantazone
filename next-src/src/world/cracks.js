@@ -1,0 +1,46 @@
+// GROUND CRACKS (0.54): the base power breaking the ground. The longer the Rush is held the harder he hits the ground: cracks start as
+// hairlines and grow into wide, branching breaks with the Signal's light in their depths; a charging jump splits the ground under his
+// feet, a Signal bolt's burst leaves a star. They cool and close over a few seconds (the world heals: it's a power, not damage).
+// Pooled: one mesh for every crack, re-written only where a new one is laid. Jagged by a seeded random walk, never the same twice.
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import { Effect } from '@babylonjs/core/Materials/effect';
+
+Effect.ShadersStore.crackVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);}';
+// uv.x = when it was laid (s) + 1000 * its size (0..1), uv.y = across the crack (-1..1)
+Effect.ShadersStore.crackFragmentShader = `precision highp float;varying vec2 q;uniform float now,life;void main(){float k=floor(q.x/1000.)/100.,born=q.x-floor(q.x/1000.)*1000.;
+ float age=clamp((now-born)/(life*(.6+.6*k)),0.,1.),x=abs(q.y),core=1.-smoothstep(.0,.45,x),edge=1.-smoothstep(.3,1.,x);
+ float f=pow(1.-age,1.4)*step(.001,born);vec3 deep=vec3(.03,.035,.04),glow=mix(vec3(.10,.85,.76),vec3(.85,1.,.95),core*(1.-age));
+ vec3 c=mix(glow*(.4+.8*k)*(1.-age*.8),deep,core*.55);gl_FragColor=vec4(c,(core*.85+edge*.35)*f);}`;
+
+export function makeCracks(scene, groundAt, tier = {}) {
+  const N = tier.phone ? 28 : 56, BR = 5, SEG = 3, Q = N * BR * SEG, LIFE = 3.2;   // cracks, branches each, segments each
+  const P = new Float32Array(Q * 4 * 3), U = new Float32Array(Q * 4 * 2), I = []; for (let i = 0; i < Q; i++) { const o = i * 4; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  const mesh = new Mesh('cracks', scene), vd = new VertexData(); vd.positions = P; vd.uvs = U; vd.indices = I; vd.applyToMesh(mesh, true);
+  const mat = new ShaderMaterial('crack', scene, { vertex: 'crack', fragment: 'crack' }, { attributes: ['position', 'uv'], uniforms: ['viewProjection', 'now', 'life'], needAlphaBlending: true });
+  mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.zOffset = -4; mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.setEnabled(false); mesh.alphaIndex = 28;
+  let now = 0, next = 0, lastT = -99, seed = 9;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  mat.onBindObservable.add(() => { const e = mat.getEffect(); if (e) { e.setFloat('now', now % 900); e.setFloat('life', LIFE); } });
+  return {
+    // lay one: at a point, size k (0..1), along a heading (radians) or all round (undefined)
+    add(at, k = .5, heading) {
+      k = Math.max(0, Math.min(1, k)); const c = next; next = (next + 1) % N; lastT = now;
+      const len = .5 + 2.4 * k, w = .03 + .1 * k, tag = (now % 900) + .001 + 1000 * Math.round(k * 100);   // (time kept under 900 s so it packs with the size: a crack laid as the clock wraps just closes early)
+      for (let b = 0; b < BR; b++) {
+        const along = heading !== undefined && b < 2, a0 = along ? heading + (b ? Math.PI : 0) + (rnd() - .5) * .5 : (b / BR) * 6.283 + rnd() * .9;
+        let x = at.x, z = at.z, a = a0; const L = len * (along ? 1.3 : .55 + .6 * rnd()) * (b < 3 ? 1 : .6);
+        for (let s = 0; s < SEG; s++) {
+          const q = ((c * BR + b) * SEG + s) * 4, l = L / SEG, nx = x + Math.sin(a) * l, nz = z + Math.cos(a) * l, ww = w * (1 - s / SEG * .7) * (b < 3 ? 1 : .6);
+          const px = Math.cos(a) * ww, pz = -Math.sin(a) * ww, y0 = groundAt(x, z) + .025, y1 = groundAt(nx, nz) + .025;
+          P.set([x - px, y0, z - pz, x + px, y0, z + pz, nx - px * .6, y1, nz - pz * .6, nx + px * .6, y1, nz + pz * .6], q * 3);
+          U.set([tag, -1, tag, 1, tag, -1, tag, 1], q * 2);
+          x = nx; z = nz; a += (rnd() - .5) * 1.1; }
+      }
+      mesh.updateVerticesData('position', P); mesh.updateVerticesData('uv', U); mesh.setEnabled(true);
+    },
+    update(dt) { now += dt; if (mesh.isEnabled() && now - lastT > LIFE * 1.3) mesh.setEnabled(false); },
+    count: () => N, mesh,
+  };
+}

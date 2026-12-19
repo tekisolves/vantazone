@@ -1,5 +1,32 @@
 # VANTA ZONE NEXT: changes
 
+## 0.54.0 (19 Dec 2026): the base power grows up: Signal bolt, push mid-dash, charged Rush jump, ground cracks
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the bolt: tap time, charge time, speed, damage, size, cost, cooldown | `src/game/bolt.js` `BOLT` |
+| what a bolt does when it hits (throw, chain, shields) | `src/game/combat.js` (search 0.54 THE SIGNAL BOLT) |
+| tap PULSE = push vs hold = bolt | `src/game/combat.js` (search 0.54 PULSE) |
+| the gather and throw arm poses | `src/world/limbs.js` (search 0.54 SIGNAL BOLT) |
+| charged Rush jump height | `src/game/player.js` `CHARGE.rushCeil` |
+| cracks: size, life, how often in the Rush | `src/world/cracks.js`; `src/game/player.js` (search 0.54 CRACKS) |
+
+- **Signal bolt** (new, `game/bolt.js`): HOLD PULSE (F / Y / the PULSE button). After 0.2 s the Signal gathers in his left palm: a small
+  sun that grows for 1.2 s; the hand is drawn back low by the hip, palm up, cupped round it, the shoulders coil away from the target, the
+  fingers twitch with the charge; locks, arcs and the rim aura rise with it. LET GO: the arm drives out to the crosshair, the hand flies
+  open, the bolt goes. Small = 55 m/s, 30 damage; full = 105 m/s, 140, knocks the trooper flat, goes on through, and its charge jumps to the
+  two nearest troopers (35 each). Costs 8-30% of the Signal (the Rush meter: one energy); short of it, a weaker bolt. Works standing,
+  running, mid-Rush, mid-dash, in the air.
+- **Tap PULSE is still the push**, now also mid flash step (it carries the dash's charge like a Rush push).
+- **Charged Rush jump:** in the Rush, hold jump: he sinks deeper in the stance and the arms load up behind him; let go: up to 7.5 m,
+  keeping the speed. A Rush jump now goes on release (a tap is the normal Rush jump).
+- **Ground cracks** (new, `world/cracks.js`): after 0.35 s of Rush each stride breaks the ground along his line, hairlines growing into
+  wide breaks with Signal light in them by ~4 s; a charging jump splits the ground under his feet as it builds; a charged take-off and a
+  bolt's burst leave a star. They cool and close in ~3 s. One pooled mesh.
+- Rush stance: legs blend through the clip's foot spot on the way in and out (no knee jump at the start); the leg speed limit now also
+  covers the Rush (take-off and landing of a Rush jump).
+- Tests: `power` adds BOLT, DASHPUSH, RUSHJUMP, CRACKS: all PASS. `rush` updated (Rush jump on release). rush, limbs, smoke, hold, push PASS.
+
 ## 0.53.1 (18 Dec 2026): leftovers fixed
 - **Feet in the hillside during the Rush:** the step-up smoothing (meant for kerbs) treated every 0.2 m rise of a hillside at 45 m/s as a step and kept his body sunk below the ground. Off mid-Rush. On steep banks each foot now comes in toward his middle until its ground is in reach (a narrower stance across a slope). While the stance eases in or out, each foot goes between where the clip put it and the stance spot, so it never sinks when the hips are partly lowered.
 - **Tests that the new speeds broke:** `stance.py` ran him into the river at 16 m/s (now uses the same open run as `power.py`); `anime.py` dropped him from 7 m while still moving (the hero landing is for a standing drop: now zeroed first).

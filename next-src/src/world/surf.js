@@ -135,9 +135,9 @@ export class Surf {
         Tg.y = clamp(gy, root.y - .35, root.y + .6) + this.ankle + hover; }   // (a knee can fold that far: on a side slope the uphill foot comes right up)
       // (each foot's spot is eased a touch, kept relative to his body so it never lags at 45 m/s: a step in the ground reads as a
       //  quick lift, never a one-frame jerk of the knee)
+      if (w < .999) Vector3.LerpToRef(this.leg[sd].was, Tg, w, Tg);   // (easing in or out: between the clip's spot and the stance spot)
       const o = this.ft[sd] || (this.ft[sd] = Tg.subtract(root)); const ko = 1 - Math.exp(-dt / .035); o.x += (Tg.x - root.x - o.x) * ko; o.y += (Tg.y - root.y - o.y) * ko; o.z += (Tg.z - root.z - o.z) * ko;
       if (this.w < .02) o.copyFrom(Tg.subtract(root)); Tg.copyFrom(root).addInPlace(o);
-      if (w < .999) Vector3.LerpToRef(this.leg[sd].was, Tg, w, Tg);
       const pole = F.scale(1).addInPlace(R.scale(sgn[sd] * .3)).normalize();
       const g = this.leg[sd], B = [g.up, g.lo, g.ft]; if (B.some(b => !b?.rotationQuaternion)) continue;
       B.forEach((b, i) => { g.clip[i].copyFrom(b.rotationQuaternion); b.rotationQuaternion.copyFrom(g.rest[i]); }); L.refresh(g.ft);
@@ -170,6 +170,7 @@ export class Surf {
       const k = sd === 'l' ? 0 : 1.9, wob = .05 * Math.sin(T * 1.7 + k) + .03 * Math.sin(T * 4.3 + k * 2);
       let down = SURF.armDown + .4 * Math.max(0, inside) - .32 * Math.max(0, -inside) + wob - .25 * Math.max(0, fwd) * this.speedK;
       let out = SURF.armOut + .28 * Math.max(0, -inside) + .4 * Math.max(0, -fwd) + .03 * Math.sin(T * 2.6 + k);
+      const ch = s.charge || 0; down -= .45 * ch; out += .15 * ch;   // (0.54 a charging Rush jump: the arms load up and back behind him, ready to throw him up)
       down = clamp(down, -.5, 1.1); out = clamp(out, .05, 1.2);
       const dir = F.scale(-Math.cos(down) * Math.cos(out)).addInPlace(U.scale(-Math.sin(down))).addInPlace(R.scale(sgn[sd] * Math.sin(out) * Math.cos(down))).normalize();
       const arm = L.arm[sd], S = arm[0].node.getAbsolutePosition(), len = (Vector3.Distance(S, arm[1].node.getAbsolutePosition()) + Vector3.Distance(arm[1].node.getAbsolutePosition(), arm[2].node.getAbsolutePosition())) * .95;

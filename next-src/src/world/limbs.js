@@ -61,7 +61,7 @@ export class Limbs {
     this.clav = [n('clavicle_l'), n('clavicle_r')];
     this.effort = 0; this.breath = Math.random() * 6;   // 0.50 EFFORT BREATHING (see breathe())
     this.s = {};                        // what the player told us this frame (feel)
-    this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0 };   // eased weights
+    this.w = { air: 0, grass: 0, plant: 0, carve: 0, rush: 0, lagBoost: 0, startle: 0, clench: 0, gripL: 0, bolt: 0, throw: 0 };   // eased weights
     this.vel = {};
     this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
@@ -147,17 +147,18 @@ export class Limbs {
     const L = this._lim || (this._lim = [...this.arm.l, ...this.arm.r].map(a => ({ node: a.node, q: null })));
     // (and the legs, past 9 m/s: the stock sprint clip played at a 16 m/s turnover swings a thigh 50 deg in a frame; foot pinning is off there)
     const legs = this._limL || (this._limL = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(b => ({ node: this.ch.nodes[b + '_' + this.ch.tag], q: null })));
-    const fastLegs = this.hero && (this.s?.speed ?? 0) > 9 && !this.s?.rush;
+    const fastLegs = this.hero && ((this.s?.speed ?? 0) > 9 || this.s?.rush);   // (0.54: in the Rush too: take-off and landing of a Rush jump switch the feet between ground and air in a frame)
     const MAX = 42 * dt;
     for (const b of L) { const q = b.node?.rotationQuaternion; if (!q) continue;
       if (!b.q || up || !Number.isFinite(q.w)) { b.q = (b.q || new Quaternion()).copyFrom(q); continue; }
       const d = Math.min(1, Math.abs(Quaternion.Dot(b.q, q))), ang = 2 * Math.acos(d);
       if (ang > MAX) { Quaternion.SlerpToRef(b.q, q, MAX / ang, q); b.node.computeWorldMatrix(true); }
       b.q.copyFrom(q); }
+    const MAXL = 38 * dt;   // (legs: a little under the arms' limit)
     for (const b of legs) { const q = b.node?.rotationQuaternion; if (!q) continue;
       if (!b.q || !fastLegs || !Number.isFinite(q.w)) { b.q = (b.q || new Quaternion()).copyFrom(q); continue; }
       const d = Math.min(1, Math.abs(Quaternion.Dot(b.q, q))), ang = 2 * Math.acos(d);
-      if (ang > MAX) { Quaternion.SlerpToRef(b.q, q, MAX / ang, q); b.node.computeWorldMatrix(true); }
+      if (ang > MAXL) { Quaternion.SlerpToRef(b.q, q, MAXL / ang, q); b.node.computeWorldMatrix(true); }
       b.q.copyFrom(q); }
   }
 
@@ -234,7 +235,23 @@ export class Limbs {
     // ---------- 0.52 SWEPT-BACK ARMS (Rush, flash step), balancing; the gun arm too unless the gun is up
     // (the left arm leaves the sweep for the ground in the skid stop: two IKs on one arm at full weight fought every frame)
     const plantNow = (s.skid || s.kneel) && s.ground ? 1 : 0;
-    if (this.surf && sw > .003) this.surf.arms(s, F, R, U, sgn, { l: (1 - this.w.plant * (plantNow || this.w.plant > .5 ? 1 : 0)) * (1 - gunUp), r: 1 - gunUp }, gunHand);
+    // 0.54 the Signal bolt owns the left arm while it gathers and throws
+    this.spring('bolt', (s.boltK ?? -1) >= 0 ? 1 : 0, (s.boltK ?? -1) >= 0 ? .06 : .1, dt);
+    this.spring('throw', (s.boltThrow ?? 0) > 0 ? 1 : 0, (s.boltThrow ?? 0) > 0 ? .02 : .09, dt);
+    const boltArm = clamp(Math.max(this.w.bolt, this.w.throw));
+    if (this.surf && sw > .003) this.surf.arms(s, F, R, U, sgn, { l: (1 - this.w.plant * (plantNow || this.w.plant > .5 ? 1 : 0)) * (1 - gunUp) * (1 - boltArm), r: 1 - gunUp }, gunHand);
+    // ---------- 0.54 SIGNAL BOLT: THE GATHER, THE THROW
+    // gather: the left hand drawn back low by the hip, palm up, cupped round the orb; the more it charges the further back and the more
+    // the shoulders coil away from the target (the wind-up of any throw: load, then release). Throw: the arm drives straight out to the
+    // crosshair, palm open toward it, in ~1/20 s, then floats back.
+    if (this.w.bolt > .003 && this.w.throw < .5) { const k = Math.max(0, s.boltK ?? 0), ww = this.w.bolt * (1 - this.w.throw);
+      this.chest?.rotate(U, sgn.l * .22 * k * ww, Space.WORLD); this.refresh(this.arm.l[2].node);   // (shoulders turn away from the target with the charge)
+      this.reach('l', at('l', .22 + .08 * k, -.4 + .06 * k, -.12 - .16 * k), pole('l', .7, -.3, .2), ww);
+      this.orient('l', F.scale(.75).addInPlace(R.scale(sgn.l * .15)).addInPlace(U.scale(.2)).normalize(), U.scale(.85).addInPlace(F.scale(.2)).normalize(), ww * .9); }
+    if (this.w.throw > .003) { const sh = this.arm.l[0].node.getAbsolutePosition(), d = (s.boltDir || F).clone(); d.normalize();
+      const len = Vector3.Distance(sh, this.arm.l[1].node.getAbsolutePosition()) + Vector3.Distance(this.arm.l[1].node.getAbsolutePosition(), this.arm.l[2].node.getAbsolutePosition());
+      this.reach('l', sh.add(d.scale(len * .96)), U.scale(-.8).addInPlace(R.scale(sgn.l * .4)).normalize(), this.w.throw);
+      this.orient('l', U.scale(.75).addInPlace(d.scale(.25)).normalize(), d, this.w.throw * .9); }
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
     this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
     if (this.w.plant > .003) {
@@ -311,7 +328,9 @@ export class Limbs {
       if (this.hero && this.airSpread > .02) { H.l.want('spread', this.airSpread * 3); if (!gunOn) H.r.want('spread', this.airSpread * 3); }
       if (this.hero && this.w.rush > .05) { H.l.want('blade', this.w.rush * 2.5); H.l.flutter = Math.max(H.l.flutter, this.w.rush * .5); if (!gunOn) H.r.want('blade', this.w.rush * 2.5); }
       // 0.52 swept back: long fingers that flutter in the wind with speed, and spread as he fights for balance (the inside hand of a hard lean most)
-      const sf = this.surf; if (sf && sf.sw > .05) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
+      if (this.w.bolt > .05) { H.l.want('relaxed', this.w.bolt * 2); H.l.want('open', this.w.bolt * 2); H.l.flutter = Math.max(H.l.flutter, this.w.bolt * .35 * Math.max(0, s.boltK ?? 0)); }   // 0.54 cupped round the orb, fingers twitching with the charge
+      if (this.w.throw > .05) H.l.want('spread', this.w.throw * 6);   // (thrown: the hand flies open)
+      const sf = this.surf; if (sf && sf.sw > .05 && this.w.bolt < .5 && this.w.throw < .5) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
         for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('blade', sf.sw * 2.5 * (1 - e)); h.want('spread', sf.sw * 3 * e); h.flutter = Math.max(h.flutter, sf.sw * wind * .9); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
       if (ch.kb || ch.air) { H.l.want('spread', 3); }                    // thrown by the push (troopers)
