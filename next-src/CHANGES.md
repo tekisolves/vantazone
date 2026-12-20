@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.59.0 (20 Dec 2026): Rush VFX, chunks, landing physics
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the Rush look (steam core, fist/foot sparks, wake, lane, shock ring, arcs) | `src/world/rushfx.js` |
+| what breaks off a building and how it falls, rests and goes home | `src/world/rubble.js` (`makeRubble`, `hit`) |
+| where a Rush into a face breaks blocks off | `src/game/wallwalk.js` `W.try` (the `hooks.impact` call) |
+| landing compression | `src/game/player.js` (search "LANDING = ENERGY") |
+
+- **Rush looks like a force, not a power effect.** Layered: a steam core around the chest, sparks off the fists and feet,
+  a wake at the feet, a lane of light on the ground, a shock ring on each hard push, and lightning arcs. All in Rush's teal.
+- **Chunks break off a building.** A Rush into a face breaks 6-16 brick blocks off it (more when harder), leaves a dark scar,
+  they fall and bounce, rest on the ground, then fly home and the scar fades. The collider never changes.
+- **Landing is energy.** The knees must absorb the fall: compression follows v^2 / (2 a) with a about 4 g, capped at 18 cm.
+  At 3 m/s it is about 9 cm, at 5 m/s about 14 cm.
+
 ## 0.58.0 (19 Dec 2026): wall-walk on everything
 **Want to change something? Start here**
 | I want to change... | File |

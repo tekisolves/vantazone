@@ -10,6 +10,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { makeCracks } from '../world/cracks.js';
 import { makeRushFx } from '../world/rushfx.js';
+import { makeRubble } from '../world/rubble.js';
 
 import { makeWallWalk } from './wallwalk.js';
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 16.0, ACC = 14;   // 0.52: sprint doubled (8 -> 16 m/s; Khaya)
@@ -43,7 +44,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
   const fwd = new Vector3(), right = new Vector3();
   // 0.58 WALL-WALK (game/wallwalk.js): the Signal holds his feet to any wall
-  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain,
+  // 0.59 RUBBLE: a building's face breaks off in blocks where the Rush hits it, and the Signal heals it back
+  const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone });
+  P.rubble = rubble;   // (test hook: chunk count)
+  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
     enter: () => { ch.clearFull(); ch.holster?.put?.(); opt.sound?.('coil', .5); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
     corner: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .3); },
     top: (yaw, rush) => { if (rush && input.rollHeld && P.rushE > RUSH.min) startRush(yaw, true); } });
@@ -196,7 +200,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // jump). Standing ~1.2 m high; full sprint ~1.75 m high and ~7.5 m long (was ~1.2 m / 4.6 m).
       const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = P.rush ? RUSH.jumpH : P.wallRun > 0 ? 1.8 : 1.7 + .6 * runJ;   // 0.56 superhuman: a standing jump 1.7 m (was 1.2), running 2.3 (was 1.75), off a wall 1.8 (was 1.5)
       const ck = P.chargeK ?? 0, jh2 = ck > 0 ? jh + ((P.rush ? CHARGE.rushCeil : CHARGE.ceil) - jh) * ck : jh; P.chargeK = 0;   // (0.52 a charged jump: up to the ceiling)
-      if (ck > .3) { P.jumpedBig = ck; P.shake = Math.max(P.shake ?? 0, .1 + .25 * ck); rushFx()?.crackle(); P.signalBurst = Math.max(P.signalBurst ?? 0, ck); opt.sound?.('rush'); }
+      if (ck > .3) { P.jumpedBig = ck; P.shake = Math.max(P.shake ?? 0, .1 + .25 * ck); rushFx()?.crackle(.35, null, ck); P.signalBurst = Math.max(P.signalBurst ?? 0, ck); opt.sound?.('rush'); }
       P.jumpBuf = 0; P.vy = Math.sqrt(2 * G * (jh2 - .05)); P.ground = false; P.jumped = true; P.jumpedAir = true; input.crouch = false;
       P.dipV = (P.dipV ?? 0) - .9;   // 0.50 PUSH-OFF: the knees give and the body drives up through them (the dip spring springs back as he leaves the ground): weight, without a single frame of delay
       // RUNNING LEAP: a running jump drives forward too (+25% at a sprint), so it covers ground instead of floating up
@@ -416,7 +420,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
     if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
-    if (P.impact) { P.dipV = (P.dipV ?? 0) - Math.min(1.6, P.impact * .14); P.impact = 0; }
+    // 0.59 LANDING = ENERGY. The knees must stop the fall: a fall at v m/s, stopped over the legs' give, needs v^2 / (2 a) of compression,
+    // a = what a body can take through the legs (~4 g). The spring is kicked so its peak lands on that depth (the damped spring peaks at ~0.6 x kick / omega, omega = 12.6 rad/s, so the kick is want x 21).
+    if (P.impact) { const want = Math.min(.18, P.impact * P.impact / (2 * 40)); P.dipV = (P.dipV ?? 0) - Math.min(4.5, want * 21); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
     P.dip = Math.max(-.18, Math.min(.05, P.dip));
     // 0.46 FEET OVER THE GROUND at speed: the foot IK is off while he rushes (it would stretch his stride to 15 m/s), so over rolling
@@ -618,6 +624,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.charging && (P.charge ?? 0) > .05) { P.crackT = (P.crackT ?? 0) - dt; if (P.crackT <= 0) { P.crackT = .28; cracks.add(P.pos, P.charge * .8); } } else P.crackT = 0;
     if (P.jumpedBig) { cracks.add(P.pos, P.jumpedBig); P.jumpedBig = 0; }
     cracks.update(dt);
+    rubble.update(dt);
     rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
 
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back

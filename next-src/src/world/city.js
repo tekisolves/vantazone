@@ -101,5 +101,7 @@ export async function buildCity(scene, tier, base) {
 
   // ground height: sidewalks are 15 cm up from the asphalt (the road surface is at -0.15 in this kit)
   const groundAt = (x, z) => Math.abs(x) < CITY.road ? -.15 : 0;
-  return { sun, sg, cols, groundAt, cast };
+  // 0.59: the facade material (chunks broken off a building wear the same concrete the building does)
+  const facade = kit.materials.find(m => m.name === 'MI_Concrete') || null;
+  return { sun, sg, cols, groundAt, cast, facade };
 }

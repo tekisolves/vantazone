@@ -75,6 +75,7 @@ export function makeWallWalk(P, world, hooks = {}) {
       if (!(spd > 4.5 && wall.c.top - P.pos.y <= 1.35 && P.ground)) {   // (the speed vault takes low ones at a run)
         const s = wall.circ ? { c: wall.c, circ: true } : faceOf(wall.c, wall.nx, wall.nz);
         const rush = P.rush || (input.rollHeld && P.rushE > 0);
+        if (rush) hooks.impact?.(new Vector3(P.pos.x - wall.nx * .12, P.pos.y + 1.2, P.pos.z - wall.nz * .12), Math.min(1, spd / 12) * .8 + .2);   // (a Rush into a face breaks blocks off it)
         on(s, { y: P.pos.y + .08, speed: Math.max(2, spd * .8), rush }); return true; } }
     // 2. off a roof edge at a walk: over onto the wall below, head first down it (Spider-Man)
     if (P.ground) { W.lastTop = null; for (const c of world.cols) if (Math.abs(c.top - P.pos.y) < .06 && inBox(c, P.pos.x, c.top - .01, P.pos.z, .12)) { W.lastTop = c; break; } }
