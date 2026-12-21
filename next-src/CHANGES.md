@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.67.0 (21 Dec 2026): the spell book: your spells are code, and you can change them
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the page itself: tabs, sliders, buttons, the ready-made spells (`IDEAS`) | `src/game/spellbook.js` |
+| the practice figures | `src/game/practice.js` |
+| the words, their values, limits and prices (add a word here and the page shows it) | `src/game/spell.js` `WORDS`, then what it does in `src/game/spellfx.js` |
+
+- **Open it:** B, D-pad up, or HOLD the NEXT button on a phone. The fight stands still while you read.
+- **What you see is the spell.** Short lines of code in Vantic words: `yari(size=1.2, speed=48)`, `on hit:`, `repeat 3:`, `if near < 6:`. Touch a line and its values come up as sliders; the number in the code, the price and the real spell move together.
+- **TRY** slides the page away and casts it on three practice figures in the real world, then says what it did: damage, how many hit, Signal used. It costs nothing and the real fight is frozen.
+- **TYPE** is the plain text, for writing it by hand. A mistake is named in plain words with its line, and the last version that worked stays in your hand.
+- **IDEAS:** five ready spells to learn from (WILDFIRE, COME HERE, TIME BOMB, CLIMBING FIRE, READ THE ROOM). **RESET** brings the first one back. Your spells are kept on the device.
+- **Fair by price, not by rules:** every word costs Signal, so nothing is forbidden, you just have to afford it.
+- New test: `spellbook.py` (phone and laptop sizes). `perf.py` still fails its triangle limit near the river; 0.59 does too, and drawing cost was compared with 0.59: no change. Not measured: a real phone.
+
 ## 0.66.0 (21 Dec 2026): one energy bar and the first three spells
 **Want to change something? Start here**
 | I want to change... | File |

@@ -63,8 +63,9 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
     let dir, home = null; if (at) { home = nearest(from, FIRE.near, touched); dir = home ? chest(home).subtract(from) : new Vector3(Math.sin(T * 9), .35, Math.cos(T * 9)); }
     else { const L = look(90); home = L.foe; dir = (home ? chest(home) : L.wall || L.far).subtract(from); }
     dir.normalize(); const n = a.count, fan = (at && n > 1 ? Math.max(a.spread, 300) : a.spread) * Math.PI / 180, base = Math.atan2(dir.x, dir.z), fl = Math.hypot(dir.x, dir.z) || .01;
-    for (let i = 0; i < n; i++) { const o = n > 1 ? (i / (n - (fan > 5 ? 0 : 1)) - (fan > 5 ? 0 : .5)) * fan : 0, d = new Vector3(Math.sin(base + o) * fl, dir.y + (at && n > 1 ? .22 : 0), Math.cos(base + o) * fl).normalize();
-      const f = take(); shots.push({ p: from.clone(), v: d.scale(a.speed * (at ? .6 : 1)), home: i === 0 || n < 4 ? home : null, size: a.size, live: FIRE.life, hit, touched: new Set(touched), f, o: f ? heart[flames.indexOf(f)] : null }); if (f) f.on = true; }
+    const prey = at && n > 1 ? foes.filter(fo => alive(fo) && !touched.has(fo)).map(fo => [Vector3.Distance(chest(fo), from), fo]).filter(x => x[0] < FIRE.near).sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];   // (split from a hit, each piece finds somebody of its own)
+    for (let i = 0; i < n; i++) { const o = n > 1 ? (i / (n - (fan > 5 ? 0 : 1)) - (fan > 5 ? 0 : .5)) * fan : 0, d = new Vector3(Math.sin(base + o) * fl, dir.y + (at && n > 1 ? .22 : 0), Math.cos(base + o) * fl).normalize(); if (prey[i]) chest(prey[i]).subtractToRef(from, d).normalize();
+      const f = take(); shots.push({ p: from.clone(), v: d.scale(a.speed * (at ? .6 : 1)), home: at && n > 1 ? prey[i] || null : i === 0 || n < 4 ? home : null, size: a.size, live: FIRE.life, hit, touched: new Set(touched), f, o: f ? heart[flames.indexOf(f)] : null }); if (f) f.on = true; }
     if (shots.length > 40) shots.splice(0, shots.length - 40).forEach(end); sound('ember', Math.min(1, .45 + .3 * a.size)); }
   const end = s => { drop(s.f); s.o?.setEnabled(false); };
   function ignite(fo, size) { let b = burning.get(fo); if (!b) burning.set(fo, b = { t: 0, n: 0, size: 0, f: take() }); if (b.f) b.f.on = true; b.n = FIRE.burns; b.size = Math.max(b.size, size); }
@@ -119,7 +120,7 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
     for (const fo of foes) { if (!alive(fo) || fo.air) continue; const d = fo.ch.root.position.subtract(p), l = Math.hypot(d.x, d.z); if (l > a.size || Math.abs(d.y) > 3) continue; const f = 1 - .5 * l / a.size, m = l || 1; combat.land(fo, 38 * a.power * f, chest(fo), .75 * a.power * f, false, l > .2 ? { x: d.x / m, z: d.z / m } : null); } }
 
   const DO = { yari, situ, tave, en }, HUE = { yari: 'fire', situ: 'signal', tave: 'still', en: 'signal' };
-  return { DO, HUE, get still() { return still; }, get zip() { return zip; }, shots, burning, nearest, look,
+  return { DO, HUE, get still() { return still; }, get zip() { return zip; }, get busy() { return !!(still || zip || shots.length || burning.size || licks.length || threads.some(t => t.on)); }, shots, burning, nearest, look,
     // say a word out loud: its seal, then the thing itself
     say(w, a, at, hit) { if (w !== 'tave') { const d = scene.activeCamera.getDirection(Vector3.Forward()); d.y *= at ? 0 : 1; if (!at) { const until = T + .14; glyphs.say(w, hand().add(d.scale(.18)), d, { colour: HUE[w], r: .34, k: .6, follow: () => T < until ? { at: hand().add(d.scale(.18)), dir: d } : null }); } } DO[w](a, at, hit); },   // (the seal rides his hand)
     clear() { if (still) wake(); while (shots.length) end(shots.pop()); for (const [, b] of burning) drop(b.f); burning.clear(); while (licks.length) drop(licks.pop().f); for (const t of threads) { t.on = false; t.q.setEnabled(false); } zip = null; player.zipT = 0; },

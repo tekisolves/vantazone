@@ -121,7 +121,8 @@ export function makeInput(canvas, hud) {
     button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
-    if (I.magicOn) { button('magic', () => { tap.magic = 1; }, null, true); button('swap', () => { tap.magicNext = 1; }); I.onTouchUI?.(); }   // (only once magic is switched on, game/magic.js)
+    if (I.magicOn) { button('magic', () => { tap.magic = 1; }, null, true); let swT = 0; button('swap', () => { swT = setTimeout(() => { swT = 0; I.bookTap = true; }, 380); }, () => { if (swT) { clearTimeout(swT); swT = 0; tap.magicNext = 1; } });   // 0.67 tap = next spell, HOLD = the spell book
+      I.onTouchUI?.(); }   // (only once magic is switched on, game/magic.js)
     ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
     runl = document.createElement('div'); runl.className = 'vrun'; document.body.append(ring, knob, runl);
     placeButtons(); addEventListener('resize', placeButtons);
@@ -176,7 +177,7 @@ export function makeInput(canvas, hud) {
       if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
-      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map'); edge(13, 'holster'); edge(15, 'magicNext'); { const p = pr(14); if (p && !I.gp14) tap.magicNext = -1; I.gp14 = p; }   // (0.51 D-pad down: holster / draw)   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
+      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map'); edge(13, 'holster'); edge(15, 'magicNext'); { const p = pr(12); if (p && !I.gp12) I.bookTap = true; I.gp12 = p; } { const p = pr(14); if (p && !I.gp14) tap.magicNext = -1; I.gp14 = p; }   // (0.51 D-pad down: holster / draw)   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
       const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed); edge(10, 'sprint');
     }
     // 0.46 SIGNAL RUSH: the dash button HELD (Q, RB / R1, the SLIDE button): tap = flash step, keep holding = Rush
@@ -206,6 +207,7 @@ export function makeInput(canvas, hud) {
     I.crouchTap = !!tap.crouch;                                   // (lets go of a wall, closes the glider)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; I.magicNext = tap.magicNext || 0; I.magicPick = tap.magicPick || 0; tap.magicNext = tap.magicPick = 0; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
+    if (I.mute) { I.move.x = I.move.y = I.look.dx = I.look.dy = I.mag = 0; for (const k of ['fire', 'pending', 'jump', 'sprint', 'aim', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'reload', 'magic', 'holster', 'crouchTap']) I[k] = false; I.magicNext = I.magicPick = 0; }   // 0.67 (the spell book is showing a spell: he stands and casts)
   };
   I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
   return I;

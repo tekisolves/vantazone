@@ -17,6 +17,7 @@ import { Hero } from '../world/character.js';
 import { makePlayer } from '../game/player.js';
 import { makeHud } from '../game/hud.js';
 import { makeMagic } from '../game/magic.js';
+import { makeSpellBook } from '../game/spellbook.js';
 import { makeCombat } from '../game/combat.js';
 import { makeMission } from '../game/mission.js';
 import { makeAudio } from '../game/audio.js';
@@ -99,6 +100,7 @@ export async function explore(engine, tier) {
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
   const magic = makeMagic({ scene, player, combat, world, tier, hud, sound: audio.play }); hud.magicOn = input.magicOn = magic.on; input.onTouchUI = () => hud.spell(magic.spell);   // 0.66 EMBER, THREAD, STILLNESS (game/magic.js)
+  const book = makeSpellBook({ scene, player, combat, world, magic, input, hud, sound: audio.play });   // 0.67 change a spell's code (game/spellbook.js)
   player.vitals.onHurt = (n, from) => { hud.hurt(n, from); audio.play('hurt'); }; player.vitals.onDown = () => { audio.play('down'); magic.clear(); hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
   const mission = makeMission({ scene, world, player, combat, beacons: marks.beacons, banner: hud2.banner, sound: audio.play });
   let signals = marks.beacons.filter(b => b.found).length, rolled = false;
@@ -114,14 +116,14 @@ export async function explore(engine, tier) {
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(.05, engine.getDeltaTime() / 1000);
     // 0.45 PAUSE: the title, the options or the click-to-play screen is up: the island keeps breathing, the fight holds still
-    title.poll(); const hold = title.open || hud.open || gate?.style.display === 'flex';
+    title.poll(); if (title.open || hud.open) book.want = input.bookTap = false; const reading = book.update(dt); input.mute = book.trying; const hold = title.open || hud.open || reading || (!book.trying && gate?.style.display === 'flex');
     if (hold !== paused) { paused = hold; scene.animationTimeScale = hold ? .25 : 1; }
     blow(dt); blobs?.update(); day.update(dt); hud.update(dt);
     if (title.open) { const c = scene.activeCamera, a = (titleA += dt * .03), h = player.pos;   // (the island turns slowly behind the name, seen from high up)
       c.position.set(h.x + Math.sin(a) * 60, h.y + 62, h.z + Math.cos(a) * 60); c.setTarget(new Vector3(h.x - Math.sin(a) * 60, h.y + 20, h.z - Math.cos(a) * 60)); }
     if (hold) { input.poll(dt); input.consumeLook(); }
     // 0.48 each system in its own safety net (safety.js): if one ever fails, it skips a frame and the rest of the game goes on
-    else { guard('player', () => player.update(dt)); guard('vitals', () => player.vitals.update(dt)); guard('mission', () => mission.update(dt));
+    else { guard('player', () => player.update(dt)); guard('vitals', () => player.vitals.update(dt)); if (!book.trying) guard('mission', () => mission.update(dt));
       guard('combat', () => combat.update(dt)); guard('magic', () => magic.update(dt, input)); }
     guard('heroSane', () => player.sane?.());   // (0.48 NaN guard: puts the hero back to his last good state if any number went bad)
     guard('audio', () => audio.update(dt, { rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
@@ -143,5 +145,5 @@ export async function explore(engine, tier) {
     guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos)); guard('marks', () => marks.update(dt)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt)); guard('glider', () => glider.setEnabled(player.mode === 'glide'));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { title, wonder, audio, mission, life, air, perf, magic, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

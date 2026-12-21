@@ -395,6 +395,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       // 0.48 each enemy in its own safety net; one whose numbers went bad (NaN) is sent back to his lane instead of breaking the fight
       for (const f of foes) { guard('foe', () => f.tick(dt * (f.slow ?? 1), player.pos)); const r = f.ch?.root?.position;
         if (r && !finite(r.x, r.y, r.z)) { report(new Error('foe state not finite'), 'foeNaN'); guard('foeReset', () => { f.air = null; f.hgt = 0; f.down = 0; f.tilt = 0; f.kb = false; f.spawn(f.world, f.lane, 0); }); } }
-      brain.update(dt);
+      if (!foes[0]?.echo) brain.update(dt);   // (0.67 trying a spell: the troopers' bolts wait too)
     } };
 }
