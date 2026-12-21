@@ -29,7 +29,7 @@ const POSES = { pistol: {
   wall:   { at: [.085, -.10, .10], turn: [-.35, .80, .15] },
   reload: { at: [.060, -.030, .200], turn: [-.38, .24, -.85] },
   low:    { at: [.10, -.20, .14], turn: [-.45, -.30, .2] },
-  ads: { irons: .150, holo: .185, scope: .098 } } };
+  ads: { irons: .150, holo: .185, scope: .215 } } };
 const mix3 = (o, a, w) => { for (let i = 0; i < 3; i++) o[i] += a[i] * w; };
 
 export function makeFps(scene, cam, P, ch) {

@@ -39,5 +39,11 @@ with studio(300, 200, q='low', url=os.environ.get('VZ_URL', 'http://localhost:87
     for v in ('false', 'true'):
         E(f"{P}.fps.toggle({v});H.inp.aim=true;H.step(50)"); e = g("P.ch.style.holdDbg.sightErr"); l = g("P.ch.style.leftErr ?? 9")
         chk(e < .006 and l < .02, f"{'first' if v == 'true' else 'third'} person: the sight within {e*1000:.1f} mm, the left hand within {l*1000:.0f} mm")
+    # 0.72 the gunsmith: L opens it, the fight holds, a part chosen there is on the gun, it is remembered
+    E("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL'}))"); chk(E("VZN.scene.gameHud.open"), 'L opens the gunsmith (the game holds)')
+    E("document.querySelector('#smith [data-part=holo]').click()"); chk(g("g.cur.part.holo.isEnabled()&&!g.cur.part.irons.isEnabled()&&P.arms.partsOf('rifle').sight==='holo'"), 'a part chosen there is on the gun')
+    chk('holo' in E("localStorage.vz_loadout"), 'and remembered on this device')
+    E("document.querySelector('#smith [data-gun=pistol]').click()"); chk(E("!!document.querySelector('#smith [data-part=brake]')&&!document.querySelector('#smith [data-part=scope]')"), 'the pistol shows its own parts')
+    E("document.querySelector('#smith .go').click()"); chk(not E("VZN.scene.gameHud.open"), 'DONE closes it')
     chk(not errs, f'no errors {errs[:3]}')
 print('ALL OK' if not bad else f'{bad} FAILED'); sys.exit(bool(bad))

@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.72.0 (21 Dec 2026): the gunsmith: build your guns like Call of Duty
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what a part does | `src/game/arsenal.js` `PARTS` |
+| which parts each gun takes | `src/game/arsenal.js` `WEAPONS[...].slots` |
+| the page | `src/game/gunsmith.js` |
+
+- **Open it:** L on a keyboard, hold START on a pad, hold the GUN button on a phone, or GUNSMITH in OPTIONS. The fight holds still while it is open.
+- **Pick a gun, then a part for each place:** sight (iron, Halo Glass, Far Eye), muzzle (bare or claws, Breaker, Hush), grip (Root, Slant: rifle only), cell (normal, Deep, Thin), stock (full, Bone: rifle only).
+- **Every part gives and takes.** Breaker holds the kick down but is looser from the hip. Hush makes enemies hear you later but hits softer far away. Far Eye zooms in but is slower to raise. The deep cell holds 45 but is slow to change.
+- **Before you choose, see the cost.** Hover a part: the bars show what it adds in gold and what it takes in red. Damage, rate, reload, range and aim time are shown as numbers.
+- **The gun in your hands changes at once,** and your build is saved on this device.
+- On a pad: LB/RB pick the gun, the D-pad picks the place and the part, B closes.
+
 ## 0.71.0 (21 Dec 2026): the Vanta guns: a new assault rifle, the pistol refined, real reloads
 **Want to change something? Start here**
 | I want to change... | File |
