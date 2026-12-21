@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## 0.78.0 (21 Dec 2026): a real back holster for the rifle
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the rack's look, size, clamps | `src/world/holster.js` `buildRack` |
+| when the clamps open and shut | `src/world/holster.js` `rackUpdate` |
+
+- **The rifle is now held by something.** A dark plate sits between his shoulder blades with a Signal-teal line down it, and two gold-banded clamps hold the gun: one at the receiver, one at the handguard. Before, the rifle floated on his shirt.
+- **The clamps move.** They open as his hand brings the rifle over his shoulder and snap shut the moment he lets go. They open again as his hand comes to draw it, and rest shut when the rack is empty.
+- The rack is on his back from the start, whether the rifle is in it or not. The pistol keeps its drop-leg holster on his right thigh, so both guns are always held.
+- The rack is built in the gun's own space, so it always fits the rifle exactly. It costs about 150 triangles.
+- Tried and taken out: a sling strap across the chest. A rigid strap on a bending body floats off it. A real one needs to be a skinned garment like his clothes.
+- New test: `rack.py`.
+
 ## 0.77.0 (21 Dec 2026): eyes and hands in first person
 **Want to change something? Start here**
 | I want to change... | File |

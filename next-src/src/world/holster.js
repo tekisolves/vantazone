@@ -13,6 +13,10 @@
 // States: 'hand' (drawn) -> 'out' (putting it away) -> 'in' (holstered) -> 'draw' (taking it out) -> 'hand'.
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { painterly } from '../style/painterly.js';
 
 const OUT = .50, OUT_SWAP = .24;     // putting it away: whole move (s), when the hand is on the holster and lets go
 const DRAW = .32, DRAW_SWAP = .13;   // drawing is quicker, like a trained draw: hand on the grip at .13 s, gun up by .32 s
@@ -84,7 +88,37 @@ export class Holster {
     const Z0 = Vector3.Cross(B, D).normalize(), Zz = Vector3.Dot(Z0, R) < 0 ? Z0.scale(-1) : Z0, hand = Math.sign(Vector3.Dot(B, Vector3.Cross(D, Zz))), X = hand === want ? B : B.scale(-1), k = ch.root.scaling.x || 1, mid = X.scale(.032 * k);   // (the model's middle plane is 3.2 cm to one side of the hand)
     const M = Matrix.FromValues(X.x * k, X.y * k, X.z * k, 0, D.x * k, D.y * k, D.z * k, 0, Zz.x * k, Zz.y * k, Zz.z * k, 0, at.x + mid.x, at.y + mid.y, at.z + mid.z, 1), s = new Vector3(), q = new Quaternion(), p = new Vector3(), par = Matrix.Invert(sp.getWorldMatrix());
     const seat = new TransformNode('backSeat', this.scene); seat.parent = sp; M.multiply(par).decompose(s, q, p); seat.position.copyFrom(p); seat.rotationQuaternion = q; seat.scaling.copyFrom(s); seat.computeWorldMatrix(true);
-    this.seat = this.seats.rifle = seat; return true;
+    this.seat = this.seats.rifle = seat; this.buildRack(seat, hand === want ? -1 : 1, sp); return true;
+  }
+  // 0.78 THE BACK RACK: a real holster for the rifle, the way a game rifle on the back is really carried (a sling or a mount on a
+  // harness, never a gun glued to the shirt): a dark plate on a harness between his shoulder blades, two clamps that OPEN as his hand
+  // comes for the gun (or brings it back) and SNAP SHUT on it when it lets go, and a thread of Signal light down the plate.
+  // Built in the seat's own space, so it always fits the gun exactly: x = out of his back (side `inS` = toward his body),
+  // y = along the barrel (stock below 0, muzzle at +.62), z = the top of the gun. ~150 triangles in all.
+  buildRack(seat, inS, sp) {
+    if (this.rack) return; const sc = this.scene, dark = painterly(sc, 'rackDark', Color3.FromHexString('#24242b')), trim = painterly(sc, 'rackTrim', Color3.FromHexString('#8a6a34'));
+    const glow = new StandardMaterial('rackGlow', sc); glow.disableLighting = true; glow.emissiveColor = Color3.FromHexString('#6ff2de');
+    const part = (w, h, d, x, y, z, m, par = seat) => { const b = CreateBox('rack', { width: w, height: h, depth: d }, sc); b.material = m; b.parent = par; b.position.set(x, y, z); b.isPickable = false; b.receiveShadows = true; return b; };
+    const gx = -.032, face = gx + inS * .028;                                   // the gun's middle plane, the plate's face (between gun and back)
+    const plate = part(.016, .50, .11, face + inS * .008, .20, .004, dark); part(.004, .36, .010, face - inS * .0005, .20, .004, glow, plate.parent);   // the plate, and its Signal line
+    part(.018, .05, .13, face + inS * .009, -.04, .004, trim); part(.018, .05, .13, face + inS * .009, .44, .004, trim);   // two gold bands where the clamps sit
+    // the clamps: a jaw over the top edge and one under the bottom edge of the gun at each, hinged at the plate
+    this.jaws = [];
+    for (const [y, top, bot] of [[-.04, .040, -.050], [.44, .036, -.030]]) for (const [z, sg] of [[top, 1], [bot, -1]]) {
+      const hinge = new TransformNode('rackHinge', sc); hinge.parent = seat; hinge.position.set(face, y, z);
+      const j = part(.062, .040, .012, -inS * .031, 0, 0, dark, hinge); part(.010, .040, .022, -inS * .060, 0, -sg * .008, trim, hinge);   // the jaw and its lip that hooks over the gun
+      this.jaws.push({ hinge, sg, inS });
+    }
+    // (a sling band across the chest was tried and taken out: laid on a body that bends, a rigid strap floats off it. A real one
+    // would be a garment in world/wardrobe.js, skinned like his clothes. The plate is fixed to his chest bone, which holds it well)
+    this.rack = plate; this.shut = 1;
+  }
+  // the clamps: they open as the hand comes for the rifle (or brings it back), shut on it as the hand lets go, and rest shut when empty
+  rackUpdate(dt) {
+    if (!this.jaws) return; const r = this.name === 'rifle', busy = r && ((this.state === 'out' && this.inHand && this.t > OUT_SWAP * .4) || (this.state === 'draw' && this.t < DRAW_SWAP + .06));
+    const want = busy ? 0 : 1, was = this.shut; this.shut += (want - this.shut) * (1 - Math.exp(-dt / (want ? .035 : .06)));
+    for (const j of this.jaws) j.hinge.rotation.y = j.sg * j.inS * (1 - this.shut) * 1.1;   // (open = swung 63 deg away from the gun)
+    if (was < .5 && this.shut >= .5) this.onShut?.();
   }
   // hand the gun to the seat (or back to the hand: where = null)
   give(where) {
@@ -102,6 +136,8 @@ export class Holster {
   // once a frame (world/style.js calls it before posing the arms)
   update(dt) {
     this.t += dt * this.fast;
+    if (!this.rack && this.ch.gear.guns.rifle && !this.seats.rifle) { const cur = this.name; this.bind('rifle'); this.build(); this.bind(cur); }   // (the rack is on his back from the start, gun in it or not)
+    this.rackUpdate(dt);
     if (this.state === 'out') {
       if (this.t >= OUT_SWAP && this.inHand) this.give(this.seat);
       this.reach = this.t < OUT_SWAP ? smooth(this.t / OUT_SWAP) : 1 - smooth((this.t - OUT_SWAP) / (OUT - OUT_SWAP));
