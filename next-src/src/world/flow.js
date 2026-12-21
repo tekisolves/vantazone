@@ -5,8 +5,7 @@
 // Cheap: one small pool of camera-facing quads per character (sprites in one mesh would be cheaper still; 18 instances is fine),
 // positions read from the bones each frame, nothing at all while nobody is fighting.
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { glowMaterial } from '../style/glow.js';   // 0.60 a round soft light (it was a bare plane: a see-through square on his fist)
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 
@@ -15,15 +14,9 @@ const CHAINS = {
   foot_l: ['spine_01', 'pelvis', 'thigh_l', 'calf_l', 'foot_l', 'ball_l'], foot_r: ['spine_01', 'pelvis', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'],
   spine: ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'],
 };
-const mats = new Map();
-function matFor(scene, hex) {
-  const key = scene.uid + hex; if (mats.has(key)) return mats.get(key);
-  const m = new StandardMaterial('flow' + hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex).scale(1.6); m.alpha = .9;
-  m.alphaMode = 1; m.disableDepthWrite = true; m.backFaceCulling = false; mats.set(key, m); return m; }
-
 export function makeFlow(scene, ch, hex, opts = {}) {
   const N = opts.n || 18, motes = [], tag = ch.tag, bone = n => ch.nodes?.[n + '_' + tag];
-  const base = CreatePlane('flowMote', { size: 1 }, scene); base.material = matFor(scene, hex); base.billboardMode = Mesh.BILLBOARDMODE_ALL; base.isPickable = false; base.setEnabled(false);
+  const base = CreatePlane('flowMote', { size: 1 }, scene); base.material = glowMaterial(scene, hex); base.billboardMode = Mesh.BILLBOARDMODE_ALL; base.isPickable = false; base.setEnabled(false);
   for (let i = 0; i < N; i++) { const m = base.createInstance('fm' + i); m.isPickable = false; m.setEnabled(false); m.alwaysSelectAsActiveMesh = true; motes.push({ m, u: 0, life: 0, chain: null, s: 0 }); }
   const end = base.createInstance('flowEnd'); end.isPickable = false; end.setEnabled(false);
   let endK = 0, endLimb = null, rate = 0, rateLimb = null, acc = 0, seed = Math.random() * 99;
@@ -46,9 +39,9 @@ export function makeFlow(scene, ch, hex, opts = {}) {
       for (const p of motes) { if (p.life <= 0) { if (p.m.isEnabled()) p.m.setEnabled(false); continue; }
         p.life -= dt; p.u += dt * (2.2 + 2.4 * rate); if (p.u > 1 || !along(p.chain, Math.min(1, p.u), tmp)) { p.life = 0; continue; }
         if (!p.m.isEnabled()) p.m.setEnabled(true); p.m.position.copyFrom(tmp); const fl = .7 + .3 * Math.sin((seed += 1.7));
-        p.m.scaling.setAll(p.s * fl * (1 - .5 * p.u)); }
+        p.m.scaling.setAll(p.s * 2.2 * fl * (1 - .5 * p.u)); }
       // the glow gathering at the fist / foot
-      if (endK > .03 && endLimb) { const b = bone(endLimb); if (b) { if (!end.isEnabled()) end.setEnabled(true); end.position.copyFrom(b.getAbsolutePosition()); end.scaling.setAll(.1 + .22 * Math.min(1.3, endK) * (.85 + .15 * Math.sin(seed * 3))); } }
+      if (endK > .03 && endLimb) { const b = bone(endLimb); if (b) { if (!end.isEnabled()) end.setEnabled(true); end.position.copyFrom(b.getAbsolutePosition()); end.scaling.setAll(.22 + .5 * Math.min(1.3, endK) * (.85 + .15 * Math.sin(seed * 3))); } }
       else if (end.isEnabled()) end.setEnabled(false);
       endK *= Math.exp(-dt / .14); rate *= Math.exp(-dt / .08);
     },

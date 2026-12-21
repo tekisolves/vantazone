@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.60.0 (21 Dec 2026): real fists, a round glow, power back in the arm
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what the hands do in each captured move | `src/world/limbs.js` `CLIP_HANDS` |
+| the soft light every small power effect uses | `src/style/glow.js` |
+
+- **Punches land with closed fists**, for him and for troopers. Since 0.57 every blow landed with an open hand (the captured clips have no fingers).
+- **The glow at the fist is round and soft.** It was a plain see-through square.
+- **The power runs down his arm again** while he loads a punch, and through his whole body in the Almighty. A comment in the middle of a line had switched it off in 0.58.
+- New tests: `fists.py`, and `hidden_code.py`, which fails if a comment ever hides live code again. `fast.py` runs older tests several times quicker.
+
 ## 0.59.0 (20 Dec 2026): Rush VFX, chunks, landing physics
 **Want to change something? Start here**
 | I want to change... | File |

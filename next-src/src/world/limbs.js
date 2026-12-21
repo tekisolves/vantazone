@@ -49,6 +49,10 @@ function springQ(q, v, goal, half, dt) {
 // scratch objects (0.50: no new objects every frame)
 const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
+// 0.60 what the hands do in each captured clip (M_...)
+const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
+export const clipHands = F => CLIP_HANDS.find(([r]) => r.test(F))?.[1] || null;
+
 export class Limbs {
   constructor(ch, { hero = false } = {}) {
     this.ch = ch; this.hero = hero; this.scene = ch.scene;
@@ -284,7 +288,8 @@ export class Limbs {
     this.spring('strike', (s.strikeT ?? 0) > .12 ? 1 : 0, (s.strikeT ?? 0) > .12 ? .022 : .07, dt);   // (out in ~1/20 s, back in ~1/8: a punch snaps out and is pulled back)
     const ss = s.strikeSide === 'l' ? 'l' : 'r', so = ss === 'l' ? 'r' : 'l';
     if (this.w.strike > .003) { const wk = clamp(this.w.strike), d = (s.strikeDir || F).clone(); d.normalize();
-      this.chest?.rotate(U, -sgn[ss] * (.26 + .12 * (s.strikeK ?? 1)) * wk, Space.WORLD);   // (the shoulder drives through: a quick jab a little, a full strike all the way) this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
+      this.chest?.rotate(U, -sgn[ss] * (.26 + .12 * (s.strikeK ?? 1)) * wk, Space.WORLD);   // (the shoulder drives through: a quick jab a little, a full strike all the way)
+      this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
       const sh = this.arm[ss][0].node.getAbsolutePosition(), len = Vector3.Distance(sh, this.arm[ss][1].node.getAbsolutePosition()) + Vector3.Distance(this.arm[ss][1].node.getAbsolutePosition(), this.arm[ss][2].node.getAbsolutePosition());
       this.reach(ss, sh.add(d.scale(len * (.95 + .04 * (s.strikeK ?? 1)))), U.scale(-.6).addInPlace(R.scale(sgn[ss] * .6)).normalize(), wk * free[ss]);
       this.orient(ss, d, U.scale(-1).addInPlace(R.scale(-sgn[ss] * .3)).normalize(), wk * free[ss] * .9);
@@ -382,6 +387,11 @@ export class Limbs {
       if (this.w.strike > .05) { const ss = s.strikeSide === 'l' ? 'l' : 'r'; if (!(ss === 'r' && gunOn)) H[ss].want('fist', this.w.strike * 8); const so = ss === 'l' ? 'r' : 'l'; if (!(so === 'r' && gunOn)) H[so].want('fist', this.w.strike * 3); }
       if (this.w.hook > .05) H.l.want('fist', this.w.hook * 8);
       if (this.w.guard > .05) for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; H[sd].want('fist', this.w.guard * 4); }
+      // 0.60 FISTS. Since 0.57 the blows are captured clips, and those have no finger tracks: every punch landed with a loose open hand. The
+      // clip that is playing now says what the hands do: closed hard for a blow or a guard, loose and open to balance a dodge or a flip,
+      // spread wide to let the Almighty go. Quick on purpose: the jab lands 0.12 s after it starts.
+      const act = ch.state.F && (ch.clipHold || 0) > .2 ? clipHands(ch.state.F) : null;
+      if (act) { for (const sd of ['l', 'r']) if (!(sd === 'r' && gunOn)) H[sd].want(act, 40 * ch.clipHold); }
       const sf = this.surf; if (sf && sf.sw > .05 && this.w.bolt < .5 && this.w.throw < .5) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
         for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('blade', sf.sw * 2.5 * (1 - e)); h.want('spread', sf.sw * 3 * e); h.flutter = Math.max(h.flutter, sf.sw * wind * .9); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
@@ -393,7 +403,7 @@ export class Limbs {
       this.w.land = Math.max(0, (this.w.land || 0) - dt / .3);
       if (this.w.land > .02) { H.l.want('spread', this.w.land * 2.5); if (!gunOn) H.r.want('spread', this.w.land * 2.5); }
       H.l.flutter = Math.max(H.l.flutter, .2); if (!gunOn) H.r.flutter = Math.max(H.r.flutter, .2); }
-    H.l.speed = H.r.speed = this.w.rush > .3 ? 1.6 : 1;
+    H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
     H.l.update(dt); H.r.update(dt);
   }
   // a hand with nothing in it: relaxed standing and walking, a loose sprinter's hand at a run, long and flat at a full sprint

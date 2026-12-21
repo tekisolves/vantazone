@@ -221,7 +221,11 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
   function melee(dt, busy) {
     const T = dt * (scene.animationTimeScale ?? 1);
-    hf.update(T); flowFx.update(dt); darkMelee(dt); if (player.mode === 'wall') { const k = .35 + .5 * Math.min(1, (player.ww?.speed ?? 0) / 7); flowFx.pulse('foot_l', k); flowFx.pulse('foot_r', k); if (player.ww?.rush) flowFx.pulse('all', .5); }   // 0.58 the Signal holding his feet to the wall if (player.coilK >= 0) flowFx.pulse('hand_r', .3 + .7 * player.coilK); if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
+    hf.update(T); flowFx.update(dt); darkMelee(dt); if (player.mode === 'wall') { const k = .35 + .5 * Math.min(1, (player.ww?.speed ?? 0) / 7); flowFx.pulse('foot_l', k); flowFx.pulse('foot_r', k); if (player.ww?.rush) flowFx.pulse('all', .5); }   // 0.58 the Signal holding his feet to the wall
+    // 0.60 (switched off by accident in 0.58: this sat behind the comment above) the power runs down the arm into the loaded fist, and through
+    // the whole body while he holds the Almighty
+    if (player.coilK >= 0) flowFx.pulse('hand_r', .3 + .7 * player.coilK);
+    if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
     comboT += dt; meleeCd -= dt; dodgeEnd += dt; player.dodgeT = Math.max(0, (player.dodgeT ?? 0) - dt);
     if (player.mode === 'wall') { if (hf.busy) hf.stop(); return; }   // (0.58 no fists on a wall: his feet hold it)
     player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   // fists stay up a moment after the last blow
