@@ -113,6 +113,20 @@ export function makeFeet(scene, ch) {
     refresh(L.ankle);
   }
 
+  // ---- 0.64 FEET UNDER A BLOW. The captured moves were shot on the spot; in the game he steps in as he strikes, so both shoes slid over the
+  // ground like skates. While a foot is down in the clip it now stays where it was put; when the body has left it behind it takes a quick
+  // little step, and it always stands on the real ground, slopes too. world/chars.js calls this last, once the clip's pose is on the body.
+  f.clip = w => {
+    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), rp = ch.root.position, g0 = f.groundAt ? f.groundAt(rp.x, rp.z) : rp.y; if (!f.groundAt || w < .02 || rp.y - g0 > .12) { for (const L of legs) L.c = null; return; }
+    refresh(pelvis); Vector3.TransformNormalToRef(Vector3.Forward(), ch.root.getWorldMatrix(), fwd); fwd.y = 0; fwd.normalize();
+    for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = f.groundAt(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0 });
+      if (Math.hypot(C.x - B.x, C.z - B.z) > 1.6) { C.x = B.x; C.z = B.z; C.step = -1; }
+      if (C.step >= 0) { C.step += dt / .09; const u = Math.min(1, C.step), e = u * u * (3 - 2 * u); C.x = B.x + C.ox * (1 - e); C.z = B.z + C.oz * (1 - e); C.up = Math.sin(Math.PI * u) * .1; if (u >= 1) { C.step = -1; C.up = 0; } }
+      else if (!down) { const e = Math.exp(-dt / .04); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; }
+      else if (Math.hypot(C.x - B.x, C.z - B.z) > .17) { C.ox = C.x - B.x; C.oz = C.z - B.z; C.step = 0; C.up = 0; }
+      C.k += (1 - C.k) * (1 - Math.exp(-dt / .03)); const k = C.k * w, near = Math.max(0, 1 - lift / .35);
+      L.target.set(L.anim.x + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, L.anim.z + (C.z - B.z) * k); solve(L, L.target); L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, null); }
+  };
   scene.onAfterAnimationsObservable.add(() => {
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
     const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;

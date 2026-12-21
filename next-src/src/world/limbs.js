@@ -184,6 +184,18 @@ export class Limbs {
     return { v: s.speed ?? 0, free, moving: (s.speed ?? 0) > .25, loose: { l: (1 - busy) * (1 - w.grass) * (1 - up), r: (1 - busy) * (1 - up) * (gun ? .3 : 1) } };
   }
 
+  // ---- 0.64 A BLOW HAS WEIGHT. When it lands, his own body takes it: the striking shoulder is driven back, the chest checks, the head nods, and
+  // all of it springs home in ~0.2 s. (Every action pushes back; an animator calls it the settle.) k = how hard, limb = 'hand_l' | 'foot_r' ...
+  jolt(limb, k = 1) { const J = this.J || (this.J = { x: 0, v: 0, s: 'r' }); J.s = limb.endsWith('_l') ? 'l' : 'r'; J.foot = limb.startsWith('foot'); J.v += 9 * k; }
+  // runs after a captured clip has been put on the body (world/chars.js): the layers above were made before it, so they are laid on again here
+  afterClip(w) {
+    if (w < .02) return; const dt = Math.min(.05, this.scene.getEngine().getDeltaTime() / 1000), J = this.J;
+    if (J && Math.abs(J.x) + Math.abs(J.v) > 1e-3) { const w0 = 24, n = Math.max(1, Math.ceil(dt / .01)), h = dt / n; for (let i = 0; i < n; i++) { J.v += (-J.x * w0 * w0 - J.v * 2 * .5 * w0) * h; J.x += J.v * h; } const x = .34 * Math.tanh(J.x / .34) * w;
+      const root = this.ch.root, R = root.getDirection(Vector3.RightReadOnly), sg = J.s === 'l' ? 1 : -1, U = Vector3.UpReadOnly, turn = (b, a, t) => b?.rotate(a, t, Space.WORLD);
+      turn(this.chest, U, -sg * x * (J.foot ? .25 : .5)); turn(this.chest, R, -x * .28); turn(this.neck, R, x * .3); turn(this.ch.nodes['Head_' + this.ch.tag], R, x * .22); if (!J.foot) turn(J.s === 'l' ? this.clav[0] : this.clav[1], U, -sg * x * .45); }
+    const on = this.anatomy.on, r = on.rhythm; on.rhythm = false; this.anatomy.apply(); on.rhythm = r;   // (the captured moves have their own shoulders: only the forearm twist is missing)
+  }
+
   // ---- 1. FOLLOW-THROUGH
   followThrough(dt, dead) {
     const st = this.ch.style, up = st ? (st.support || st.holdDbg ? 1 : 0) * Math.max(st.supportW || 0, st.holdDbg && st.supportW > .02 ? 1 : 0)   /* (0.52: only while the gun is going UP or held up: as it comes down the arms get their follow-through at once, so the release flows instead of snapping) */ : (this.ch.mind === 'aim' || this.ch.mind === 'fire' ? 1 : 0);

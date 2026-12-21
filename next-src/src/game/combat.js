@@ -151,9 +151,22 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   let meleeHold = -1, comboT = 9, comboI = 0, strikeK = 0, kneeRush = false, guardT = 0, dodgeEnd = 9, chargeHum = 0;   // (dodgeEnd: seconds since the last dodge ended)
   const lerp = (a, b, k) => a + (b - a) * k;
   const boneAt = n => { const b = player.ch.nodes?.[n + '_' + player.ch.tag]; return b ? b.getAbsolutePosition().clone() : chest({ ch: player.ch, k: 1 }); };
+  // ---- 0.64 REACH IN. A blow used to be a fixed hop straight ahead, so it landed short, passed through, or hit air beside him. Now each blow
+  // picks who it is for, and he arrives at the right distance, square to him, on the frame it lands (Unreal calls it motion warping: only the
+  // travel is bent, never the captured move). The stick chooses the target when it is pushed, else the crosshair. He never flies: at most
+  // STEP.speed, so a jab reaches a man ~2.6 m off and the heavy one ~5. Nobody there: the old short lunge.
+  const STEP = { range: 3.6, heavy: 5.2, cone: 1.15, speed: 15, rush: 34 };   // (rush: the charged strike crosses the gap like a flash step)
+  function aimFor(m, n) {
+    let look = player.yaw; if (Math.hypot(input.move.x, input.move.y) > .35) look = player.yaw + Math.atan2(input.move.x, input.move.y);
+    let best = null, score = 1e9; const far = n === 'heavy' ? STEP.heavy : STEP.range;
+    for (const fo of foes) { if (fo.dead || fo.parked || fo.off || fo.down > .9) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > far || Math.abs(d.y) > 1.6) continue;
+      const a = Math.abs(Math.atan2(Math.sin(Math.atan2(d.x, d.z) - look), Math.cos(Math.atan2(d.x, d.z) - look))); if (a > (l < 1.3 ? 1.6 : STEP.cone)) continue; const s = l + a * 1.6 - (fo === player.lastFoe ? .5 : 0); if (s < score) { score = s; best = fo; } }
+    return best; }
+  function stepIn(m, i, foe) { const from = i ? m.hits[i - 1] : m.from; player.warp = foe ? { foe, near: m.near ?? 1, t: Math.max(.03, (m.hits[i] - from) / m.speed), max: m.near && m.reach > 3.1 ? STEP.rush : STEP.speed } : null; }
   const hf = makeFighter(player.ch, SIGNAL_PATH, {
-    onStart(m, n) { const f = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)), back = m.lunge < 0;
-      if (n !== 'knee') { player.vx += f.x * m.lunge; player.vz += f.z * m.lunge; }
+    onStart(m, n) {
+      const tgt = m.hits.length ? aimFor(m, n) : null; player.lastFoe = tgt; player.warp = null; if (tgt) stepIn(m, 0, tgt); const f = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)), back = m.lunge < 0;
+      if (n !== 'knee' && !tgt) { player.vx += f.x * m.lunge; player.vz += f.z * m.lunge; }
       player.actT = (m.end - m.from) / m.speed; player.shotT = 9; comboT = 0;
       if (n === 'dodge') { player.dodgeT = .42; sound('swing', .9); player.shake = Math.max(player.shake ?? 0, .08); }
       else if (n === 'kip') { player.vy = 6.4; player.ground = false; player.dodgeT = .5; sound('swing', 1); player.signalBurst = Math.max(player.signalBurst ?? 0, .6); }
@@ -175,12 +188,15 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         if (!launch && !dead) { fo.react?.(kind, d.x, d.z); readCombo(fo); }
         zap.bolt(at, chest(fo), .16 + .1 * k, .6 + .6 * k); hud.mark(dead ? 'kill' : 'on'); if (dead) { scored(); killFx(fo, at, 1 + k); }
       }
+      if (m.hits[i + 1] && player.lastFoe && !player.lastFoe.dead) stepIn(m, i + 1, player.lastFoe); else player.warp = null;
+      if (hit.length) player.ch.limbs?.jolt?.(limb, .55 + .45 * (m.stop?.[i] ?? .04) / .09 + .6 * k);   // 0.64 the blow comes back up his own arm
       if (hit.length) { sound('punch', .75 + .1 * i + .25 * k); hitStop((m.stop?.[i] ?? .04) * (1 + k)); player.shake = Math.max(player.shake ?? 0, .12 + .1 * (m.stop?.[i] ?? 0) * 10 + .4 * k); player.camPunch?.(.6 + k); }
       if (n === 'heavy') charged(k, at, hit);
     },
     onEnd(m, n) {
       if (n === 'knee') { kneeRush = false; if (input.rollHeld) { player.startRush(player.yaw, false); player.signalBurst = 1; sound('rush'); } }   // still holding Q: up and away again
       if (n === 'dodge') dodgeEnd = 0;
+      player.warp = null; player.lastFoe = null;
     },
   });
   player.fighter = hf;
@@ -234,7 +250,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     const hol = player.ch.holster, fists = !hol || !hol.inHand;
     // THE FLYING KNEE: rushing on the ground, a trooper close ahead
     if (player.rush && player.ground && !hf.busy && !kneeRush) {
-      const tgt = inFront(3.4, .55)[0];
+      const tgt = inFront(3.4, .55).find(f => !f.air && !(f.down > 0));   // (0.64 not the one he has just sent flying)
       if (tgt) { kneeRush = true; player.endRush(); player.vx *= .18; player.vz *= .18; hol?.put(); hf.start('knee'); player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .25); return; }
     }
     // GUARD and the POWER-UP (hold R with the gun away)

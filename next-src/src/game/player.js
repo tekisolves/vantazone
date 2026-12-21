@@ -181,6 +181,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const dx = tx - P.vx, dz = tz - P.vz, dl = Math.hypot(dx, dz), mx = a * dt;
       if (dl > mx) { P.vx += dx / dl * mx; P.vz += dz / dl * mx; } else { P.vx = tx; P.vz = tz; }
     }
+    // 0.64 REACH IN (game/combat.js): a blow with somebody to land on carries him to the right distance by the frame it lands
+    if (P.warp && P.actT > 0 && P.ground) { const W = P.warp, q = W.foe.ch.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || 1, T = scene.animationTimeScale ?? 1;
+      if (W.foe.dead || W.foe.air) P.warp = null; else { const go = Math.max(-3, Math.min(W.max, (l - W.near) / Math.max(W.t, dt))) * T; P.vx = dx / l * go; P.vz = dz / l * go; W.t -= dt * T; if (W.t <= 0) W.t = .02; } }
     { const n = Math.max(1, Math.ceil(Math.hypot(P.vx, P.vz) * dt / .25));   // sub-steps so a flash step can't tunnel through walls
       // 0.46 STEEP GROUND: on foot he can't walk up a face steeper than WALK_MAX (he stops at its foot and can climb it);
       // rushing he runs up anything below RUSH_MAX. Checked per sub-step against the land itself (boxes keep their own rules)
@@ -378,7 +381,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
-    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const d = wrap(P.yaw - P.bodyYaw), rate = 14 * dt; P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
+    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
+      P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
     else if (speed > .6 || !P.ground) {
       const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;

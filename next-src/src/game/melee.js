@@ -14,6 +14,7 @@ import DATA from './moves_data.json';
 const LEN = Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length]));
 
 // times are in the CLIP's own seconds. from: where the move starts in the clip (skips a slow wind-up); speed: play rate; hits: the
+// near: 0.64 how far from his target he should stand as it lands (m): the step in is worked out from this (combat.js REACH IN)
 // clip times it lands (one or several); cancel: from this clip time a buffered press starts the next move; end: the move is over
 // (the stance takes back). lunge: m/s forward at the start (the body goes with the blow). stop: hit-stop (s). react: what it does
 // to whoever it hits. limb: the bone that lands it (the power is drawn flowing down that arm or leg).
@@ -21,14 +22,14 @@ export const SIGNAL = {
   name: 'signal', colour: '#6FF2DE',
   combo: ['jab', 'cross', 'flurry', 'sweep'],
   moves: {
-    jab:    { clip: 'M_Jab', from: .20, speed: 1.7, hits: [.40], cancel: .47, end: .78, limb: ['hand_l'], dmg: [38], reach: 2.5, cone: .45, lunge: 3.5, stop: [.04], react: ['light'] },
-    cross:  { clip: 'M_Punch', from: .10, speed: 1.5, hits: [.37], cancel: .45, end: .70, limb: ['hand_r'], dmg: [44], reach: 2.6, cone: .45, lunge: 4, stop: [.05], react: ['light'] },
-    flurry: { clip: 'M_Combo', from: 1.44, speed: 1.3, hits: [1.66, 1.89], cancel: 1.98, end: 2.25, limb: ['hand_l', 'hand_r'], dmg: [30, 36], reach: 2.6, cone: .4, lunge: 3, stop: [.035, .055], react: ['light', 'heavy'] },
-    sweep:  { clip: 'M_Roundhouse', from: .42, speed: 1.35, hits: [1.0], cancel: 1.3, end: 1.55, limb: ['foot_l'], dmg: [80], reach: 3.0, cone: .2, lunge: 5, stop: [.09], react: ['launch'] },
+    jab:    { near: .84, clip: 'M_Jab', from: .20, speed: 1.7, hits: [.40], cancel: .47, end: .78, limb: ['hand_l'], dmg: [38], reach: 2.5, cone: .45, lunge: 3.5, stop: [.04], react: ['light'] },
+    cross:  { near: .84, clip: 'M_Punch', from: .10, speed: 1.5, hits: [.37], cancel: .45, end: .70, limb: ['hand_r'], dmg: [44], reach: 2.6, cone: .45, lunge: 4, stop: [.05], react: ['light'] },
+    flurry: { near: .76, clip: 'M_Combo', from: 1.44, speed: 1.3, hits: [1.66, 1.89], cancel: 1.98, end: 2.25, limb: ['hand_l', 'hand_r'], dmg: [30, 36], reach: 2.6, cone: .4, lunge: 3, stop: [.035, .055], react: ['light', 'heavy'] },
+    sweep:  { near: 1.12, clip: 'M_Roundhouse', from: .42, speed: 1.35, hits: [1.0], cancel: 1.3, end: 1.55, limb: ['foot_l'], dmg: [80], reach: 3.0, cone: .2, lunge: 5, stop: [.09], react: ['launch'] },
     // the charged strike (hold MELEE): the coil is drawn by the limbs layer, the release is this clip; combat.js scales it with the charge
-    heavy:  { clip: 'M_Punch', from: .16, speed: 1.8, hits: [.37], cancel: .55, end: .78, limb: ['hand_r'], dmg: [70], reach: 3.2, cone: .55, lunge: 6, stop: [.07], react: ['launch'] },
+    heavy:  { near: .86, clip: 'M_Punch', from: .16, speed: 1.8, hits: [.37], cancel: .55, end: .78, limb: ['hand_r'], dmg: [70], reach: 3.2, cone: .55, lunge: 6, stop: [.07], react: ['launch'] },
     // the flying knee (running into a trooper in the Rush): knee, elbow, a last punch; he loses his speed doing it
-    knee:   { clip: 'M_Knee', from: .14, speed: 1.4, hits: [.37, .83, 1.33], cancel: 1.45, end: 1.62, limb: ['foot_r', 'hand_r', 'hand_l'], dmg: [50, 35, 70], reach: 2.8, cone: .3, lunge: 7, stop: [.06, .04, .09], react: ['heavy', 'light', 'launch'] },
+    knee:   { near: .74, clip: 'M_Knee', from: .14, speed: 1.4, hits: [.37, .83, 1.33], cancel: 1.45, end: 1.62, limb: ['foot_r', 'hand_r', 'hand_l'], dmg: [50, 35, 70], reach: 2.8, cone: .3, lunge: 7, stop: [.06, .04, .09], react: ['heavy', 'light', 'launch'] },
     dodge:  { clip: 'M_Dodge_Back', from: .42, speed: 1.8, hits: [], cancel: 1.05, end: 1.35, lunge: -8 },
     kip:    { clip: 'M_Kip_Up', from: .12, speed: 1.45, hits: [], cancel: 1.6, end: 1.9, lunge: 4 },
     // the Almighty let go (2H area attack: both palms out); the push itself is combat.js's

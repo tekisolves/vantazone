@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.64.0 (21 Dec 2026): blows that land
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how far he should stand from his man as each blow lands | `src/game/melee.js` `near` |
+| how far and fast he can step in, how wide he looks for a target | `src/game/combat.js` `STEP` |
+| feet held to the ground in a captured move | `src/world/feet.js` `f.clip` |
+| the jolt that comes back up his arm | `src/world/limbs.js` `jolt`, `afterClip` |
+
+- **He reaches the man he is hitting.** On 0.63 the fist stopped 0.5 to 1.8 m short. Now each blow picks a target, turns to him and arrives at the right distance on the frame it lands: 0.14 to 0.5 m from fist or foot to his body, through the whole combo. The charged strike closes about 4.5 m.
+- **The stick picks the target** when there are several. With nobody there he only takes a short step.
+- **Planted shoes hold the ground** during a blow, with quick little steps to keep up.
+- **Hits have weight for both of them.** The blow kicks back up his arm and chest, and a trooper is driven back over about 0.2 s (he used to jump 42 cm in one frame).
+- The Rush no longer throws a second flying knee at the man it has just sent flying.
+- New test: `contact.py`. `hidden_code.py` now also catches a closing brace hidden behind a comment.
+
 ## 0.63.0 (21 Dec 2026): recorded motion above the waist, momentum in starts, stops and turns
 **Want to change something? Start here**
 | I want to change... | File |

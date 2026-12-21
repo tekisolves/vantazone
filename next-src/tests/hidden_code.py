@@ -18,5 +18,7 @@ for f in sorted(SRC.rglob('*.js')):
             i += 1
         if at <= 0 or not line[:at].strip(): continue          # (whole-line comments may quote code)
         m = CODE.search(line[at + 2:])
+        t = line[at + 2:].rstrip()
+        if t.endswith('}') and t.count('}') > t.count('{'): bad.append(f'{f.relative_to(SRC)}:{n}  a closing brace behind a comment'); continue
         if m and line.rstrip().endswith((';', '}')): bad.append(f'{f.relative_to(SRC)}:{n}  ...{line[at:at + 40]}... {m.group(0)[:50]}')
 print('\n'.join(bad)); print(('FAIL ' if bad else 'ok   ') + f'HIDDEN    {len(bad)} lines with live code behind a comment'); sys.exit(1 if bad else 0)

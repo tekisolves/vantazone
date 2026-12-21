@@ -101,7 +101,7 @@ export class Enemy extends Character {
     const clip = kind === 'light' ? (Math.random() < .5 ? 'M_Hit_Head2' : 'M_Hit_Body') : kind === 'heavy' ? 'M_Hit_Rib' : 'M_Stunned';
     this.play?.(clip, kind === 'stun' ? .1 : 0, kind === 'light' ? 1.5 : 1.2); this.hitT = kind === 'light' ? .4 : kind === 'heavy' ? .75 : 1.4;
     this.meleeT = 0; this.fighter?.stop(); this.blockT = 0; this.yawTo = Math.atan2(-dx, -dz);
-    const push = kind === 'light' ? .18 : .42; this.off2 += dx * push; this.z += dz * push; }
+    const push = kind === 'light' ? .2 : .46; this.shove = { x: dx * push / .1, z: dz * push / .1 }; }   // (0.64 driven back over ~0.2 s; he used to jump 42 cm in one frame)
   // true if he is guarding against a blow from `from` (the dark path reads a combo after two hits: game/combat.js decides when)
   guarding(from) { if (!(this.blockT > 0) || this.air || this.down > 0) return false; const a = Math.atan2(from.x - this.root.position.x, from.z - this.root.position.z) - this.yaw; return Math.cos(a) > .2; }
   // ---- 0.44 THROWN by the push: a real flight (speed + gravity), he lands on his back, slides, comes up over one knee and goes on.
@@ -152,6 +152,7 @@ export class Enemy extends Character {
   // one frame: patrol, flinch, fly, or lie there until the next one walks in
   tick(dt, hero) {
     if (this.parked) return;
+    if (this.shove) { const S = this.shove, T = dt * (this.scene.animationTimeScale ?? 1); this.off2 += S.x * T; this.z += S.z * T; const e = Math.exp(-T / .1); S.x *= e; S.z *= e; if (Math.abs(S.x) + Math.abs(S.z) < .03) this.shove = null; }
     // beyond the haze nobody sees him: no animation, no bones (perf.js)
     const c = this.scene.activeCamera.globalPosition, p = this.root.position, off = Math.hypot(p.x - c.x, p.z - c.z) > this.scene.fogEnd + 5; if (off !== this.off) { this.off = off; this.root.setEnabled(!off); this.sleep?.(off); }
     // 0.45: far off, the small hard parts (exo-frame, gun) are a few pixels: not drawn. It keeps a phone's triangle budget.

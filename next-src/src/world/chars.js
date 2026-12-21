@@ -289,7 +289,9 @@ export async function loadCharKit(scene, assets, tier) {
       scene.onBeforeRenderObservable.add(() => { if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); return; } const w = ch.clipHold, free = ch.clipFree;
         for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }
         if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position);
-        for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); } }); }
+        for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); }
+        ch.limbs?.afterClip?.(w); ch.feet?.clip?.(w); });   // 0.64 what a captured move leaves out: the jolt of the hit, forearms that twist, shoes that hold the ground
+    }
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
