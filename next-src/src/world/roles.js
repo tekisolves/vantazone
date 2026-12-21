@@ -25,6 +25,7 @@ export const ROLE_STATS = {
   trooper: {},
   lancer:  { near: 9, far: 18, run: 4.2, burst: 2, lanceCd: 2 },
   bulwark: { near: 6, far: 13, run: 2.5, burst: 5, rate: .14 },
+  voice:   { hp: 1400, near: 9, far: 16, run: 3.4 },   // 0.75 the First Voice (game/choir.js, game/mission.js)
   cantor:  { hp: 220, near: 11, far: 19, run: 3.6 },   // 0.73 the Hollow Choir (game/choir.js)
   hollow:  { hp: 280, near: 1.6, far: 3, run: 5 },
   seer:    { near: 26, far: 40, run: 3.4, burst: 1, rate: .3, windup: 1.35, dmg: 22 },
@@ -45,7 +46,7 @@ export function equip(scene, f, role) {
   const node = n => f.nodes[n + '_' + f.tag];
   const glow = (name, hex, a = 1) => { const m = new StandardMaterial(name, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); m.alpha = a; return m; };
   const g = { role };
-  if (role === 'cantor' || role === 'hollow') { g.parts = []; g.show = () => {}; return g; }
+  if (role === 'cantor' || role === 'hollow' || role === 'voice') { g.parts = []; g.show = () => {}; return g; }
   if (role === 'lancer') {
     // the lance on his back: a dark shaft with a pale blade; the blade lights ember when he winds up
     const shaft = CreateCylinder('lanceShaft', { height: 1.25, diameter: .045, tessellation: 6 }, scene), blade = CreateCylinder('lanceBlade', { height: .42, diameterTop: 0, diameterBottom: .11, tessellation: 4 }, scene);

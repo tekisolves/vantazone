@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.75.0 (21 Dec 2026): the First Voice
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| her numbers (health, bolts, ring) | `src/game/choir.js` `CHOIR.voice` |
+| her Verse, when she calls the Choir, the ending | `src/game/mission.js` `updateVoice` |
+| how she looks | `src/world/looks.js` `LOOKS.voice` |
+
+- **The story now has an ending.** Beating the Warden breaks the Watch, and with the Watch gone nothing holds back the Choir. The goal changes to **THE FIRST VOICE SINGS AT THE UNDERSONG**.
+- **THE FIRST VOICE** leads the Choir. She is the only one in bone white and gold, with a violet light in her mask, and stands taller than the rest. She sings like a cantor, only more: five bolts a song and the ring more often.
+- **Her VERSE:** she stops and lifts a huge violet word over her head (1.2 s). Then three waves of song run along the ground, one per beat. Jump each one on the beat, or dash through it.
+- **At two thirds** she calls her Choir (two cantors and a hollow). **At one third** comes the last verse: seven bolts a song, four waves, and less time between them.
+- Silence her and you see **THE SONG IS ENDED**. Walk away and she waits for you.
+- The Undersong's tiers are now real ground, round and climbable, so she and you both stand on them.
+- New test: `voice.py`.
+
 ## 0.74.0 (21 Dec 2026): camps and lairs
 **Want to change something? Start here**
 | I want to change... | File |

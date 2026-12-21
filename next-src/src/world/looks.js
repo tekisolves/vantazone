@@ -68,6 +68,11 @@ LOOKS.choir = { gloves: '#1c1822', skin: '#1c1822', scale: 1.04, noFrame: true, 
   arms: { item: 'forearms', base: '#2b2134', second: '#c79a45' },
   feet: { item: 'shoes', base: '#1a171f', second: '#211c27', third: '#2b2134', trim: '#9b6bff', glow: ['trim'] },
 } };
+// 0.75 THE FIRST VOICE, who leads the Choir: the only one in bone white, gold where the others have violet, a violet light in the mask
+LOOKS.voice = { ...LOOKS.choir, scale: 1.0, wears: { ...LOOKS.choir.wears,
+  head: { item: 'helmet', base: '#efe6d2', second: '#2a2233', third: '#c9b3ff', trim: '#e2b85a', glow: ['third'] },
+  outer: { item: 'coat', base: '#e9e1cf', second: '#5b2aa8', trim: '#e2b85a' },
+  shoulders: { item: 'pauldrons', base: '#efe6d2', second: '#5b2aa8', trim: '#e2b85a' } } };
 LOOKS.hollow = { ...LOOKS.choir, scale: 1.1, wears: { ...LOOKS.choir.wears, shoulders: { item: 'pauldrons', base: '#d9d2c3', second: '#2b2134', trim: '#9b6bff' }, skirt: { item: 'kama', base: '#2b2134', second: '#5b2aa8', trim: '#c79a45' } } };
 // the HEAVY: the same soldier in full plate, a head taller (Enemy, character.js)
 LOOKS.heavy = { ...LOOKS.halcyon, scale: 1.12, wears: { ...LOOKS.halcyon.wears,

@@ -1,20 +1,25 @@
 // THE MISSION (0.45): THE DARK WATCH (called HALCYON before 0.73) holds the Signals. Each one has a squad on it; put them down and the Signal is free.
-// Free FOUR and the Watch sends its WARDEN to the twisted grove. Beat the Warden and the island is yours.
+// Free FOUR and the Watch sends its WARDEN to the twisted grove (his keep, explore/strongholds.js). Beat the Warden, and with the Watch broken
+// nothing stands between the Choir and the last Signal: 0.75 THE FIRST VOICE sings at the Undersong. Silence her and the island is yours.
 // 0.73 THE HOLLOW CHOIR: every Signal you free, they come to sing open, a few seconds after you touch it (game/choir.js). Silence them and
 // it holds. Walk away and they wait for you there.
 // The troopers are a small pool that moves to whichever held Signal you are near (no new bodies are ever made
 // during play, so a phone never stutters). Going down puts you back at the last Signal you freed.
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { wardenCape } from '../world/cape.js';
 import { INK, TYPE } from '../style/identity.js';
+import { PLACES } from '../explore/strongholds.js';
 
-const NEED = 4, GROVE = 1, WAKE = 85, BOSS_HP = 1100;
+const NEED = 4, GROVE = 1, WAKE = 85, BOSS_HP = 1100, VOICE_HP = 1400;
 export function makeMission({ scene, world, player, combat, beacons, banner, sound = () => {} }) {
   const pool = combat.foes.filter(f => f.clan !== 'choir'), choir = combat.foes.filter(f => f.clan === 'choir'), boss = combat.add(pool[0].lane.x, pool[0].lane.z, true);
   boss.boss = true; wardenCape(boss); boss.k *= 1.5; boss.root.scaling.setAll(boss.k); boss.body.scaling.setAll(1.5); boss.head.scaling.setAll(1.5);
   let won = false; try { won = !!localStorage.vznNextWarden; } catch (e) { }
+  const LAIR = PLACES.find(P => P.id === 'voiceLair'), voice = combat.add(LAIR.x, LAIR.z, false, 'voice'); voice.boss = true; voice.k *= 1.3; voice.root.scaling.setAll(voice.k);
+  let voiceWon = false, voiceOn = false, vcalled = 0; try { voiceWon = !!localStorage.vznVoice; } catch (e) { }
   let site = null, bossOn = false, checkpoint = { x: player.pos.x, z: player.pos.z }, endT = -1;
 
   const css = document.createElement('style'); css.textContent = `
@@ -55,7 +60,33 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
     bossOn = true; called = 0; slamT = 6; banner('THE WARDEN', 'THE WATCH WILL NOT GIVE UP THE GROVE', 'zeku'); sound('horn');
   }
   function endBoss() { bossOn = false; bar.style.display = 'none'; ring.setEnabled(false); wind = wave = -1; park(boss); }
-  park(boss); pool.forEach(park); choir.forEach(park);
+  park(boss); pool.forEach(park); choir.forEach(park); park(voice);
+  // ---- 0.75 THE FIRST VOICE at the Undersong. Her VERSE: three waves of song run out from her a beat apart. Jump each on the beat (or dash)
+  const vMat = new StandardMaterial('verse', scene); vMat.disableLighting = true; vMat.emissiveColor = new Color3(.62, .4, 1); vMat.fogEnabled = false;
+  const verse = [0, 1, 2, 3].map(() => { const m = CreateTorus('verse', { diameter: 2, thickness: .1, tessellation: 56 }, scene); m.material = vMat; m.isPickable = false; m.setEnabled(false); return { m, r: -1, hit: false }; });
+  let verseT = 7, verseTell = -1, verseLeft = 0, verseGap = 0;
+  function deployVoice() { voiceOn = true; vcalled = 0; verseT = 7; place(voice, { x: LAIR.x, z: LAIR.z + 3 }); Object.assign(voice, { hp: VOICE_HP, maxHp: VOICE_HP, mind: 'fight', cd: 1.5, ringCd: 4, volley: 0 });
+    bar.firstChild.textContent = 'THE FIRST VOICE'; fill.style.background = '#9b6bff'; banner('THE FIRST VOICE', 'SHE WILL SING THE LAST DOOR OPEN', 'vanta keru ya'); sound('choirSee'); sound('horn', .6); }
+  function endVoice() { voiceOn = false; bar.style.display = 'none'; verse.forEach(v => { v.r = -1; v.m.setEnabled(false); }); verseTell = -1; verseLeft = 0; park(voice); choirGo(); bar.firstChild.textContent = 'THE WARDEN'; fill.style.background = ''; }
+  function updateVoice(dt) {
+    const p = voice.ch.root.position, d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z), lair = Math.hypot(LAIR.x - player.pos.x, LAIR.z - player.pos.z);
+    if (!voiceOn) { if (won && !voiceWon && lair < 40 && !site && !bossOn && !song?.on) deployVoice(); return; }
+    if (lair > 120) { endVoice(); return; }
+    bar.style.display = 'block'; fill.style.width = Math.max(0, voice.hp / voice.maxHp * 100) + '%';
+    if (voice.hp <= 0) { voiceWon = true; try { localStorage.vznVoice = '1'; } catch (e) { } voiceOn = false; bar.style.display = 'none'; verse.forEach(v => { v.r = -1; v.m.setEnabled(false); }); for (const f of choir) if (!f.parked && !f.dead) f.hurt(999, 'chest'); combat.choir.rest(); endT = 4; sound('win'); return; }
+    const hurt = 1 - voice.hp / voice.maxHp;
+    // she calls her Choir at two thirds; at one third she sings faster and longer
+    if (vcalled === 0 && hurt > .34) { vcalled = 1; choir.forEach((f, i) => { place(f, spot(LAIR.x, LAIR.z, 8, 14)); f.hp = f.maxHp = f.role === 'hollow' ? 280 : 220; f.mind = 'fight'; }); banner('SHE CALLS', 'THE CHOIR ANSWERS', 'rilu deri'); }
+    if (vcalled === 1 && hurt > .67) { vcalled = 2; voice.volley = 7; banner('THE LAST VERSE', 'SHE SINGS WITH EVERYTHING SHE HAS', 'vanta keru ya'); }
+    // THE VERSE: she stops and lifts her hands (1.2 s, a big word over her), then the waves come, one on each beat
+    if (verseTell < 0 && verseLeft === 0 && (verseT -= dt) <= 0 && d < 24) { verseTell = 1.2; combat.brain.stop(voice); combat.glyphs?.say?.('vanta keru ya', p.add(new Vector3(0, 3.2 * voice.k, 0)), new Vector3(0, 0, 1), { colour: 'dark', r: 1.2, k: 1, hold: 1.2 }); sound('charge'); }
+    if (verseTell >= 0) { voice.hitT = Math.max(voice.hitT, .1); if ((verseTell -= dt) < 0) { verseLeft = vcalled === 2 ? 4 : 3; verseGap = 0; } }
+    if (verseLeft > 0 && (verseGap -= dt) <= 0) { const v = verse.find(q => q.r < 0); if (v) { v.r = .5; v.hit = false; v.at = p.clone(); v.m.setEnabled(true); sound('choirRise', 1, p); player.shake = Math.max(player.shake ?? 0, .15); } verseLeft--; verseGap = vcalled === 2 ? .48 : .6; if (!verseLeft) verseT = vcalled === 2 ? 6 : 9; }
+    for (const v of verse) { if (v.r < 0) continue; v.r += dt * 11; v.m.position.set(v.at.x, v.at.y + .2, v.at.z); v.m.scaling.set(v.r, 1.4, v.r);
+      const pd = Math.hypot(player.pos.x - v.at.x, player.pos.z - v.at.z);
+      if (!v.hit && Math.abs(pd - v.r) < .55 && player.pos.y - world.groundAt(player.pos.x, player.pos.z) < .5 && !(player.rollT > 0) && !(player.dodgeT > 0)) { v.hit = true; player.vitals.hurt(18, v.at); }
+      if (v.r > 22) { v.r = -1; v.m.setEnabled(false); } }
+  }
   // ---- 0.73 the Choir comes to the Signals you free
   let song = null, sung = []; try { sung = JSON.parse(localStorage.vznChoir || '[]'); } catch (e) { }
   const known = new Set(beacons.filter(b => b.found).map(b => b.i));
@@ -64,10 +95,11 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
   function choirGo() { choir.forEach(park); combat.choir.rest(); if (song) song.on = false; }
   for (const b of beacons) b.held = !b.found && (b.i !== GROVE || !won);
 
-  return {
+  const M = {
     boss, pool, deploy, get site() { return site; }, get bossOn() { return bossOn; }, checkpoint: () => checkpoint,
     // you went down: back to the last Signal you freed, and the fight resets
-    respawn() { if (bossOn) endBoss(); stand(); if (song?.on) { choirGo(); song.t = -4; } player.pos.set(checkpoint.x, world.groundAt(checkpoint.x, checkpoint.z) + .1, checkpoint.z); player.vx = player.vy = player.vz = 0; },
+    voice, get voiceOn() { return voiceOn; }, get won() { return won; }, set won(v) { won = v; },
+    respawn() { if (voiceOn) endVoice(); if (bossOn) endBoss(); stand(); if (song?.on) { choirGo(); song.t = -4; } player.pos.set(checkpoint.x, world.groundAt(checkpoint.x, checkpoint.z) + .1, checkpoint.z); player.vx = player.vy = player.vz = 0; },
     update(dt) {
       const freed = beacons.filter(b => b.found && b.i !== GROVE).length, grove = beacons.find(b => b.i === GROVE);
       // which held Signal are we at?
@@ -94,14 +126,17 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
             if (wave > 17) { wave = -1; ring.setEnabled(false); slamT = boss.hp < boss.maxHp * .33 ? 5 : 8; } }
         }
       }
+      updateVoice(dt);
       // the Choir: a few seconds after you touch a Signal they come for it; silence them and it holds
       for (const b of beacons) if (b.found && !known.has(b.i)) { known.add(b.i); if (!sung.includes(b.i) && b.i !== GROVE && !bossOn) song = { b, t: -6, on: false }; }
       if (song) { const d = Math.hypot(song.b.x - player.pos.x, song.b.z - player.pos.z);
-        if (!song.on) { if ((song.t += dt) >= 0 && d < WAKE && !site && !bossOn) choirCome(song.b); }
+        if (!song.on) { if ((song.t += dt) >= 0 && d < WAKE && !site && !bossOn && !voiceOn) choirCome(song.b); }
         else if (d > WAKE * 1.7) { choirGo(); song.t = 0; }
-        else if (choir.every(f => f.parked || f.dead)) { sung.push(song.b.i); try { localStorage.vznChoir = JSON.stringify(sung); } catch (e) { } song = null; banner('THE SIGNAL HOLDS', 'THE CHOIR IS SILENT', 'rilu'); sound('clear'); } }
-      if (endT > 0 && (endT -= dt) <= 0) { const s = Math.round((performance.now() - started) / 1000); end.querySelector('.s').textContent = `SIGNALS ${beacons.filter(b => b.found).length}/${beacons.length} · ${Math.floor(s / 60)} MIN ${s % 60} SEC`; end.style.display = 'flex'; document.exitPointerLock?.(); }
-      const g = won ? '' : freed < NEED ? `FREE THE SIGNALS  ${freed}/${NEED}` : bossOn ? 'BRING DOWN THE WARDEN' : 'THE WARDEN WAITS IN THE TWISTED GROVE';
+        else if (!voiceOn && choir.every(f => f.parked || f.dead)) { sung.push(song.b.i); try { localStorage.vznChoir = JSON.stringify(sung); } catch (e) { } song = null; banner('THE SIGNAL HOLDS', 'THE CHOIR IS SILENT', 'rilu'); sound('clear'); } }
+      if (endT > 0 && (endT -= dt) <= 0) { const v = voiceWon; end.querySelector('h1').textContent = v ? 'THE SONG IS ENDED' : 'THE WARDEN HAS FALLEN'; end.querySelector('p').textContent = v ? 'THE SIGNALS ANSWER TO YOU NOW. THE DARK SLEEPS, AND IT LISTENS.' : 'THE WATCH IS BROKEN. BUT THE CHOIR IS SINGING AT THE UNDERSONG.'; const s = Math.round((performance.now() - started) / 1000); end.querySelector('.s').textContent = `SIGNALS ${beacons.filter(b => b.found).length}/${beacons.length} · ${Math.floor(s / 60)} MIN ${s % 60} SEC`; end.style.display = 'flex'; document.exitPointerLock?.(); }
+      const g = won ? (voiceWon ? '' : voiceOn ? 'SILENCE THE FIRST VOICE' : 'THE FIRST VOICE SINGS AT THE UNDERSONG') : freed < NEED ? `FREE THE SIGNALS  ${freed}/${NEED}` : bossOn ? 'BRING DOWN THE WARDEN' : 'THE WARDEN WAITS IN THE TWISTED GROVE';
       if (goal.textContent !== g) goal.textContent = g;
     } };
+  M.tick = M.update;   // (the test studio turns update off; tests turn it back on with this)
+  return M;
 }

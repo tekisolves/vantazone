@@ -68,7 +68,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const brain = makeBrain(scene, world, player, sound);
   // 0.46 every trooper has a ROLE (world/roles.js): trooper, lancer (charges), bulwark (shield), seer (marks, one heavy shot)
   const choir = makeChoir(scene, world, player, Object.assign(Object.create(brain), { foesAll: () => foes }), { get glyphs() { return glyphs; }, get zap() { return zap; }, sound, get damage() { return world.damage; } });   // 0.73 the Hollow Choir (game/choir.js)
-  function add(x, z, heavy, role = 'trooper') { if (role === 'bulwark') heavy = true; const sing = role === 'cantor' || role === 'hollow'; const f = new Enemy(kit, sing ? (role === 'hollow' ? LOOKS.hollow : LOOKS.choir) : heavy ? LOOKS.heavy : LOOKS.halcyon);
+  function add(x, z, heavy, role = 'trooper') { if (role === 'bulwark') heavy = true; const sing = role === 'cantor' || role === 'hollow' || role === 'voice'; const f = new Enemy(kit, sing ? (role === 'hollow' ? LOOKS.hollow : role === 'voice' ? LOOKS.voice : LOOKS.choir) : heavy ? LOOKS.heavy : LOOKS.halcyon);
     if (sing) { Object.assign(f, { brain: choir.brain, foes, seenBy: player.pos, clan: 'choir', noGun: true, flank: foes.length % 2 ? 1 : -1 }); f.setRole(role); f.spawn(world, { x, z }, 0); if (role === 'hollow') choir.blade(f); foes.push(f); return f; }
      Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.setRole(role); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const r = ROLE_ORDER[foes.length % ROLE_ORDER.length]; add(x + OX, z + OZ, r === 'trooper' && foes.length % 2 === 0 && foes.length > 0, r); }
@@ -237,7 +237,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   function darkMelee(real) {   // (real: in a stillness each trooper has less time than that)
     for (const [fo, f] of darkFx) { f.update(real); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
     for (const fo of foes) {
-      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.fade > 0) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
+      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || fo.fade > 0) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
       const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
         onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },

@@ -81,7 +81,9 @@ export function buildStrongholds(scene, world, tier = {}) {
     if (P.id === 'voiceLair') {
       // a round stage that rises in five steps toward the middle, like a theatre turned inside out: one voice in the centre, heard from everywhere
       for (let k = 0; k < 5; k++) { const r = 18 - k * 3.2, top = P.y + .35 + k * .55; const t = CreateCylinder('shTier', { diameter: r * 2, height: top - P.y + 1, tessellation: 40 }, scene); t.material = mat(k % 2 ? '#3a3440' : '#2b2533');
-        t.position.set(P.x, top - (top - P.y + 1) / 2, P.z); t.receiveShadows = true; world.cast?.(t); t.freezeWorldMatrix(); t.isPickable = true; const q = r * .72; solid(P.x - q, P.x + q, P.z - q, P.z + q, top); }
+        t.position.set(P.x, top - (top - P.y + 1) / 2, P.z); t.receiveShadows = true; world.cast?.(t); t.freezeWorldMatrix(); t.isPickable = true; }
+      // the steps are real ground (round, not boxes): you, the Choir and the First Voice all stand on them
+      const base = world.groundAt; world.groundAt = (x, z) => { const b = base(x, z), d = Math.hypot(x - P.x, z - P.z); if (d >= 18) return b; const k = Math.min(4, Math.floor((18 - d) / 3.2)); return Math.max(b, P.y + .35 + k * .55); };
       const stage = CreateTorus('shStage', { diameter: 5, thickness: .1, tessellation: 48 }, scene); stage.material = glow('#9b6bff', .8); stage.position.set(P.x, P.y + .35 + 4 * .55 + .05, P.z); stage.isPickable = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, x = Math.sin(a) * 21, z = Math.cos(a) * 21, h = 12 + (i % 3) * 3; cyl(.9, 1.1, h, x, z, '#2b2134', { tess: 8 }); cyl(.35, .35, h * .8, x * .955, z * .955, glow('#9b6bff', .75), { col: false, tess: 6, y: h * .1 }); }
       const words = CreatePlane('shWords', { size: 14 }, scene); const m = new StandardMaterial('shWordsM', scene); m.disableLighting = true; m.emissiveTexture = wordTexture(scene, 'vanta keru ya'); m.opacityTexture = m.emissiveTexture; m.emissiveColor = hex('#b48cff'); m.backFaceCulling = false; words.material = m; words.rotation.x = Math.PI / 2; words.position.set(P.x, P.y + 9, P.z); words.isPickable = false; lights.push({ spin: words });

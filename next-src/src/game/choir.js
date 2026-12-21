@@ -19,7 +19,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 
 export const CHOIR = {
-  cantor: { hp: 220, near: 11, far: 19, run: 3.6, sing: .7, volley: 3, gap: .2, cd: [2.2, 3.6], orb: { speed: 17, turn: 1.1, dmg: 16, life: 3.2 }, ring: { cd: 7, tell: 1.1, r: 2.3, dmg: 26 }, blink: [9, 14] },
+  cantor: { sings: true, hp: 220, near: 11, far: 19, run: 3.6, sing: .7, volley: 3, gap: .2, cd: [2.2, 3.6], orb: { speed: 17, turn: 1.1, dmg: 16, life: 3.2 }, ring: { cd: 7, tell: 1.1, r: 2.3, dmg: 26 }, blink: [9, 14] },
+  // 0.75 THE FIRST VOICE: a cantor who has sung longer than any of them. Five bolts a song (seven when she's hurt), the ring more often,
+  // and the VERSE (game/mission.js): waves of song running out along the ground in time, a beat apart. Jump each one on the beat.
+  voice: { hp: 1400, near: 9, far: 16, run: 3.4, sing: .9, volley: 5, gap: .15, cd: [2.4, 3.4], ring: { cd: 5 }, blink: [8, 12], sings: true },
   hollow: { hp: 280, near: 1.6, far: 3, run: 5.0, step: { cd: 6, tell: .5, max: 10, min: 3.5, dmg: 28 } },
 };
 const VIOLET = new Color3(.48, .24, 1), PALE = new Color3(.82, .70, 1);
@@ -49,7 +52,7 @@ export function makeChoir(scene, world, player, base, opt = {}) {
     f.off2 += x - p.x; f.z += z - p.z; f.stand?.(); const q = f.ch.root.position; opt.glyphs?.star(q.add(new Vector3(0, 1.1, 0)), 1.4, 'dark', .8); sound('choirBlink', 1, q); }
 
   function cast(f) { const m = f.ch.nodes['hand_l_' + f.ch.tag]?.getAbsolutePosition() || f.ch.root.position.add(new Vector3(0, 1.4, 0)), C = CHOIR.cantor.orb;
-    const o = orbs.find(q => q.life <= 0); if (!o) return; o.p.copyFrom(m); heroAt(1.2).subtractToRef(m, o.v); o.v.normalize(); const sd = (f.volleyI - 1) * .28; const s = Math.sin(sd), c = Math.cos(sd); o.v.set(o.v.x * c + o.v.z * s, o.v.y + .12, -o.v.x * s + o.v.z * c).normalize().scaleInPlace(C.speed);
+    const o = orbs.find(q => q.life <= 0); if (!o) return; o.p.copyFrom(m); heroAt(1.2).subtractToRef(m, o.v); o.v.normalize(); const sd = (f.volleyI - ((f.volley || CHOIR[f.role]?.volley || 3) - 1) / 2) * .26; const s = Math.sin(sd), c = Math.cos(sd); o.v.set(o.v.x * c + o.v.z * s, o.v.y + .12, -o.v.x * s + o.v.z * c).normalize().scaleInPlace(C.speed);
     o.life = C.life; o.near = undefined; o.hit = false; o.from = f; o.mine = false; o.m.position.copyFrom(m); o.m.setEnabled(true); sound('choirOrb', .8, m); }
   function updateOrbs(dt) {   // (a bolt bends harder as it closes: a dash or a side step still beats it)
     for (const o of orbs) { if (o.life <= 0) continue; const T = dt * (player.timeAt?.(o.p) ?? 1); o.life -= T;
@@ -77,13 +80,13 @@ export function makeChoir(scene, world, player, base, opt = {}) {
     if (f.mind === 'patrol') return false;
     if (player.vitals?.down) { f.gait(0); return true; }
     f.cd = (f.cd ?? 1) - dt;
-    if (f.role === 'cantor') {
+    if (C.sings) {
       if (f.sing > 0) { f.gait(0); f.turn(Math.atan2(dx, dz), dt, 9); if ((f.sing -= dt) <= 0) { f.volleyI = 0; f.volleyT = 0; } return true; }
-      if (f.volleyI !== undefined && f.volleyI < C.volley) { f.gait(0); f.turn(Math.atan2(dx, dz), dt, 9); if ((f.volleyT -= dt) <= 0) { cast(f); f.volleyI++; f.volleyT = C.gap; if (f.volleyI >= C.volley) { f.volleyI = undefined; f.cd = C.cd[0] + Math.random() * (C.cd[1] - C.cd[0]); } } return true; }
+      if (f.volleyI !== undefined && f.volleyI < (f.volley || C.volley)) { f.gait(0); f.turn(Math.atan2(dx, dz), dt, 9); if ((f.volleyT -= dt) <= 0) { cast(f); f.volleyI++; f.volleyT = C.gap; if (f.volleyI >= (f.volley || C.volley)) { f.volleyI = undefined; f.cd = C.cd[0] + Math.random() * (C.cd[1] - C.cd[0]); } } return true; }
       // too close: gone
       if ((d < 5.5 || (f.hurtSince ?? 0) > 70) && (f.blinkCd = (f.blinkCd ?? 0) - dt) <= 0) { const s = spotAway(f, ...C.blink); if (s) { teleport(f, s.x, s.z); f.blinkCd = 3.5; f.hurtSince = 0; } }
       // the ring under your feet
-      if ((f.ringCd = (f.ringCd ?? 3 + Math.random() * 3) - dt) <= 0 && d < 22 && f.sees) { const r = rings.find(q => q.t < 0); if (r) { r.t = 0; r.at.copyFrom(player.pos); r.m.setEnabled(true); f.ringCd = C.ring.cd + Math.random() * 2; sound('choirRing', 1, player.pos); opt.glyphs?.say('deri', H.add(new Vector3(0, .9, 0)), new Vector3(0, 1, 0), { colour: 'dark', r: .5, k: .7, hold: .5 }); } }
+      if ((f.ringCd = (f.ringCd ?? 3 + Math.random() * 3) - dt) <= 0 && d < 22 && f.sees) { const r = rings.find(q => q.t < 0); if (r) { r.t = 0; r.at.copyFrom(player.pos); r.m.setEnabled(true); f.ringCd = (C.ring?.cd ?? 7) + Math.random() * 2; sound('choirRing', 1, player.pos); opt.glyphs?.say('deri', H.add(new Vector3(0, .9, 0)), new Vector3(0, 1, 0), { colour: 'dark', r: .5, k: .7, hold: .5 }); } }
       if (f.cd <= 0 && f.sees) { f.sing = C.sing; const hand = f.ch.nodes['hand_l_' + f.ch.tag]; const at = hand ? hand.getAbsolutePosition() : p.add(new Vector3(0, 1.4, 0)); opt.glyphs?.say('rilu deri', at, H.subtract(at), { colour: 'dark', r: .42, k: .8, hold: C.sing, follow: () => f.sing > 0 && hand ? { at: hand.getAbsolutePosition(), dir: heroAt(1.4).subtract(hand.getAbsolutePosition()) } : null }); sound('tell', .7, p); f.upper?.('Spell_Simple_Shoot'); return true; }
       // keep his distance
       const want = d < C.near ? -1 : d > C.far ? 1 : 0; if (want) { const a = Math.atan2(dx, dz) + (want < 0 ? Math.PI : 0) + .5 * (f.flank || 1), sp = C.run; const nx = p.x + Math.sin(a) * sp * dt, nz = p.z + Math.cos(a) * sp * dt;
