@@ -30,7 +30,7 @@ with sync_playwright() as p:
     E("(()=>{window.GO=()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw=2.73;P.pitch=0;P.wardK=-1;P.coilK=-1}})()")
     # foes: park all but n, put them where we want (dist, angle off his facing)
     E("""(()=>{window.PLACE=(spots)=>{const C=VZN.scene.combat,P=VZN.scene.player;C.foes.forEach((f,i)=>{const s=spots[i];if(!s){f.parked=true;f.root.setEnabled(false);f.lane={x:0,z:0};f.root.position.set(0,0,0);return}
-      const a=P.bodyYaw+s[1];f.parked=false;f.root.setEnabled(true);f.lane={x:P.pos.x+Math.sin(a)*s[0],z:P.pos.z+Math.cos(a)*s[0]};f.spawn(f.world,f.lane,0);f.pause=60;f.hp=400;f.dead=false;if(s[2])f.setRole(s[2])})}})()""")
+      const a=P.bodyYaw+s[1];f.parked=false;f.root.setEnabled(true);f.lane={x:P.pos.x+Math.sin(a)*s[0],z:P.pos.z+Math.cos(a)*s[0]};f.spawn(f.world,f.lane,0);f.pause=60;f.hp=400;f.dead=false;f.readCombo=false;if(s[2])f.setRole(s[2])})}})()""")
     FD = "VZN.scene.combat.foes.slice(0,%d).map(f=>{const P=VZN.scene.player.pos,r=f.root.position;return [+Math.hypot(r.x-P.x,r.z-P.z).toFixed(2),f.hp,!!(f.air||f.kb||f.down>0||f.tilt>.3)]})"
     LOC = """(()=>{const P=VZN.scene.player,ch=P.ch,g=n=>ch.nodes[n+'_'+ch.tag].getAbsolutePosition(),F={x:Math.sin(P.bodyYaw),z:Math.cos(P.bodyYaw)},R={x:F.z,z:-F.x},c=g('spine_03');
       const rel=v=>({f:+((v.x-c.x)*F.x+(v.z-c.z)*F.z).toFixed(3),r:+((v.x-c.x)*R.x+(v.z-c.z)*R.z).toFixed(3),u:+(v.y-c.y).toFixed(3)});
@@ -89,7 +89,7 @@ with sync_playwright() as p:
     # ---- STRIKE
     E("window.SEC='strike';PLACE([[7,0]]);H.step(3);window.F0=VZN.scene.combat.foes[0].hp;window.BL=0;H.inp.meleeHeld=false"); ext = 0; boom = False; live = 0
     for i in range(14):
-        E("H.step(1)"); L = E(LOC); ext = max(ext, L[side]['f']); boom = boom or E("VZN.scene.getMeshByName('boomCore').isEnabled()"); live = max(live, E("VZN.scene.combat.bolts.live()"))
+        E("H.step(1)"); L = E(LOC); ext = max(ext, L[side]['f']); boom = boom or E("VZN.scene.getMeshByName('sigShell').isEnabled()"); live = max(live, E("VZN.scene.combat.bolts.live()"))
     E("H.step(30)"); sf = E(FD % 1)
     check('STRIKE', ext > .35 and sf[0][1] < 400 - 150 and sf[0][0] > 8 and live >= 1 and boom, f"fist drove {ext:.2f} m out in front, trooper at 7 m took {400 - sf[0][1]} and is {sf[0][0]} m away, bolt out of the fist {live}, burst {boom}")
     shot('strike')

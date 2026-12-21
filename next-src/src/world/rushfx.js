@@ -110,7 +110,8 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   core.minLifeTime = .5; core.maxLifeTime = 1.0; core.minSize = .14; core.maxSize = .34; core.minEmitPower = .25; core.maxEmitPower = .7;
   core.minAngularSpeed = -.6; core.maxAngularSpeed = .6; core.gravity = new Vector3(0, .9, 0);
   core.addSizeGradient(0, .45); core.addSizeGradient(.6, .9); core.addSizeGradient(1, 1.3);
-  core.addColorGradient(0, C(.86, 1, .97, .0)); core.addColorGradient(.12, C(.95, 1, .99, .9)); core.addColorGradient(.5, C(.43, .95, .87, .5)); core.addColorGradient(1, C(.1, .55, .55, 0));
+  core.addColorGradient(0, C(.6, 1, .95, .0)); core.addColorGradient(.15, C(.6, 1, .95, .34)); core.addColorGradient(.5, C(.43, .95, .87, .18));   // (0.65: a breath of it, not a cloud: he disappeared inside his own power)
+  core.addColorGradient(1, C(.1, .55, .55, 0));
 
   const fists = ['hand_l', 'hand_r', 'foot_l', 'foot_r'].map(n => { const p = base('rushSpark_' + n, 90, spark); p.emitter = node(n);
     p.createSphereEmitter(.05, 1); p.minLifeTime = .14; p.maxLifeTime = .3; p.minSize = .06; p.maxSize = .14; p.minEmitPower = .6; p.maxEmitPower = 1.6;
@@ -181,7 +182,8 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       streak.setEnabled(!!live); if (live && dirty) { writeStreak(); dirty = false; }
 
       // 1 CORE: the steam shell round the torso, thicker with the charge
-      core.emitRate = (phone ? 40 : 90) * A; if (A > .05 && !core.isStarted()) core.start();
+      core.emitRate = (phone ? .5 : 1) * A * (16 + 50 * k);   // (0.65 the thick steam belongs to the Rush, where he outruns it; standing still only wisps)
+      if (A > .05 && !core.isStarted()) core.start();
       if (A <= .02 && core.emitRate === 0) core.stop();
       // 2 FISTS AND FEET: sparks, on the striking limbs, more at full power
       for (const p of fists) p.emitRate = (phone ? 6 : 12) * A * A;

@@ -13,7 +13,10 @@ def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'htt
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = b.new_page(viewport={'width': w, 'height': h}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
         pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' and not re.search(r'net::|Failed to load', m.text) else None)
-        pg.goto(url + '&q=' + q); pg.wait_for_function('window.VZN&&VZN.ready', timeout=240000); pg.wait_for_timeout(400); E(HARNESS)
+        pg.goto(url + '&q=' + q)
+        try: pg.wait_for_function('window.VZN&&VZN.ready', timeout=100000)
+        except Exception: print('DID NOT START', errs[:6]); raise SystemExit(1)
+        pg.wait_for_timeout(400); E(HARNESS)
         E("(()=>{const I=VZN.scene.input,o=I.poll,K=%s,once=['pulse','melee','roll','magic','magicNext'];I.poll=function(dt){o.call(this,dt);const i=H.inp;for(const k of K)I[k]=!!i[k];for(const k of once)if(i[k])i[k]=0;if(i.jump===1)i.jump=0}})()" % BTN)
         pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#ghud{display:none!important}')
         # flat ground to stand on, troopers parked, brains off

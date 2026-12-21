@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## 0.65.0 (21 Dec 2026): the word becomes the thing (one look for every power)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the seal, the impact star, the shell, the orb; the colour of each kind of magic | `src/game/glyphs.js` (`SCHOOL` for colours) |
+| which word each power says | `src/game/combat.js` `seals()` and the push |
+| how much steam is round him | `src/world/rushfx.js` "1 CORE" |
+
+- **Powers look like Vantic being said.** On this island magic is a language, so each power now draws his mark, the open ring with its stem, with the word's own letters running round it. The loaded fist says *rilu* (signal), the Almighty *en ota* (no, to all of it), the push *en* (no). Learn the letters and you can read what is coming.
+- **Every blow that lands draws one impact star**, ink edge first, gone in a few frames. A miss draws nothing.
+- **You can always see him.** The full-charge blast was two flat balls over his body: now a star and a thin broken shell. The thick steam that swallowed him belongs to the Rush only.
+- **The held orb is drawn**, with bands of force running round it.
+- New test: `glyphs.py`, on laptop and phone settings. `tests/_look.py` takes pictures of the powers.
+
 ## 0.64.0 (21 Dec 2026): blows that land
 **Want to change something? Start here**
 | I want to change... | File |
