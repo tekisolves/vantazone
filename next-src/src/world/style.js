@@ -19,6 +19,7 @@
 // Cost: about 10 bone rotations + 4 bone aims per frame for the hero only. Troopers don't get it.
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+const ARMS_OVER = .72;   // 0.63 how much of the run arms is this file's swing; the rest is the captured clip underneath (world/chars.js RECORDED)
 
 const SPINE = ['spine_01', 'spine_02', 'spine_03'];
 // leg signs on this rig (0.28, checked on renders): which way about the body's right axis swings a thigh forward /
@@ -317,9 +318,10 @@ export function makeStyle(scene, ch) {
       ez('plantW', p.plant || 0, (p.plant || 0) > (p.plantW || 0) ? .06 : .14);
       const free0 = mix(mix(preset(FREE_ARM, p.vArm), preset(SWAG_ARM, p.vArm), p.swagW), air, p.airW),
         free = p.plantW > .002 ? mix(free0, [.75, .05, 1.0, 1.0, .35, .05], p.plantW * .8) : free0, gun = mix(mix(preset(GUN_ARM, p.vArm), air, p.airW * .6), free0, ch.holster ? ch.holster.bare : 0);   // (0.51 gun holstered: the right arm swings like the left)
+      const gunHeld = ch.gear?.gun && !(ch.holster && ch.holster.bare > .5);
       const aphi = p.leapK > .01 ? phi + (((p.leapSide > 0 ? Math.PI / 2 : -Math.PI / 2) - phi + Math.PI * 3) % (Math.PI * 2) - Math.PI) * p.airW : phi;
-      placeArm(-1, free, aphi, p.freeW);
-      placeArm(1, gun, aphi + Math.PI, p.carryW);
+      { const over = ch.state.L === 'loco' && ch.state.U === 'Idle_Loop' ? 1 - (1 - ARMS_OVER) * Math.min(1, p.v / 1.5) : 1; placeArm(-1, free, aphi, p.freeW * over);   // 0.63 over the captured arms, not instead of them
+      placeArm(1, gun, aphi + Math.PI, p.carryW * (gunHeld ? 1 : over)); }
     }
 
     // ---- 0.36 SWAGGER: the hero's own calm, confident carriage whenever the gun is down (not aiming, not sprinting).

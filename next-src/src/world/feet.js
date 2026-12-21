@@ -46,7 +46,7 @@ export const TALL = { on: 1, max: .13,
   leg: v => ramp([[0, .9945], [1.6, .993], [3, .980], [4.4, .960], [6.5, .960]], v),          // standing ~12 deg at the knee, walking ~13, running ~32
   share: v => ramp([[0, 1], [2, 1], [4.4, .4], [7, .25], [10, 0]], v),                              // (a sprint and the Rush have their own long legs already)
   reach: v => ramp([[1.8, 0], [3.4, .8], [7, .8], [11, 0]], v),                           // how much of the hang between two running steps is taken out
-  ride: v => ramp([[1.6, 0], [3, 1], [8, 1], [11, 0]], v),                                 // how much of the limit on the hips' bounce applies
+  ride: v => ramp([[.4, 0], [1, 1], [8, 1], [11, 0]], v), rideMax: v => ramp([[1, .019], [2, .019], [4.4, .045]], v),                                 // how much of the limit on the hips' bounce applies
   half: v => ramp([[0, .10], [1.6, .05], [4.4, .06]], v) };                               // how quickly the hips answer (s, half-life)
 
 export function makeFeet(scene, ch) {
@@ -218,7 +218,7 @@ export function makeFeet(scene, ch) {
     f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
     let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;
     // 0.62 a runner's hips travel ~8 cm up and down, not 15: past +-RIDE from their own average they lean into a soft limit (moving only)
-    { const h = relY + net, go = TALL.ride(f.v); f.hAvg = f.hAvg == null ? h : f.hAvg + (h - f.hAvg) * (1 - Math.exp(-dt / .25)); if (go > 0) { const lim = .045, d = h - f.hAvg; net += (lim * Math.tanh(d / lim) - d) * go * f.w; } }   // (net of the lift, the bob smoothing (0.26) and the hip drop)
+    { const h = relY + net, go = TALL.ride(f.v); f.hAvg = f.hAvg == null ? h : f.hAvg + (h - f.hAvg) * (1 - Math.exp(-dt / .25)); if (go > 0) { const lim = TALL.rideMax(f.v), d = h - f.hAvg; net += (lim * Math.tanh(d / lim) - d) * go * f.w; } }   // (net of the lift, the bob smoothing (0.26) and the hip drop)
     if (Math.abs(net) > .001) {
       pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(up.scale(net), inv, v1);
       pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);

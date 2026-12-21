@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.63.0 (21 Dec 2026): recorded motion above the waist, momentum in starts, stops and turns
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how much of the captured walk / jog / sprint his upper body uses | `src/world/chars.js` `RECORDED` |
+| how much of the arm swing is drawn by code on top | `src/world/style.js` `ARMS_OVER` |
+| how far a stop, start or turn throws his chest and arms, and how soon he settles | `src/world/alive.js` `ALIVE.sway` |
+| how still the head holds | `src/world/alive.js` `level()` |
+
+- **His upper body runs too.** While his legs ran, everything above the waist was playing the standing clip with code-drawn arms. Now half of it is the captured run, in step with the legs, and the code's swing sits on top.
+- **Momentum.** Speeding up, stopping and turning throw the chest and arms on a loose spring, so they swing past and settle.
+- **Eyes on the road.** The body turns under a head that holds nearly still (4 degrees of wander at a jog).
+- **Walking hips are calmer** (about 6-7 cm of travel at a walk, was 8-12), which also fixes a `push.py` check that 0.62 failed.
+- Not done: separate captured start / stop / turn clips. The free packs were out of reach from the build machine, so momentum does that job.
+
 ## 0.62.0 (21 Dec 2026): he stands on his legs
 **Want to change something? Start here**
 | I want to change... | File |

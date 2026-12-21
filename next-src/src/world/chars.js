@@ -41,7 +41,12 @@ const FACE = ['#141011', '#d8d0c6', '#4a3020', '#15110f'];   // 13 hair (replace
 const UPPER = ['spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r'];
 const LOWER = ['root', 'pelvis', 'spine_01', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land'];
-const UPPER_CLIPS = ['Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload', 'Pistol_Idle_Loop', 'Sprint_Loop', 'Walk_Loop', 'Idle_Loop', 'Crouch_Idle_Loop'];
+// 0.63 RECORDED ARMS. Until now the upper body played the standing clip while the legs ran: every bit of the run above the waist was drawn by code.
+// Now the captured walk / jog / sprint plays up there too, in step with the legs, this much of it (the rest is the calm upright carriage), and the
+// style layer's swing is laid over it (ARMS_OVER there) instead of replacing it. Real capture has what code leaves out: the arm turning in its
+// socket, the elbow drifting out, the ribs giving.
+const RECORDED = .5;
+const UPPER_CLIPS = ['Jog_Fwd_Loop', 'Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload', 'Pistol_Idle_Loop', 'Sprint_Loop', 'Walk_Loop', 'Idle_Loop', 'Crouch_Idle_Loop'];
 const FULL_CLIPS = ['Death01', 'Hit_Chest', 'Hit_Head', 'Hit_Knockback', 'Roll', 'Sprint_Loop', 'Jump_Loop'];   // (sprint = climbing arms, jump loop = gliding; 0.47: Hit_Knockback = thrown off his feet, Universal Animation Library 2, CC0)
 // 0.10 SMOOTH LOCOMOTION: walk / jog / sprint are BLENDED by speed (a 1D blend space, like Unreal or Unity) instead of
 // swapped at thresholds, and kept IN STEP: every gait clip is phase-locked to one shared stride clock, lined up at the
@@ -164,6 +169,7 @@ export async function loadCharKit(scene, assets, tier) {
     // stride phase matches the shared clock; never a jump to a frame, which would freeze the pose)
     let phase = 0;
     const frameOf = c => { const a = c.g.animatables[0]; return a ? ((a.masterFrame - c.g.from) / (c.g.to - c.g.from)) : 0; };
+    const upOn = () => !opts.npc && state.L === 'loco' && !state.lcrouch && state.U === 'Idle_Loop';   // 0.63 walking or running with the arms free
     function locoWeights(dt) {
       const out = {}; if (state.L !== 'loco') return out;
       const G = state.lcrouch ? CROUCH_GAIT : GAIT, idle = state.lcrouch ? 'Crouch_Idle_Loop' : 'Idle_Loop', v = state.lv;
@@ -179,7 +185,7 @@ export async function loadCharKit(scene, assets, tier) {
       const R = cadence(v, state.lcrouch);
       phase = (phase + R * dt * state.ldir + 10) % 1; state.phase = phase;
       const c0 = Object.values(G)[0].c;
-      for (const n in G) { const c = layers.L[n]; if (!c) continue;
+      for (const n in G) for (const c of upOn() ? [layers.L[n], layers.U[n]] : [layers.L[n]]) { if (!c) continue;   // (0.63 the upper body's own copies run on the same clock)
         let err = ((phase + G[n].c - c0) % 1 + 1) % 1 - frameOf(c); err -= Math.round(err);      // wrapped phase error
         c.g.speedRatio = state.ldir * R * c.dur * (1 + Math.max(-.35, Math.min(.35, err * 3 * state.ldir))); }
       if (layers.L[idle]) layers.L[idle].g.speedRatio = 1;
@@ -208,6 +214,7 @@ export async function loadCharKit(scene, assets, tier) {
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
       play(name, from = 0, speed = 1) { const c = layers.F[name]; if (!c) return false; restart(c, from, speed); c.g.speedRatio = speed; state.F = name; state.posed = false; return true; },   // 0.57 a full-body clip from a point in it (0..1), at a speed (game/melee.js)
       clearFull() { state.F = null; state.posed = false; },
+      recorded() { let r = 0; for (const n in GAIT) r += layers.U[n]?.w || 0; return r; },   // (0.63 for tests: the captured share of the upper body)
       busy(name) { return state.U === name || state.F === name; },
       sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
       // (0.52: wrapped in keep(): changing a clip's weight or speed here can make Babylon write that clip's frame onto the bones at once,
@@ -241,8 +248,9 @@ export async function loadCharKit(scene, assets, tier) {
           else if (L === 'F') w = 0;
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
+          else if (L === 'U' && upOn()) { let sum = 0; for (const n in GAIT) sum += lw[n] || 0; w = GAIT[nm] ? (lw[nm] || 0) * RECORDED : nm === 'Idle_Loop' ? 1 - sum * RECORDED : 0; }   // 0.63
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (1 - Math.exp(-dt / (L === 'L' && state.L === 'loco' && lw[nm] !== undefined && c.w > 0 && !state.F ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U') ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
             // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.

@@ -139,8 +139,9 @@ export class Limbs {
     // far troopers (beyond the detail range: a few pixels) keep their last hand pose: no work
     if (!this.hero && ch.det === false) return;
     if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
-    const lv = dead ? null : this.lively(); if (lv) this.alive.body(dt, lv.v, lv.free, lv.moving);
+    const lv = dead ? null : this.lively(); if (lv) { this.alive.body(dt, lv.v, lv.free, lv.moving); if (this.hero) this.alive.momentum(dt, this.s?.pos, lv.loose); }
     this.followThrough(dt, dead);
+    if (lv && this.hero) this.alive.level(dt);
     if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
     if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
@@ -156,7 +157,9 @@ export class Limbs {
     const L = this._lim || (this._lim = [...this.arm.l, ...this.arm.r].map(a => ({ node: a.node, q: null })));
     // (and the legs, past 9 m/s: the stock sprint clip played at a 16 m/s turnover swings a thigh 50 deg in a frame; foot pinning is off there)
     const legs = this._limL || (this._limL = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(b => ({ node: this.ch.nodes[b + '_' + this.ch.tag], q: null })));
-    const fastLegs = this.hero && ((this.s?.speed ?? 0) > 9 || this.s?.rush);   // (0.54: in the Rush too: take-off and landing of a Rush jump switch the feet between ground and air in a frame)
+    if (this.hero) this.fastT = (this.s?.speed ?? 0) > 2.6 || this.s?.rush ? .35 : Math.max(0, (this.fastT || 0) - dt); const fastLegs = this.fastT > 0;   // (and for a moment after he slows down: letting go of the limit was itself a snap)
+      // (0.63: from a jog up, was 9 m/s: a leg that goes straight can whip round when it folds)
+      // (0.54: in the Rush too: take-off and landing of a Rush jump switch the feet between ground and air in a frame)
     const MAX = 42 * dt;
     for (const b of L) { const q = b.node?.rotationQuaternion; if (!q) continue;
       if (!b.q || up || !Number.isFinite(q.w)) { b.q = (b.q || new Quaternion()).copyFrom(q); continue; }

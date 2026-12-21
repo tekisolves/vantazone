@@ -19,7 +19,7 @@ with studio(300, 330) as (E, pg, errs):
     E("""(()=>{const ch=VZN.scene.player.ch,P=VZN.scene.player,N=%s.map(n=>ch.nodes[n+'_'+ch.tag]);window.REC=null;VZN.scene.onAfterRenderObservable.add(()=>{if(!REC)return;
       REC.push([N.map(n=>{const q=n.rotationQuaternion;return [q.x,q.y,q.z,q.w]}),N.map(n=>{const v=n.getAbsolutePosition();return [v.x-P.pos.x,v.y-P.pos.y,v.z-P.pos.z]}),ch.state.phase||0])})})()""" % N)
     R = {}
-    for name, js, warm, n in (('stand', '', 110, 150), ('walk', 'H.inp.y=.35', 80, 190), ('jog', 'H.inp.y=1', 80, 130), ('sprint', 'H.inp.y=1;H.inp.sprint=true', 90, 90)):
+    for name, js, warm, n in (('stand', '', 110, 150), ('walk', 'H.inp.y=.35', 80, 330), ('jog', 'H.inp.y=1', 80, 130), ('sprint', 'H.inp.y=1;H.inp.sprint=true', 90, 90)):
         E(f"H.home();{js};H.step({warm});REC=[]"); tiles = []
         if FILM:
             for i in range(16): tiles.append(shot(E)); E("H.step(%d)" % {'stand': 8, 'walk': 5, 'jog': 3, 'sprint': 2}[name])
@@ -42,5 +42,8 @@ with studio(300, 330) as (E, pg, errs):
     w = np.where(np.diff(ph) < -.5)[0]; tops = [F[a:b].max() for a, b in zip(w[:-1], w[1:])]; check('VARY', len(tops) > 1 and np.ptp(tops) > .4, 'the top of each swing: ' + ', '.join(f'{t:.1f}' for t in tops))
     check('LIFE', T['stand']['hand_l'] > 3 and T['stand']['clavicle_l'] > 1, 'standing: wrists %.0f, collar bones %.1f, chest %.1f deg' % (T['stand']['hand_l'], T['stand']['clavicle_l'], T['stand']['spine_03']))
     sm = max((step(Q[:, ix[n]]), n, k) for k, (Q, P, _) in R.items() for n in N); check('SMOOTH', sm[0] < 42, 'biggest turn in one frame %.0f deg (%s, %s)' % sm)
+    # MOMENTUM (0.63): stop dead from a jog: the chest swings on past, comes back and settles; a start and a turn do it too
+    r = E("(()=>{H.home();H.inp.y=1;H.step(90);H.inp.y=0;const A=VZN.scene.player.ch.limbs.alive,o=[];for(let i=0;i<100;i++){H.step(1);o.push(A.sw.f*57.3)}return o})()"); check('MOMENT', max(r) > 4 and min(r[r.index(max(r)):]) < -.5 and abs(r[-1]) < .6, f'a dead stop throws the chest {max(r):.1f} deg on, {min(r):.1f} back, still again after ({r[-1]:.2f})')
+    u = E("(()=>{H.home();H.inp.y=1;H.step(80);const c=VZN.scene.player.ch;return c.recorded?.()??0})()"); check('CAPTURE', u > .4, f'{u * 100:.0f}% of the upper body at a jog is recorded motion (0.59: 0)')
     check('ERRORS', not errs and not E("String(VZN.scene.player.ch.limbs.err||'')"), (errs[:3], E("String(VZN.scene.player.ch.limbs.err||'')")))
 print('ALL PASS' if ok else 'FAILED'); sys.exit(0 if ok else 1)

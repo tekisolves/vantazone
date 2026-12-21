@@ -12,6 +12,9 @@
 //   4. NEVER TWICE     every stride is a few percent bigger, smaller, earlier or later than the last, and the arms don't match each other.
 //   5. STANDING        the breath reaches the shoulders and hands; now and then he rolls a shoulder or turns a wrist. Small, and never in a loop.
 //
+//   6. MOMENTUM (0.63)  a body doesn't stop when its feet do. Speeding up, braking and turning throw the chest and the arms on a loose spring, so
+//                      they swing through and settle back instead of arriving with the feet. That is the whole of a good start, stop and turn.
+//
 // Used by world/limbs.js for the hero and for troopers near enough to see. Cost: ~12 small turns and 2 springs per character per frame.
 // Change the feel: ALIVE below. Each row is [speed m/s, value], blended in between.
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -25,6 +28,7 @@ export const ALIVE = {
   shrug:  [[0, 0], [1.6, .03], [4.4, .06], [16, .06]],                          // and up at each end of the swing
   wrist:  [[0, .10], [1.6, .085], [4.4, .042], [8, .032], [16, .026]],          // how far behind the hand hangs (s, half-life)
   limit: .5,            // the most a wrist gives (rad): it leans into the limit softly, never hits it
+  sway: { hz: 1.75, damp: .42, push: .36, side: .17, arms: 1.7, max: .2 },     // momentum: how fast it swings, how soon it dies, how hard a stop throws him, sideways in turns, the arms' share
   vary: .11,            // how much one stride's swing differs from the next (share)
 };
 const at = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (y - x) * (v - a) / (b - a); } return T[T.length - 1][1]; };
@@ -39,10 +43,22 @@ export class Alive {
     this.wr = {}; for (const s of ['l', 'r']) this.wr[s] = { chain: [...this.spine, this.clav[s], limbs.arm[s][0].node, limbs.arm[s][1].node], hand: limbs.arm[s][2].node, q: null, v: new Vector3() };
     this.w = 0; this.v = 0; this.T = Math.random() * 40; this.side = -1;
     this.vary = { l: 1, r: 1, y: 1, late: 0 }; this.goal = { l: 1, r: 1, y: 1, late: 0 };   // this stride's differences, eased
+    this.sw = { f: 0, vf: 0, s: 0, vs: 0, px: null, pz: 0, vx: 0, vz: 0 };
     this.act = { t: 3 + Math.random() * 4, k: 0, kind: 0, s: 'l' };                             // the small idle acts
   }
-  reset() { for (const s of ['l', 'r']) { this.wr[s].q = null; this.wr[s].v.setAll(0); } this.w = 0; }
+  reset() { this.gz = null; for (const s of ['l', 'r']) { this.wr[s].q = null; this.wr[s].v.setAll(0); } this.w = 0; }
 
+  // 0.63 MOMENTUM: his real acceleration (from where he was, so a shove counts too) kicks two loose springs, forward and sideways
+  momentum(dt, pos, arms) {
+    const S = this.sw, K = ALIVE.sway; if (!pos) return; if (S.px === null || Math.hypot(pos.x - S.px, pos.z - S.pz) > 1.5) { S.px = pos.x; S.pz = pos.z; S.vx = S.vz = S.f = S.s = S.vf = S.vs = 0; return; }
+    const vx = (pos.x - S.px) / dt, vz = (pos.z - S.pz) / dt, e = 1 - Math.exp(-dt / .04), ax = (vx - S.vx) * e / dt, az = (vz - S.vz) * e / dt; S.vx += (vx - S.vx) * e; S.vz += (vz - S.vz) * e; S.px = pos.x; S.pz = pos.z;
+    this.L.ch.root.getDirectionToRef(Vector3.Forward(), Fw); this.L.ch.root.getDirectionToRef(Vector3.Right(), Rt); const c = x => Math.max(-45, Math.min(45, x)), af = c(ax * Fw.x + az * Fw.z), as = c(ax * Rt.x + az * Rt.z), w0 = K.hz * 6.283;
+    const n = Math.max(1, Math.ceil(dt / .017)), h = dt / n; for (let i = 0; i < n; i++) { S.vf += (-af * K.push - S.f * w0 * w0 - S.vf * 2 * K.damp * w0) * h; S.vs += (-as * K.side - S.s * w0 * w0 - S.vs * 2 * K.damp * w0) * h; S.f += S.vf * h; S.s += S.vs * h; }
+    if (!Number.isFinite(S.f + S.s + S.vf + S.vs)) S.f = S.s = S.vf = S.vs = 0; const w = this.w, f = K.max * Math.tanh(S.f / K.max) * w, s = K.max * Math.tanh(S.s / K.max) * w; if (Math.abs(f) + Math.abs(s) < 1e-4) return;
+    const rot = (b, ax, a) => b?.rotate(ax, a, Space.WORLD); rot(this.spine[1], Rt, f * .4); rot(this.spine[2], Rt, f * .6); rot(this.neck, Rt, -f * .35); rot(this.head, Rt, -f * .45);
+    rot(this.spine[1], Fw, -s * .4); rot(this.spine[2], Fw, -s * .5); rot(this.head, Fw, s * .6);
+    for (const k of ['l', 'r']) { const u = this.L.arm[k][0].node; rot(u, Rt, -f * K.arms * arms[k]); rot(u, Fw, s * .9 * arms[k]); }   // (the arms go through further than the chest does)
+  }
   // ---- before the follow-through springs: the spine, the shoulders. free = how much the body is his own (0 while aiming or in a captured clip)
   body(dt, speed, free, moving) {
     const ch = this.L.ch; this.T += dt; this.v += (speed - this.v) * (1 - Math.exp(-dt / .12)); this.w += ((this.on ? free : 0) - this.w) * (1 - Math.exp(-dt / .09));
@@ -67,6 +83,15 @@ export class Alive {
       if ((A.t -= dt) <= 0) { A.k = 1e-3; A.kind = Math.random() < .5 ? 0 : 1; A.s = Math.random() < .6 ? 'l' : 'r'; A.t = 6 + Math.random() * 6; }
       if (A.k > 0) { A.k += dt / (A.kind ? 1.1 : 1.35); if (A.k >= 1) A.k = 0; else { const e = Math.sin(A.k * Math.PI), sg = A.s === 'l' ? 1 : -1, c = A.k * Math.PI * 2;
         if (A.kind === 0) { rot(this.clav[A.s], Fw, sg * .13 * e * (.6 - .4 * Math.cos(c)) * w); rot(this.clav[A.s], Up, sg * .11 * e * Math.sin(c) * w); rot(this.neck, Fw, -sg * .05 * e * w); } } } }   // (a slow roll of one shoulder)
+  }
+  // 0.63 EYES ON THE ROAD: a runner's body turns under a head that holds nearly still (the inner ear does it for every one of us). Whatever the
+  // head has drifted from its own recent line, most of it is taken back. Measured on the finished pose, so it works whatever moved the chest
+  level(dt) {
+    const h = this.head, w = this.w * (this.v > .5 ? 1 : 0); if (!h || w < .05) { this.gz = null; return; } this.L.refresh(h); const m = h.getWorldMatrix().m, yaw = this.L.ch.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), G = this.gz || (this.gz = { x: null, y: null, k: 0 }); G.k = Math.min(1, G.k + dt * 3);
+    for (const [k, i] of [['x', 0], ['y', 4]]) { const l = Math.hypot(m[i], m[i + 1], m[i + 2]) || 1, x = m[i] / l, y = m[i + 1] / l, z = m[i + 2] / l, bx = x * c - z * s, bz = x * s + z * c;   // (in his own frame: turning his body is not drifting)
+      const a = G[k] || (G[k] = [bx, y, bz]), e = 1 - Math.exp(-dt / .4); a[0] += (bx - a[0]) * e; a[1] += (y - a[1]) * e; a[2] += (bz - a[2]) * e; const n = Math.hypot(...a) || 1, gx = (a[0] * c + a[2] * s) / n, gy = a[1] / n, gz = (-a[0] * s + a[2] * c) / n;
+      Fw.set(y * gz - z * gy, z * gx - x * gz, x * gy - y * gx); const sn = Fw.length(); if (sn > 1e-3) { Fw.scaleInPlace(1 / sn); h.rotate(Fw, Math.min(.25, Math.asin(Math.min(1, sn))) * .62 * w * G.k * (k === 'x' ? 1 : .8), Space.WORLD); } }
+    h.computeWorldMatrix(true);
   }
   // ---- after the follow-through springs: the hands. loose.l / loose.r = how slack each wrist is (0 = held firm)
   wrists(dt, loose, moving) {
