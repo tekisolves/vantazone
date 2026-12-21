@@ -163,7 +163,7 @@ export function makeStyle(scene, ch) {
     GH.sB = Vector3.Dot(sw, Vector3.TransformNormal(GH.barrel, hw).normalize()); GH.sU = Vector3.Dot(sw, Vector3.TransformNormal(GH.up, hw).normalize()); GH.cal = true;
   }
   // angle of the line a -> b from vertical, in the body's forward plane (+ = leaning forward)
-  const lineAng = (a, b) => { b.subtractToRef(a, v1); return Math.atan2(Vector3.Dot(v1, Fh), v1.y); };
+  const lineAng = (a, b) => { b.subtractToRef(a, v1); return Math.atan2(Vector3.Dot(v1, Fh), Vector3.Dot(v1, U)); };
   // ARM CONTROLLER: place one arm. side +1 right / -1 left; pr = preset; phi = swing phase (sin > 0 = arm forward)
   function placeArm(side, pr, phi, w) {
     const [up, lo, ha] = ARM[side > 0 ? 'r' : 'l']; if (!up || !lo || !ha || w < .002) return;
@@ -182,7 +182,7 @@ export function makeStyle(scene, ch) {
     const H = E.add(d2.scale(Lf));
     // never across the body: keep the hand at least 9 cm out from the body's midline, on its own side
     const mid = spine[2].getAbsolutePosition(), lat = Vector3.Dot(H.subtract(mid), R) * side;
-    const hipY = mid0.y, near = Math.max(0, 1 - Math.abs(H.y - hipY) / .3), need = .09 + .19 * near;   // (at hip height: outside the hip)
+    const near = Math.max(0, 1 - Math.abs(Vector3.Dot(H.subtract(mid0), U)) / .3), need = .09 + .19 * near;   // (at hip height: outside the hip)
     if (lat < need) H.addInPlace(R.scale(side * (need - lat)));
     aimBone(up, lo, E, w); aimBone(lo, ha, H, w);
   }
@@ -194,6 +194,9 @@ export function makeStyle(scene, ch) {
     for (const k in POSES) p.pose[k] += (p.want[k] - p.pose[k]) * (1 - Math.exp(-dt / p.tau[k]));
     const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
     Vector3.TransformNormalToRef(Vector3.Forward(), m, F); F.normalize();
+    // 0.69 ON A WALL his up is the wall's way out, not the sky: every arm, hip and spine below is worked out from it (before, his arms were
+    // placed for a man standing on the ground and stuck out stiff, as if holding a gun)
+    if (ch.wallK > .02) { Vector3.TransformNormalToRef(Vector3.Up(), m, U); U.normalize(); } else U.set(0, 1, 0);
     // spine bends: spread over the three spine bones so the back curves instead of folding at one joint
     // 0.47 HIT FLINCH (player.js springs p.flinch when he takes damage): the chest is knocked AWAY from the shot, back for a hit from in
     // front, forward from behind, sideways from the side. Partial and additive, like every shooter's hit reaction: legs, aim and control
@@ -219,7 +222,7 @@ export function makeStyle(scene, ch) {
     // Still quick: the gun is up in 0.15 s. half = the time to get half way there
     const sp = (k, v, half) => { const y = 2 * Math.LN2 / half, j0 = p[k] - v, j1 = (vel[k] || 0) + j0 * y, e = Math.exp(-y * dt); p[k] = e * (j0 + j1 * dt) + v; vel[k] = e * ((vel[k] || 0) - j1 * y * dt); };
     sp('carryW', p.carry, p.carry > p.carryW ? .11 : .042); sp('freeW', p.freeArm, p.freeArm > p.freeW ? .10 : .042); ez('airW', p.air, .1); sp('supportW', p.support, p.support > p.supportW ? .046 : .08);
-    Fh.set(F.x, 0, F.z).normalize();
+    Fh.copyFrom(F).subtractInPlace(U.scale(Vector3.Dot(F, U))).normalize();
     const pel = pelvis && pelvis.parent ? pelvis : null;
 
     // ---- REST: CONTRAPPOSTO, the natural stand of classical sculpture (Michelangelo's David) and every figure-drawing
@@ -288,7 +291,7 @@ export function makeStyle(scene, ch) {
       rot(pel, U, -py); rot(spine[0], U, py);
       // the standing leg: whichever foot is lower right now (measured, so it is always the right one), eased so it rolls, not flips
       const fl = n('foot_l'), fr = n('foot_r');
-      if (fl && fr) { const want = Math.max(-1, Math.min(1, (fr.getAbsolutePosition().y - fl.getAbsolutePosition().y) * 18));   // (+1 = left foot lower = standing on the left)
+      if (fl && fr) { const want = Math.max(-1, Math.min(1, Vector3.Dot(fr.getAbsolutePosition().subtract(fl.getAbsolutePosition()), U) * 18));   // (+1 = left foot lower = standing on the left)
         p.stance += (want - p.stance) * (1 - Math.exp(-dt / .06)); }
       const sd = -p.stance;                                                              // (+1 = standing on the right, as in the rest pose)
       rot(pel, Fh, sd * p.hipRoll); rot(spine[0], Fh, -sd * p.hipRoll * .85);           // standing hip up, shoulders kept level
@@ -455,6 +458,41 @@ export function makeStyle(scene, ch) {
         armIK(sd, at(sg * g, -.02 + .05 * k + tr, .36 + .05 * k), R.scale(sg * .9).addInPlace(U.scale(-.35)).addInPlace(F.scale(-.2)).normalize(), w);
         orientBone(ARM[sd][2], HAND.fingers, U.scale(.6).addInPlace(F.scale(.6)).normalize(), w * .9); } }
   });
+  // ---- 0.69 FIRST PERSON ARMS (game/fps.js calls this last thing before drawing, when the camera has its place for THIS frame, so the gun
+  // never trembles against the view). Three steps:
+  //   1. his shoulders are carried to where the eyes expect them (this body's big head sits high over them: from the real place, short
+  //      arms can't bring a gun to the eye). You can't see it: the shoulders are out of view, his shadow moves a hand's width.
+  //   2. gun in hand: the gun is placed from the eye and the right hand holds it there; the left hand is on it, or fetching a new magazine.
+  //   3. no gun, or a move that needs the hands: the arms keep the move they have, turned with the look, so a punch goes where you look.
+  const base = { r: armR?.position.clone(), l: armL?.position.clone() }, FP = { gun: 0, left: 0, act: 0, moved: false };
+  p.fpsArms = dt => {
+    const fp = p.fps; if (!fp || !armR || !armL) return;
+    if (fp.k < .5 || !p.enabled || ch.state.F === 'Death01') { if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; } FP.gun = FP.left = 0; return; }
+    const hR = ARM.r[2], hL = ARM.l[2], gunIn = !!ch.gear?.gun && (!ch.holster || ch.holster.inHand); if (gunIn && !GH.cal) calibrateGun(ch.gear.hold, hR);
+    const g = fp.gun(dt, p.ads, p.recoil, p.v, ch.state.phase || 0), ez2 = (k, w, up, down) => { FP[k] += (w - FP[k]) * (1 - Math.exp(-dt / (w > FP[k] ? up : down))); };
+    ez2('gun', gunIn && fp.gunOK ? 1 : 0, .06, .05); ez2('left', gunIn && fp.gunOK && fp.leftOK ? 1 : 0, .07, .05); ez2('act', fp.acting ? 1 : 0, .05, .2);
+    FP.moved = true; armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); refresh(armR); refresh(armL);
+    const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
+    const rs = Math.sign(Vector3.Dot(armR.getAbsolutePosition().subtract(neck.getAbsolutePosition()), R)) || 1;
+    for (const [sd, arm, side] of [['r', armR, 1], ['l', armL, -1]]) {
+      const on = Math.max(sd === 'r' ? FP.gun : FP.left, FP.act * .85), S = arm.getAbsolutePosition(), T = fp.shoulder(side, (sd === 'r' ? FP.gun : FP.left) > .5);
+      const d = T.subtract(S); const l = d.length(); if (l > .55) d.scaleInPlace(.55 / l);
+      arm.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(d.scaleInPlace(on), inv, v1); arm.position.addInPlace(v1); refresh(arm);
+      const free = FP.act * (1 - (sd === 'r' ? FP.gun : FP.left)); if (free > .01) { rot(arm, fp.R, (fp.pitch - .30) * free); }
+    }
+    if (FP.gun > .002 && GH.cal) {
+      const w = FP.gun, pole = fp.U.scale(-1).addInPlace(fp.R.scale(.6)).normalize(); refresh(hR);
+      const H = g.at.subtract(g.dir.scale(GH.sB)).subtractInPlace(g.up.scale(GH.sU));
+      for (let it = 0; it < 3; it++) { armIK('r', it ? H.addInPlace(g.at.subtract(sightWorld(hR))) : H, pole, w); orientBone(hR, GH.barrel, g.dir, w); orientBone(hR, GH.up, g.up, w); }
+      p.holdDbg = { want: g.dir, got: Vector3.TransformNormal(GH.barrel, hR.getWorldMatrix()).normalize(), sightErr: Vector3.Distance(sightWorld(hR), g.at) };
+    }
+    if (FP.left > .002 && GH.cal) {
+      const w = FP.left, S = GH.support; refresh(hR); const gw = hR.getWorldMatrix(), P0 = Vector3.TransformCoordinates(S.pos, gw), r = fp.reloadHand?.(P0, gw);
+      const f1 = Vector3.TransformNormal(S.fingers, gw).normalize(), t1 = Vector3.TransformNormal(S.thumb, gw).normalize();
+      armIK('l', r || P0, fp.U.scale(-1).addInPlace(fp.R.scale(-.6)).normalize(), w);
+      orientBone(hL, HAND.fingers, f1, w); orientBone(hL, HAND.thumb, t1, w);
+    }
+  };
   return p;
 }
 export const PUSH_HIT = .34, PUSH_END = 1.55;   // (s) when the blast leaves his hand, when the arm is down again

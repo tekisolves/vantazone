@@ -116,9 +116,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     hud.mark('on'); if (fo.hurt(dmg, part)) scored();
   }
   // foes in front of the hero, within range and a cone (cos of the half-angle)
-  function inFront(range, cosHalf) { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = [];
-    for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length();
+  function inFront(range, cosHalf) { const wall = player.mode === 'wall', f = wall ? player.cam.getDirection(Vector3.Forward()) : new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = [];
+    for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); if (wall) d.y += .9; else d.y = 0; const l = d.length();
       if (l < range && l > .01 && Vector3.Dot(d.scale(1 / l), f) > cosHalf) out.push(fo); } return out; }
+  const onFeet = () => player.mode === 'walk' || player.mode === 'wall';   // 0.69 a wall is ground to him: every move works on it
   let cd = 0, kills = 0, fxT = 0, ammo = MAG, rel = 0, meleeRush = false;
   // is the bulwark's shield between him and the hero? (the shield faces where he faces)
   const facing = fo => { const d = player.pos.subtract(fo.ch.root.position); d.y = 0; d.normalize(); return Math.sin(fo.yaw) * d.x + Math.cos(fo.yaw) * d.z > .35; };
@@ -141,13 +142,15 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const handAt = sd => { const h = player.ch.hands?.[sd]?.node; if (!h) return chest({ ch: player.ch, k: 1 }); h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(sd === 'l' ? .035 : -.035, .06, 0), h.getWorldMatrix()); };
   const fist = sd => { const p = handAt(sd), f = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); return p.addInPlace(f.scale(.05)); };
   const between = () => { const c = player.ch.nodes?.['spine_03_' + player.ch.tag]; const F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); const at = c ? c.getAbsolutePosition().clone() : player.pos.add(new Vector3(0, 1.3, 0)); return at.addInPlace(F.scale(.47)).addInPlace(new Vector3(0, .03 + .04 * Math.max(0, player.wardK), 0)); };   // (before his chest, where style.js puts the palms)
+  // his middle: a metre up from his feet, whichever way up is for him (0.69: on a wall it is out from the wall)
+  const mid = (h = .95) => { const n = player.mode === 'wall' ? player.ww?.n : null; return n ? player.pos.add(n.scale(h)) : player.pos.add(new Vector3(0, h, 0)); };
   function wardUpdate(dt) {
     const k = player.wardK, c = player.coilK, F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw));
-    if (k >= 0) { const r = ALMIGHTY.r[0] + (ALMIGHTY.r[1] - ALMIGHTY.r[0]) * k, at = player.pos.add(new Vector3(0, .95, 0)); player.ward = { at, r, cone: -1, k, F };
+    if (k >= 0) { const r = ALMIGHTY.r[0] + (ALMIGHTY.r[1] - ALMIGHTY.r[0]) * k, at = mid(); player.ward = { at, r, cone: -1, k, F };
       push.hold(at, r, k);
       // anyone who walks into the sphere is shoved back out of it
       if ((repelT -= dt) <= 0) { repelT = .35; for (const fo of foes) { if (fo.dead || fo.air) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length(); if (l < r + .45) { d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .35 + .3 * k); sound('reflect', .6); } } } }
-    else if (c >= 0) { const r = MELEE.guard[0] + (MELEE.guard[1] - MELEE.guard[0]) * c; player.ward = { at: player.pos.add(new Vector3(0, 1.0, 0)), r, cone: .15, k: c, F }; push.hold(null); }
+    else if (c >= 0) { const r = MELEE.guard[0] + (MELEE.guard[1] - MELEE.guard[0]) * c; player.ward = { at: mid(1), r, cone: .15, k: c, F }; push.hold(null); }
     else { player.ward = null; push.hold(null); }
   }
   // a bolt the sphere or the fist sent back (game/brain.js) found a trooper
@@ -258,7 +261,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (player.coilK >= 0) flowFx.pulse('hand_r', .3 + .7 * player.coilK);
     if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
     comboT += dt; meleeCd -= dt; dodgeEnd += dt; player.dodgeT = Math.max(0, (player.dodgeT ?? 0) - dt);
-    if (player.mode === 'wall') { if (hf.busy) hf.stop(); return; }   // (0.58 no fists on a wall: his feet hold it)
     player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   // fists stay up a moment after the last blow
     player.strikeT = 0; player.hookT = 0;
     if (!hf.busy && comboT > MELEE.window) comboI = 0;
@@ -277,8 +279,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         player.flow?.('all', .5 + .5 * player.chargeK); chargeHum = 1; } }
     else if (player.blocking) { player.blocking = false; guardT = 0; player.chargeK = 0; if (/^M_(Block|Power_Up)$/.test(player.ch.state.F)) player.ch.clearFull(); }
     // the dodge: flash key while guarding; the corkscrew kip-up: jump in a dodge or just after it (or getting up off the ground)
-    if (player.blocking && input.roll && !hf.busy) { player.blocking = false; guardT = 0; hf.start('dodge'); return; }
-    if (input.jump && (hf.name === 'dodge' || dodgeEnd < .35 || (player.knocked > 0 && player.ground)) && hf.name !== 'kip') { hf.start('kip'); return; }   // (only out of a dodge or off his back: a jump after a landing kneel is a jump)
+    if (player.blocking && input.roll && !hf.busy && player.mode !== 'wall') { player.blocking = false; guardT = 0; hf.start('dodge'); return; }
+    if (input.jump && player.mode !== 'wall' && (hf.name === 'dodge' || dodgeEnd < .35 || (player.knocked > 0 && player.ground)) && hf.name !== 'kip') { hf.start('kip'); return; }   // (only out of a dodge or off his back: a jump after a landing kneel is a jump)
     if (input.melee && meleeHold < 0 && !busy && !player.blocking) { meleeHold = 0; if (hol?.inHand) hol.put(); }
     if (meleeHold >= 0) {
       if ((input.meleeHeld || meleeHold < 1 / 30) && !busy) { meleeHold += dt;
@@ -339,21 +341,22 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
       const drawn = !player.ch.holster || player.ch.holster.ready;   // (0.51: no shooting or reloading with the gun in the holster)
-      if (drawn && ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0))) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); sound('reload'); player.ch.gear?.twirl(); showAmmo(); }
+      if (drawn && ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0))) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); sound('reload'); if (!player.fps?.on) player.ch.gear?.twirl(); showAmmo(); }
       if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; player.ch.gear?.lock(false); showAmmo(); }
+      if (player.fps) player.fps.rel = rel > 0 ? 1 - rel / RELOAD : -1;
       cd -= dt;
       if (drawn && (input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
         cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
       if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
-      hud.spread(Math.round(14 + coneNow() * 520));
+      hud.sights?.(player.fps?.k > .5 ? player.ads ?? 0 : 0); hud.spread(Math.round(14 + coneNow() * 520));
       pulseCd -= dt; meleeCd -= dt;
       hud.cool('pulse', 1 - pulseCd / PULSE_CD);
-      const busy = player.rollT > 0 || rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
+      const busy = player.rollT > 0 || rel > 0 || !onFeet() || player.kneelT > 0;
       // 0.56 PULSE (F / Y / PULSE): a TAP is the push. A HOLD is the ALMIGHTY: his other hand comes in, the Signal gathers between his
       // palms and a 360 deg sphere of force forms round him. It stays as long as you hold, grows for ALMIGHTY.full seconds, and nothing gets
       // through it: bolts are sent back at whoever fired them, a lancer bounces off. Let go: the whole sphere goes out at once, up to 38 m.
       // (The Signal bolt that used to sit on this hold now leaves the fist: a charged MELEE, below.)
-      const pulseBusy = rel > 0 || player.mode !== 'walk' || player.kneelT > 0;
+      const pulseBusy = rel > 0 || !onFeet() || player.kneelT > 0;
       boltCd -= dt;
       let doPush = false, almighty = -1;
       if (input.pulse && holdT < 0 && !pulseBusy) holdT = 0;   // (a hold can start while the push cools down: the sphere is his guard; only a tap waits)

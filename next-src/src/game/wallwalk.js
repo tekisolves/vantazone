@@ -25,12 +25,14 @@ export const WALLWALK = {
   jumpOut: 7.5, jumpUp: 6.2,         // the wall jump: out from the wall and up (m/s)
   reStick: .3,                       // after a jump off, this long before a wall takes him again
   edgeWrapMax: 6.2,                  // walking off a roof edge slower than this (m/s) takes him over onto the wall; faster = a leap
+  dash: 24, dashT: .24, dashCd: .5,  // 0.69 the flash step along a wall (tap Q / RB / SLIDE): m/s, seconds, seconds before the next
+  tap: .16, full: 1.0, chargeOut: 6, chargeUp: 11,   // 0.69 the charged wall jump: hold jump, let go; how much it adds at full charge
   edgeDrop: 2.5,                     // only edges with at least this drop below (no curbs, no crates)
 };
 const EPS = .03, UP = new Vector3(0, 1, 0), M = new Matrix();
 
 export function makeWallWalk(P, world, hooks = {}) {
-  const W = { s: null, k: 0, q: new Quaternion(), fwd: new Vector3(0, 1, 0), v: new Vector3(), latch: null, off: new Vector3(), cool: 0, lastTop: null };
+  const W = { s: null, k: 0, q: new Quaternion(), fwd: new Vector3(0, 1, 0), v: new Vector3(), jh: -1, dashing: 0, latch: null, off: new Vector3(), cool: 0, lastTop: null };
   P.ww = W; W.world = world;   // (tests read the colliders here)
   const plane = s => s.ax === 'x' ? (s.sg > 0 ? s.c.x1 : s.c.x0) : (s.sg > 0 ? s.c.z1 : s.c.z0);
   const normal = (s, p) => {
@@ -55,7 +57,7 @@ export function makeWallWalk(P, world, hooks = {}) {
     W.latch = opts.latch ?? null; W.rushing = !!opts.rush;
     W.q.copyFrom(target(n));
     hooks.enter?.(s); }
-  function off(kind, n) { P.mode = 'walk'; W.s = null; W.latch = null;
+  function off(kind, n) { if (W.dashing > 0) hooks.dash?.(false); W.dashing = 0; W.jh = -1; P.mode = 'walk'; W.s = null; W.latch = null;
     // upright again by the shortest turn (the wall's normal back to up): heading up the wall = facing it, heading down = facing out, along = along
     if (n) { const fx = W.fwd.x - n.x * W.fwd.y, fz = W.fwd.z - n.z * W.fwd.y; if (fx * fx + fz * fz > 1e-4) P.bodyYaw = Math.atan2(fx, fz); }
     hooks.leave?.(kind); }
@@ -98,21 +100,33 @@ export function makeWallWalk(P, world, hooks = {}) {
     // controls: stick up = up the wall, sideways = along it as the camera sees it; latched through transitions
     const mx = input.move.x, my = input.move.y, mag = Math.min(1, Math.hypot(mx, my));
     if (mag < .2) W.latch = null;
+    // 0.69 in first person the wall is his ground: forward = where he looks along it, sideways = across that (no latch: the view turns with him)
+    let eyes = null; if (P.fps?.k > .5 && hooks.look) { const f = hooks.look(); f.subtractInPlace(n.scale(Vector3.Dot(f, n))); if (f.lengthSquared() > .02) { f.normalize(); const x = Vector3.Cross(n, f); eyes = { up: f, rt: x.scale(hooks.side?.(x) ?? 1) }; } W.latch = null; }
     const rt0 = t.scale(Vector3.Dot(t, camRight) >= 0 ? 1 : -1);
-    if (!W.latch && mag >= .2) W.latch = { up: UP.clone(), rt: rt0 };
-    const up = W.latch?.up ?? UP, rt = W.latch ? W.latch.rt.subtract(n.scale(Vector3.Dot(W.latch.rt, n))).normalize() : rt0;
+    if (!eyes && !W.latch && mag >= .2) W.latch = { up: UP.clone(), rt: rt0 };
+    const up = eyes ? eyes.up : W.latch?.up ?? UP, rt = eyes ? eyes.rt : W.latch ? W.latch.rt.subtract(n.scale(Vector3.Dot(W.latch.rt, n))).normalize() : rt0;
     const rush = (W.rushing || input.rollHeld) && input.rollHeld && P.rushE > 0;
     if (!input.rollHeld) W.rushing = false;
     const top = rush ? WALLWALK.rush : input.sprint ? WALLWALK.run : WALLWALK.walk;
-    const want = up.scale(my).addInPlace(rt.scale(mx)); if (want.length() > 1) want.normalize(); want.scaleInPlace(top);
+    const want = up.scale(my).addInPlace(rt.scale(mx)); if (want.length() > 1) want.normalize();
+    // 0.69 THE FLASH STEP ALONG THE WALL: where the stick points, or on the way he is heading
+    W.dashCd = Math.max(0, (W.dashCd ?? 0) - dt);
+    if (input.roll && !(W.dashing > 0) && W.dashCd <= 0) { W.dashing = WALLWALK.dashT; W.dashCd = WALLWALK.dashT + WALLWALK.dashCd; W.dashDir = (mag > .2 ? want.clone().normalize() : W.fwd.subtract(n.scale(Vector3.Dot(W.fwd, n))).normalize()); P.dodgeT = Math.max(P.dodgeT ?? 0, .3); hooks.dash?.(true); }
+    want.scaleInPlace(top * (P.actT > 0 || P.blocking || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 ? .4 : P.aiming ? .7 : 1) * (W.jh >= 0 ? .3 : 1));   // (busy hands slow his feet, as on the ground)
+    if (W.dashing > 0) { W.dashing -= dt; const dd = W.dashDir.subtract(n.scale(Vector3.Dot(W.dashDir, n))); if (dd.lengthSquared() > .01) { W.v.copyFrom(dd.normalize().scale(WALLWALK.dash)); want.copyFrom(W.v); } if (W.dashing <= 0) { W.v.scaleInPlace(.35); hooks.dash?.(false); } }
     if (rush && mag < .2) want.copyFrom(UP.scale(top));                        // (a Rush up a wall runs on by itself, as in 0.46)
     if (rush) { P.rushE = Math.max(0, P.rushE - dt * (hooks.rushDrain ?? .2) * 1.2); P.rushIdle = 0; }
     { const d = want.subtract(W.v), dl = d.length(), mxd = (rush ? WALLWALK.rushAcc : WALLWALK.acc) * dt; if (dl > mxd) W.v.addInPlace(d.scale(mxd / dl)); else W.v.copyFrom(want); }
     W.v.subtractInPlace(n.scale(Vector3.Dot(W.v, n)));                          // (stays in the face)
-    if (W.v.length() > .3) W.fwd.copyFrom(W.v).normalize();
+    // which way he faces: where he goes; with the gun up or a blow loaded, where you look (laid flat on the wall)
+    W.armed = !!P.aiming || (P.shotT ?? 9) < 1.5 || P.actT > 0 || !!P.blocking || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 || !!P.fps?.on;
+    const lk = hooks.look?.(); if (W.armed && lk && !(W.dashing > 0) && !rush) { const f = lk.subtract(n.scale(Vector3.Dot(lk, n))); if (f.lengthSquared() > .06) W.fwd.copyFrom(f).normalize(); } else if (W.v.length() > .3) W.fwd.copyFrom(W.v).normalize();
     W.speed = W.v.length(); W.rush = rush;
     // ways off
-    if (jumpEdge) { off('jump', n); P.vx = n.x * WALLWALK.jumpOut + W.v.x * .5; P.vz = n.z * WALLWALK.jumpOut + W.v.z * .5; P.vy = WALLWALK.jumpUp + Math.max(0, W.v.y) * .35;
+    // 0.69 jump: at speed it goes at once; slow or still, holding it gathers (as on the ground) and letting go throws him off the wall
+    let go = -1; if (jumpEdge) { if (W.speed > 5 || P.actT > 0) go = 0; else W.jh = 0; }
+    if (W.jh >= 0) { if (input.jump) { W.jh += dt; P.charge = Math.min(1, Math.max(0, (W.jh - WALLWALK.tap) / WALLWALK.full)); } else { go = Math.min(1, Math.max(0, (W.jh - WALLWALK.tap) / WALLWALK.full)); W.jh = -1; P.charge = 0; } }
+    if (go >= 0) { off('jump', n); const J = go * (2 - go), o1 = WALLWALK.jumpOut + WALLWALK.chargeOut * J; P.vx = n.x * o1 + W.v.x * .5; P.vz = n.z * o1 + W.v.z * .5; P.vy = WALLWALK.jumpUp + WALLWALK.chargeUp * J + Math.max(0, W.v.y) * .35; if (J > .3) hooks.burst?.(P.pos.clone(), n, J);
       P.pos.addInPlace(n.scale(.35)); P.jumped = true; P.jumpedAir = true; P.jumpSpeed = 5; W.cool = WALLWALK.reStick; return; }
     if (input.crouchTap) { off('drop', n); P.vx = n.x * 1.5; P.vz = n.z * 1.5; P.vy = 0; P.pos.addInPlace(n.scale(.35)); W.cool = WALLWALK.reStick; return; }
     // move on the face

@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.69.0 (21 Dec 2026): first person, free on the walls, a cleaner phone screen
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| where the gun sits in first person (hip, sprint, reload, near a wall), how much it sways | `src/game/fps.js` `POSE`, `S.gun` |
+| where the eyes are, how much of his step you feel | `src/game/fps.js` `EYE`, `S.camera` |
+| how the arms reach the gun | `src/world/style.js` `fpsArms` |
+| speeds on a wall, the wall flash step, the charged wall jump | `src/game/wallwalk.js` `WALLWALK` |
+| touch buttons | `src/game/input.js` `LAYOUT` |
+
+- **First person, the whole game.** T on a keyboard, hold VIEW on a pad, the VIEW button on a phone. Press again to go back. It remembers your choice.
+- **It is his real body.** His real hands hold the gun, throw the punches and cast the spells; aiming puts the gun's own sights on the middle of the screen. The gun lags behind your look, breathes, rides the stride, tips away in a sprint and pulls back from a wall.
+- **On a wall the wall becomes the ground.** The view turns with him, so forward is along the wall.
+- **Walls: his arms are free.** They were placed for a man standing on the ground, so they stuck out as if holding a gun. Now punches, the power strike, push, Almighty, spells, guard, aiming, shooting and reloading all work up there. New: tap SLIDE for a flash step along the wall, hold JUMP to charge a jump off it.
+- **Phone:** the holster button left the mini map; HOLSTER and VIEW sit in a row beside the left FIRE.
+- New test: `fps.py`. Not checked on a real phone or a real controller.
+
 ## 0.68.0 (21 Dec 2026): the powers sound like what they are, exactly when they happen
 **Want to change something? Start here**
 | I want to change... | File |

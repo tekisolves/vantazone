@@ -1,6 +1,7 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { makeFps } from './fps.js';
 import { makeVitals } from './vitals.js';
 import { report, finite } from '../safety.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -48,7 +49,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone });
   P.rubble = rubble;   // (test hook: chunk count)
   const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
-    enter: () => { ch.clearFull(); ch.holster?.put?.(); opt.sound?.('zap', .8); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
+    look: () => cam.getDirection(Vector3.Forward()), side: x => Vector3.Dot(x, cam.getDirection(Vector3.Right())) < 0 ? -1 : 1, dash: on => { ch.gear?.dash(on); if (on) { opt.sound?.('dash', .9); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .12); } },   // 0.69
+    burst: (p, n, k) => { rubble.hit(p, null, .35 + .5 * k); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .15 + .2 * k); opt.sound?.('rush', k); },
+    enter: () => { ch.clearFull(); if ((P.shotT ?? 9) > 3 && !P.fps?.on) ch.holster?.put?.(); opt.sound?.('zap', .8); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
     corner: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .3); },
     top: (yaw, rush) => { if (rush && input.rollHeld && P.rushE > RUSH.min) startRush(yaw, true); } });
 
@@ -142,8 +145,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.51 HOLSTER: H / D-pad down / the touch HOLSTER button puts the gun in the thigh holster or draws it. Aiming or firing with
     // the gun put away draws it first (a quick draw, ~0.3 s); the first click only draws, holding fire shoots once it's out.
     const hol = ch.holster;
+    if (input.view) { const f = P.fps.toggle(); input.toast?.(f ? 'FIRST PERSON' : 'THIRD PERSON'); }   // 0.69 T: through his eyes, or over his shoulder
     if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
-    const canAim = input.aim && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
+    const onWall = P.mode === 'wall';   // 0.69 everything he can do on the ground he can do on a wall
+    const canAim = input.aim && (P.mode === 'walk' || onWall) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
     P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / .07)); P.aiming = canAim;
     const sensK = 1 - (1 - Math.tan(ADS_FOV / 2) / Math.tan(.5)) * P.ads;
     P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
@@ -366,7 +371,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // turns and runs where you go (the camera is free). Aiming, or within 1.5 s of a shot, he strafes: the body stays
     // on the aim, the legs turn toward the move at most ~60 deg and the rest of the twist goes up the spine; past ~115
     // deg he back-pedals. (Before: always strafing, legs up to 75 deg one way and the chest 72 back: a corkscrew.)
-    const combat = !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0 || P.actT > 0 || !!P.blocking;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
+    const combat = P.fps?.k > .5 || !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0 || P.actT > 0 || !!P.blocking;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
     P.combatK = (P.combatK ?? 0) + ((combat ? 1 : 0) - (P.combatK ?? 0)) * (1 - Math.exp(-dt / .12));
     let dir = 1, legOff = 0;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
@@ -400,6 +405,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // (0.28 at rest: the head turns first and the chest only part of the way: people look with the eyes and head, the
     //  torso follows; the head does the rest in style.js)
     st.twist = Math.max(-twMax, Math.min(twMax, -P.legOff * (1 - .45 * (ch.style?.restW ?? 0)))); st.pitch = P.pitch / 1.1;
+    if (P.mode === 'wall' && ww.n) { const lk = cam.getDirection(Vector3.Forward()); st.pitch = -Math.asin(Math.max(-1, Math.min(1, Vector3.Dot(lk, ww.n)))) / 1.1; }   // (0.69 on a wall 'up' is out from it)
 
     // 2. Lean: into speed-ups (forward), against braking (back), into turns (sideways), from the real acceleration.
     //    Plus a knee DIP when you land, deeper the harder you land. Small angles: it reads as weight, not as a wobble.
@@ -486,11 +492,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // with the stride). Firing snaps it up at once (the shot itself never waits). Crouched, sprinting (tac sprint),
     // climbing or gliding keep their own arms.
     P.shotT = (P.shotT ?? 9) + dt;
-    const special = P.rollT > 0 || P.kneelT > 0 || P.mode !== 'walk' || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
-    const tac = P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
+    const special = P.rollT > 0 || P.kneelT > 0 || (P.mode !== 'walk' && !onWall) || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
+    const fpg = P.fps?.k > .5 && (!hol || hol.inHand);   // 0.69 first person with the gun in hand: it stays up in view (game/fps.js poses it)
+    const tac = !fpg && P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
-    const carry = (P.shotT > 1.5 || tac || (hol && !hol.inHand)) && !crouch && !special && !oneShot && !P.aiming;   // (0.51: holstered = arms down too)   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
+    const carry = !fpg && (P.shotT > 1.5 || tac || (hol && !hol.inHand)) && !crouch && !special && !oneShot && !P.aiming;   // (0.51: holstered = arms down too)   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
+    const wv = onWall ? Math.min(8.5, ww.speed ?? 0) : speed;   // (how fast his feet go: on a wall, along it)
     P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
     const rest = P.stillT > .25;
     // a natural weight shift every 6-11 s (people never stand perfectly still)
@@ -587,8 +595,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.ads = P.ads;
       // 0.39 the point the crosshair is on (40 m out along the camera): the gun hold points the gun at it (style.js)
       sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
-      sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && !keyPose && P.mode === 'walk' ? 1 : 0;
-      sty.v = P.ground ? speed : 0; sty.air = P.ground ? 0 : 1;
+      sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && (!keyPose || fpg && !(P.vaultT > 0) && !(P.knocked > 0)) && (P.mode === 'walk' || onWall) ? 1 : 0;
+      sty.v = onWall ? wv : P.ground ? speed : 0; sty.air = P.ground || onWall ? 0 : 1; ch.wallK = ww.k;
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6) + .5 * (P.charge ?? 0);   // (0.52: and the charged jump's gather: chest down over the knees)
@@ -601,8 +609,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.feet) ch.feet.sink = (P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0;   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
-      ch.limbs.feel({ ground: P.ground, vy: P.vy, height: hgt, peak: P.peakH, speed, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0,
-        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb' || P.mode === 'wall', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
+      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0,
+        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
         yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: P.leapK ?? 0, boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
@@ -631,6 +639,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     rubble.update(dt);
     rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
 
+    P.fps?.begin(dt); const fpK = P.fps?.k ?? 0;
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12); P.pushFov = Math.max(0, (P.pushFov || 0) - dt / .9);   // (0.44 the push: the view opens with the blast, then breathes back in)
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
@@ -646,7 +655,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const solidAt = (x, y, z) => { for (const c of world.cols) if (x > c.x0 - .2 && x < c.x1 + .2 && z > c.z0 - .2 && z < c.z1 + .2 && y < c.top + .2 && y > (c.bot ?? -99)) return true;
       for (const c of trunks) if (y < c.top && (x - c.cx) ** 2 + (z - c.cz) ** 2 < (c.r + .15) ** 2) return true; return false; };   // (0.45: tree trunks and rocks too, not only walls)
     const trunks = world.circlesNear ? world.circlesNear(P.pos.x, P.pos.z) : [];
-    const head = new Vector3(P.pos.x, P.pos.y + P.eye + 1.0 * P.fast, P.pos.z);
+    const head = new Vector3(P.pos.x, P.pos.y + P.eye + 1.0 * P.fast * (1 - fpK), P.pos.z);
     if (ww.k > 0 && ww.n) { const k = ww.k; head.x += ww.n.x * 1.05 * k; head.z += ww.n.z * 1.05 * k; head.y -= (P.eye - .55) * k; }   // (0.58 on a wall the body sticks out from it: follow the body)   // (0.52 up to 1 m higher at full Rush)
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
@@ -665,13 +674,18 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.camLift = (P.camLift ?? 0) + (need - (P.camLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.camLift ?? 0) ? .05 : .25)));
       cam.position.y = Math.max(cam.position.y + P.camLift, gy + .12); }
     cam.setTarget(pivot.add(look.scale(10)));
+    if (P.fps) { const f = P.fps, hands = (P.mode === 'walk' || onWall) && !(P.vaultT > 0) && !(P.knocked > 0);   // 0.69 what the first person arms may do this frame (world/style.js fpsArms)
+      f.gunOK = hands && !P.vitals?.down; f.leftOK = !(ch.busy('Spell_Simple_Shoot') || (ch.style?.push >= 0 && ch.style.push < .9));
+      f.acting = !f.gunOK || !f.leftOK || !!(st.F && /^M_/.test(st.F)) || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 || P.guardT > 0 || !!P.blocking || P.actT > 0 || !!P.rush; }
+    if (fpK > 0) { P.ww = ww; P.fps.camera(dt, look, solidAt);
+      const m = P.fps.eye, d = .85; P.fps.nearWall = solidAt(m.x + look.x * d, m.y + look.y * d - .05, m.z + look.z * d) || solidAt(m.x + look.x * .5, m.y + look.y * .5 - .05, m.z + look.z * .5); }   // 0.69 through his eyes (game/fps.js)
     // camera shake (hero landing, signal pulse): small, quick, decays; never on the aim itself
     if (P.shake > 0) { P.shake = Math.max(0, P.shake - dt * 2.2); const a = P.shake * P.shake * .09; cam.position.x += (Math.random() - .5) * a; cam.position.y += (Math.random() - .5) * a; }
     if (P.photo) {   // (tests / screenshots: a camera in front of the hero, looking back at him; P.photo = {d, h, a})
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
-  P.cam = cam; P.ch = ch; P.vitals = makeVitals();
+  P.cam = cam; P.ch = ch; P.fps = makeFps(scene, cam, P, ch); if (ch.style) ch.style.fps = P.fps; P.vitals = makeVitals();
   // 0.47 every hit shows on his body: a kick of the flinch spring, sized by the damage, pointing away from where it came from
   { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down;
       // 0.57 DEFENCE: inside a dodge nothing lands; a block takes 80% off anything from in front (P.onBlocked lets combat.js answer it)

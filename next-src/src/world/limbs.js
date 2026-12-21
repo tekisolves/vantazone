@@ -219,7 +219,7 @@ export class Limbs {
   // ---- 2. ARM ACTING (hero)
   act(dt) {
     const s = this.s, st = this.ch.style; if (!s || s.ground === undefined) return;
-    const m = this.ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), R = Vector3.TransformNormal(Vector3.Right(), m).normalize(), U = Vector3.Up();
+    const m = this.ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), R = Vector3.TransformNormal(Vector3.Right(), m).normalize(), U = s.onWall ? Vector3.TransformNormal(Vector3.Up(), m).normalize() : Vector3.Up();
     // which side of the body each arm is on (measured, so the mirror can't fool us)
     this.refresh(this.neck);
     const sideOf = sd => Math.sign(Vector3.Dot(this.arm[sd][0].node.getAbsolutePosition().subtract(this.neck.getAbsolutePosition()), R)) || (sd === 'r' ? 1 : -1);
