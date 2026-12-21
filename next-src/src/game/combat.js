@@ -94,18 +94,18 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       // a full bolt's charge jumps on: to the two nearest troopers within 8 m
       if (B.k > .8) { const near = foes.filter(f => f !== fo && !f.dead && Vector3.Distance(f.ch.root.position, fo.ch.root.position) < 8).sort((a, b) => Vector3.Distance(a.ch.root.position, fo.ch.root.position) - Vector3.Distance(b.ch.root.position, fo.ch.root.position)).slice(0, 2);
         for (const f of near) { zap.bolt(chest(fo), chest(f), .3, 1.2); if (f.hurt(35, 'chest', true)) { scored(); killFx(f, fo.ch.root.position, .8); } } } },
-    onBurst: (at, k) => { glyphs.star(at, .9 + 1.3 * k, 'signal', k); for (let i = 0; i < 2 + Math.round(4 * k); i++) { const b = at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).scale(1.2 + 2 * k)); zap.bolt(at, b, .18, .5 + k); }
+    onBurst: (at, k) => { sound('boom', .4 + .45 * k, at); glyphs.star(at, .9 + 1.3 * k, 'signal', k); for (let i = 0; i < 2 + Math.round(4 * k); i++) { const b = at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).scale(1.2 + 2 * k)); zap.bolt(at, b, .18, .5 + k); }
       player.ch.limbs?.s?.world?.crack?.(at, .4 + k); } });
   // 0.66 one way for a spell to hurt somebody: shield, damage, kill, throw, all with the same rules as a fist. soft = no hit mark (a burn). True if it killed him
   const solidAt = (x, y, z) => world.cols.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.top && y > (c.bot ?? -99));
   function land(fo, dmg, at, f = 0, soft = false, way = null) { if (fo.dead) return false; dmg = Math.round(dmg);
-    if (!soft) { hud.mark('on'); sound('hit'); if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg, at); return false; } }
+    if (!soft) { hud.mark('on'); sound('hit', 1, at); if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg, at); return false; } }
     let x = way?.x, z = way?.z; if (x === undefined) { const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z) || 1; x = d.x / l; z = d.z / l; }
     if (f > 0 && !fo.air) fo.throw(x, z, f);
     if (fo.hurt(dmg, 'chest', soft || f > 0)) { scored(); killFx(fo, at, .9 + f); hitStop(.045); return true; } return false; }
   let holdT = -1, boltCd = 0;
   const palm = () => { const h = player.ch.hands?.l?.node; if (!h) return chest({ ch: player.ch, k: 1 }); h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(.035, .06, 0), h.getWorldMatrix()); };
-  let pulseCd = 0, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, reach = PUSH.reach, rushPush = false, hitList = [];
+  let pulseCd = 0, outK = -1, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, reach = PUSH.reach, rushPush = false, hitList = [];
   // ---- 0.65 THE WORDS. The loaded fist wears its seal, facing where the blow will go; the Almighty is said between his hands; the push is 'en', no.
   let sealFist = null, sealWard = null; const camDir = () => new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));   // (where he is looking)
   function seals() {
@@ -144,16 +144,16 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   function wardUpdate(dt) {
     const k = player.wardK, c = player.coilK, F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw));
     if (k >= 0) { const r = ALMIGHTY.r[0] + (ALMIGHTY.r[1] - ALMIGHTY.r[0]) * k, at = player.pos.add(new Vector3(0, .95, 0)); player.ward = { at, r, cone: -1, k, F };
-      push.hold(at, r, k); opt.hum?.('ward', .35 + .65 * k);
+      push.hold(at, r, k);
       // anyone who walks into the sphere is shoved back out of it
       if ((repelT -= dt) <= 0) { repelT = .35; for (const fo of foes) { if (fo.dead || fo.air) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length(); if (l < r + .45) { d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .35 + .3 * k); sound('reflect', .6); } } } }
-    else if (c >= 0) { const r = MELEE.guard[0] + (MELEE.guard[1] - MELEE.guard[0]) * c; player.ward = { at: player.pos.add(new Vector3(0, 1.0, 0)), r, cone: .15, k: c, F }; push.hold(null); opt.hum?.('coil', .25 + .75 * c); }
-    else { player.ward = null; push.hold(null); opt.hum?.('ward', 0); opt.hum?.('coil', 0); }
+    else if (c >= 0) { const r = MELEE.guard[0] + (MELEE.guard[1] - MELEE.guard[0]) * c; player.ward = { at: player.pos.add(new Vector3(0, 1.0, 0)), r, cone: .15, k: c, F }; push.hold(null); }
+    else { player.ward = null; push.hold(null); }
   }
   // a bolt the sphere or the fist sent back (game/brain.js) found a trooper
   player.onReflectHit = (fo, dmg, at) => { if (fo.dead) return; hud.mark('on'); sound('hit'); zap.bolt(at, chest(fo), .2, 1);
     if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg, at); return; } if (fo.hurt(Math.round(dmg), 'chest', true)) { scored(); killFx(fo, at, 1); } };
-  player.onReflect = (at, k) => { sound('reflect', .7 + .3 * k); zap.bolt(at, at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5)), .12, .8); player.signalBurst = Math.max(player.signalBurst ?? 0, .5); hud.feed?.('REFLECTED'); };
+  player.onReflect = (at, k) => { sound('reflect', .75 + .25 * k, at); zap.bolt(at, at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5)), .12, .8); player.signalBurst = Math.max(player.signalBurst ?? 0, .5); hud.feed?.('REFLECTED'); };
   brain.setFoes?.(foes);
   // ---- 0.57 MELEE (V / R3 / MELEE), on the move framework (game/melee.js) with real fighters' motion (Mixamo, retargeted).
   // TAP: jab -> cross -> flurry -> roundhouse; a press during a move is kept and the next one starts the moment the cancel window
@@ -237,7 +237,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       });
       const F = fo.fighter;
       if (F.busy) { F.update(dt * (scene.animationTimeScale ?? 1)); fo.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - fo.yaw), Math.cos(Math.atan2(dx, dz) - fo.yaw)) * (1 - Math.exp(-dt * 6));
-        if (F.toHit > 0 && F.toHit < DARK.tell) { darkFlow(fo).pulse(F.move.limb[0], 1 - F.toHit / DARK.tell); if (!fo.told) { fo.told = true; sound('coil', .35); } } else fo.told = false;
+        if (F.toHit > 0 && F.toHit < DARK.tell) { darkFlow(fo).pulse(F.move.limb[0], 1 - F.toHit / DARK.tell); if (!fo.told) { fo.told = true; sound('tell', 1, p); } } else fo.told = false;
         continue; }
       if (d < 2.4 && Math.abs(player.pos.y - p.y) < 1.4 && !player.vitals.down) {
         fo.punchCd = (fo.punchCd ?? .6 + Math.random() * .8) - dt;
@@ -276,14 +276,13 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         pulseCd = Math.max(0, pulseCd - dt); boltCd -= dt; player.rushIdle = 9; player.chargeK = Math.min(1, (guardT - CHARGE_UP.after) / 1.2);
         player.flow?.('all', .5 + .5 * player.chargeK); chargeHum = 1; } }
     else if (player.blocking) { player.blocking = false; guardT = 0; player.chargeK = 0; if (/^M_(Block|Power_Up)$/.test(player.ch.state.F)) player.ch.clearFull(); }
-    opt.hum?.('coil', Math.max(player.coilK >= 0 ? .25 + .75 * player.coilK : 0, chargeHum ? .3 + .5 * (player.chargeK ?? 0) : 0)); chargeHum = 0;
     // the dodge: flash key while guarding; the corkscrew kip-up: jump in a dodge or just after it (or getting up off the ground)
     if (player.blocking && input.roll && !hf.busy) { player.blocking = false; guardT = 0; hf.start('dodge'); return; }
     if (input.jump && (hf.name === 'dodge' || dodgeEnd < .35 || (player.knocked > 0 && player.ground)) && hf.name !== 'kip') { hf.start('kip'); return; }   // (only out of a dodge or off his back: a jump after a landing kneel is a jump)
     if (input.melee && meleeHold < 0 && !busy && !player.blocking) { meleeHold = 0; if (hol?.inHand) hol.put(); }
     if (meleeHold >= 0) {
       if ((input.meleeHeld || meleeHold < 1 / 30) && !busy) { meleeHold += dt;
-        if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) { sound('coil'); hf.stop(); }
+        if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) hf.stop();
           player.coilSide = 'r'; player.coilK = Math.min(1, (meleeHold - MELEE.tap) / MELEE.full); } }
       else { const k = player.coilK; meleeHold = -1; player.coilK = -1;
         if (!busy) { if (hol?.inHand) hol.snap?.(true);   // (a blow thrown with the gun still in hand: it goes to the holster now)
@@ -368,22 +367,22 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
       bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt);
       if (almighty >= 0) {   // THE ALMIGHTY goes out: no gather (he gathered while you held), the blast leaves at once
-        const k = almighty; pulseCd = PULSE_CD; sound('almighty', .6 + .4 * k); pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
+        const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
         push.start(player.pos, .06, player.bodyYaw, reach); player.calmT = .6; if (player.ch.runner) player.ch.runner.glow = 1; player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .3 + .4 * k);
         player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * k); }
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
       // 0.46 RUSH PUSH: pushed out of a Rush, it carries the charge: 30% further (17 m) and 20% harder, and he doesn't stop to do it (no calm)
-      if (doPush && pulseCd <= 0) { pulseCd = PULSE_CD; pushPow = 1; sound('pulse'); pulseT = PUSH_HIT; player.ch.style.push = 0; rushPush = !!player.rush || player.rollT > 0;   /* (0.54: out of the flash step too) */ reach = PUSH.reach * (rushPush ? 1.3 : 1);
+      if (doPush && pulseCd <= 0) { pulseCd = PULSE_CD; pushPow = 1; outK = -1; sound('gather'); pulseT = PUSH_HIT; player.ch.style.push = 0; rushPush = !!player.rush || player.rollT > 0;   /* (0.54: out of the flash step too) */ reach = PUSH.reach * (rushPush ? 1.3 : 1);
         { const F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); glyphs.say('en', handAt('l').addInPlace(F.scale(.2)), F, { r: .5, k: .6, hold: PUSH_HIT, follow: () => pulseT >= 0 ? { at: handAt('l').addInPlace(F.scale(.2)), dir: F } : null }); }
         push.start(player.pos, PUSH_HIT, player.bodyYaw, reach); if (rushPush) { if (player.rush) player.endRush(); sound('chain'); } else player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
-        if ((pulseT -= dt) < 0) { player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
+        if ((pulseT -= dt) < 0) { if (outK >= 0) sound('almighty', .55 + .45 * outK); else sound('push', rushPush ? 1 : .85);   /* 0.68 on the frame the blast leaves him */ player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
       // the blast reaches each trooper when the shell does, not all at the same moment
       // 0.46 THE REFUSAL HITS HARDER: near him it kills (within ~4 m: 100+, 6 m: ~95, the edge ~70), a kill breaks the trooper's frame
       // apart, a bulwark's shield shatters, and the charge JUMPS: from each of the first three it hits to the nearest trooper
       // the wave didn't reach (within 9 m), 30 damage and a flinch. A Rush push reaches 30% further and hits 20% harder.
       if (waveT >= 0) { waveT += dt; const grow = PUSH.grow * Math.max(1, reach / PUSH.reach * .7), r = reach * (1 - Math.pow(1 - Math.min(1, waveT / grow), 3)); let n = 0; for (const fo of foes) { if (fo.dead || fo.air || fo.pushed === pulseN) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > r || l > reach || Math.abs(d.y) > 5) continue;
-          fo.pushed = pulseN; const f = 1 - .6 * l / reach; hud.mark('on'); if (fo.kit2?.hp > 0) shieldHit(fo, 999);
+          fo.pushed = pulseN; const f = 1 - .6 * l / reach; hud.mark('on'); if (n < 3) sound('punch', .7, fo.ch.root.position);   /* (heard as the wave reaches him) */ if (fo.kit2?.hp > 0) shieldHit(fo, 999);
           fo.throw(d.x / (l || 1), d.z / (l || 1), Math.min(1.25 + .35 * (pushPow - 1), f * (rushPush ? 1.2 : 1) * pushPow)); if (fo.hurt(Math.round((50 + 75 * Math.pow(f, 1.5)) * (rushPush ? 1.2 : 1) * pushPow), 'chest', true)) { scored(); killFx(fo, player.pos, 1 + f * .6); } n++; hitList.push(fo); }
         if (n) hitStop(.05 + .04 * (pushPow - 1)); if (waveT > grow) { waveT = -1; pulseN++; chain(hitList.slice(0, 3)); hitList = []; } }
       push.update(dt); zap.update(dt); glyphs.update(dt); seals();

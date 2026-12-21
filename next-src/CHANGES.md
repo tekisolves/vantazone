@@ -1,5 +1,23 @@
 # VANTA ZONE NEXT: changes
 
+## 0.68.0 (21 Dec 2026): the powers sound like what they are, exactly when they happen
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what a power's sound is made of, how loud, how deep | `tools/make_power_sfx.py` (one line per sound), then run it |
+| how a held power's volume and pitch follow the charge | `src/game/audio.js` `HELD` |
+| which sound plays for what | `src/game/audio.js` `SOUNDS` |
+| credits | `public/sfx/CREDITS.md` |
+
+- **New sounds for every power**, mixed from the packs Khaya picked (all CC0): Rush, push, Almighty, power strike, power-up, super jump, reflect, lightning, EMBER, THREAD, STILLNESS, plus the slide, jump and landing. The coded beeps are off the powers.
+- **Moments land on their frame.** The Almighty now booms when the blast leaves him, the push when it leaves his hand, EMBER when it hits. The boom file had 0.4 s of near-silence before it: cut.
+- **Held powers have no timer.** Rush, charge, sphere, thread and fire are loops whose volume, pitch and brightness follow the real charge every frame, and stop when the power stops. A ring tells you the charge is full.
+- **You hear things coming.** The push draws breath, a trooper's dark fist swells until it lands, and in STILLNESS the world goes muffled and a rise peaks on the instant time starts again.
+- **Distance and side.** Fire, reflects and hits are quieter far away and come from the side they are on.
+- **Made for a phone speaker.** 94-98% of the booms was too deep for one; the blasts now carry a mid-range roar.
+- Fixed: a power's hum could go on behind a menu.
+- New test: `sound.py` (timing, not taste). Sound files: 680 KB in all, loaded after the first touch. Not checked: how it sounds to an ear, or on the Motorola.
+
 ## 0.67.0 (21 Dec 2026): the spell book: your spells are code, and you can change them
 **Want to change something? Start here**
 | I want to change... | File |

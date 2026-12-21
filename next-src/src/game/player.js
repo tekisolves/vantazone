@@ -48,7 +48,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone });
   P.rubble = rubble;   // (test hook: chunk count)
   const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
-    enter: () => { ch.clearFull(); ch.holster?.put?.(); opt.sound?.('coil', .5); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
+    enter: () => { ch.clearFull(); ch.holster?.put?.(); opt.sound?.('zap', .8); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
     corner: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .3); },
     top: (yaw, rush) => { if (rush && input.rollHeld && P.rushE > RUSH.min) startRush(yaw, true); } });
 
@@ -203,7 +203,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // jump). Standing ~1.2 m high; full sprint ~1.75 m high and ~7.5 m long (was ~1.2 m / 4.6 m).
       const runJ = Math.min(1, Math.max(0, (P.jumpSpeed - 3) / 3.8)), jh = P.rush ? RUSH.jumpH : P.wallRun > 0 ? 1.8 : 1.7 + .6 * runJ;   // 0.56 superhuman: a standing jump 1.7 m (was 1.2), running 2.3 (was 1.75), off a wall 1.8 (was 1.5)
       const ck = P.chargeK ?? 0, jh2 = ck > 0 ? jh + ((P.rush ? CHARGE.rushCeil : CHARGE.ceil) - jh) * ck : jh; P.chargeK = 0;   // (0.52 a charged jump: up to the ceiling)
-      if (ck > .3) { P.jumpedBig = ck; P.shake = Math.max(P.shake ?? 0, .1 + .25 * ck); rushFx()?.crackle(.35, null, ck); P.signalBurst = Math.max(P.signalBurst ?? 0, ck); opt.sound?.('rush'); }
+      if (ck > .3) { P.jumpedBig = ck; P.shake = Math.max(P.shake ?? 0, .1 + .25 * ck); rushFx()?.crackle(.35, null, ck); P.signalBurst = Math.max(P.signalBurst ?? 0, ck); opt.sound?.('rush', ck); }
       P.jumpBuf = 0; P.vy = Math.sqrt(2 * G * (jh2 - .05)); P.ground = false; P.jumped = true; P.jumpedAir = true; input.crouch = false;
       P.dipV = (P.dipV ?? 0) - .9;   // 0.50 PUSH-OFF: the knees give and the body drives up through them (the dip spring springs back as he leaves the ground): weight, without a single frame of delay
       // RUNNING LEAP: a running jump drives forward too (+25% at a sprint), so it covers ground instead of floating up

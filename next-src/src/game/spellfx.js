@@ -66,7 +66,7 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
     const prey = at && n > 1 ? foes.filter(fo => alive(fo) && !touched.has(fo)).map(fo => [Vector3.Distance(chest(fo), from), fo]).filter(x => x[0] < FIRE.near).sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];   // (split from a hit, each piece finds somebody of its own)
     for (let i = 0; i < n; i++) { const o = n > 1 ? (i / (n - (fan > 5 ? 0 : 1)) - (fan > 5 ? 0 : .5)) * fan : 0, d = new Vector3(Math.sin(base + o) * fl, dir.y + (at && n > 1 ? .22 : 0), Math.cos(base + o) * fl).normalize(); if (prey[i]) chest(prey[i]).subtractToRef(from, d).normalize();
       const f = take(); shots.push({ p: from.clone(), v: d.scale(a.speed * (at ? .6 : 1)), home: at && n > 1 ? prey[i] || null : i === 0 || n < 4 ? home : null, size: a.size, live: FIRE.life, hit, touched: new Set(touched), f, o: f ? heart[flames.indexOf(f)] : null }); if (f) f.on = true; }
-    if (shots.length > 40) shots.splice(0, shots.length - 40).forEach(end); sound('ember', Math.min(1, .45 + .3 * a.size)); }
+    if (shots.length > 40) shots.splice(0, shots.length - 40).forEach(end); sound('ember', Math.min(1, .5 + .28 * a.size), at ? from : null); }
   const end = s => { drop(s.f); s.o?.setEnabled(false); };
   function ignite(fo, size) { let b = burning.get(fo); if (!b) burning.set(fo, b = { t: 0, n: 0, size: 0, f: take() }); if (b.f) b.f.on = true; b.n = FIRE.burns; b.size = Math.max(b.size, size); }
   function fly(dt) { for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i], sp = s.v.length(), n = Math.max(1, Math.ceil(sp * dt / .5)); s.live -= dt; let done = s.live <= 0, foe = null;
@@ -75,7 +75,7 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
         for (const fo of foes) { if (!alive(fo) || s.touched.has(fo)) continue; const c = chest(fo); if (Math.hypot(s.p.x - c.x, s.p.z - c.z) < .42 + .22 * s.size && Math.abs(s.p.y - c.y) < 1 + .2 * s.size) { foe = fo; done = true; break; } }
         if (!done && (s.p.y < world.groundAt(s.p.x, s.p.z) + .05 || combat.solidAt(s.p.x, s.p.y, s.p.z))) { done = true; foe = 0; } }
       if (done) { shots.splice(i, 1); end(s); if (s.live <= 0) continue; const p = s.p.clone();
-        glyphs.star(p, .55 + .55 * s.size, 'fire', .4 + .2 * s.size); sound('emberHit', Math.min(1, .4 + .3 * s.size));
+        glyphs.star(p, .55 + .55 * s.size, 'fire', .4 + .2 * s.size); sound('emberHit', Math.min(1, .55 + .25 * s.size), p);
         if (foe) { s.touched.add(foe); const dead = combat.land(foe, FIRE.dmg * Math.pow(s.size, 1.2), p, s.size > 1.4 ? .3 + .25 * s.size : 0); if (!dead) ignite(foe, s.size); }
         else if (licks.length < 5) { const f = take(); if (f) { f.on = true; licks.push({ f, p: new Vector3(p.x, Math.max(p.y, world.groundAt(p.x, p.z)) - .04, p.z), t: .9, size: s.size }); } }   // (a flame left where it struck)
         s.hit?.({ p: p.add(new Vector3(0, foe ? 0 : .25, 0)), foe: foe || null, touched: s.touched }); continue; }
@@ -95,14 +95,14 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
   function pull(dt) {
     for (const t of threads) { if (!t.on) continue; t.t += dt; t.k = Math.max(0, 1 - t.t * 5); const h = hand(), fo = t.foe;
       if (fo && t.drag) { const q = fo.ch.root.position, d = player.pos.subtract(q); d.y = 0; const l = d.length(); t.end.copyFrom(chest(fo));
-        if (!alive(fo) || fo.air || l <= LINE.stop + .1 || t.t > t.life) { t.on = false; if (alive(fo) && !fo.air && l < LINE.stop + 1) { fo.react?.('stun', -d.x / (l || 1), -d.z / (l || 1)); fo.shove = null; } t.hit?.({ p: chest(fo), foe: fo }); }
+        if (!alive(fo) || fo.air || l <= LINE.stop + .1 || t.t > t.life) { t.on = false; if (alive(fo) && !fo.air && l < LINE.stop + 1) { sound('threadEnd', .8); fo.react?.('stun', -d.x / (l || 1), -d.z / (l || 1)); fo.shove = null; } t.hit?.({ p: chest(fo), foe: fo }); }
         else { d.scaleInPlace(1 / l); const step = Math.min(l - LINE.stop, LINE.foe * t.pull * dt * Math.min(1, .3 + t.t * 5)); if (t.t > .05 && !brain.free(q.x + d.x * Math.max(step, .3), q.z + d.z * Math.max(step, .3), world.groundAt(q.x + d.x * .3, q.z + d.z * .3))) t.t = t.life + 1; else { fo.moveBy(d.x * step, d.z * step); fo.hitT = Math.max(fo.hitT || 0, .15); fo.yawTo = Math.atan2(d.x, d.z); if (fo.state.F !== 'M_Stunned') fo.play?.('M_Stunned', .05, 1); } } }
       else if (zip?.t === t) { if (fo) t.end.copyFrom(chest(fo)); } else if (t.t > t.life) t.on = false;
       if (!t.on) { t.q.setEnabled(false); continue; }
       const grow = Math.min(1, t.t / .05), tip = Vector3.Lerp(h, t.end, grow * (t.pull ? 1 : Math.max(0, 1 - Math.max(0, t.t - .1) / .12))), len = Vector3.Distance(h, tip); stand(t.q, h, tip, .15); t.q.setEnabled(true); const m = t.q.material; m.setFloat('time', T); m.setFloat('k', t.k); m.setFloat('len', len); }
     if (zip) { const z = zip, P = player; z.T += dt; if (z.foe) z.end.copyFrom(chest(z.foe)); const v = z.end.subtract(P.pos.add(new Vector3(0, 1, 0))), l = v.length(), moved = Vector3.Distance(P.pos, z.was); z.was.copyFrom(P.pos); z.stuck = z.T > .12 && moved < z.sp * dt * .25 ? z.stuck + dt : 0;
       const stop = z.foe ? 1.9 : 1.6;
-      if (l < stop || z.T > z.max || z.stuck > .1 || P.vitals?.down) { const keep = l < stop ? .3 : .6; P.vx *= keep; P.vz *= keep; P.vy = z.foe ? 0 : z.end.y > P.pos.y + 1.2 ? 7.5 : 3.5; P.jumpedAir = true; z.t.on = false; z.t.q.setEnabled(false); z.t.hit?.({ p: z.end.clone(), foe: z.foe }); zip = null; P.zipT = 0; }   // (a hop at the end: over the edge he was pulled to)
+      if (l < stop || z.T > z.max || z.stuck > .1 || P.vitals?.down) { sound('threadEnd', .7); const keep = l < stop ? .3 : .6; P.vx *= keep; P.vz *= keep; P.vy = z.foe ? 0 : z.end.y > P.pos.y + 1.2 ? 7.5 : 3.5; P.jumpedAir = true; z.t.on = false; z.t.q.setEnabled(false); z.t.hit?.({ p: z.end.clone(), foe: z.foe }); zip = null; P.zipT = 0; }   // (a hop at the end: over the edge he was pulled to)
       else { const s = z.sp * Math.min(1, .35 + z.T * 6) / l; P.vx = v.x * s; P.vz = v.z * s; P.vy = v.y * s + .6; P.ground = false; P.signalBurst = Math.max(P.signalBurst ?? 0, .35); } } }
 
   // ---- STILLNESS
@@ -113,14 +113,18 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
   function wake() { const s = still; still = null; sound('stillEnd', 1); for (const fo of foes) fo.slow = 1;
     for (const fo of s.in) { const b = fo.bank; fo.bank = null; if (!b || !alive(fo)) continue; const at = chest(fo); glyphs.star(at, .9 + Math.min(1.2, b.dmg / 160), 'still', .8); zap.bolt(at, at.add(new Vector3((b.x || 0) * 1.2, .5, (b.z || 0) * 1.2)), .2, 1.2);
       combat.land(fo, b.dmg * HELD_BONUS, at, b.f || (b.dmg > 60 ? .7 : 0), false, b); combat.stop(.08); feed(`${b.n} HELD: ${Math.round(b.dmg * HELD_BONUS)}`); } }
-  function hold(dt) { if (still && (still.t -= dt) <= 0) wake(); for (const fo of foes) { const k = still ? player.timeAt(fo.ch.root.position) : 1; fo.slow = k; if (k < HELD && alive(fo)) { fo.bank ||= { dmg: 0, n: 0, f: 0 }; still.in.add(fo); } } }
+  function hold(dt) { if (still && still.t > 1 && still.t - dt <= 1) sound('stillRise');   // (0.68 heard coming: its peak is the moment time starts)
+    if (still && (still.t -= dt) <= 0) wake(); for (const fo of foes) { const k = still ? player.timeAt(fo.ch.root.position) : 1; fo.slow = k; if (k < HELD && alive(fo)) { fo.bank ||= { dmg: 0, n: 0, f: 0 }; still.in.add(fo); } } }
 
   // ---- NO
-  function en(a, at) { const p = at ? at.p : player.pos.add(new Vector3(0, 1, 0)); glyphs.shell(p, a.size, 'signal', .34); glyphs.star(p, .8 + .5 * a.power, 'signal', .5); sound('boom', .35 + .3 * a.power); player.shake = Math.max(player.shake ?? 0, .15 * a.power);
+  function en(a, at) { const p = at ? at.p : player.pos.add(new Vector3(0, 1, 0)); glyphs.shell(p, a.size, 'signal', .34); glyphs.star(p, .8 + .5 * a.power, 'signal', .5); sound('push', .5 + .25 * a.power, at ? p : null); player.shake = Math.max(player.shake ?? 0, .15 * a.power);
     for (const fo of foes) { if (!alive(fo) || fo.air) continue; const d = fo.ch.root.position.subtract(p), l = Math.hypot(d.x, d.z); if (l > a.size || Math.abs(d.y) > 3) continue; const f = 1 - .5 * l / a.size, m = l || 1; combat.land(fo, 38 * a.power * f, chest(fo), .75 * a.power * f, false, l > .2 ? { x: d.x / m, z: d.z / m } : null); } }
 
+  // 0.68 for the sound: how taut the line is (0 = none; tighter as the end comes closer) and how much fire is burning near him
+  const taut = () => { let k = 0; for (const t of threads) if (t.on) k = Math.max(k, t.pull ? 1 - Math.min(.9, Vector3.Distance(t.end, player.pos) / 30) : .2); return k; };
+  const blaze = () => { let k = 0; const near = (p, v) => { k = Math.max(k, v / (1 + Math.max(0, Vector3.Distance(p, player.pos) - 3) / 12)); }; for (const [fo] of burning) near(fo.ch.root.position, .8); for (const l of licks) near(l.p, .6 * Math.min(1, l.t / .5)); for (const s of shots) near(s.p, .5 + .2 * s.size); return Math.min(1, k); };
   const DO = { yari, situ, tave, en }, HUE = { yari: 'fire', situ: 'signal', tave: 'still', en: 'signal' };
-  return { DO, HUE, get still() { return still; }, get zip() { return zip; }, get busy() { return !!(still || zip || shots.length || burning.size || licks.length || threads.some(t => t.on)); }, shots, burning, nearest, look,
+  return { DO, HUE, get still() { return still; }, get zip() { return zip; }, get busy() { return !!(still || zip || shots.length || burning.size || licks.length || threads.some(t => t.on)); }, shots, burning, nearest, look, taut, blaze,
     // say a word out loud: its seal, then the thing itself
     say(w, a, at, hit) { if (w !== 'tave') { const d = scene.activeCamera.getDirection(Vector3.Forward()); d.y *= at ? 0 : 1; if (!at) { const until = T + .14; glyphs.say(w, hand().add(d.scale(.18)), d, { colour: HUE[w], r: .34, k: .6, follow: () => T < until ? { at: hand().add(d.scale(.18)), dir: d } : null }); } } DO[w](a, at, hit); },   // (the seal rides his hand)
     clear() { if (still) wake(); while (shots.length) end(shots.pop()); for (const [, b] of burning) drop(b.f); burning.clear(); while (licks.length) drop(licks.pop().f); for (const t of threads) { t.on = false; t.q.setEnabled(false); } zip = null; player.zipT = 0; },

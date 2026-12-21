@@ -1,0 +1,35 @@
+# SOUND IN SYNC (0.68): is each power heard exactly when it is seen? Judges timing, not taste.
+#   FILES   a sound that marks a moment is loud within 25 ms; a build-up peaks where game/audio.js PEAK says; a loop joins without a step; a phone's speaker can play it
+#   LOADED  every file is found and decodes        PUSH / ALMIGHTY / EMBER / THREAD / STILL / RUSH / FIST  the sound and the thing it belongs to fall on the same frame
+#   HELD    a held power's loop follows its real charge and stops with it        PAUSE  nothing hums behind a menu
+import re, os, subprocess, sys, numpy as np
+from _studio import studio
+HERE = os.path.dirname(os.path.abspath(__file__)); SFX = HERE + '/../public/sfx/'; ok = True
+def check(n, good, t):
+    global ok; ok &= bool(good); print(('ok   ' if good else 'FAIL ') + n.ljust(9), t, flush=True)
+R = 44100; load = lambda n: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', SFX + n + '.mp3', '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True).stdout, np.float32)
+env = lambda x, s: np.sqrt(np.convolve(x ** 2, np.ones(int(s * R)) / int(s * R), 'same'))
+A = open(HERE + '/../src/game/audio.js').read(); PEAK = {k: float(v) for k, v in re.findall(r'(\w+): ([\d.]+)', re.search(r'PEAK = \{(.*?)\}', A).group(1))}; HELD = [(f, float(l)) for f, l in re.findall(r"file: '(\w+)', len: ([\d.]+)", A)]
+late = {n: round(1000 * int(np.argmax(env(load(n), .005) > env(load(n), .005).max() * .35)) / R) for n in ('rushgo', 'full', 'wardon', 'almighty', 'push', 'strike', 'boom', 'chain', 'embergo', 'emberhit', 'thread', 'threadend', 'still', 'stillend', 'reflect0', 'reflect1', 'dash', 'land')}
+check('FILES', max(late.values()) <= 25, f'loud after at most {max(late.values())} ms ({max(late, key=late.get)})')
+off = {n: round(float(env(load(n), .03).argmax() / R - p), 2) for n, p in PEAK.items()}; check('PEAKS', all(abs(v) <= .06 for v in off.values()), f'build-ups peak within {off} s of where the game expects')
+step = {}
+for f, L in HELD: x = load(f); a, n = int(.1 * R), int(L * R); step[f] = round(float(np.corrcoef(x[a:a + 2000], x[a + n:a + n + 2000])[0, 1]), 3)   # (one loop later it must be the same wave)
+check('LOOPS', all(v > .95 for v in step.values()), f'at the join the wave matches itself by {step} (1 = the same)')
+def phone(n): x = load(n); S = np.fft.rfft(x); S[np.fft.rfftfreq(len(x), 1 / R) < 250] = 0; return round(float(env(np.fft.irfft(S, len(x)), .1).max()), 3)
+ph = {n: phone(n) for n in ('almighty', 'push', 'boom', 'stillend', 'emberhit', 'rushgo', 'cast')}; check('PHONE', all(v > ph['cast'] for n, v in ph.items() if n != 'cast'), f'above 250 Hz: {ph}')
+with studio(240, 240, q='low') as (E, pg, errs):
+    pg.mouse.click(120, 120); pg.wait_for_function("VZN.scene.audio.state==='running'", timeout=15000); pg.wait_for_function('VZN.scene.audio.loaded>=32', timeout=20000); check('LOADED', True, E('VZN.scene.audio.loaded') and 'all 27 kinds and 5 loops')
+    E("""window.S=VZN.scene;window.P=S.player;window.M=S.magic;window.F=S.combat.foes;window.LOG=[];window.fr=0;S.audio.log=(n,v)=>LOG.push([n,fr,+v.toFixed(2)]);
+      window.run=(n,f)=>{for(let i=0;i<n;i++){fr++;H.step(1);f&&f(fr)}};window.at=n=>{const l=LOG.filter(x=>x[0]===n);return l.length?l[0][1]:null};window.go=(place)=>{M.clear();H.place([]);H.home();P.rushE=1;P.over=0;H.step(40);H.place(place||[]);H.step(14);M.gap=0;P.rushE=1;P.pushFov=0;LOG.length=0};0""")
+    r = E("(()=>{go();let seen=null;H.tap('pulse');fr+=2;run(40,f=>{if(!seen&&P.pushFov>.5)seen=f});return [at('gather'),at('push'),seen]})()"); check('PUSH', r[1] == r[2] and 18 <= r[1] - r[0] <= 23, f'breath in at frame {r[0]}, blow at {r[1]}, the blast is seen at {r[2]}')
+    r = E("(()=>{go();run(200);LOG.length=0;P.pushFov=0;H.inp.pulse=1;H.inp.pulseHeld=1;const k=[];run(150,()=>k.push([P.wardK,S.audio.held.ward||0]));H.inp.pulseHeld=0;let seen=null,off=null;const f0=fr;run(12,f=>{if(!seen&&P.pushFov>.5)seen=f;if(!off&&!S.audio.held.ward)off=f-f0});return [Math.max(...k.filter(x=>x[0]>.03).map(x=>Math.abs(x[0]-x[1]))),at('wardOn'),at('full'),k.findIndex(x=>x[0]>=1),at('almighty'),seen,off,f0]})()")
+    check('ALMIGHTY', r[4] == r[5] and r[6] <= 1, f'blast heard {r[4]}, seen {r[5]}; the hum stops {r[6]} frame after letting go'); check('HELD', r[0] < .03 and r[1] and r[2], f'the hum is within {r[0]:.3f} of the real charge; rings once when full')
+    r = E("(()=>{go();H.inp.melee=1;H.inp.meleeHeld=1;let d=0;run(95,()=>{if(P.coilK>.02)d=Math.max(d,Math.abs(P.coilK-(S.audio.held.charge||0)))});H.place([[1.8,0]]);H.step(2);H.inp.meleeHeld=0;let hp=F[0].hp,hit=null;run(40,f=>{if(!hit&&F[0].hp<hp)hit=f});return [d,at('full'),at('strike'),at('boom'),hit,!!S.audio.held.charge]})()"); check('FIST', r[0] < .03 and r[1] and r[3] == r[4] and not r[5], f'charge followed within {r[0]:.3f}; burst heard {r[3]}, trooper hit {r[4]}')
+    r = E("(()=>{go([[9,0]]);let hp=F[0].hp,hit=null,ball=null,burn=null;M.pick(0);LOG.length=0;H.inp.magic=1;run(60,f=>{if(!ball&&M.fx.shots.length)ball=f;if(!hit&&F[0].hp<hp)hit=f;if(M.fx.burning.size&&S.audio.held.burn>0)burn=1});return [at('cast'),at('ember'),ball,at('emberHit'),hit,burn]})()"); check('EMBER', r[1] == r[2] and r[3] == r[4] and r[5], f'leaves the hand {r[1]}/{r[2]}, lands {r[3]}/{r[4]} (heard/seen), and crackles while he burns')
+    r = E("(()=>{go([[11,0]]);M.pick(1);LOG.length=0;H.inp.magic=1;const on=()=>S.meshes.some(m=>/^spellThread/.test(m.name)&&m.isEnabled());let a=0,b=0,first=null,last=null;run(60,f=>{const s=on(),h=!!S.audio.held.thread;if(s!==h)b++;if(s){first=first||f;last=f}});return [at('thread'),first,at('threadEnd'),last,b]})()"); check('THREAD', r[0] == r[1] and r[2] - r[3] == 1 and r[4] == 0, f'thrown {r[0]}/{r[1]}, he arrives {r[2]}, the line is last seen {r[3]}; its crackle matched the line on every frame')
+    r = E("(()=>{go([[1.7,0]]);M.pick(2);LOG.length=0;H.inp.magic=1;run(20);H.tap('melee');fr+=2;let hp=F[0].hp,hit=null,t0=null;run(260,f=>{if(!hit&&F[0].hp<hp)hit=f});return [at('still'),at('stillRise'),at('stillEnd'),hit]})()"); check('STILL', r[2] == r[3] and 58 <= r[2] - r[1] <= 62, f'the rise starts {r[2] - r[1]} frames (1 s) before time does; heard {r[2]}, the held blow lands {r[3]}')
+    r = E("(()=>{go();H.inp.y=1;H.inp.roll=1;H.inp.rollHeld=1;let bad=0,first=null,end=null;run(70,f=>{if(!!P.rush!==!!S.audio.held.rush)bad++;if(P.rush&&!first)first=f});H.inp.rollHeld=0;run(20,f=>{if(!P.rush&&!end)end=f});H.inp.y=0;return [at('rush'),first,at('rushEnd'),end,bad]})()"); check('RUSH', r[0] == r[1] and r[2] == r[3] and r[4] == 0, f'starts {r[0]}/{r[1]}, ends {r[2]}/{r[3]} (heard/seen), current on for exactly the Rush')
+    r = E("(()=>{go();H.inp.pulse=1;H.inp.pulseHeld=1;run(40);const a=Object.keys(S.audio.held).length;S.gameHud.toggle(true);run(3);const b=Object.keys(S.audio.held).length;S.gameHud.toggle(false);H.inp.pulseHeld=0;run(5);return [a,b]})()"); check('PAUSE', r[0] and not r[1], f'{r[0]} humming, {r[1]} once the menu is open')
+    check('ERRORS', not errs, errs[:3])
+print('ALL PASS' if ok else 'FAILED'); sys.exit(0 if ok else 1)
