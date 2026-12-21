@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.62.0 (21 Dec 2026): he stands on his legs
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how straight the carrying leg gets, how much the hips bounce, how high his feet hang between running steps | `src/world/feet.js` `TALL` |
+
+- **His knees straighten.** Standing was about 30 degrees bent, now about 17. In a walk the carrying leg goes nearly straight (16 before, 4 now), at a jog too (39 before, 4 now). It works by putting the hips where the carrying leg is nearly straight, which gives the rise and fall of a real walk by itself.
+- **The run no longer floats.** Between two jog steps his lower foot hung up to 28 cm over the ground. Now the legs reach down for the next step (about 11 cm).
+- Landings, crouches and the coiled punch still fold the knees.
+- New test: `legs.py`. Known: `parkour.py` still fails its "Rush up a 57 deg slope" check, as noted in 0.58.
+
 ## 0.61.0 (21 Dec 2026): he stops being an action figure (wrists, shoulders, spine)
 **Want to change something? Start here**
 | I want to change... | File |
