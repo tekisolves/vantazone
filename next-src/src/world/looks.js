@@ -57,6 +57,18 @@ export const LOOKS = {
     feet: { item: 'shoes', base: '#202127', second: '#26272c', third: '#26272d', trim: '#ff5a36', glow: ['trim'] },
   } },
 };
+// 0.73 THE HOLLOW CHOIR: a bone mask with no mouth, a long coat the colour of a bruise with a violet lining, gold where it is sewn, violet light
+// in the lines. No guns, no armour: they don't need it (game/choir.js)
+LOOKS.choir = { gloves: '#1c1822', skin: '#1c1822', scale: 1.04, noFrame: true, wears: {
+  head: { item: 'helmet', base: '#d9d2c3', second: '#2a2233', third: '#9b6bff', trim: '#c79a45', glow: ['third'] },
+  top: { item: 'suit', base: '#17141c', trim: '#9b6bff', glow: ['trim'] },
+  outer: { item: 'coat', base: '#2b2134', second: '#5b2aa8', trim: '#c79a45' },
+  waist: { item: 'cinch', base: '#1d1922', second: '#2b2134', third: '#c79a45' },
+  legs: { item: 'trousers', base: '#1a171f', trim: '#2b2134' },
+  arms: { item: 'forearms', base: '#2b2134', second: '#c79a45' },
+  feet: { item: 'shoes', base: '#1a171f', second: '#211c27', third: '#2b2134', trim: '#9b6bff', glow: ['trim'] },
+} };
+LOOKS.hollow = { ...LOOKS.choir, scale: 1.1, wears: { ...LOOKS.choir.wears, shoulders: { item: 'pauldrons', base: '#d9d2c3', second: '#2b2134', trim: '#9b6bff' }, skirt: { item: 'kama', base: '#2b2134', second: '#5b2aa8', trim: '#c79a45' } } };
 // the HEAVY: the same soldier in full plate, a head taller (Enemy, character.js)
 LOOKS.heavy = { ...LOOKS.halcyon, scale: 1.12, wears: { ...LOOKS.halcyon.wears,
   skirt: { item: 'kama', base: '#3d3f47', second: '#8a3a2a', trim: '#8a6a34' },

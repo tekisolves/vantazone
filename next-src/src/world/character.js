@@ -52,7 +52,7 @@ export class Hero extends Character {
 
 export class Enemy extends Character {
   constructor(kit, look = LOOKS.halcyon) {
-    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' }); const k = look.scale || 1; this.root.scaling.setAll(k); this.k = k; armour(this, this.scene);   // 0.45: the exo-frame (world/armour.js)
+    super(kit, look, { npc: true, lower: 'Walk_Loop', upper: 'Walk_Loop' }); const k = look.scale || 1; this.root.scaling.setAll(k); this.k = k; if (!look.noFrame) armour(this, this.scene);   // 0.45: the exo-frame (world/armour.js)
     // what bullets hit: an invisible capsule and head
     this.body = CreateCapsule('hitB', { height: 1.45, radius: .3 }, this.scene); this.head = CreateSphere('hitH', { diameter: .34, segments: 6 }, this.scene);
     for (const [m, part] of [[this.body, 'body'], [this.head, 'head']]) { m.isVisible = false; m.metadata = { foe: this, part }; }
@@ -64,7 +64,7 @@ export class Enemy extends Character {
     Object.assign(this, { mind: 'patrol', sees: false, lost: 0, spot: null, flank: this.flank ?? 0, near: big ? 8 : 13, far: big ? 18 : 28, run: big ? 2.9 : 3.8, dmg: big ? 7 : 6, burst: big ? 5 : 3, rate: big ? .13 : .17, windup: big ? .9 : .65 });
     Object.assign(this, ROLE_STATS[this.role] || {}, { stagger: 0 }); if (this.kit2) { this.kit2.show(true); if (this.kit2.hp !== undefined) { this.kit2.hp = this.kit2.max; this.kit2.down = 0; } }   // 0.46 his role (world/roles.js)
     this.brain?.stop(this);
-    this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.state.L = null; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0);
+    this.yaw = this.dir > 0 ? 0 : Math.PI; this.root.rotation.x = 0; this.state.L = null; this.act('Walk_Loop'); this.body.isPickable = this.head.isPickable = true; this.walk(0); this.stand();   // (0.73 placed at once: a first step taken before it would be measured from wherever he was parked)
   }
   // 0.46 give him a role and its gear (world/roles.js): 'trooper', 'lancer', 'bulwark', 'seer'
   setRole(role) { this.role = role; if (role !== 'trooper') this.kit2 = equip(this.scene, this, role); Object.assign(this, ROLE_STATS[role] || {}); return this; }
@@ -75,9 +75,9 @@ export class Enemy extends Character {
   gait(v) {
     const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * a / (clip === 'Walk_Loop' ? 1.6 : 4.4);
     if (this.state.L !== clip || Math.abs(rate - (this.rateL || 1)) > .08) { this.lower(clip, rate); this.rateL = rate; }
-    const up = a < 2.8 ? 'aim' : clip; if (this.state.U !== up && this.state.U !== 'Pistol_Shoot') this.upper(up); this.state.fallU = up; this.state.pitch = 0;
+    const up = a < 2.8 && !this.noGun ? 'aim' : clip; if (this.state.U !== up && this.state.U !== 'Pistol_Shoot') this.upper(up); this.state.fallU = up; this.state.pitch = 0;
   }
-  aimAt(pitch) { this.state.pitch = pitch; if (this.state.U !== 'aim' && this.state.U !== 'Pistol_Shoot') this.upper('aim'); this.state.fallU = 'aim'; }
+  aimAt(pitch) { if (this.noGun) return; this.state.pitch = pitch; if (this.state.U !== 'aim' && this.state.U !== 'Pistol_Shoot') this.upper('aim'); this.state.fallU = 'aim'; }
   moveBy(dx, dz) { const p = this.root.position, x = p.x + dx, z = p.z + dz; this.off2 = x - this.lane.x; this.z = z - this.lane.z; }
   muzzle() { if (this.gear?.muzzle) { this.gear.muzzle.computeWorldMatrix(true); return this.gear.muzzle.getAbsolutePosition().clone(); } const p = this.root.position; return new Vector3(p.x + Math.sin(this.yaw) * .6, p.y + 1.35 * this.k, p.z + Math.cos(this.yaw) * .6); }
   kickGun() { this.upper('Pistol_Shoot'); this.gear?.fire(); }

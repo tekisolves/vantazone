@@ -69,6 +69,9 @@ export function makeAudio() {
   const SOUNDS = {
     // 0.71 the guns: a film blaster's ping, a crack, a thump and the bolt (tools/make_gun_sfx.py); the coded shot stays for the first moments
     rifle: v => { if (!sample('rifle', .72 * v)) hiss(.09, .4, 3000, 500, 'lowpass'); }, hush: v => { sample('hush', .7 * v); }, clink: v => { sample('clink', v); },
+    // 0.73 the Choir: a voice, low and bent (their own recorded set is still to come; these are made from the powers' sounds, pitched down)
+    choirOrb: v => { if (!sample('cast', .7 * v, .62)) tone(420, 260, .3, .1 * v, 'sine'); }, choirBlink: v => { if (!sample('reflect', .7 * v, .55)) tone(900, 200, .2, .12 * v, 'sine'); }, choirHit: v => { sample('emberhit', .6 * v, .7); },
+    choirRing: v => { if (!sample('gather', .8 * v, .5)) tone(140, 90, 1, .14 * v, 'triangle'); }, choirRise: v => { if (!sample('boom', .8 * v, .7)) tone(70, 30, .7, .4 * v); }, choirSee: v => { tone(220, 330, .9, .05 * v, 'sine'); tone(277, 415, .9, .04 * v, 'sine', .05); }, choirFade: v => { sample('still', .5 * v, 1.4); },
     cellout: () => { sample('cellout', .8); }, cellin: () => { sample('cellin', .9); }, boltback: () => { sample('boltback', .8); }, boltgo: () => { sample('boltgo', .9); }, ready: () => { sample('ready', .6); },
     shot: v => { if (sample('shot', .8 * v)) return; hiss(.11, .5, 3200, 500, 'lowpass'); tone(170, 45, .14, .5, 'triangle'); tone(1100, 200, .05, .12, 'square'); },
     bolt: v => { tone(760, 130, .2, .22 * v, 'sawtooth'); hiss(.1, .12 * v, 2400, 700); },

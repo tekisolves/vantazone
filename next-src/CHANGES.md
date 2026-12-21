@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.73.0 (21 Dec 2026): the Dark Watch and the Hollow Choir
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what the Choir does, their numbers | `src/game/choir.js` `CHOIR` |
+| how they look | `src/world/looks.js` `LOOKS.choir`, `LOOKS.hollow` |
+| when they come | `src/game/mission.js` |
+
+- **Two sides, both with a cause.** The soldiers who hold the Signals are now the **Dark Watch** (HALCYON was what outsiders called them). They are the Warden's men, and they keep the dark asleep. The **Hollow Choir** are rogue magicians who believe the dark is a people locked away. Every Signal you free, they come to sing open.
+- **CANTOR.** Stays away from you and sings. A violet word opens in his hand, then three Voice Bolts curve after you. Dash through them, step aside, or turn them back with the Almighty. Close in and he blinks away. He also names the ground under your feet: leave the ring before it answers.
+- **HOLLOW.** Carries a blade of violet light and fights hand to hand. From up to 10 m he fades for half a second, then appears behind you and cuts. Turn, guard, or dash as he fades.
+- **Choir colours are violet. The Watch keeps ember.** The Choir wear bone masks with no mouth, long coats the colour of a bruise with violet linings, and gold stitching. They don't use guns or armour.
+- **When:** a few seconds after you touch a freed Signal, three of them come. Silence them and the Signal holds. Walk away and they wait for you there.
+- Fixed: a fighter put somewhere new took his first step from wherever he had been parked.
+- New test: `choir.py`. Their sounds are made from the powers' sounds for now.
+
 ## 0.72.0 (21 Dec 2026): the gunsmith: build your guns like Call of Duty
 **Want to change something? Start here**
 | I want to change... | File |

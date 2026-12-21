@@ -3,6 +3,7 @@
 // body (4 hits), or the world (dust puff). Feedback: muzzle flash, tracer, hit marker, kill counter, recoil.
 // The troopers patrol the street; dead ones fall (Death01) and a fresh one walks in from the far end.
 // Since 0.45 they see, hear, take cover and shoot back: game/brain.js.
+import { makeChoir } from './choir.js';
 import { makeArsenal } from './arsenal.js';
 import { makeLaser } from './laser.js';
 import { makeFighter, SIGNAL as SIGNAL_PATH, DARK } from './melee.js';   // 0.57 the move framework: the base kit (Signal) and the troopers' dark path
@@ -66,9 +67,13 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const sound = opt.sound || (() => {});
   const brain = makeBrain(scene, world, player, sound);
   // 0.46 every trooper has a ROLE (world/roles.js): trooper, lancer (charges), bulwark (shield), seer (marks, one heavy shot)
-  function add(x, z, heavy, role = 'trooper') { if (role === 'bulwark') heavy = true; const f = new Enemy(kit, heavy ? LOOKS.heavy : LOOKS.halcyon); Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.setRole(role); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
+  const choir = makeChoir(scene, world, player, Object.assign(Object.create(brain), { foesAll: () => foes }), { get glyphs() { return glyphs; }, get zap() { return zap; }, sound, get damage() { return world.damage; } });   // 0.73 the Hollow Choir (game/choir.js)
+  function add(x, z, heavy, role = 'trooper') { if (role === 'bulwark') heavy = true; const sing = role === 'cantor' || role === 'hollow'; const f = new Enemy(kit, sing ? (role === 'hollow' ? LOOKS.hollow : LOOKS.choir) : heavy ? LOOKS.heavy : LOOKS.halcyon);
+    if (sing) { Object.assign(f, { brain: choir.brain, foes, seenBy: player.pos, clan: 'choir', noGun: true, flank: foes.length % 2 ? 1 : -1 }); f.setRole(role); f.spawn(world, { x, z }, 0); if (role === 'hollow') choir.blade(f); foes.push(f); return f; }
+     Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.setRole(role); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
   for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const r = ROLE_ORDER[foes.length % ROLE_ORDER.length]; add(x + OX, z + OZ, r === 'trooper' && foes.length % 2 === 0 && foes.length > 0, r); }
   add(OX, OZ + 24, false, ROLE_ORDER[foes.length % ROLE_ORDER.length]);
+  for (const r of ['cantor', 'cantor', 'hollow']) add(OX, OZ - 30, false, r);   // (0.73 parked by the mission until they come)
   const zap = makeZap(scene, opt.tier || {}); zap.setGround((x, z) => world.groundAt(x, z));
   const chest = fo => fo.ch.root.position.add(new Vector3(0, 1.1 * (fo.k || 1), 0));
   // 0.46 when the push or a Rush kills him, his frame breaks: pieces fly from the blast
@@ -232,7 +237,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   function darkMelee(real) {   // (real: in a stillness each trooper has less time than that)
     for (const [fo, f] of darkFx) { f.update(real); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
     for (const fo of foes) {
-      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark') { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
+      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.fade > 0) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
       const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
         onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },
@@ -361,7 +366,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     } else { const n = hit.getNormal?.(true) || ray.direction.scale(-1); if (Vector3.Dot(n, ray.direction) > 0) n.scaleInPlace(-1); world.damage?.mark(hit.pickedPoint, n, 1, quick); }   // 0.70 a pock that glows and cools, chips and dust, on whatever it hit
   }
   return {
-    foes, push, brain, add, arms, laser, takeUp, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
+    foes, push, brain, add, choir, arms, laser, takeUp, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
     update(dt) {
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
@@ -426,6 +431,6 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       // 0.48 each enemy in its own safety net; one whose numbers went bad (NaN) is sent back to his lane instead of breaking the fight
       for (const f of foes) { guard('foe', () => f.tick(dt * (f.slow ?? 1), player.pos)); const r = f.ch?.root?.position;
         if (r && !finite(r.x, r.y, r.z)) { report(new Error('foe state not finite'), 'foeNaN'); guard('foeReset', () => { f.air = null; f.hgt = 0; f.down = 0; f.tilt = 0; f.kb = false; f.spawn(f.world, f.lane, 0); }); } }
-      if (!foes[0]?.echo) brain.update(dt);   // (0.67 trying a spell: the troopers' bolts wait too)
+      if (!foes[0]?.echo) { brain.update(dt); choir.update(dt); }   // (0.67 trying a spell: the troopers' bolts wait too)
     } };
 }

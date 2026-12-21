@@ -20,7 +20,7 @@ export function makeTitle(input, audio) {
   document.head.appendChild(css); if (!skip) document.body.classList.add('vzt');
   const d = document.createElement('div'); d.id = 'vztitle'; if (skip) d.className = 'off';
   let saved = false; try { saved = !!(localStorage.vznNextEx && JSON.parse(localStorage.vznNextEx).b.length); } catch (e) { }
-  d.innerHTML = `<h1>VANTA<br>ZONE<i></i></h1><p>HALCYON HAS TAKEN THE ISLAND'S SIGNALS. FREE FOUR, AND THEIR WARDEN WILL COME FOR YOU IN THE TWISTED GROVE.</p>
+  d.innerHTML = `<h1>VANTA<br>ZONE<i></i></h1><p>THE DARK WATCH GUARDS THE ISLAND'S SIGNALS, AND THE HOLLOW CHOIR WANTS THEM SUNG OPEN. FREE FOUR, AND THE WARDEN WILL COME FOR YOU IN THE TWISTED GROVE.</p>
     <button class="go">${saved ? 'CONTINUE' : 'PLAY'}</button>${saved ? '<button class="q new">NEW GAME</button>' : ''}<small>SOUND ON IS BEST · N MUTES · O OPTIONS AND CONTROLS</small>`;
   document.body.appendChild(d);
   const close = () => { open = false; d.className = 'off'; document.body.classList.remove('vzt'); if (!input.touch) input.lock?.(); input.showGate?.(); };
