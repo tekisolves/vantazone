@@ -130,8 +130,14 @@ export async function loadCharKit(scene, assets, tier) {
       // cloth (0), so a trooper's hands don't go red in the shade the way real skin does
       const LN = look.hair || opts.npc ? smooth.get(key).slice() : smooth.get(key); if (LN !== smooth.get(key)) for (let v = 3; v < LN.length; v += 4) if (LN[v] === 1) LN[v] = opts.npc ? 0 : 1.1;
       m.setVerticesData('lightN', LN, false, 4);
+      // 0.77 FINGERLESS GLOVES (the hero): the glove stops at the middle knuckle, the last two joints of each finger are bare skin.
+      // Real fingers read in first person (knuckles, the bend of each joint) where a black mitten read as a blob
+      const bare = new Uint8Array(C.length / 4);
+      if (look.fingerless && m.skeleton) { const BI = m.getVerticesData(VertexBuffer.MatricesIndicesKind), BW = m.getVerticesData(VertexBuffer.MatricesWeightsKind), tip = m.skeleton.bones.map(b => /^fh_(index|middle|ring|pinky)[23]|^fh_thumb3/.test(b.name));
+        if (BI && BW) for (let v = 0; v < bare.length; v++) { let w = 0; for (let k = 0; k < 4; k++) if (tip[BI[v * 4 + k]]) w += BW[v * 4 + k]; bare[v] = w > .5 ? 1 : 0; } }
+      const skinC = hex(look.skin || '#6b4a3a').toLinearSpace();
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
-        const r = Math.round(C[v] * 255), c = pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
+        const r = Math.round(C[v] * 255), c = r === 4 && bare[v / 4] ? skinC : pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
         // 0.41 a painter's gradient from head to foot (Team Fortress 2, Overwatch): the eye goes to the face, the legs sit back
         const gy = P0[j + 1], gr = .74 + .30 * Math.min(1, Math.max(0, gy / 1.55));
         const skin = r < 13;

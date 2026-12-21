@@ -14,6 +14,7 @@
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 
+import { VIEW } from '../style/toon.js';
 const EYE = { up: .107, fwd: .10, ahead: .02 };                 // from the head bone to the eyes (m); ahead = a touch more, along the look
 // where the rear sight goes, from the eye: right, up, forward (m), then the gun's own turn: yaw (+ = muzzle right), pitch (+ = up), roll
 const POSES = { pistol: {
@@ -24,7 +25,7 @@ const POSES = { pistol: {
   low:    { at: [.12, -.24, .38], turn: [-.2, -.35, .1] },        // dashes, landings, the Rush: down and out of the way
   ads: { irons: .36, holo: .33 } },
  rifle: {
-  hip:    { at: [.078, -.072, .165], turn: [-.018, .012, .03] },
+  hip:    { at: [.085, -.058, .20], turn: [-.06, .03, .03] },        // (0.77 further out and turned in a touch: the support hand is in view on the handguard, as in CoD)
   sprint: { at: [.050, -.105, .150], turn: [-.95, .16, .42] },
   wall:   { at: [.085, -.10, .10], turn: [-.35, .80, .15] },
   reload: { at: [.060, -.030, .200], turn: [-.38, .24, -.85] },
@@ -37,7 +38,7 @@ export function makeFps(scene, cam, P, ch) {
   if (/[?&]fps\b/.test(location.search)) on = true;
   const off = new Vector3(0, 1.7, 0), v = new Vector3(), eye = new Vector3(), F = new Vector3(), R = new Vector3(), U = new Vector3();
   const cuts = [];                                              // { m, geo, body, all }: how many indices are body, how many in all
-  const S = { k: on ? 1 : 0, get on() { return on; }, eye, F, R, U,
+  const S = { POSES, k: on ? 1 : 0, get on() { return on; }, eye, F, R, U,
     swX: 0, swY: 0, swVx: 0, swVy: 0, sprintW: 0, wallW: 0, lowW: 0, land: 0, landV: 0, bob: 0, breath: 0, prevY: P.yaw, prevP: P.pitch, wasGround: true };
   let shadow = false;
 
@@ -55,7 +56,9 @@ export function makeFps(scene, cam, P, ch) {
   // things worn on the head that are their own mesh (the shades): they go with it
   let worn = []; const wornOn = v => { for (const m of worn) m.isVisible = v; };
   function setHead(hide) {
-    if (hide && !S.hidden) worn = (ch.nodes['Head_' + ch.tag]?.getChildMeshes(false) || []).filter(m => m.isVisible); wornOn(!hide);
+    // 0.77 EYEWEAR NEVER IN THE WAY: the shades follow the head without being its child (world/shades.js), so they are named here
+    // directly, with anything else hung on the head; and they are kept hidden every frame while the view is his (S.begin)
+    if (hide && !S.hidden) worn = [...new Set([...(ch.nodes['Head_' + ch.tag]?.getChildMeshes(false) || []), ...(ch.shades?.node?.getChildMeshes(false) || [])])].filter(m => m.isVisible); wornOn(!hide);
     if (hide) { const ms = scene.meshes.filter(m => { if (!m.skeleton || !m.isVisible) return false; let x = m; while (x) { if (x === ch.root) return true; x = x.parent; } return false; });
       for (let i = cuts.length - 1; i >= 0; i--) if (cuts[i].m.isDisposed() || cuts[i].geo !== cuts[i].m.geometry) cuts.splice(i, 1);
       for (const m of ms) if (!cuts.some(c => c.m === m)) { const c = cut(m); if (c) cuts.push(c); } }
@@ -68,8 +71,9 @@ export function makeFps(scene, cam, P, ch) {
   S.toggle = to => { on = to ?? !on; try { localStorage.vznView = on ? 'fp' : 'tp'; } catch (e) { } return on; };
 
   // once a frame, before the third-person camera is worked out: eases the switch
-  S.begin = dt => { S.hook(); const was = S.k; S.k += ((on && !P.photo ? 1 : 0) - S.k) * (1 - Math.exp(-dt / .07)); if (S.k > .995) S.k = 1; if (S.k < .005) S.k = 0;
-    const hide = S.k > .6; if (hide !== !!S.hidden) setHead(hide); else if (hide && (S.chk = (S.chk ?? 0) + dt) > 1) { S.chk = 0; setHead(true); } return was; };
+  S.begin = dt => { S.hook(); const was = S.k; S.k += ((on && !P.photo ? 1 : 0) - S.k) * (1 - Math.exp(-dt / .07)); if (S.k > .995) S.k = 1; if (S.k < .005) S.k = 0; VIEW.k = S.k; if (S.hidden) wornOn(false);
+    // (0.77 the head also goes whenever the camera, on its way in, gets near his face)
+    const hd = ch.nodes['Head_' + ch.tag], hide = S.k > .6 || (S.k > .02 && !!hd && Vector3.Distance(cam.position, hd.getAbsolutePosition()) < .45); if (hide !== !!S.hidden) setHead(hide); else if (hide && (S.chk = (S.chk ?? 0) + dt) > 1) { S.chk = 0; setHead(true); } return was; };
 
   // THE FRAME: which way is up for the view. Upright it does nothing; on a wall it is turned so that up = out from the wall
   const Q = Quaternion.Identity(), dq = new Quaternion(), std = new Quaternion(), cq = new Quaternion(), u = new Vector3(), d = new Vector3(), UPV = new Vector3(0, 1, 0); let wallN = null;

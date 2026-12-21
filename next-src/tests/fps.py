@@ -39,6 +39,11 @@ with studio(300, 200, world=True, q='low') as (E, pg, errs):
         if E(f"{P}.mode") != 'wall': print('     (the dash carried him off the face)')
         else: E("H.inp.jump=true;H.step(50)"); c = E(f"{P}.charge"); E("H.inp.jump=false;H.step(3)"); chk(c > .5 and E(f"{P}.vy") > 9, f'the charged wall jump ({c:.2f})')
         E('H.step(120)')
+    # 0.77 eyewear never in the way: the shades are hidden in first person, and already on the way in
+    E(f"{P}.fps.toggle(false);H.step(40)"); chk(E(f"{P}.ch.shades.node.getChildMeshes().some(m=>m.isVisible)"), 'third person: he wears his shades')
+    E(f"{P}.fps.toggle(true);H.step(3)"); mid = E(f"{P}.fps.k"); vis = E(f"{P}.ch.shades.node.getChildMeshes().some(m=>m.isVisible)&&{P}.cam.position.subtract({P}.ch.nodes['Head_'+{P}.ch.tag].getAbsolutePosition()).length()<.45")
+    chk(not vis, f'on the way in (k {mid:.2f}) the shades never sit in front of the camera'); E("H.step(40)")
+    chk(not E(f"{P}.ch.shades.node.getChildMeshes().some(m=>m.isVisible)"), 'first person: no shades in the view')
     chk(not errs, f'no errors {errs[:3]}')
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])

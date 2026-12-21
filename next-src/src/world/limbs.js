@@ -461,7 +461,11 @@ export class Limbs {
       for (let k = 0; k <= 4; k++) { const p = Vector3.TransformCoordinates(new Vector3(0, len * k / 4, 0), b.getWorldMatrix().multiply(toHand)); if (p.length() < .16) pts.push(p); } }
     // and the back of the gun hand (its palm box)
     { const m = R.node.getWorldMatrix().multiply(toHand); for (let y = 0; y <= .1; y += .01) for (let z = -.04; z <= .045; z += .01) pts.push(Vector3.TransformCoordinates(new Vector3(.016, y, z), m)); }
-    this.support = closeOn(L, pts, toHand, true); if (this.grip) this.grip.support = this.support;
+    this.support = closeOn(L, pts, toHand, true);
+    // 0.77 a long gun: the palm is up under the handguard and the THUMB lies along its side pointing at the target, the way a
+    // rifleman holds one (the auto-grasp left it pointing at the sky: clear of the gun, but no hand does that)
+    if (this.ch.gear?.name === 'rifle') this.support.thumb = [.5, .3, .4, .3];
+    if (this.grip) this.grip.support = this.support;
   }
 }
 const GRIPS = new Map();   // the grip for each gun model, solved once and shared by everyone holding one

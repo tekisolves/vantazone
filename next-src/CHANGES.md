@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.77.0 (21 Dec 2026): eyes and hands in first person
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| where the rifle sits in first person | `src/game/fps.js` `POSES.rifle.hip` |
+| the gloves (fingerless or not) | `src/world/looks.js` `hero.fingerless`, `src/world/chars.js` |
+| the left thumb on a rifle | `src/world/limbs.js` `solveSupport` |
+
+How the pros do it (CryEngine's first-person pipeline, the GDC talks on Destiny and Battlefield first-person animation): the gun sets where the hands go, IK keeps the support hand on the gun, there's one set pose per view mode, and the hands are lit for the camera.
+- **Eyewear is never in the way.** The shades follow his head without being attached to it, so first person used to miss them. Now they're named directly, kept hidden every frame in first person, and hidden on the way in as soon as the camera gets near his face.
+- **Fingerless gloves.** The glove now stops at the middle knuckle, and the last two joints of each finger are bare skin. You can see real fingers wrap the grip and the handguard, where before you saw a black mitten.
+- **The left thumb on the rifle** now lies along the handguard and points at the target, the way a rifleman holds it. Before, it pointed at the sky.
+- **The rifle in first person** sits a little further out and turned in a touch, so your support hand is in view on the handguard (like CoD).
+- **Hands lit for the camera.** In first person, his own hands and gun get a soft fill light near the eye, so they never sink into his own shadow. It costs nothing extra.
+- Tests: `fps.py` now checks for the shades in both views and during the switch.
+
 ## 0.76.0 (21 Dec 2026): the story
 **Want to change something? Start here**
 | I want to change... | File |

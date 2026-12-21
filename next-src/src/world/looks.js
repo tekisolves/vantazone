@@ -35,7 +35,7 @@ export const LOOKS = {
   // a crimson lining when he moves. Dark gloves pushed down in folds, slim joggers, bone-white runners. Gold only where the eye should stop.
   // 0.51: the coat is off for now so his animation reads. Suit sleeves rolled up to mid-forearm (roll: where the sleeve stops, m from the
   // middle in the made-in T pose), gloves cut down to short wrist cuffs (short: keep only beyond this), duty belt, drop-leg holster on the right thigh.
-  hero: { gloves: '#2a2a31', scarf: false, wears: {
+  hero: { gloves: '#2a2a31', fingerless: true, scarf: false, wears: {
     hair: { item: 'dreads' },
     top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'], roll: .545 },
     hands: { item: 'gloves', base: '#2a2a31', short: .655 },

@@ -94,6 +94,7 @@ const SHADE = `
  vec3 amb=mix(cGround,cSky,up*up*(3.-2.*up));
  vec3 fold=pow(vec3(max(ao,.02)),mix(vec3(.85),vec3(.55,.9,1.),skin)); // light bouncing inside a fold of skin stays red
  vec3 c=alb*(amb*mix(vec3(.45),vec3(1.),fold)+cSunCol*key);
+ c+=alb*cSunCol*(1.-key.g)*.42*cView*(1.-smoothstep(.35,.9,distance(vPositionW,vEyePosition.xyz)));   // 0.77 first person: his own hands and gun never sink into his shadow (a viewmodel fill, as every FPS lights its hands)
  float f=1.-clamp(dot(N,viewDirectionW),0.,1.);
  c+=cSky*(alb*.5+.012)*f*f*f*clamp(N.y+.25,0.,1.)*.35*(1.-.6*hair);    // a breath of sky on the top edges, never a line
  c=mix(c,lamp*1.15,lum);                                              // (a lamp keeps its own colour in any shadow, at any hour)
@@ -106,6 +107,8 @@ const L = { right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0), sun: new Vect
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // keep a light's hue at `keep` strength and set its brightness
 function tone(out, c, keep, level) { const y = luma(c) || 1; out.set((1 + (c.r / y - 1) * keep) * level, (1 + (c.g / y - 1) * keep) * level, (1 + (c.b / y - 1) * keep) * level); }
+// 0.77 how much first person is on (game/fps.js sets it): the fill light for the hands near the eye
+export const VIEW = { k: 0 };
 export function updateCharacterLight(scene) {
   const cam = scene.activeCamera; if (!cam) return;
   if (cam.getDirection) { L.right.copyFrom(cam.getDirection(Vector3.Right())); L.up.copyFrom(cam.getDirection(Vector3.Up())); }
@@ -153,6 +156,7 @@ export function toon(scene, name, opts = {}) {
     m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;' + HAIR_SWAY);   // 0.50 + the hair's own sway
     const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', wind); effect.setFloat('cSurge', w.charge ?? 0); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); effect.setFloat('charge', w.charge || 0); effect.setFloat('chargeT', w.chargeT || 0); } };
   }
+  m.AddUniform('cView', 'float', 0); m.onBindObservable.add(() => m.getEffect()?.setFloat('cView', VIEW.k));
   m.AddUniform('cInk', 'float', 1); m.AddUniform('cHatch', 'float', CAPS.lowp ? 0 : 1);   // (0.50 cHatch: no hatching on low-precision chips: style/caps.js)
   m.Fragment_Definitions(COMIC + 'varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
   m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
