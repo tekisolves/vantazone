@@ -1,5 +1,15 @@
 # VANTA ZONE NEXT: changes
 
+## 0.76.0 (21 Dec 2026): the story
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the story cards | `src/game/title.js` `STORY` |
+
+- **The story is told at the start.** A new game opens with four short cards before you play: the dark that listens (the Vanta), the nine Signals, the Dark Watch who guard them without remembering why, and the Hollow Choir and their First Voice. The last card is about you, the one the Signals now answer to. Tap for the next card, or press SKIP. You only see them once.
+- NEW GAME now clears everything: the Choir's progress, the First Voice and the story too.
+- Put together, the whole arc runs: free Signals from the Watch, hold them against the Choir, beat the Warden at his Keep, then silence the First Voice at the Undersong.
+
 ## 0.75.0 (21 Dec 2026): the First Voice
 **Want to change something? Start here**
 | I want to change... | File |
