@@ -95,7 +95,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (B.k > .8) { const near = foes.filter(f => f !== fo && !f.dead && Vector3.Distance(f.ch.root.position, fo.ch.root.position) < 8).sort((a, b) => Vector3.Distance(a.ch.root.position, fo.ch.root.position) - Vector3.Distance(b.ch.root.position, fo.ch.root.position)).slice(0, 2);
         for (const f of near) { zap.bolt(chest(fo), chest(f), .3, 1.2); if (f.hurt(35, 'chest', true)) { scored(); killFx(f, fo.ch.root.position, .8); } } } },
     onBurst: (at, k) => { sound('boom', .4 + .45 * k, at); glyphs.star(at, .9 + 1.3 * k, 'signal', k); for (let i = 0; i < 2 + Math.round(4 * k); i++) { const b = at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).scale(1.2 + 2 * k)); zap.bolt(at, b, .18, .5 + k); }
-      player.ch.limbs?.s?.world?.crack?.(at, .4 + k); } });
+      player.ch.limbs?.s?.world?.crack?.(at, .4 + k); world.damage?.blast(at, 1.6 + 2.6 * k, .25 + .6 * k); if (at.y - world.groundAt(at.x, at.z) < 1) world.damage?.ground(at, .2 + .6 * k); } });
   // 0.66 one way for a spell to hurt somebody: shield, damage, kill, throw, all with the same rules as a fist. soft = no hit mark (a burn). True if it killed him
   const solidAt = (x, y, z) => world.cols.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.top && y > (c.bot ?? -99));
   function land(fo, dmg, at, f = 0, soft = false, way = null) { if (fo.dead) return false; dmg = Math.round(dmg);
@@ -296,6 +296,9 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   function charged(k, at, hit) {
     if (k > MELEE.bolt && boltCd <= 0) { const cam = scene.activeCamera, aim = cam.position.add(cam.getDirection(Vector3.Forward()).scale(60)), dir = aim.subtract(at).normalize();
       bolts.fire(at, dir, (k - MELEE.bolt) / (1 - MELEE.bolt)); boltCd = BOLT.cd; player.boltDir = dir; }
+    { const wall = player.mode === 'wall', D = player.cam.getDirection(Vector3.Forward()); let broke = false;   // 0.70 a loaded fist into a wall takes a piece out of it
+      for (let s = .2; s < 2.2 && !broke; s += .3) { const q = at.add(D.scale(s)); if (solidAt(q.x, q.y, q.z)) broke = world.damage?.hit(q, null, .2 + .8 * k, D); }
+      if (wall && !broke && player.ww?.n) world.damage?.hit(player.pos.clone(), null, .15 + .6 * k); }
     if (k > MELEE.boom) { const b = (k - MELEE.boom) / (1 - MELEE.boom); bolts.boom(at, b); sound('boom', .6 + .4 * b); player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * b);
       for (const fo of foes) { if (fo.dead || hit.includes(fo)) continue; const d = fo.ch.root.position.subtract(at); d.y = 0; const l = d.length(); if (l > 4.5) continue; d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .6 + .5 * b); if (fo.hurt(Math.round(60 + 80 * b), 'chest', true)) { scored(); killFx(fo, at, 1.3); } } }
     if (k > .6) player.over = Math.max(0, (player.over ?? 0) - .5);   // (a big blow spends the overcharge)
@@ -333,7 +336,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         // 0.48 the kill LANDS: a short hit-stop (the brief freeze at impact that action games use to make a hit register; longer for
         // a headshot) and a small camera punch. Never on ordinary hits: in a shooter a freeze on every bullet would feel like lag.
         hitStop(head ? .07 : .045); player.shake = Math.max(player.shake ?? 0, head ? .22 : .14); }   // (where you hit them shows)
-    } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
+    } else { const n = hit.getNormal?.(true) || ray.direction.scale(-1); if (Vector3.Dot(n, ray.direction) > 0) n.scaleInPlace(-1); world.damage?.mark(hit.pickedPoint, n, 1); }   // 0.70 a pock that glows and cools, chips and dust, on whatever it hit
   }
   return {
     foes, push, brain, add, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
@@ -379,7 +382,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         { const F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); glyphs.say('en', handAt('l').addInPlace(F.scale(.2)), F, { r: .5, k: .6, hold: PUSH_HIT, follow: () => pulseT >= 0 ? { at: handAt('l').addInPlace(F.scale(.2)), dir: F } : null }); }
         push.start(player.pos, PUSH_HIT, player.bodyYaw, reach); if (rushPush) { if (player.rush) player.endRush(); sound('chain'); } else player.calmT = 1.1; if (player.ch.runner) player.ch.runner.glow = 1; }
       if (pulseT >= 0) { push.follow(player.pos); player.ch.tails?.kick(player.pos, -.35);                     // (the coat is drawn in while he gathers)
-        if ((pulseT -= dt) < 0) { if (outK >= 0) sound('almighty', .55 + .45 * outK); else sound('push', rushPush ? 1 : .85);   /* 0.68 on the frame the blast leaves him */ player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
+        if ((pulseT -= dt) < 0) { if (outK >= 0) sound('almighty', .55 + .45 * outK); else sound('push', rushPush ? 1 : .85);   /* 0.68 on the frame the blast leaves him */ player.ch.tails?.kick(player.pos, 9); player.shake = Math.max(player.shake ?? 0, .42); player.pushFov = 1; { const k = outK >= 0 ? .5 + .5 * outK : .35; world.damage?.blast(mid(1), outK >= 0 ? 7 + 9 * outK : 6, k); if (outK > .3 && player.ground) world.damage?.ground(player.pos, .4 + .6 * outK); }   /* 0.70 the walls round him feel it */ SIGNAL.pulse.copyFrom(player.pos); SIGNAL.clock.y = 0; waveT = 0; } }
       // the blast reaches each trooper when the shell does, not all at the same moment
       // 0.46 THE REFUSAL HITS HARDER: near him it kills (within ~4 m: 100+, 6 m: ~95, the edge ~70), a kill breaks the trooper's frame
       // apart, a bulwark's shield shatters, and the charge JUMPS: from each of the first three it hits to the nearest trooper

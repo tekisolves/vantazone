@@ -46,7 +46,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const fwd = new Vector3(), right = new Vector3();
   // 0.58 WALL-WALK (game/wallwalk.js): the Signal holds his feet to any wall
   // 0.59 RUBBLE: a building's face breaks off in blocks where the Rush hits it, and the Signal heals it back
-  const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone });
+  const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone, waterY: opt.waterY }); world.damage = rubble;   // 0.70 anything that hits the world tells it here (world/rubble.js)
   P.rubble = rubble;   // (test hook: chunk count)
   const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
     look: () => cam.getDirection(Vector3.Forward()), side: x => Vector3.Dot(x, cam.getDirection(Vector3.Right())) < 0 ? -1 : 1, dash: on => { ch.gear?.dash(on); if (on) { opt.sound?.('dash', .9); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .12); } },   // 0.69
@@ -634,7 +634,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.rush && P.ground && P.rushHold > .35) { P.crackD = (P.crackD ?? 0) + Math.hypot(P.vx, P.vz) * dt; const gap = 2.2 + 1.5 * (1 - Math.min(1, P.rushHold / 4));
       if (P.crackD > gap) { P.crackD = 0; cracks.add(P.pos, Math.min(1, .15 + P.rushHold / 4.5), Math.atan2(P.vx, P.vz)); } }
     if (P.charging && (P.charge ?? 0) > .05) { P.crackT = (P.crackT ?? 0) - dt; if (P.crackT <= 0) { P.crackT = .28; cracks.add(P.pos, P.charge * .8); } } else P.crackT = 0;
-    if (P.jumpedBig) { cracks.add(P.pos, P.jumpedBig); P.jumpedBig = 0; }
+    if (P.jumpedBig) { cracks.add(P.pos, P.jumpedBig); if (P.jumpedBig > .55) rubble.ground(P.pos, P.jumpedBig * .6); P.jumpedBig = 0; }
+    if (P.mode === 'wall' && ww.rush && ww.n) { P.nickD = (P.nickD ?? 0) + (ww.speed ?? 0) * dt; if (P.nickD > 3.4) { P.nickD = 0; rubble.nick(P.pos, ww.n); } }   // 0.70 running up a wall in the Rush cracks it under his feet
     cracks.update(dt);
     rubble.update(dt);
     rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);

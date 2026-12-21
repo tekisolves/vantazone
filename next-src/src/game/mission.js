@@ -79,7 +79,7 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
           if (wind < 0 && wave < 0 && (slamT -= dt) <= 0 && d < 18 && boss.mind !== 'patrol') { wind = 1.1; sound('charge'); }
           if (wind >= 0) { boss.hitT = Math.max(boss.hitT, .1); if (boss.state.F !== 'Fixing_Kneeling') boss.pose('Fixing_Kneeling', .45); combat.brain.stop(boss);
             ring.setEnabled(true); ring.position.set(p.x, p.y + .15, p.z); ring.scaling.setAll(2.6 - wind * 1.4);
-            if ((wind -= dt) < 0) { boss.clearFull(); wave = 0; hitByWave = false; player.shake = Math.max(player.shake ?? 0, .35); sound('slam'); } }
+            if ((wind -= dt) < 0) { boss.clearFull(); wave = 0; hitByWave = false; player.shake = Math.max(player.shake ?? 0, .35); sound('slam'); world.damage?.ground(p, .9); } }
           else if (wave >= 0) { wave += dt * 14; ring.position.set(p.x, p.y + .2, p.z); ring.scaling.set(wave, 1.5, wave);
             const pd = Math.hypot(player.pos.x - ring.position.x, player.pos.z - ring.position.z);
             if (!hitByWave && Math.abs(pd - wave) < .6 && player.pos.y - world.groundAt(player.pos.x, player.pos.z) < .5 && !(player.rollT > 0)) { hitByWave = true; player.vitals.hurt(30, p); }

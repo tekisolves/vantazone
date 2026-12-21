@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.70.0 (21 Dec 2026): when his power hits the world, it breaks like the real thing
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how many pieces, how big, how far, how long they stay | `src/world/rubble.js` `hit`, `ground`, `HOLD` |
+| what the holes look like | `src/world/rubble.js` `holes()` |
+| cracks in the ground | `src/world/cracks.js` |
+
+- **Pieces that broke, not boxes.** Rough stones with flat faces, many small and a few big, as real masonry breaks. Small ones fly, big ones drop and lie there. Each has the colour of what it came from.
+- **Holes with a shape.** Brick comes away course by course; concrete breaks in a shell with cracks and steel bars; earth makes a bowl with its rim pushed up in slabs.
+- **More things break the world:** the push and the Almighty hit the walls round you, a loaded fist takes a piece out of a wall, a big jump and the Warden's slam break the ground, and running up a wall in the Rush cracks it under his feet.
+- **Bullets leave a mark** that glows, then cools to a scorch, with chips and dust.
+- **Cracks are dark and real now.** The light in them dies in under a second instead of being most of the crack.
+- The island still heals itself, but after about 14 seconds.
+- 64 pieces at most on a phone, 0.03 ms a frame. Not checked on the Motorola.
+
 ## 0.69.0 (21 Dec 2026): first person, free on the walls, a cleaner phone screen
 **Want to change something? Start here**
 | I want to change... | File |
