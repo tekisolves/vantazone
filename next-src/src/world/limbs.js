@@ -25,6 +25,7 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
 import { Anatomy } from './anatomy.js';
 import { Surf } from './surf.js';
+import { Alive } from './alive.js';
 const SIGN_UP = 1;   // (0.56: a world rotation of the chest about his right axis by + bends him forward, as the skid-stop lean below; - lifts the chest)
 
 // how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
@@ -72,11 +73,12 @@ export class Limbs {
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
     this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
+    this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
     if (hero) this.surf = new Surf(this);          // 0.52 the Rush body: surf stance, carve lean, balancing arms, head on the crosshair (world/surf.js)
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
   // 0.50 forget all motion memory at once (world/guard.js, after a bad pose)
-  reset() { for (const b of [...(this._lim || []), ...(this._limL || [])]) b.q = null; for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
+  reset() { for (const b of [...(this._lim || []), ...(this._limL || [])]) b.q = null; for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.alive?.reset(); this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
   // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
   feel(s) { this.s = s; }
   // a shot: the trigger finger presses (combat.js / gun.fire())
@@ -137,7 +139,9 @@ export class Limbs {
     // far troopers (beyond the detail range: a few pixels) keep their last hand pose: no work
     if (!this.hero && ch.det === false) return;
     if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
+    const lv = dead ? null : this.lively(); if (lv) this.alive.body(dt, lv.v, lv.free, lv.moving);
     this.followThrough(dt, dead);
+    if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
     if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
     if (!dead) this.limitArms(dt);      // 0.52 safety net, truly last: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
@@ -165,6 +169,16 @@ export class Limbs {
       const d = Math.min(1, Math.abs(Quaternion.Dot(b.q, q))), ang = 2 * Math.acos(d);
       if (ang > MAXL) { Quaternion.SlerpToRef(b.q, q, MAXL / ang, q); b.node.computeWorldMatrix(true); }
       b.q.copyFrom(q); }
+  }
+
+  // 0.61 how much of the body is free to be alive right now, and how slack each wrist is (world/alive.js). Nothing here while he aims, plays a
+  // captured clip or holds a power: those are exact. A hand that is DOING something (on the ground, in the grass, round the orb) is firm.
+  lively() {
+    const ch = this.ch, st = ch.style, s = this.s || {}, w = this.w, clip = ch.clipHold || (ch.state.F ? 1 : 0);
+    if (!this.hero) { const v = ch.state.L === 'Jog_Fwd_Loop' ? 4.4 : ch.state.L === 'Walk_Loop' ? 1.6 : 0, up = ch.state.U === 'aim' || ch.state.U === 'Pistol_Shoot' ? 1 : 0; return { v, free: (1 - clip) * (up ? .35 : .8), moving: false, loose: { l: up ? 0 : .7, r: up ? 0 : .35 } }; }
+    const up = clamp((st.supportW || 0) * 1.4), power = clamp(Math.max(w.ward, w.coil, w.strike, w.guard, w.bolt, w.throw)), walk = ch.state.L === 'loco' && s.ground;
+    const free = (1 - clip) * (1 - .9 * up) * (1 - power) * (walk ? 1 : .0) * (1 - clamp(w.rush * 1.2)), gun = ch.gear?.gun && (!ch.holster || ch.holster.inHand), busy = clamp(Math.max(w.plant, power, st.easeH || 0, st.push >= 0 ? 1 : 0, ch.holster?.reach || 0));
+    return { v: s.speed ?? 0, free, moving: (s.speed ?? 0) > .25, loose: { l: (1 - busy) * (1 - w.grass) * (1 - up), r: (1 - busy) * (1 - up) * (gun ? .3 : 1) } };
   }
 
   // ---- 1. FOLLOW-THROUGH

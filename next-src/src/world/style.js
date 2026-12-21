@@ -167,7 +167,8 @@ export function makeStyle(scene, ch) {
   function placeArm(side, pr, phi, w) {
     const [up, lo, ha] = ARM[side > 0 ? 'r' : 'l']; if (!up || !lo || !ha || w < .002) return;
     const S = up.getAbsolutePosition().clone(), Lu = Vector3.Distance(S, lo.getAbsolutePosition()), Lf = Vector3.Distance(lo.getAbsolutePosition(), ha.getAbsolutePosition());
-    const s = Math.sin(phi), th = pr[0] + pr[1] * s, bend = pr[3] + (pr[2] - pr[3]) * (s + 1) / 2;
+    const late = (side > 0 ? 1 : -1) * (p.late || 0) * .5, s = Math.sin(phi + late), th = pr[0] + pr[1] * s * (side > 0 ? p.varyR ?? 1 : p.varyL ?? 1),   // (0.61 no two strides the same: world/alive.js)
+      sB = Math.sin(phi + late - ELBOW_LATE), bend = pr[3] + (pr[2] - pr[3]) * (sB + 1) / 2;   // 0.61 the elbow closes a beat AFTER the shoulder has swung, so the hand draws a loop in the air and not a line back and forth
     // upper arm: down the trunk line, swung forward by th, a little out from the body
     const d1 = Ut.scale(-Math.cos(th)).addInPlace(Ft.scale(Math.sin(th))).addInPlace(R.scale(side * Math.sin(pr[4]))).normalize();
     const E = S.add(d1.scale(Lu));
@@ -458,6 +459,7 @@ export const PUSH_HIT = .34, PUSH_END = 1.55;   // (s) when the blast leaves his
 // which point of the stride clock the arms swing from: the LEFT arm is forward while the RIGHT leg is forward
 // (arms work in opposition to the legs). Measured by tests/stance.py (hand vs foot timing).
 const PHASE_OFF = .75;
+const ELBOW_LATE = .6;   // 0.61 (rad of the stride) how far the elbow trails the shoulder: overlapping action
 // 0.39 gun hold: where his right eye is from the head bone (m: up, forward, out to the gun side; from the glasses fit),
 // and how far the arms extend for ADS (fraction of full reach: 'extended but not locked')
 const EYE = { up: .107, fwd: .085, side: 0 };   // (side 0: the isosceles puts the gun on the body's centre line, both arms equal)

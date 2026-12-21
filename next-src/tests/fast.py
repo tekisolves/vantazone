@@ -14,12 +14,20 @@ def evaluate(self, js, *a, **k):
 Page.evaluate = evaluate
 if URL: Page.goto = lambda self, u, *a, **k: go(self, u.replace('http://localhost:8765', URL), *a, **k)
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); bad = []
+class Tee:   # (older tests print RESULT FAIL and still exit 0: read what they print)
+    def __init__(self, o): self.o, self.bad, self.all = o, False, ''
+    def write(self, t):
+        self.all = (self.all + t)[-4000:]
+        if re.search(r'RESULT FAIL|^FAIL ', self.all, re.M): self.bad = True
+        return self.o.write(t)
+    def flush(self): self.o.flush()
+sys.stdout = tee = Tee(sys.stdout)
 names = [a for a in sys.argv[1:]]; sys.argv = sys.argv[:1]
 for n in names:
-    t = time.time(); print('==', n, flush=True); code = 0
+    t = time.time(); print('==', n, flush=True); code = 0; tee.bad, tee.all = False, ''
     try: runpy.run_path(os.path.join(here, n + '.py'), run_name='__main__')
     except SystemExit as e: code = e.code or 0
     except Exception as e: code = 1; print('CRASH', type(e).__name__, str(e)[:300])
-    if code: bad.append(n)
+    if code or tee.bad: bad.append(n)
     print(f'   ({time.time() - t:.0f} s)', flush=True)
 print('FAST', 'ALL PASS' if not bad else 'FAILED: ' + ' '.join(bad)); sys.exit(1 if bad else 0)

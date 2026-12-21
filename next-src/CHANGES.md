@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.61.0 (21 Dec 2026): he stops being an action figure (wrists, shoulders, spine)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how loose the wrists are, how much the shoulders and spine move, how different each stride is | `src/world/alive.js` `ALIVE` |
+| when each part is allowed to move | `src/world/limbs.js` `lively()` |
+| how late the elbow follows the shoulder | `src/world/style.js` `ELBOW_LATE` |
+
+- **Wrists hang and trail.** They turned 0 degrees in every gait before. Now about 21 in a walk and 37-39 at a jog or sprint. Firm while he aims, strikes or grips.
+- **Shoulders carry the arms**, and each stride starts at the waist and travels up the back. The head takes it back out, so his eyes stay level.
+- **The elbow closes a beat after the shoulder**, so the hand draws a loop instead of a line.
+- **No two strides are the same**, and the arms don't mirror each other.
+- **Standing still he is alive:** the breath reaches his shoulders, and now and then he rolls a shoulder or turns a wrist.
+- New test: `stiffness.py` measures how far every joint moves and prints the 0.59 numbers beside it.
+- Known: `move.py` reports a fail; it fails the same way on 0.60, so it is not from this.
+
 ## 0.60.0 (21 Dec 2026): real fists, a round glow, power back in the arm
 **Want to change something? Start here**
 | I want to change... | File |
