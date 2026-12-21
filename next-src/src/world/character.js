@@ -86,6 +86,7 @@ export class Enemy extends Character {
     this.body.position.set(x, y + .78 * this.k, z); this.head.position.set(x, y + 1.62 * this.k, z); }
   // true if that killed it. thrown = the push did it: the flight (below) is the reaction, so no flinch on top
   hurt(dmg, part, thrown) {
+    if (this.bank && !this.dead) { this.bank.dmg += dmg; this.bank.n++; return false; }   // 0.66 in a stillness a blow is HELD: they all land when it ends (game/spellfx.js)
     if (this.boss) { dmg = part === 'head' ? 45 : dmg * .8; this.hp -= dmg; this.brain?.alert(this, this.seenBy, this.foes); if (this.hp > 0) return false; this.hp = 0; this.brain?.stop(this); this.dead = 1e9; this.full('Death01'); this.body.isPickable = this.head.isPickable = false; return true; }
     if (this.stagger > 0) dmg *= 1.5;   // (0.46 a stumbling lancer, a stunned bulwark: open)
     this.hp -= dmg; this.brain?.stop(this); if (this.foes && this.seenBy) this.brain.alert(this, this.seenBy, this.foes);   // (being hit tells him where you are)
@@ -97,7 +98,7 @@ export class Enemy extends Character {
   // ---- 0.57 REACTIONS to a blow, matched to it (light: the head snaps or he folds at the waist; heavy: the big rib hit, a stagger;
   // stun: he reels, open). (dx, dz): which way it came from him. Blows that launch use throw() below instead.
   react(kind, dx = 0, dz = 0) {
-    if (this.boss || this.air || this.down > 0 || this.dead) return;
+    if (this.boss || this.air || this.down > 0 || this.dead || this.bank) return;
     const clip = kind === 'light' ? (Math.random() < .5 ? 'M_Hit_Head2' : 'M_Hit_Body') : kind === 'heavy' ? 'M_Hit_Rib' : 'M_Stunned';
     this.play?.(clip, kind === 'stun' ? .1 : 0, kind === 'light' ? 1.5 : 1.2); this.hitT = kind === 'light' ? .4 : kind === 'heavy' ? .75 : 1.4;
     this.meleeT = 0; this.fighter?.stop(); this.blockT = 0; this.yawTo = Math.atan2(-dx, -dz);
@@ -108,6 +109,7 @@ export class Enemy extends Character {
   // (dx, dz) = which way, f = how hard (0..1)
   throw(dx, dz, f) {
     if (this.boss) return;                                              // (the Warden does not budge)
+    if (this.bank) { Object.assign(this.bank, { x: dx, z: dz, f: Math.max(this.bank.f, f) }); return; }
     if (this.role === 'bulwark' && this.kit2?.hp > 0 && this.kit2.down <= 0) f *= .45;   // (0.46 behind his shield he is only shoved)
     const h = 5.5 + 5 * f; this.air = { x: dx * h, y: 3.2 + 2.6 * f, z: dz * h, f }; this.down = 0; this.hitT = 0; this.act('Idle_Loop');
     // 0.47 a real knockback (Universal Animation Library 2, CC0): the clip throws him back and puts him on his back by itself, timed so he

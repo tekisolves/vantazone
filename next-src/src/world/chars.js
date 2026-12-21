@@ -225,7 +225,8 @@ export async function loadCharKit(scene, assets, tier) {
         const lw = locoWeights(dt);
         // clip clocks follow the time Babylon actually advanced the animations by (real frame time x hit-stop scale),
         // so one-shot ends and key-pose stops land on the right frame even when the game clamps a slow frame's dt
-        const adt = Math.min(.25, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1);
+        const adt = Math.min(.25, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1) * (this.slow ?? 1);
+        const slowed = (this.slow ?? 1) !== 1 || this.wasSlow; this.wasSlow = (this.slow ?? 1) !== 1;   // 0.66 STILLNESS: his clips get only his share of time
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
           const c = layers[L][nm];
           if (c.poseAt != null) {                                  // playing into a key pose: read the clip's real frame, stop on the pose
@@ -253,6 +254,7 @@ export async function loadCharKit(scene, assets, tier) {
           c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U') ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
             // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
+          if (slowed && c.g.animatables) for (const a of c.g.animatables) a.speedRatio = c.g.speedRatio * (this.slow ?? 1);
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }

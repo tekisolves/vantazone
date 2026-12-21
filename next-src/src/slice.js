@@ -41,7 +41,7 @@ export async function slice(engine, tier) {
   const player = makePlayer(scene, world, hero, input);
   const hud = makeHud(input, player);
   const combat = makeCombat(scene, world, kit, player, input, hud, { tier });
-  const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;
+  const magic = makeMagic({ scene, player, combat, world, tier, hud }); hud.magicOn = input.magicOn = magic.on;
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); player.vitals.onDown = () => setTimeout(() => player.vitals.reset(), 2600);
   for (const f of combat.foes) for (const m of f.ch.meshes) world.cast(m);
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)

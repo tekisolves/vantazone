@@ -6,13 +6,13 @@
 //  - the player is in charge: size, strength, and each part can be turned off (O, the dots at the top right, or START on a pad)
 // Drawn like the world: warm white, an ink edge round every letter and shape (so it reads on a bright sky and at night with no
 // grey boxes), and one cut angle everywhere. Plain HTML + SVG; an element is only touched when its value changes (cheap on phones).
-import { INK, TYPE, MOTION, WORDS, slash, vt, installIdentity } from '../style/identity.js';
+import { INK, TYPE, MOTION, WORDS, slash, vt, vantic, installIdentity } from '../style/identity.js';
 
 const KEY = { slide: ['Q', 'RB'], pulse: ['F', 'Y'], magic: ['E', 'LB'], reload: ['R', 'X'], jump: ['SPACE', 'A'], options: ['O', 'START'], map: ['M', 'VIEW'] };
 const HELP = {
-  kbm: 'MOVE W A S D|SPRINT SHIFT|SLIDE TAP Q|RUSH HOLD Q|JUMP / GLIDE / WALL RUN SPACE|SUPER JUMP HOLD SPACE, LET GO|CROUCH C|WALK CAPS|AIM RIGHT MOUSE|FIRE LEFT MOUSE|RELOAD R|PUSH TAP F|ALMIGHTY HOLD F, LET GO|COMBO TAP V V V V|POWER STRIKE HOLD V, LET GO|GUARD HOLD R (GUN AWAY)|POWER UP KEEP HOLDING R|DODGE Q WHILE GUARDING|KIP-UP JUMP IN A DODGE|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|HOLSTER H|SHOULDER X|MAP M|MOUSE SPEED [ ]',
-  pad: 'MOVE LEFT STICK|SPRINT L3|SLIDE TAP RB|RUSH HOLD RB|JUMP / GLIDE / WALL RUN A|SUPER JUMP HOLD A, LET GO|CROUCH B|AIM LT|FIRE RT|RELOAD X|PUSH TAP Y|ALMIGHTY HOLD Y, LET GO|COMBO TAP R3 R3 R3 R3|POWER STRIKE HOLD R3, LET GO|GUARD HOLD X (GUN AWAY)|POWER UP KEEP HOLDING X|DODGE RB WHILE GUARDING|KIP-UP JUMP IN A DODGE|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|HOLSTER D-PAD DOWN',
-  touch: 'MOVE LEFT THUMB|SPRINT PUSH PAST THE RING|KEEP RUNNING HOLD IT THERE|LOOK RIGHT THUMB|FIRE 2ND FINGER OR FIRE|AIM TAP OR HOLD|GLIDE JUMP IN THE AIR|SUPER JUMP HOLD JUMP, LET GO|RUSH HOLD SLIDE|ALMIGHTY HOLD PULSE, LET GO|COMBO TAP MELEE|POWER STRIKE HOLD MELEE, LET GO|GUARD HOLD RELOAD (GUN AWAY)|POWER UP KEEP HOLDING RELOAD|DODGE SLIDE WHILE GUARDING|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|MAP TAP THE COMPASS',
+  kbm: 'MOVE W A S D|SPRINT SHIFT|SLIDE TAP Q|RUSH HOLD Q|JUMP / GLIDE / WALL RUN SPACE|SUPER JUMP HOLD SPACE, LET GO|CROUCH C|WALK CAPS|AIM RIGHT MOUSE|FIRE LEFT MOUSE|RELOAD R|PUSH TAP F|ALMIGHTY HOLD F, LET GO|COMBO TAP V V V V|POWER STRIKE HOLD V, LET GO|GUARD HOLD R (GUN AWAY)|POWER UP KEEP HOLDING R|DODGE Q WHILE GUARDING|KIP-UP JUMP IN A DODGE|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|CAST THE SPELL TAP E|CHANGE SPELL PRESS 1 2 3, Z OR WHEEL|HOLSTER H|SHOULDER X|MAP M|MOUSE SPEED [ ]',
+  pad: 'MOVE LEFT STICK|SPRINT L3|SLIDE TAP RB|RUSH HOLD RB|JUMP / GLIDE / WALL RUN A|SUPER JUMP HOLD A, LET GO|CROUCH B|AIM LT|FIRE RT|RELOAD X|PUSH TAP Y|ALMIGHTY HOLD Y, LET GO|COMBO TAP R3 R3 R3 R3|POWER STRIKE HOLD R3, LET GO|GUARD HOLD X (GUN AWAY)|POWER UP KEEP HOLDING X|DODGE RB WHILE GUARDING|KIP-UP JUMP IN A DODGE|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|CAST THE SPELL TAP LB|CHANGE SPELL TAP D-PAD LEFT / RIGHT|HOLSTER D-PAD DOWN',
+  touch: 'MOVE LEFT THUMB|SPRINT PUSH PAST THE RING|KEEP RUNNING HOLD IT THERE|LOOK RIGHT THUMB|FIRE 2ND FINGER OR FIRE|AIM TAP OR HOLD|GLIDE JUMP IN THE AIR|SUPER JUMP HOLD JUMP, LET GO|RUSH HOLD SLIDE|ALMIGHTY HOLD PULSE, LET GO|COMBO TAP MELEE|POWER STRIKE HOLD MELEE, LET GO|GUARD HOLD RELOAD (GUN AWAY)|POWER UP KEEP HOLDING RELOAD|DODGE SLIDE WHILE GUARDING|FLYING KNEE RUSH INTO THEM|WALL-WALK WALK INTO A WALL|OFF A ROOF ONTO ITS WALL WALK OFF THE EDGE|LEAVE A WALL JUMP (OR CROUCH TO LET GO)|CAST THE SPELL TAP MAGIC|CHANGE SPELL TAP NEXT|MAP TAP THE COMPASS',
 };
 const E2 = `-webkit-text-stroke:3px ${INK.vanta};paint-order:stroke fill`;   // the ink edge round letters
 const CSS = `
@@ -35,6 +35,10 @@ const CSS = `
 #vit .bar i{position:absolute;inset:1.5px;transform-origin:0 0;transition:transform .18s ${MOTION.cut}}#vit .hp i{background:${INK.bone}}#vit .hp i.was{background:${INK.ember};transition:transform .7s ${MOTION.fade} .25s}#vit .sh i{background:${INK.signal}}
 #vit .hp::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(105deg,transparent 0 calc(25% - 2px),${INK.vanta} calc(25% - 2px) 25%)}
 #vit.low .hp i{background:${INK.ember}}
+/* 0.66 THE ONE ENERGY BAR: the Signal. The notch is what the spell in his hand costs; it turns gold when he can't pay. (The shield is bone now: teal means Signal, only) */
+#vit .sg{height:9px;width:calc(100% - 8px);margin:3px 0 0 -4px}#vit .sg i{background:${INK.signal};transition:transform .1s linear}#vit .sg b{position:absolute;top:0;bottom:0;width:2.5px;background:${INK.vanta};box-shadow:1px 0 0 ${INK.bone}}
+#vit .sg.dry{animation:vzdry .3s 2}@keyframes vzdry{50%{background:${INK.halo}}}#vit .sg.lo i{background:${INK.halo}}#vit .sh i{background:${INK.ash}!important}
+#mov .nm{position:absolute;right:0;bottom:-15px;font-size:12px;font-weight:700;letter-spacing:.1em;white-space:nowrap}
 /* WEAPON: big number, a tick per round, the gun */
 #wep{right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:scale(var(--hs));transform-origin:100% 100%;text-align:right}
 #wep .r{display:flex;justify-content:flex-end;align-items:flex-end;gap:10px}#ammo{font-weight:800;font-size:46px;line-height:.82}#ammo small{font-size:17px;font-weight:600;opacity:.75;margin-left:5px}#ammo.lo{color:${INK.ember}}
@@ -82,13 +86,13 @@ export function makeHud(input, player) {
   const move = (id, w) => `<div class="m" data-m="${id}">${ringSvg}${vt(w.slice(0, 2))}<span class="k"></span></div>`;
   root.innerHTML = `<div id="low"></div><div id="xh"><i></i><i></i><i></i><i></i></div><div id="mark"></div><div id="dmg"><svg viewBox="-110 -110 220 220"><path d="M-46 -86A98 98 0 0 1 46 -86L38 -74A84 84 0 0 0 -38 -74Z" fill="${INK.ember}" stroke="${INK.vanta}" stroke-width="3"/></svg></div>
    <div id="mini" class="pt opt"></div>
-   <div id="vit" class="pt opt"><div class="r"><span class="n">100</span>${vt(WORDS.life)}<span class="n am"></span></div><div class="bar sh"><i></i></div><div class="bar hp"><i class="was"></i><i class="now"></i></div></div>
+   <div id="vit" class="pt opt"><div class="r"><span class="n">100</span>${vt(WORDS.life)}<span class="n am"></span></div><div class="bar sh"><i></i></div><div class="bar hp"><i class="was"></i><i class="now"></i></div><div class="bar sg"><i></i><b></b></div></div>
    <div id="mov" class="pt opt">${move('slide', WORDS.step)}${move('pulse', WORDS.pulse)}${move('magic', WORDS.magic)}</div>
    <div id="wep" class="pt opt"><div class="r">${GUN}<div id="ammo" class="n"></div></div><div class="tk"></div></div>
    <div id="obj" class="pt opt"><div id="xcount"></div><div id="near" class="n"></div><div id="kills" class="n">0 KILLS</div><div id="feed"></div></div>
    <div id="pro" class="pt"><kbd></kbd><b></b></div><div id="hint" class="n"></div>
    <div id="vopt" role="button" aria-label="Options"><svg viewBox="0 0 20 20" fill="${INK.bone}" stroke="${INK.vanta}" stroke-width="1.5"><path d="M10 0l3 4-3 4-3-4zM3 7l3 3.500-3 3.500-3-3.500zM17 7l3 3.500-3 3.500-3-3.500zM10 12l3 4-3 4-3-4z"/></svg></div>`;
-  const el = { xh: $('#xh'), mark: $('#mark'), vit: $('#vit'), hpN: $('#vit .n'), am: $('#vit .am'), was: $('.was'), now: $('.now'), sh: $('.sh i'), ammo: $('#ammo'), tk: $('.tk'), wep: $('#wep'), mov: $('#mov'), kills: $('#kills'), feed: $('#feed'), pro: $('#pro'), proK: $('#pro kbd'), proB: $('#pro b'), hint: $('#hint'), low: $('#low'), dmg: $('#dmg svg'), near: $('#near'), count: $('#xcount') };
+  const el = { xh: $('#xh'), mark: $('#mark'), vit: $('#vit'), hpN: $('#vit .n'), am: $('#vit .am'), sg: $('.sg'), sgi: $('.sg i'), sgb: $('.sg b'), was: $('.was'), now: $('.now'), sh: $('.sh i'), ammo: $('#ammo'), tk: $('.tk'), wep: $('#wep'), mov: $('#mov'), kills: $('#kills'), feed: $('#feed'), pro: $('#pro'), proK: $('#pro kbd'), proB: $('#pro b'), hint: $('#hint'), low: $('#low'), dmg: $('#dmg svg'), near: $('#near'), count: $('#xcount') };
   const mv = {}; for (const m of root.querySelectorAll('.m')) mv[m.dataset.m] = { el: m, f: m.querySelector('.f'), k: m.querySelector('.k'), v: -1 };
 
   // ---- what the player likes, remembered on this device
@@ -100,7 +104,7 @@ export function makeHud(input, player) {
   function drawOpts() {
     const range = (k, l, a, b) => `<label>${l}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${S[k]}"></label>`, box = (k, l) => `<label>${l}<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''}></label>`;
     opts.innerHTML = `<div class="p"><h2>OPTIONS</h2>${range('size', 'HUD SIZE', .7, 1.4)}${range('strength', 'HUD STRENGTH', .3, 1)}${box('hud', 'SHOW THE HUD')}${box('map', 'SMALL MAP')}${box('hints', 'HINTS')}${box('fps', 'SPEED READOUT')}
-      <dl>${HELP[dev()].split('|').map(h => { const i = h.search(/ (?=W A|SHIFT|Q$|SPACE|C$|CAPS|RIGHT|LEFT|R$|F$|V$|X$|M$|\[|L3|RB|A$|B$|LT|RT|Y$|R3|PUSH|HOLD|2ND|TAP|IN THE|JUMP IN)/); return `<div>${h.slice(0, i)}<span>${h.slice(i + 1)}</span></div>`; }).join('')}</dl>
+      <dl>${HELP[dev()].split('|').map(h => { const i = h.search(/ (?=W A|SHIFT|Q$|SPACE|C$|CAPS|RIGHT|LEFT|R$|F$|V$|X$|M$|\[|L3|RB|A$|B$|LT|RT|Y$|R3|PUSH|PRESS|HOLD|2ND|TAP|IN THE|JUMP IN)/); return `<div>${h.slice(0, i)}<span>${h.slice(i + 1)}</span></div>`; }).join('')}</dl>
       <div class="v">${document.getElementById('hud')?.textContent || ''}</div><button>PLAY</button></div>`;
   }
   const toggle = on => { on = on ?? !opts.classList.contains('on'); if (on) { drawOpts(); document.exitPointerLock?.(); } opts.classList.toggle('on', on); };
@@ -126,6 +130,11 @@ export function makeHud(input, player) {
       const tb = document.querySelector('.vbtn.' + (id === 'slide' ? 'roll' : id)); if (tb) tb.style.setProperty('--f', q / 40 * 100); },
     kill(n, head) { el.kills.textContent = n + (n === 1 ? ' KILL' : ' KILLS'); H.mark('kill', .3); H.feed(head ? 'HEADSHOT' : 'TROOPER DOWN', head); },
     feed(t, hot) { const d = document.createElement('div'); d.textContent = t; if (hot) d.className = 'h'; el.feed.prepend(d); if (el.feed.childElementCount > 3) el.feed.lastChild.remove(); setTimeout(() => d.remove(), 3200); },
+    // 0.66 the Signal (0..100), what the spell in hand costs, and how ready the hand is
+    energy(v, c, k) { if (set('sig', Math.round(v), n => { el.sgi.style.transform = `scaleX(${n / 100})`; }) && v < 99) wake('vit', 4); set('sigC', c, n => { el.sgb.style.left = n + '%'; el.sgb.style.display = n > 1 ? '' : 'none'; }); set('sigLo', v < c, n => el.sg.classList.toggle('lo', n)); H.cool('magic', k, v < c); },
+    noSignal() { wake('vit', 4); el.sg.classList.remove('dry'); void el.sg.offsetWidth; el.sg.classList.add('dry'); H.feed('NO SIGNAL'); },
+    // the spell in his hand: its first letter in the ring, its name under it (on touch: on the button)
+    spell(s) { const m = mv.magic; m.el.querySelector('.vt').textContent = vantic(s.word).slice(0, 2); let n = m.el.querySelector('.nm'); if (!n) { n = document.createElement('div'); n.className = 'nm'; m.el.append(n); } n.textContent = s.name; wake('mov', 4); const b = document.querySelector('.vbtn.magic i'); if (b) b.textContent = s.name; },
     signals(n, all) { el.count.innerHTML = vt(WORDS.signal) + `<span class="n"><b>${n}</b> / ${all}</span>`; el.count.title = 'SIGNALS'; },
     near(t) { set('near', t, v => { el.near.textContent = v; }); },
     // one line near the crosshair: what you can press right now. null = nothing
@@ -148,6 +157,6 @@ export function makeHud(input, player) {
       if (S.hints && !tips.intro && !input.touch && hintI < 4) { hintT -= step; if (hintT < 1) el.hint.classList.remove('on'); if (hintT <= 0) { const l = [`TAP ${key('slide')}  SLIDE · HOLD ${key('slide')}  RUSH`, `RUSH INTO A WALL TO RUN UP IT · ${key('jump')} BY A WALL TO RUN ON IT`, `${key('pulse')}  PULSE · OUT OF A RUSH IT REACHES FURTHER`, `${key('options')}  OPTIONS AND ALL CONTROLS`]; el.hint.textContent = l[hintI++]; el.hint.classList.add('on'); hintT = 6; } }
       else if (hintI === 4 && (hintT -= step) < 1) { hintI = 5; el.hint.classList.remove('on'); tips.intro = 1; try { localStorage.vz_tips = JSON.stringify(tips); } catch (e) {} }
     } };
-  H.cool('magic', 0, true); H.cool('pulse', 1); wake('vit'); wake('wep'); wake('mov');
+  H.cool('pulse', 1); wake('vit'); wake('wep'); wake('mov');
   return H;
 }

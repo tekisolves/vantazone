@@ -95,9 +95,9 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     b.p.copyFrom(m); H.subtractToRef(m, b.d); b.d.normalize(); b.life = 1.4; b.dmg = f.dmg; b.speed = speed; b.from.copyFrom(f.ch.root.position);
     b.m.position.copyFrom(m); b.m.lookAt(m.add(b.d)); b.m.scaling.x = b.m.scaling.y = seer ? 2.2 : 1; b.m.setEnabled(true); f.kickGun(); sound(seer ? 'snipe' : 'bolt', loud(f.ch.root.position));
   }
-  function moveBolts(dt) {
+  function moveBolts(real) {
     for (const b of bolts) {
-      if (b.life <= 0) continue;
+      if (b.life <= 0) continue; const dt = real * (player.timeAt?.(b.p) ?? 1);   // (0.66 inside a stillness a bolt hangs in the air: game/spellfx.js)
       const next = b.p.add(b.d.scale(b.speed * dt)), stop = reach(b.p, next);
       if (b.mine) {   // sent back by the hero: it hunts HALCYON now and can't touch him
         for (const f of allFoes) { if (f.dead) continue; const c = f.ch.root.position, cy = c.y + 1.1 * (f.k || 1);

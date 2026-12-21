@@ -74,8 +74,8 @@ export function makeGlyphs(scene, tier = {}) {
   const col = c => Color3.FromHexString(SCHOOL[c] || c || SCHOOL.signal), face = (q, at, dir) => { q.position.copyFrom(at); q.lookAt(at.subtract(dir)); };
   const api = {
     // say a word: returns the seal. follow() gives where it is and which way it faces, every frame, while it is held; let go = it breaks outward
-    say(word, at, dir, { colour = 'signal', r = .55, k = .5, hold = .12, follow = null } = {}) {
-      const s = seals.find(x => !x.live) || seals.reduce((a, b) => (a.t > b.t ? a : b)); Object.assign(s, { live: true, t: 0, off: -1, r, k, hold, follow, word }); s.at.copyFrom(at); s.dir.copyFrom(dir).normalize(); const M = s.q.material; M.setTexture('word', wordTexture(scene, word)); M.setColor3('tint', col(colour)); s.q.setEnabled(true); return s; },
+    say(word, at, dir, { colour = 'signal', r = .55, k = .5, hold = .12, follow = null, frozen = false } = {}) {
+      const s = seals.find(x => !x.live) || seals.reduce((a, b) => (a.t > b.t ? a : b)); Object.assign(s, { live: true, t: 0, off: -1, r, k, hold, follow, word, frozen }); s.at.copyFrom(at); s.dir.copyFrom(dir).normalize(); const M = s.q.material; M.setTexture('word', wordTexture(scene, word)); M.setColor3('tint', col(colour)); s.q.setEnabled(true); return s; },
     release(s) { if (s && s.live && s.off < 0) s.off = 0; },
     // the impact frame, r metres across, always facing the camera
     star(at, r = 1, colour = 'signal', k = .5) { const s = stars.reduce((a, b) => (a.t < 0 ? a : b.t < 0 ? b : a.t > b.t ? a : b)); s.t = 0; s.life = .13 + .10 * k; s.r = r; { const c = scene.activeCamera.globalPosition, d = c.subtract(at), l = d.length() || 1; s.q.position.copyFrom(at).addInPlace(d.scale(Math.min(.55, l * .25) / l)); }   // (drawn a little in front of what was hit, or half of it is inside his chest)
@@ -85,7 +85,7 @@ export function makeGlyphs(scene, tier = {}) {
     update(dt) { T += dt; const cam = scene.activeCamera;
       for (const s of seals) { if (!s.live) continue; s.t += dt; if (s.follow && s.off < 0) { const f = s.follow(); if (f) { s.at.copyFrom(f.at); s.dir.copyFrom(f.dir).normalize(); s.k = f.k ?? s.k; s.r = f.r ?? s.r; } else s.off = 0; } else if (s.off < 0 && s.t > s.hold) s.off = 0;
         if (s.off >= 0) { s.off += dt / .22; if (s.off >= 1) { s.live = false; s.follow = null; s.q.setEnabled(false); continue; } }
-        const e = Math.max(0, s.off), M = s.q.material; face(s.q, s.at, s.dir); s.q.scaling.setAll(s.r * 2 * (.86 + .14 * Math.min(1, s.t / .12)) * (1 + e * .5)); M.setFloat('t', Math.min(1, s.t / .12)); M.setFloat('out_', e); M.setFloat('k', s.k); M.setFloat('time', T); }
+        const e = Math.max(0, s.off), M = s.q.material; face(s.q, s.at, s.dir); s.q.scaling.setAll(s.r * 2 * (.86 + .14 * Math.min(1, s.t / .12)) * (1 + e * .5)); M.setFloat('t', Math.min(1, s.t / .12)); M.setFloat('out_', e); M.setFloat('k', s.k); M.setFloat('time', s.frozen ? 0 : T); }   // (frozen: stillness doesn't turn)
       for (const s of stars) { if (s.t < 0) continue; s.t += dt; if (s.t >= s.life) { s.t = -1; s.q.setEnabled(false); continue; } s.q.scaling.setAll(s.r); s.q.lookAt(s.q.position.scale(2).subtract(cam.globalPosition)); s.q.material.setFloat('t', s.t / s.life); }
       if (sh) { sh.t += dt; const u = sh.t / sh.life; if (u >= 1) { sh = null; shell.setEnabled(false); } else { shell.scaling.setAll(sh.r * (1 - Math.pow(1 - u, 3))); shell.material.setFloat('t', u); shell.material.setVector3('eye', cam.globalPosition); } } } };
   return api;

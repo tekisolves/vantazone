@@ -9,7 +9,7 @@ export function makeInput(canvas, hud) {
   const I = { move: { x: 0, y: 0 }, look: { dx: 0, dy: 0 }, fire: false, jump: false, sprint: false, touch: false, crouch: false, roll: false, reload: false, aim: false };
   const tap = {};                                                // one-press actions (roll, reload, crouch toggle) since last frame
   const keys = new Set();
-  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { I.device = 'kbm'; if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyE') tap.magic = 1; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tap.sprint = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; if (e.code === 'KeyH') tap.holster = 1; }
+  addEventListener('keydown', e => { if (e.getModifierState) I.capsWalk = e.getModifierState('CapsLock'); if (!e.repeat) { I.device = 'kbm'; if (e.code === 'KeyR') tap.reload = 1; if (e.code === 'KeyE') tap.magic = 1; if (e.code === 'KeyZ') tap.magicNext = 1; if (/^Digit[1-9]$/.test(e.code)) tap.magicPick = +e.code[5]; if (e.code === 'KeyQ') tap.roll = 1; if (e.code === 'KeyC' || e.code === 'ControlLeft') tap.crouch = 1; if (e.code === 'Space') tap.jump = 1; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') tap.sprint = 1; if (e.code === 'KeyF') tap.pulse = 1; if (e.code === 'KeyV') tap.melee = 1; if (e.code === 'KeyH') tap.holster = 1; }
     keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
   addEventListener('keyup', e => keys.delete(e.code));
   // mouse: click locks the pointer (then mouse = look, button = fire)
@@ -23,6 +23,7 @@ export function makeInput(canvas, hud) {
   //  - lock asks for RAW mouse movement (no Windows mouse acceleration), and falls back to a normal lock if refused
   //  - while unlocked (first load, after Esc, alt-tab) a 'CLICK TO PLAY' screen covers the game; the click locks
   //  - the first click only locks: it doesn't also fire a stray shot
+  addEventListener('wheel', e => { if (document.pointerLockElement === canvas && Math.abs(e.deltaY) > 3 && performance.now() - (I.wheelAt || 0) > 160) { I.wheelAt = performance.now(); tap.magicNext = e.deltaY > 0 ? 1 : -1; } }, { passive: true });   // 0.66 the wheel turns through his spells
   const lock = () => { if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
     try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }); }
     catch (e) { try { canvas.requestPointerLock(); } catch (e2) {} } };
@@ -81,12 +82,12 @@ export function makeInput(canvas, hud) {
   let fireId = null, ring, knob, runl;
   // [side, x, y, size]: the button's CENTRE in px from that side's edge and from the bottom, on a 390px-tall screen
   const LAYOUT = { fire: ['r', 72, 72, 96], jump: ['r', 140, 140, 66], crouch: ['r', 194, 38, 62], aim: ['r', 40, 194, 62], reload: ['r', 240, 132, 54],
-    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], magic: ['r', 250, 206, 56], fire2: ['l', 72, 205, 64], holster: ['l', 60, 290, 50] };
+    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], magic: ['r', 252, 200, 58], swap: ['r', 312, 142, 48], fire2: ['l', 72, 205, 64], holster: ['l', 146, 262, 50] };
   const ICON = { fire: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', fire2: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
     jump: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6"/>', crouch: '<path d="M6 5l6 6 6-6M5 18h14"/>', reload: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
     aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/>', roll: '<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
-    pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>', magic: '<path d="M12 3l4 9-4 9-4-9zM3 12h3M18 12h3"/>', holster: '<path d="M9 3h6v6l-3 3-3-3zM6 13v5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-5"/>' };
-  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'SLIDE', pulse: 'PULSE', melee: 'MELEE', magic: 'MAGIC', holster: 'HOLSTER' };
+    pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>', magic: '<path d="M12 3l4 9-4 9-4-9zM3 12h3M18 12h3"/>', swap: '<path d="M5 9h13l-4-4M19 15H6l4 4"/>', holster: '<path d="M9 3h6v6l-3 3-3-3zM6 13v5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-5"/>' };
+  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'SLIDE', pulse: 'PULSE', melee: 'MELEE', magic: 'MAGIC', swap: 'NEXT', holster: 'HOLSTER' };
   const B = {};
   function placeButtons() {                                       // scale the layout to the screen height (small phones smaller)
     const k = Math.max(.82, Math.min(1.15, innerHeight / 390));
@@ -120,7 +121,7 @@ export function makeInput(canvas, hud) {
     button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
-    if (I.magicOn) button('magic', () => { tap.magic = 1; });   // (only once magic is switched on, game/magic.js)
+    if (I.magicOn) { button('magic', () => { tap.magic = 1; }, null, true); button('swap', () => { tap.magicNext = 1; }); I.onTouchUI?.(); }   // (only once magic is switched on, game/magic.js)
     ring = document.createElement('div'); ring.className = 'vring'; knob = document.createElement('div'); knob.className = 'vknob';
     runl = document.createElement('div'); runl.className = 'vrun'; document.body.append(ring, knob, runl);
     placeButtons(); addEventListener('resize', placeButtons);
@@ -175,7 +176,7 @@ export function makeInput(canvas, hud) {
       if (Math.abs(g.axes[0]) > .15 || Math.abs(g.axes[1]) > .15) { x = dz(g.axes[0]); y = -dz(g.axes[1]); }
       const lx = dz(g.axes[2] || 0), ly = dz(g.axes[3] || 0); I.look.dx += lx * Math.abs(lx) * 3.2 * dt; I.look.dy += ly * Math.abs(ly) * 2.4 * dt;
       const pr = i => g.buttons[i] && g.buttons[i].pressed, edge = (i, a) => { const p = pr(i); if (p && !I['gp' + i]) tap[a] = 1; I['gp' + i] = p; };
-      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map'); edge(13, 'holster');   // (0.51 D-pad down: holster / draw)   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
+      edge(2, 'reload'); edge(1, 'crouch'); edge(5, 'roll'); edge(3, 'pulse'); edge(11, 'melee'); edge(4, 'magic'); edge(9, 'options'); edge(8, 'map'); edge(13, 'holster'); edge(15, 'magicNext'); { const p = pr(14); if (p && !I.gp14) tap.magicNext = -1; I.gp14 = p; }   // (0.51 D-pad down: holster / draw)   // Y/Triangle signal pulse, R3 melee                // X/Square reload, B/Circle crouch, RB/R1 slide
       const rt = g.buttons[7] && g.buttons[7].value > .4; if (rt && !I.rtWas) I.pending = true; I.rtWas = rt; fire = fire || rt; aim = aim || (g.buttons[6] && g.buttons[6].value > .3); jump = jump || (g.buttons[0] && g.buttons[0].pressed); edge(0, 'jump'); sprint = sprint || (g.buttons[10] && g.buttons[10].pressed); edge(10, 'sprint');
     }
     // 0.46 SIGNAL RUSH: the dash button HELD (Q, RB / R1, the SLIDE button): tap = flash step, keep holding = Rush
@@ -203,7 +204,7 @@ export function makeInput(canvas, hud) {
     if (I.noFwd > .35 || aim) I.sprintLatch = false;
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = (sprint || !!I.sprintLatch) && y > .3 && !aim;
     I.crouchTap = !!tap.crouch;                                   // (lets go of a wall, closes the glider)
-    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
+    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; I.magicNext = tap.magicNext || 0; I.magicPick = tap.magicPick || 0; tap.magicNext = tap.magicPick = 0; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
   };
   I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };

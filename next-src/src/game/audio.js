@@ -87,6 +87,14 @@ export function makeAudio() {
     punch: v => { if (!sample('punch', .95 * v)) { tone(110, 45, .16, .6 * v); hiss(.1, .4 * v, 1800, 300, 'lowpass'); } sample('body', .35 * v, 1.1); },
     strike: v => { sample('strike', .7 * v, .8 + .5 * v); sample('swing', .9, .7); hiss(.25, .3 * v, 500, 3800); tone(90, 300, .25, .2 * v, 'sawtooth'); },
     boom: v => { sample('boom', 1 * v, .9 + .15 * Math.random()); tone(70, 24, .9, .9 * v); hiss(.7, .6 * v, 3000, 80, 'lowpass'); },
+    // 0.66 the spells: a word being said, fire, the line, time stopping and starting again
+    cast: () => { hiss(.16, .12, 900, 3400, 'bandpass', 0, 3); tone(330, 660, .14, .07, 'triangle'); },
+    ember: v => { hiss(.45, .36 * v, 700, 2600, 'bandpass', 0, 1.2); hiss(.5, .3 * v, 420, 160, 'lowpass'); tone(180, 90, .3, .16 * v, 'sawtooth'); },
+    emberHit: v => { hiss(.35, .5 * v, 2400, 260, 'lowpass'); tone(120, 44, .28, .5 * v); for (let i = 0; i < 3; i++) hiss(.04, .16 * v, 3800, 2400, 'bandpass', .06 + i * .07); },
+    thread: v => { tone(1900, 520, .12, .13 * v, 'triangle'); tone(3100, 2900, .2, .05 * v, 'sine', .02); hiss(.12, .2 * v, 2600, 5200, 'bandpass'); sample('swing', .5 * v, 1.5, .05); },
+    still: () => { tone(660, 60, .7, .3, 'sine', 0, fx, .5); hiss(.6, .22, 5200, 120, 'lowpass'); for (let i = 0; i < 5; i++) tone(1500, 1450, .03, .09, 'square', .5 + i * .45); },
+    stillEnd: () => { tone(60, 520, .22, .3, 'sine'); hiss(.3, .3, 200, 4200, 'bandpass'); tone(80, 32, .6, .6, 'sine', .2); },
+    swap: () => tone(740, 990, .07, .08, 'triangle'), dry: () => { tone(210, 150, .12, .12, 'square'); },
     win: () => { chord([392, 523, 659, 784], 2.4, .16, 'triangle', .22); chord([196, 262, 330], 3, .12, 'sine', 0); },
   };
   function play(name, vol = 1) { if (!ac || muted || ac.state !== 'running' || vol < .03) return; SOUNDS[name]?.(Math.min(1, vol)); }

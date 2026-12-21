@@ -1,5 +1,23 @@
 # VANTA ZONE NEXT: changes
 
+## 0.66.0 (21 Dec 2026): one energy bar and the first three spells
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what a spell does (it is short code, in plain text) | `src/game/magic.js` `SPELLS` |
+| what a word costs, its values and limits | `src/game/spell.js` `WORDS` |
+| how fire, the line, stopped time look and hit | `src/game/spellfx.js` (`FIRE`, `LINE`, `HELD`) |
+| the energy bar and the spell slot | `src/game/hud.js` `energy()`, `spell()` |
+
+- **One bar.** Rush, Almighty and spells all spend the same Signal (the teal bar under health). The notch on it is what the spell in his hand costs. The shield bar is grey now, so teal only ever means Signal.
+- **EMBER** (*yari*, fire): a drawn gold flame. It hits, burns on, and leaps to the next trooper.
+- **THREAD** (*situ*): a line of force. It drags a trooper to your fists. At a wall it drags you there. Shield carriers are too heavy: you go to them.
+- **STILLNESS** (*tave*): time stops in a circle round you. Troopers and their bolts hang. Your blows are held, and all land at once, 25% harder, when time starts again.
+- **Cast:** E, LB, or the spell's own button on a phone. **Change spell:** 1 2 3, Z, mouse wheel, D-pad left / right, or NEXT. It works in the middle of a combo.
+- **A spell is a small program**, read by the game's own language. Each word is paid for when it is said, so a bigger spell costs more and stops when the bar is empty.
+- Fixed: the HOLSTER button sat on the small map on phones.
+- New tests: `spells.py` (laptop and phone settings), `spell_lang.mjs`. Not measured: speed on a real phone.
+
 ## 0.65.0 (21 Dec 2026): the word becomes the thing (one look for every power)
 **Want to change something? Start here**
 | I want to change... | File |

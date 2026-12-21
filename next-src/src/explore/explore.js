@@ -98,8 +98,8 @@ export async function explore(engine, tier) {
   const glider = CreateBox('glider', { width: 3.4, height: .08, depth: 1.3 }, scene); glider.material = painterly(scene, 'glider', Color3.FromHexString('#e8743b'));
   glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
-  const magic = makeMagic({ scene, player, combat }); hud.magicOn = input.magicOn = magic.on;   // (switched off: game/magic.js)
-  player.vitals.onHurt = (n, from) => { hud.hurt(n, from); audio.play('hurt'); }; player.vitals.onDown = () => { audio.play('down'); hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
+  const magic = makeMagic({ scene, player, combat, world, tier, hud, sound: audio.play }); hud.magicOn = input.magicOn = magic.on; input.onTouchUI = () => hud.spell(magic.spell);   // 0.66 EMBER, THREAD, STILLNESS (game/magic.js)
+  player.vitals.onHurt = (n, from) => { hud.hurt(n, from); audio.play('hurt'); }; player.vitals.onDown = () => { audio.play('down'); magic.clear(); hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
   const mission = makeMission({ scene, world, player, combat, beacons: marks.beacons, banner: hud2.banner, sound: audio.play });
   let signals = marks.beacons.filter(b => b.found).length, rolled = false;
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);

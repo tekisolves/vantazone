@@ -96,6 +96,13 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         for (const f of near) { zap.bolt(chest(fo), chest(f), .3, 1.2); if (f.hurt(35, 'chest', true)) { scored(); killFx(f, fo.ch.root.position, .8); } } } },
     onBurst: (at, k) => { glyphs.star(at, .9 + 1.3 * k, 'signal', k); for (let i = 0; i < 2 + Math.round(4 * k); i++) { const b = at.add(new Vector3(Math.random() - .5, Math.random() * .6, Math.random() - .5).scale(1.2 + 2 * k)); zap.bolt(at, b, .18, .5 + k); }
       player.ch.limbs?.s?.world?.crack?.(at, .4 + k); } });
+  // 0.66 one way for a spell to hurt somebody: shield, damage, kill, throw, all with the same rules as a fist. soft = no hit mark (a burn). True if it killed him
+  const solidAt = (x, y, z) => world.cols.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.top && y > (c.bot ?? -99));
+  function land(fo, dmg, at, f = 0, soft = false, way = null) { if (fo.dead) return false; dmg = Math.round(dmg);
+    if (!soft) { hud.mark('on'); sound('hit'); if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg, at); return false; } }
+    let x = way?.x, z = way?.z; if (x === undefined) { const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z) || 1; x = d.x / l; z = d.z / l; }
+    if (f > 0 && !fo.air) fo.throw(x, z, f);
+    if (fo.hurt(dmg, 'chest', soft || f > 0)) { scored(); killFx(fo, at, .9 + f); hitStop(.045); return true; } return false; }
   let holdT = -1, boltCd = 0;
   const palm = () => { const h = player.ch.hands?.l?.node; if (!h) return chest({ ch: player.ch, k: 1 }); h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(.035, .06, 0), h.getWorldMatrix()); };
   let pulseCd = 0, waveT = -1, pulseN = 1, pulseT = -1, meleeCd = 0, meleeT = -1, combo = 0, stopT = 0, reach = PUSH.reach, rushPush = false, hitList = [];
@@ -216,11 +223,11 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // read the combo and guard (a charged strike breaks a guard).
   const darkFx = new Map();   // foe -> flow (made for the few fighting up close)
   const darkFlow = fo => { let f = darkFx.get(fo); if (!f) { if (darkFx.size >= 4) { const [k0, f0] = darkFx.entries().next().value; f0.dispose(); darkFx.delete(k0); } f = makeFlow(scene, fo.ch, DARK.colour, { n: 12 }); darkFx.set(fo, f); } return f; };
-  function darkMelee(dt) {
-    for (const [fo, f] of darkFx) { f.update(dt); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
+  function darkMelee(real) {   // (real: in a stillness each trooper has less time than that)
+    for (const [fo, f] of darkFx) { f.update(real); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
     for (const fo of foes) {
       if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark') { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
-      const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz);
+      const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
         onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },
         onHit(m, i) { const q = fo.ch.root.position, ex = player.pos.x - q.x, ez = player.pos.z - q.z, l = Math.hypot(ex, ez), face = (ex * Math.sin(fo.yaw) + ez * Math.cos(fo.yaw)) / (l || 1);
@@ -328,7 +335,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     } else { puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(1); puff.setEnabled(true); }
   }
   return {
-    foes, push, brain, add, zap, glyphs, shieldHit, bolts, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
+    foes, push, brain, add, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
     update(dt) {
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
@@ -386,7 +393,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       melee(dt, busy);
       if (puff.isEnabled()) { puff.scaling.scaleInPlace(1 + dt * 4); if (puff.scaling.x > 2.2) puff.setEnabled(false); }
       // 0.48 each enemy in its own safety net; one whose numbers went bad (NaN) is sent back to his lane instead of breaking the fight
-      for (const f of foes) { guard('foe', () => f.tick(dt, player.pos)); const r = f.ch?.root?.position;
+      for (const f of foes) { guard('foe', () => f.tick(dt * (f.slow ?? 1), player.pos)); const r = f.ch?.root?.position;
         if (r && !finite(r.x, r.y, r.z)) { report(new Error('foe state not finite'), 'foeNaN'); guard('foeReset', () => { f.air = null; f.hgt = 0; f.down = 0; f.tilt = 0; f.kb = false; f.spawn(f.world, f.lane, 0); }); } }
       brain.update(dt);
     } };
