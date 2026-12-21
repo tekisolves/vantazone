@@ -1,6 +1,7 @@
 // EXPLORE (M1): the first build's open map, rebuilt in Babylon. 518 m square: river valley, the forest in the
 // north-west, Relay Hill, the twisted grove, the farm, solar field, wind turbines and the city plateau.
 // This file only puts the parts together; land.js = the layout, terrain.js = the ground, nature.js = trees and rocks.
+import { buildStrongholds } from './strongholds.js';
 import { guard } from '../safety.js';
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -74,6 +75,7 @@ export async function explore(engine, tier) {
   const life = buildCityLife(scene, world, tier, town);          // 0.44: stalls, awnings, bunting, washing, signs, birds
   const nature = await buildNature(scene, tier, world);
   const marks = buildLandmarks(scene, world);
+  const holds = buildStrongholds(scene, world, tier);   // 0.74: the two sides' camps and the bosses' lairs (explore/strongholds.js)
   const grass = buildGrass(scene, tier);   // (0.8: real grass blades around you)
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
   const skyDome = makeSky(scene, sun, tier);
@@ -147,8 +149,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos)); guard('marks', () => marks.update(dt)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt)); guard('glider', () => glider.setEnabled(player.mode === 'glide'));
+    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt)); guard('glider', () => glider.setEnabled(player.mode === 'glide'));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

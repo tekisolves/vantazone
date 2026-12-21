@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.74.0 (21 Dec 2026): camps and lairs
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| where the places are, what they're called | `src/explore/strongholds.js` `PLACES` |
+| how each one is built | `src/explore/strongholds.js` `place()` |
+
+- **Four new places on the map.** Each is easy to tell apart from far away by its shape and its light.
+  - **THE EMBER WALL** (Dark Watch camp, on the road east of Relay Hill): a ring of black plate walls with one gate, a watchtower whose searchlight sweeps the road, tents, crates, braziers and the Watch's banners.
+  - **THE HUSH** (Hollow Choir camp, past the river bend): nine standing stones leaning in with violet words cut into them, a violet flame on a low altar, and cloth strung between poles.
+  - **THE WARDEN'S KEEP** (the Twisted Grove): four broken towers with chains strung between them, ember braziers, and his seat at the north end. It is the Warden's fight ground.
+  - **THE UNDERSONG** (the First Voice's lair, west by the sea): a round stage rising in five rings, six pipes of violet light around it, and a ring of words turning above the middle.
+- On the map, a square marks a camp and a ring marks a lair. Ember means the Watch and violet means the Choir. They show on the mini map too.
+- Walking in shows the place's name and whose ground it is.
+- Walls, towers, stones and tiers are solid, and you can climb onto them. Trees no longer grow inside these places.
+- New test: `holds.py`.
+
 ## 0.73.0 (21 Dec 2026): the Dark Watch and the Hollow Choir
 **Want to change something? Start here**
 | I want to change... | File |

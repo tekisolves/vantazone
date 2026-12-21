@@ -13,6 +13,7 @@ import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
 import { paintKit } from '../style/paintkit.js';
 import { makePuffTree, puffMaterial, setPuffDetail } from './puffs.js';
+import { PLACES } from './strongholds.js';
 import { T, EXW, X0, trailAt, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE, forestK, mountAt, vnoise } from './land.js';
 
 const hsh2 = (x, y) => vnoise(x / 9 + 60, y / 9 + 11);
@@ -26,7 +27,7 @@ const HEIGHT = { giant: 25, leaf: 13, pine: 16, twisted: 16, dead: 8, bush: 1.4,
 export async function buildNature(scene, tier, world) {
   // ---- SCATTER (tile units, same rules as the first build)
   const R = seeded(9001), items = [];
-  const ok = (x, y, m) => x > 3 && y > 3 && x < EXW - 3 && y < EXW - 3 && roadD(x, y) > m && polyD(x, y, RIVER) > 5 && rectD(x, y, CITY) > 3 && !inRect(x, y, SOLAR, 2) && !inRect(x, y, FARM, -1) && Math.hypot(x - RELAY.x, y - RELAY.y) > 5;
+  const ok = (x, y, m) => x > 3 && y > 3 && x < EXW - 3 && y < EXW - 3 && roadD(x, y) > m && polyD(x, y, RIVER) > 5 && rectD(x, y, CITY) > 3 && !inRect(x, y, SOLAR, 2) && !inRect(x, y, FARM, -1) && Math.hypot(x - RELAY.x, y - RELAY.y) > 5 && PLACES.every(P => Math.hypot(x * T - P.x, y * T - P.z) > (P.kind === 'lair' ? 23 : 19));   // 0.74 the camps and lairs stand in clearings
   const forest = forestK;
   // 0.44 THE WOODS: giants, spaced like real ones (Poisson disk by dart throwing: no two closer than ~8 m, closer at the edge)
   const cells = new Map(), ck = (x, y) => Math.floor(x / 4) * 1000 + Math.floor(y / 4);

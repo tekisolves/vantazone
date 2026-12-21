@@ -4,6 +4,7 @@
 //  - STAMINA ring by the crosshair, only shown while it's being used or refilling (BotW)
 //  - MAP (M key, or tap the compass): the whole island from above, north up, you as an arrow, beacons with names
 // Found beacons are saved on the device (localStorage), like the first build.
+import { PLACES } from './strongholds.js';
 import { T, EXW, X0, SPAN, TILE_TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD, mountAt, forestK } from './land.js';
 import { INK, TYPE, MOTION, ZONES as ZN, WORDS, slash, vt, installIdentity } from '../style/identity.js';
 // 0.43: health, weapon, moves, options live in game/hud.js; this file adds what belongs to the open world, plus the SMALL MAP
@@ -72,6 +73,10 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
     for (const b of beacons) { const x = b.x / T * k + o0, y = b.z / T * k + o0; mg.fillStyle = b.found ? INK.ash : INK.signal;
       mg.beginPath(); mg.moveTo(x, y - 8); mg.lineTo(x + 6, y); mg.lineTo(x, y + 8); mg.lineTo(x - 6, y); mg.fill();
       mg.fillStyle = INK.bone; mg.fillText(b.found ? b.n : '?', x, y - 13); }
+    // 0.74 the two sides' places: a square for a camp, a ring for a boss's lair, in the side's colour (ember = the Watch, violet = the Choir)
+    for (const P of PLACES) { const x = P.x / T * k + o0, y = P.z / T * k + o0; mg.fillStyle = mg.strokeStyle = P.clan === 'watch' ? INK.ember : '#9b6bff'; mg.lineWidth = 3;
+      if (P.kind === 'camp') mg.fillRect(x - 6, y - 6, 12, 12); else { mg.beginPath(); mg.arc(x, y, 8, 0, 7); mg.stroke(); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
+      mg.fillStyle = INK.bone; mg.fillText(P.n, x, y + 24); }
     const px = player.pos.x / T * k + o0, py = player.pos.z / T * k + o0; mg.save(); mg.translate(px, py); mg.rotate(-player.yaw);
     mg.fillStyle = INK.halo; mg.strokeStyle = INK.vanta; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, 12); mg.lineTo(8, -8); mg.lineTo(0, -3); mg.lineTo(-8, -8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
     ml.textContent = ZONES[region(player.pos.x / T, player.pos.z / T)] + ' · SIGNALS ' + found.length + '/' + beacons.length + (input?.touch ? ' · TAP TO CLOSE' : ' · M TO CLOSE');
@@ -91,6 +96,7 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
     const k = MS * T; ng.setTransform(-ca * k, -sa * k, sa * k, -ca * k, c + (px * ca - pz * sa) * MS, c + (px * sa + pz * ca) * MS); ng.drawImage(base, X0, X0); ng.restore();
     const dot = (p, r, col, rim) => { let [x, y] = p; const l = Math.hypot(x, y), m = NR - 10; if (l > m) { if (!rim) return; x *= m / l; y *= m / l; } ng.fillStyle = col; ng.strokeStyle = INK.vanta; ng.lineWidth = 3; ng.beginPath(); ng.moveTo(c + x, c + y - r); ng.lineTo(c + x + r * .8, c + y); ng.lineTo(c + x, c + y + r); ng.lineTo(c + x - r * .8, c + y); ng.closePath(); ng.stroke(); ng.fill(); };
     for (const b of beacons) dot(at(b.x, b.z), b.found ? 5 : 9, b.found ? INK.ash : INK.signal, !b.found);
+    for (const P of PLACES) { const p = at(P.x, P.z); if (Math.hypot(...p) < NR - 10) dot(p, P.kind === 'lair' ? 8 : 6, P.clan === 'watch' ? INK.ember : '#9b6bff'); }
     if (combat) for (const f of combat.foes) if (!f.dead) { const q = f.ch.root.position; if (Math.hypot(q.x - px, q.z - pz) < 35) dot(at(q.x, q.z), 7, INK.ember); }
     ng.lineCap = 'butt'; const a0 = Math.PI / 2 + .28, a1 = Math.PI * 2.5 - .28; ng.strokeStyle = INK.vanta; ng.lineWidth = 10; ng.beginPath(); ng.arc(c, c, NR, a0, a1); ng.stroke(); ng.strokeStyle = INK.bone; ng.lineWidth = 4; ng.beginPath(); ng.arc(c, c, NR, a0, a1); ng.stroke();
     const n = at(px, pz - 1e4), nl = Math.hypot(...n); ng.fillStyle = INK.ember; ng.strokeStyle = INK.vanta; ng.lineWidth = 5; ng.font = `800 24px ${TYPE.display}`; ng.textAlign = 'center'; ng.textBaseline = 'middle'; const nx = c + n[0] / nl * (NR - 2), ny = c + n[1] / nl * (NR - 2); ng.lineJoin = 'round'; ng.strokeText('N', nx, ny); ng.fillText('N', nx, ny);
@@ -124,6 +130,8 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
         zone.innerHTML = `<div class="no"><i></i>ZONE ${String(z + 1).padStart(2, '0')}<i></i></div><div class="en">${ZN[z][0]}</div><div class="jp">${vt(ZN[z][1])}</div>`;
         zone.classList.remove('on'); void zone.offsetWidth; zone.classList.add('on'); zoneT = MOTION.holdMs / 1000 + .3; }
       if (zoneT > 0 && (zoneT -= dt) <= 0) zone.classList.remove('on');
+      // 0.74 walking into a camp or a lair names it, once each time you arrive
+      for (const P of PLACES) { const d = Math.hypot(player.pos.x - P.x, player.pos.z - P.z); if (d < 22 && !P.inside) { P.inside = true; banner(P.n, (P.clan === 'watch' ? 'THE DARK WATCH' : 'THE HOLLOW CHOIR') + (P.kind === 'camp' ? ' · CAMP' : P.id === 'wardenLair' ? ' · THE WARDEN WAITS HERE' : ' · THE FIRST VOICE WAITS HERE'), P.v); } else if (d > 34) P.inside = false; }
       if (banT > 0 && (banT -= dt) <= 0) ban.classList.remove('on');
       // stamina ring
       const show = player.stam < .999 || player.mode !== 'walk'; stc.style.opacity = show ? 1 : 0;
