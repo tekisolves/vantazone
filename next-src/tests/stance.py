@@ -46,7 +46,7 @@ with sync_playwright() as p:
         # while; the 0.20 build does the same, so it's the test renderer, not the game)
         if cur.get('pg'): cur['pg'].close()
         pg = b.new_page(viewport={'width': 360, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+        pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
         pg.evaluate(HARNESS); cur['pg'] = pg
     fresh(); E = lambda js: cur['pg'].evaluate(js); ok = True
     def view(a, d=2.6, h=1.0, th=.95): E(f"H.view.a={a};H.view.d={d};H.view.h={h};H.view.th={th}")

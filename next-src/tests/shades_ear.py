@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     pg=b.new_page(viewport={'width':640,'height':640})
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(2500)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(2500)
     pg.add_style_tag(content='#hud,#hud2,#xhud,#help{display:none!important}')
     pg.evaluate("""(()=>{const s=VZN.scene,h=s.hero;s.combat.update=()=>{};s.player.update=()=>{};
       const g=h.shades.node, M=h.shades.parts[0].material.constructor; const B=s.meshes.find(m=>m.name==='bar');

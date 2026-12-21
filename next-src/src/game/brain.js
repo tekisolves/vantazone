@@ -226,7 +226,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     rest(foes, t = 5) { calm = t; for (const b of bolts) { b.life = 0; b.m.setEnabled(false); } for (const f of foes) if (!f.dead && f.mind !== 'patrol') { f.mind = 'return'; f.backT = 0; f.stagger = 0; aimOff(f); f.kit2?.showPath?.(null); f.kit2?.glow?.(0); } },
     alert,
     // a shot (yours) was heard
-    hear(foes) { for (const f of foes) if (!f.dead && Math.hypot(f.ch.root.position.x - player.pos.x, f.ch.root.position.z - player.pos.z) < HEAR) alert(f, player.pos, foes); },
+    hear(foes, k = 1) { for (const f of foes) if (!f.dead && Math.hypot(f.ch.root.position.x - player.pos.x, f.ch.root.position.z - player.pos.z) < HEAR * k) alert(f, player.pos, foes); },
     stop(f) { aimOff(f); if (f.mind === 'wind' || f.mind === 'charge') { f.mind = 'move'; f.spot = null; f.lanceCd = 4; } f.kit2?.showPath?.(null); f.kit2?.glow?.(0); },
   };
 }

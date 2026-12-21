@@ -8,7 +8,7 @@ def check(n, good, t):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     c = b.new_context(viewport={'width': 800, 'height': 360}, has_touch=True, is_mobile=True, user_agent='Mozilla/5.0 (Linux; Android 13; moto g) Mobile'); g = c.new_page(); E = g.evaluate
-    g.goto(__import__('os').environ.get('VZ_URL','http://localhost:8765')+'/next/index.html?explore&tod=day'); g.wait_for_function('window.VZN&&VZN.ready', timeout=120000); g.wait_for_timeout(2500)
+    g.goto(__import__('os').environ.get('VZ_URL','http://localhost:8765')+'/next/index.html?explore&gun=pistol&tod=day'); g.wait_for_function('window.VZN&&VZN.ready', timeout=120000); g.wait_for_timeout(2500)
     check('tier', E("VZN.tier.name") == 'LOW', 'a phone with a graphics chip we don\'t know gets ' + E("VZN.tier.name"))
     E(H); E("H.home();H.step(10)"); E("VZN.engine.stopRenderLoop();(()=>{const gl=VZN.engine._gl;window.C=0;window.TR=0;for(const k of ['drawElements','drawElementsInstanced','drawArrays','drawArraysInstanced'])gl[k]=(m,n,t,o,i)=>{C++;TR+=n/3*(k.endsWith('Instanced')?(k[4]==='E'?i:o):1)}})()")
     worst = [0, 0, 0]

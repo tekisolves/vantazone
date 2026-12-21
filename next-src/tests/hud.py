@@ -12,7 +12,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     for name, vp, touch in (('phone', (800, 360), 1), ('phone s', (640, 360), 1), ('phone t', (844, 400), 1), ('laptop', (1280, 640), 0)):
         c = b.new_context(viewport={'width': vp[0], 'height': vp[1]}, has_touch=bool(touch), is_mobile=bool(touch), **({'user_agent': 'Mozilla/5.0 (Linux; Android 13; moto g) Mobile'} if touch else {}))
-        g = c.new_page(); errs = []; g.on('pageerror', lambda e: errs.append(str(e))); g.goto(os.environ.get('VZ_URL','http://localhost:8765')+'/next/index.html?explore&q=low&tod=day'); g.wait_for_function('window.VZN&&VZN.ready', timeout=120000)
+        g = c.new_page(); errs = []; g.on('pageerror', lambda e: errs.append(str(e))); g.goto(os.environ.get('VZ_URL','http://localhost:8765')+'/next/index.html?explore&gun=pistol&q=low&tod=day'); g.wait_for_function('window.VZN&&VZN.ready', timeout=120000)
         if touch: g.touchscreen.tap(vp[0] * .62, 130)
         g.wait_for_timeout(2500); r = g.evaluate(BOX); out = [k for k, (x, y, X, Y) in r.items() if x < -2 or y < -2 or X > vp[0] + 2 or Y > vp[1] + 2]; K = list(r); hit = []
         for i in range(len(K)):

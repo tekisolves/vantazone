@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':520});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.goto('http://localhost:8765/next/index.html?q=low');pg.wait_for_function('window.VZN&&VZN.ready',timeout=90000);pg.wait_for_timeout(800)
-    pg.evaluate("window.__shots=0;VZN.scene.getMeshByName('tracer').onEnabledStateChangedObservable.add(v=>{if(v)window.__shots++})")
+    pg.evaluate("window.__shots=0;VZN.scene.getMeshByName('flash').onEnabledStateChangedObservable.add(v=>{if(v)window.__shots++})")
     for i in range(3):pg.mouse.click(500,260,delay=5);pg.wait_for_timeout(400)
     taps=pg.evaluate('window.__shots')
     pg.mouse.move(500,260);pg.mouse.down();pg.wait_for_timeout(2500);pg.mouse.up();pg.wait_for_timeout(200)

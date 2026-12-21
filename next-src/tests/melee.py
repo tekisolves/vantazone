@@ -19,7 +19,7 @@ SHOTS = 'shots' in sys.argv
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 400 if SHOTS else 320, 'height': 400 if SHOTS else 240}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(dt){o.call(this,dt);const i=H.inp;for(const k of ['jump','roll','rollHeld','pulse','pulseHeld','melee','meleeHeld','guardHeld'])I[k]=!!i[k];for(const k of ['pulse','melee','roll'])if(i[k])i[k]=0;if(i.jump===1)i.jump=0}})()")
     E("(()=>{const B=VZN.scene.combat.brain;window.THINK=B.think;VZN.scene.mission.update=()=>{};B.think=()=>false})()")
     E("(()=>{window.GO=()=>{const P=VZN.scene.player;P.pos.set(300,VZN.scene.worldGround(300,450),450);P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw=2.73;P.pitch=0;P.vitals.hp=P.vitals.max||100;P.vitals.shield=0}})()")

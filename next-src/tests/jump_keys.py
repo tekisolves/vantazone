@@ -3,7 +3,7 @@
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-    pg=b.new_page(viewport={'width':640,'height':360}); pg.goto('http://localhost:8765/next/index.html?explore&q=low'); pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000); pg.wait_for_timeout(1500)
+    pg=b.new_page(viewport={'width':640,'height':360}); pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low'); pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000); pg.wait_for_timeout(1500)
     pg.mouse.click(320,180); pg.wait_for_timeout(300); k=pg.keyboard
     S="(()=>{const P=VZN.scene.player;return [+Math.hypot(P.vx,P.vz).toFixed(1),P.ground,+P.vy.toFixed(1),!!VZN.scene.input.sprint]})()"
     ok=0

@@ -13,7 +13,8 @@ import { makeGun } from './gun.js';
 export async function makeGear(scene, ch) {
   const node = n => ch.nodes[n + '_' + ch.tag];
   // ---- pistol (0.40: our own painted model, see world/gun.js)
-  const gun = await makeGun(scene, node('hand_r')), spin = gun.spin;
+  // 0.71: two guns, one in the hand. Everything that asks `gear` for the gun gets the one he is using; use('rifle') changes it
+  const guns = { pistol: await makeGun(scene, node('hand_r'), 'pistol'), rifle: await makeGun(scene, node('hand_r'), 'rifle') }; let gun = guns.pistol;
   let twirlT = 0;
 
   // ---- smears and sparks
@@ -26,6 +27,8 @@ export async function makeGear(scene, ch) {
   function show(t, on) { if (on) { t.reset(); t.setEnabled(true); t.start(); } else t.stop(); }
 
   return {
+    guns, get cur() { return gun; }, get name() { return gun.name; }, get reload() { return gun.reload; }, set reload(r) { gun.reload = r; }, leftHand: (r, o) => gun.leftHand(r, o), reloadAt: (k, e) => gun.reloadAt(k, e),
+    use(n) { if (guns[n]) { gun.reload = null; gun = guns[n]; this.fresh(); } }, fresh() { if (ch.limbs) { ch.limbs.grip = null; ch.limbs.support = null; ch.limbs.supportPending = false; } ch.style?.recal?.(); },   // (a new gun or a new part: the hands feel it out again)
     twirl() { twirlT = .5; },
     dash(on) { if (on) { smearMat.alpha = .3; for (const t of smears) show(t, true); smearT = 0; held = 0; } else { for (const t of smears) t.stop(); smearT = .25; } },
     // 0.46 the Rush: after the blink the afterimage fades out; k = how much he is rushing
@@ -35,13 +38,13 @@ export async function makeGear(scene, ch) {
     sparks(on) { if (on === sparkOn) return; sparkOn = on; if (on) { sparkMat.alpha = .85; show(spark, true); sparkT = 0; } else { spark.stop(); sparkT = .2; } },
     fire() { gun.fire(); }, lock(on) { gun.lock(on); },   // the slide: kicks back per shot, stays open when empty
     update(dt) {
-      gun.update(dt);
+      guns.pistol.update(dt); guns.rifle.update(dt);
       // twirl: two full turns around the trigger guard, fast then easing into the grip (ease-out)
-      if (twirlT > 0) { twirlT = Math.max(0, twirlT - dt); const k = 1 - twirlT / .5; spin.rotation.x = -Math.PI * 4 * (1 - Math.pow(1 - k, 3)); }
-      else spin.rotation.x = 0;
+      if (twirlT > 0) { twirlT = Math.max(0, twirlT - dt); const k = 1 - twirlT / .5; guns.pistol.spin.rotation.x = -Math.PI * 4 * (1 - Math.pow(1 - k, 3)); }
+      else guns.pistol.spin.rotation.x = 0;
       if (smearT > 0) { smearT -= dt; smearMat.alpha = .3 * Math.max(0, smearT / .25); if (smearT <= 0) for (const t of smears) t.setEnabled(false); }
       if (sparkT > 0) { sparkT -= dt; sparkMat.alpha = .85 * Math.max(0, sparkT / .2); if (sparkT <= 0) spark.setEnabled(false); }
     },
-    gun: gun.root, muzzle: gun.muzzle, hold: gun.hold,
+    get gun() { return gun.root; }, get muzzle() { return gun.muzzle; }, get hold() { return gun.hold; },
   };
 }

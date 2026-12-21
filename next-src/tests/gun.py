@@ -4,7 +4,7 @@
 #   SLIDE:   kicks back 2-3 cm on a shot and is home again 0.15 s later
 #   HANDS:   the left hand is where tools/gun/support_hand.py put it (< 2 cm, < 6 deg)
 #   THIGH:   standing, walking, jogging with the gun down: no part of it goes into his leg (deepest point < 3 mm)
-#   BUDGET:  under 6,000 triangles, 2 meshes
+#   BUDGET:  under 6,000 triangles drawn (0.71: the parts it can wear are there too, switched off)
 import re, base64
 from playwright.sync_api import sync_playwright
 src = open(__file__.replace('gun.py', 'aim.py')).read()
@@ -22,10 +22,10 @@ LEG = """(()=>{const P=VZN.scene.player,ch=P.ch,V=P.pos.constructor,me=ch.meshes
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 320, 'height': 240}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000)
     E(HARNESS)
     E("VZN.scene.onBeforeRenderObservable.add(()=>{const P=VZN.scene.player,st=P.ch.style,V=P.pos.constructor;st.aimPt=P.pos.add(new V(Math.sin(P.bodyYaw)*40,1.6,Math.cos(P.bodyYaw)*40))})")
-    n = E("VZN.scene.player.ch.gear.gun.getChildMeshes().map(m=>m.getTotalIndices()/3)"); check('BUDGET', len(n) == 2 and sum(n) < 6000, f'{sum(n):.0f} triangles in {len(n)} meshes')
+    n = E("VZN.scene.player.ch.gear.gun.getChildMeshes().filter(m=>m.isEnabled()).map(m=>m.getTotalIndices()/3)"); check('BUDGET', sum(n) < 6000, f'{sum(n):.0f} triangles in {len(n)} meshes')
     E("H.home();H.inp.aim=true;H.step(70)")
     r = E("""(()=>{const ch=VZN.scene.player.ch,g=ch.gear,h=ch.nodes['hand_r_'+ch.tag],l=ch.nodes['hand_l_'+ch.tag],V=VZN.scene.player.pos.constructor,hw=h.getWorldMatrix(),lw=l.getWorldMatrix(),S=g.hold.support,ang=(a,b)=>Math.acos(Math.min(1,V.Dot(a.normalize(),b.normalize())))*57.3;
       const T=v=>V.TransformCoordinates(v,hw),N=v=>V.TransformNormal(v,hw);

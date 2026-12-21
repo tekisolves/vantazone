@@ -9,7 +9,7 @@ out=sys.argv[1] if len(sys.argv)>1 else 'holds'
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     pg=b.new_page(viewport={'width':400,'height':400});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(1500)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(1500)
     pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#clickplay{display:none!important}')
     pg.evaluate(HARNESS)
     # the test camera moves round him, so aim at a point 40 m ahead of him at head height (not at the test camera)

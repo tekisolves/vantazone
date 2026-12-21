@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 import json
 S="VZN.scene"
 def boot(pg):
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low');pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(1500)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low');pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(1500)
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     c=b.new_context(viewport={'width':960,'height':540});pg=c.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))

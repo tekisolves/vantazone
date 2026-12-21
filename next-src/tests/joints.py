@@ -16,7 +16,7 @@ check('UNIT', u.returncode == 0, (u.stdout + u.stderr).strip()[:200])
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 240, 'height': 240}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false")
     # ---- RAMP: child share per 2 cm bin across each joint, body vs outfit
     r = E("""(()=>{const ch=VZN.scene.player.ch,body=ch.meshes.find(m=>m.skeleton&&!m.name.startsWith('outfit')),out={};

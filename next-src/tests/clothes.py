@@ -29,7 +29,7 @@ def pokes():
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 480, 'height': 480}); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text[:300]) if 'rror compiling' in m.text else None); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000); E(HARNESS); E("H.home();H.step(60)")
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000); E(HARNESS); E("H.home();H.step(60)")
     t = E("""(()=>{const S=VZN.scene,h=S.player.ch,f=S.combat.foes[0],up=o=>{const r=[];for(let c=o.constructor;c&&c.name;c=Object.getPrototypeOf(c))r.push(Object.getOwnPropertyNames(c.prototype).length);return r};const C=Object.getPrototypeOf(h.constructor);
       const a=Object.values(h.look.wears).map(w=>w.item+w.base),b=Object.values(f.look.wears).map(w=>w.item+w.base);return [h instanceof C&&f instanceof C&&!(f instanceof h.constructor)&&!(h instanceof f.constructor),a.filter(x=>b.includes(x)).length]})()""")
     check('TYPES', t[0] and t[1] == 0, f'both extend Character, different types; {t[1]} pieces look the same on both')

@@ -16,7 +16,7 @@ ST = "(()=>{const P=VZN.scene.player;return {x:P.pos.x,y:P.pos.y,z:P.pos.z,sp:Ma
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 480, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
     pg.evaluate(HARNESS); E = pg.evaluate
     E("VZN.scene.mission.update=()=>{};for(const f of VZN.scene.combat.foes){f.parked=true;f.dead=1e9;f.root.setEnabled(false);}")
     def shot(n): d = E('H.shot()'); open(f'/home/claude/shots/ww_{n}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))

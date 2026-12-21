@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.71.0 (21 Dec 2026): the Vanta guns: a new assault rifle, the pistol refined, real reloads
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| damage, fire rate, kick, range, cell size, reload time | `src/game/arsenal.js` `WEAPONS` |
+| the parts and what each one does | `src/game/arsenal.js` `PARTS` |
+| the shape of a gun or a part | `tools/gun/guns.py`, then run paint.py and export.py (README there) |
+| where the hands go, the reload's steps, moving parts | `src/world/gun.js` `GUNS`, `reloadAt`, `leftHand` |
+| where a gun sits in first person | `src/game/fps.js` `POSES` |
+| the light in the gun (colours, the pulse, the cell) | `src/style/gunpaint.js` |
+| the shots, the steam, the thrown cell | `src/game/laser.js` |
+| gun sounds | `tools/make_gun_sfx.py` |
+
+- **YARI, the assault rifle.** Full auto, about 630 rounds a minute, 30 shots a cell. A long angular body, brass and wine lacquer, the word *yari* (fire) cut in its side and lit from inside, three claws at the muzzle. Stock in the shoulder, both hands on it, and carried across the chest.
+- **The pistol, refined.** A light channel along the slide, *rilu* on the frame, a glass cell in the grip.
+- **Vanta cartridges.** Each gun runs on a glass cell of Vanta. You see it empty as you fire, and it burns from teal through gold to white as it runs low. Every shot sends a pulse of light from the cell to the muzzle. After a long burst the barrel glows red and the rifle's fins lift and let out steam.
+- **Reloads have steps.** Left hand to the cell, pull it, throw the hot, steaming cell clear, take a fresh one from the belt, push it home, and the light floods the gun. Empty, he also racks the bolt. Once the new cell is in, you can fire and skip the rest. You can reload while aiming.
+- **Shots are laser bolts** in the cell's colour, with a white heart. The recoil climbs in a pattern you can learn.
+- **Two guns.** The rifle starts in your hands and the pistol on your thigh. Swap with G, hold X on a pad, or the new GUN button. Holstered, the rifle goes on your back.
+- Parts are already modelled and work in code (sights, muzzles, grips, cells, stocks). Choosing them comes in the next update.
+- New sounds for both guns, the cell going out and in, and the bolt. New test: `guns.py`. Not checked on a phone, a controller, or by ear.
+
 ## 0.70.0 (21 Dec 2026): when his power hits the world, it breaks like the real thing
 **Want to change something? Start here**
 | I want to change... | File |

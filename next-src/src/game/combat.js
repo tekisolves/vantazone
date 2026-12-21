@@ -3,6 +3,8 @@
 // body (4 hits), or the world (dust puff). Feedback: muzzle flash, tracer, hit marker, kill counter, recoil.
 // The troopers patrol the street; dead ones fall (Death01) and a fresh one walks in from the far end.
 // Since 0.45 they see, hear, take cover and shoot back: game/brain.js.
+import { makeArsenal } from './arsenal.js';
+import { makeLaser } from './laser.js';
 import { makeFighter, SIGNAL as SIGNAL_PATH, DARK } from './melee.js';   // 0.57 the move framework: the base kit (Signal) and the troopers' dark path
 import { guard, report, finite } from '../safety.js';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -13,7 +15,7 @@ import { Enemy, LOOKS } from '../world/character.js';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { SIGNAL } from '../explore/puffs.js';   // 0.18: the island listens (a pulse makes nearby crowns shiver)
-import { makeFlash, makeGun } from '../world/gun.js';
+import { makeGun, makeFlash, burn } from '../world/gun.js';
 import { makeBrain } from './brain.js';
 import { makeFlow } from '../world/flow.js';   // 0.57 the power seen running through bodies
 import { makePush, PUSH } from './push.js';
@@ -24,7 +26,7 @@ import { makeBolts, BOLT } from './bolt.js';
 import { makeGlyphs } from './glyphs.js';   // 0.65 the look every power shares: the word, the impact, the shell
 import '@babylonjs/core/Culling/ray';
 
-const RATE = .14, DMG = 25, RANGE = 120, MAG = 15, RELOAD = 1.6;
+const RANGE = 140;   // (what each gun does: game/arsenal.js)
 // 0.56 THE BASE POWER AT ITS CEILING (Khaya: 'I should be the ceiling a player can be')
 export const PULSE_CD = 3.5;   // s between pushes (was 5)
 export const ALMIGHTY = {
@@ -56,7 +58,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const OX = opt.origin ? opt.origin.x : 0, OZ = opt.origin ? opt.origin.z : 0;   // where the patrol lanes are (Explore puts them on the map)
   const glow = (c) => { const m = new StandardMaterial('fx', scene); m.disableLighting = true; m.emissiveColor = c; m.fogEnabled = false; return m; };
   const flash = makeFlash(scene);   // 0.40: a drawn flame shape (world/gun.js), was a yellow ball
-  const tracer = CreateBox('tracer', { width: .012, height: .012, depth: 1 }, scene); tracer.material = glow(new Color3(1, .9, .65)); tracer.isPickable = false; tracer.setEnabled(false);
+  const arms = opt.arsenal || makeArsenal(), laser = makeLaser(scene, world, opt.tier || {}); let W = arms.stats(), heat = 0, burstN = 0, lastShot = 9;   // 0.71 W = the numbers of the gun in his hand
+  laser.clink = p => sound('clink', .5, p);
   const puff = CreateSphere('puff', { diameter: .3, segments: 4 }, scene); puff.material = glow(new Color3(.85, .78, .66)); puff.isPickable = false; puff.setEnabled(false);
   // the HALCYON patrol (0.42: class Enemy, world/character.js, looks after its own health, flinching and walking)
   const foes = [];
@@ -120,7 +123,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); if (wall) d.y += .9; else d.y = 0; const l = d.length();
       if (l < range && l > .01 && Vector3.Dot(d.scale(1 / l), f) > cosHalf) out.push(fo); } return out; }
   const onFeet = () => player.mode === 'walk' || player.mode === 'wall';   // 0.69 a wall is ground to him: every move works on it
-  let cd = 0, kills = 0, fxT = 0, ammo = MAG, rel = 0, meleeRush = false;
+  let cd = 0, kills = 0, fxT = 0, ammo = arms.ammo[arms.cur], rel = 0, relT = 1, relEmpty = false, meleeRush = false;
   // is the bulwark's shield between him and the hero? (the shield faces where he faces)
   const facing = fo => { const d = player.pos.subtract(fo.ch.root.position); d.y = 0; d.normalize(); return Math.sin(fo.yaw) * d.x + Math.cos(fo.yaw) * d.z > .35; };
   // the push's charge jumps on: from each source to the nearest trooper the wave missed
@@ -306,15 +309,32 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // 0.23 SPREAD: hip fire is a little loose (wider when moving, ~3 deg at a sprint); aiming down sights is dead-on
   // standing and nearly so walking. The crosshair opens and closes with it, so you can see your accuracy.
   function coneNow() { const sp = Math.hypot(player.vx, player.vz), a = player.ads || 0;
-    const hip = sp > 5.6 ? .05 : sp > 3 ? .02 : sp > .5 ? .012 : .006, ads = sp > .5 ? .003 : 0; return hip + (ads - hip) * a; }
-  const showAmmo = () => hud.ammo(ammo, MAG, rel > 0); showAmmo();
+    const hip = (sp > 5.6 ? W.run : W.hip * (sp > 3 ? 2.6 : sp > .5 ? 1.7 : 1)) * (1 + .5 * Math.min(1, burstN / 10)), ads = sp > .5 ? .003 : 0; return hip + (ads - hip) * a; }
+  const showAmmo = () => hud.ammo(ammo, W.mag, rel > 0); showAmmo();
+  // ---- 0.71 WHICH GUN. G / the GUN button / hold X on a pad changes it; the other one waits on his thigh or his back
+  const gearOf = () => player.ch.gear;
+  function dressGuns() { const g = gearOf(); if (!g?.guns) return; for (const id in g.guns) g.guns[id].setParts(arms.partsOf(id)); g.fresh(); }
+  function takeUp() { const g = gearOf(); W = arms.stats(); player.gunStat = W; ammo = Math.min(arms.ammo[W.id], W.mag); burstN = 0; hud.gun?.(W); showAmmo(); if (g?.cur) g.cur.level = ammo / W.mag; g?.lock(ammo <= 0); }
+  arms.onChange = () => { dressGuns(); takeUp(); };
+  let armed = false; function armUp() { const g = gearOf(), hol = player.ch.holster; if (armed || !g?.guns) return; armed = true; dressGuns(); if (hol) { const inHand = hol.inHand; if (arms.cur !== hol.name) { hol.bind(hol.name); hol.stow(hol.name); g.use(arms.cur); hol.bind(arms.cur); if (!inHand) hol.snap(true); } else hol.stow(arms.other()); } else g.use(arms.cur); takeUp(); }
+  function swapGun() { const hol = player.ch.holster; if (!hol || rel > 0 && rel < .2) return; if (rel > 0) stopReload(); arms.ammo[W.id] = ammo; const to = arms.other(); arms.use(to); input.pending = false; hol.swap(to); sound('swap'); takeUp(); }
+  function stopReload() { rel = 0; const g = gearOf(); if (g) { g.reload = null; g.lock(ammo <= 0); } showAmmo(); }
+  let relStage = 0, pendT = 0;
+  function reloading() {   // the sounds and the steam, on the moment they belong to
+    const g = gearOf(), k = 1 - rel / relT, r = g.reload = g.reloadAt(Math.min(1, k), relEmpty), gun = g.cur, at = () => { const m = gun.cellMesh(); m.computeWorldMatrix(true); return Vector3.TransformCoordinates(m.getBoundingInfo().boundingBox.center, m.getWorldMatrix()); };
+    if (relStage === 0 && r.q > .16) { relStage = 1; sound('cellout'); laser.steam(at(), opt.tier?.phone ? 5 : 12); }
+    if (relStage === 1) { laser.steam(at(), .5 + (1 - gun.level)); if (r.q >= .33) { relStage = 2; const c = player.cam, R = c.getDirection(Vector3.Right()), F = c.getDirection(Vector3.Forward()); laser.toss(gun, R.scale(-1.5 - Math.random() * .5).addInPlace(F.scale(.7)).addInPlaceFromFloats((player.vx || 0) * .8, .9, (player.vz || 0) * .8)); } }
+    if (relStage === 2 && r.home) { relStage = 3; sound('cellin'); player.recoilV = (player.recoilV ?? 0) + .55; ammo = W.mag; arms.ammo[W.id] = ammo; gun.level = 1; hud.ammo(ammo, W.mag, false); }
+    if (relStage === 3 && relEmpty && k > .80) { relStage = 4; sound('boltback'); }
+    if (relStage === 4 && k > .895) { relStage = 5; sound('boltgo'); player.recoilV = (player.recoilV ?? 0) + .8; g.lock(false); } }
+  player.arms = arms; player.swapGun = swapGun;
   function shoot() {
     const cam = player.cam, ray = cam.getForwardRay(RANGE);
     // 0.20 RUN-AND-GUN: shooting at a sprint works (no forced stop), but the shots spread wider (~3 degrees); a little
     // spread while moving fast, none standing / walking. Skill: stop or slow down for precise shots.
     const cone = coneNow();
     if (cone) { ray.direction.x += (Math.random() - .5) * cone * 2; ray.direction.y += (Math.random() - .5) * cone * 2; ray.direction.z += (Math.random() - .5) * cone * 2; ray.direction.normalize(); }
-    const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
+    const quick = burn((1 - gearOf().cur?.level) * .9 || 0); const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
     // muzzle: in front of the right hand, roughly where the pistol is
     // (0.40: the real end of the barrel, wherever his hand is)
     const gear = player.ch.gear;
@@ -323,34 +343,40 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     else { const f = new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), r = new Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
       muzzle = player.pos.add(new Vector3(0, 1.35, 0)).addInPlace(f.scale(.75)).addInPlace(r.scale(.18)); }
     const end = hit && hit.hit ? hit.pickedPoint : ray.origin.add(ray.direction.scale(RANGE));
-    const d = end.subtract(muzzle), len = d.length(); flash.pop(muzzle, d);
-    tracer.position.copyFrom(muzzle.add(d.scale(.5))); tracer.scaling.z = len; tracer.lookAt(end); tracer.setEnabled(true); fxT = .05;
-    player.kick += player.aiming ? .012 : .018; player.yaw += (Math.random() - .5) * (player.aiming ? .004 : .008);   // (0.23: aimed shots kick less)
-    player.recoilV = (player.recoilV ?? 0) + 2.2; player.shotT = 0;   // (0.14: body recoil spring + gun up)
-    brain.hear(foes); sound('shot');
+    const d = end.subtract(muzzle), sup = gearOf().cur?.parts.muzzle === 'sup'; flash.pop(muzzle, d, quick, (sup ? .35 : 1) * (player.fps?.k > .5 ? .62 : 1)); laser.fire(muzzle, end, quick, W.id === 'rifle' ? .10 : .085); fxT = .045; if (gearOf().cur?.heat > .55) laser.steam(muzzle, .6);
+    // THE KICK (0.71): up by a little more with every shot of a burst, drifting to one side then the other in a pattern you can learn, not a dice roll
+    burstN = lastShot < .3 ? burstN + 1 : 0; lastShot = 0; const a = player.aiming ? .68 : 1, grow = 1 + W.climb * Math.min(1, burstN / 9), sway = Math.sin(burstN * .62 + .4) * (.55 + .45 * Math.min(1, burstN / 6));
+    player.kick += W.kick[0] * a * grow; player.pitch -= W.kick[0] * .30 * a * grow; player.yaw += W.kick[1] * a * grow * sway;
+    player.recoilV = (player.recoilV ?? 0) + W.back; player.shotT = 0;   // (0.14: body recoil spring + gun up)
+    brain.hear(foes, W.quiet); sound(sup ? 'hush' : W.sound);
+    const dist = hit?.hit ? hit.distance : 0, DMG = W.dmg + (W.far - W.dmg) * Math.max(0, Math.min(1, (dist - W.range[0]) / (W.range[1] - W.range[0])));
     if (!hit || !hit.hit) return;
     const md = hit.pickedMesh.metadata;
     if (md && md.shield) { shieldHit(md.shield, DMG, hit.pickedPoint); hud.mark('on'); puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(.6); puff.setEnabled(true); return; }   // (0.46 the bulwark's shield stops it)
     if (md && md.foe && !md.foe.dead) {
-      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(head ? 100 : DMG, md.part)) { scored(head);
+      const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(Math.round(DMG * (head ? W.head : 1)), md.part)) { scored(head);
         // 0.48 the kill LANDS: a short hit-stop (the brief freeze at impact that action games use to make a hit register; longer for
         // a headshot) and a small camera punch. Never on ordinary hits: in a shooter a freeze on every bullet would feel like lag.
         hitStop(head ? .07 : .045); player.shake = Math.max(player.shake ?? 0, head ? .22 : .14); }   // (where you hit them shows)
-    } else { const n = hit.getNormal?.(true) || ray.direction.scale(-1); if (Vector3.Dot(n, ray.direction) > 0) n.scaleInPlace(-1); world.damage?.mark(hit.pickedPoint, n, 1); }   // 0.70 a pock that glows and cools, chips and dust, on whatever it hit
+    } else { const n = hit.getNormal?.(true) || ray.direction.scale(-1); if (Vector3.Dot(n, ray.direction) > 0) n.scaleInPlace(-1); world.damage?.mark(hit.pickedPoint, n, 1, quick); }   // 0.70 a pock that glows and cools, chips and dust, on whatever it hit
   }
   return {
-    foes, push, brain, add, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
+    foes, push, brain, add, arms, laser, takeUp, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
     update(dt) {
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty
       const drawn = !player.ch.holster || player.ch.holster.ready;   // (0.51: no shooting or reloading with the gun in the holster)
-      if (drawn && ((input.reload && ammo < MAG && rel <= 0) || (ammo <= 0 && rel <= 0))) { rel = RELOAD; if (ammo <= 0) player.ch.gear?.lock(true); player.ch.upper('Pistol_Reload'); sound('reload'); if (!player.fps?.on) player.ch.gear?.twirl(); showAmmo(); }
-      if (rel > 0 && (rel -= dt) <= 0) { ammo = MAG; player.ch.gear?.lock(false); showAmmo(); }
-      if (player.fps) player.fps.rel = rel > 0 ? 1 - rel / RELOAD : -1;
+      armUp(); lastShot += dt; if (input.gun) swapGun(); if (player.ch.gear?.cur) player.ch.gear.cur.level = rel > 0 && relStage < 3 ? player.ch.gear.cur.level : ammo / W.mag;
+      if (drawn && ((input.reload && ammo < W.mag && rel <= 0) || (ammo <= 0 && rel <= 0))) { relEmpty = ammo <= 0; rel = relT = W.reload[relEmpty ? 1 : 0]; relStage = 0; if (relEmpty) player.ch.gear?.lock(true); showAmmo(); }
+      if (rel > 0) { if (!onFeet() && player.mode !== 'glide' || player.rush || !drawn) stopReload();   // (his hands are needed elsewhere: once the fresh cell is in, it counts)
+        else { reloading(); if ((rel -= dt) <= 0) { rel = 0; player.ch.gear.reload = null; player.ch.gear.lock(false); if (relEmpty) sound('ready'); showAmmo(); } } }
       cd -= dt;
+      if (input.pending) { pendT += dt; if (pendT > .15) { input.pending = false; pendT = 0; } } else pendT = 0;   // (a click that could not fire within 0.15 s is dropped: it must never fire later, by surprise)
+      if (rel > 0 && relStage >= 3 && !relEmpty && (input.fire || input.pending)) stopReload();   // (the cell is home: firing cuts the rest of the move short, as it does in Call of Duty)
       if (drawn && (input.fire || input.pending) && cd <= 0 && rel <= 0 && ammo > 0 && player.rollT <= 0) {   // (pending = a click shorter than a frame)
-        cd = RATE; input.pending = false; ammo--; showAmmo(); player.ch.upper('Pistol_Shoot'); shoot(); }
-      if ((fxT -= dt) <= 0) { flash.setEnabled(false); tracer.setEnabled(false); }
+        cd = Math.max(0, W.rate + Math.max(cd, -dt)); input.pending = false; ammo--; arms.ammo[W.id] = ammo; showAmmo(); if (W.id === 'pistol') player.ch.upper('Pistol_Shoot'); shoot(); }
+      if ((fxT -= dt) <= 0) flash.setEnabled(false);
+      laser.update(dt); { const g = player.ch.gear?.cur; if (g?.part.vents && g.heat > .5 && drawn) { g.part.vents.computeWorldMatrix(true); laser.steam(Vector3.TransformCoordinates(new Vector3(-.032, .34, .125), g.root.getWorldMatrix()), dt * 22 * (g.heat - .4)); } }
       hud.sights?.(player.fps?.k > .5 ? player.ads ?? 0 : 0); hud.spread(Math.round(14 + coneNow() * 520));
       pulseCd -= dt; meleeCd -= dt;
       hud.cool('pulse', 1 - pulseCd / PULSE_CD);

@@ -9,7 +9,7 @@
 import sys, json, random
 from playwright.sync_api import sync_playwright
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 6000
-RUNS = [('phone', 'http://localhost:8765/next/index.html?explore&q=low&phone'), ('high', 'http://localhost:8765/next/index.html?explore&q=high'),
+RUNS = [('phone', 'http://localhost:8765/next/index.html?explore&gun=pistol&q=low&phone'), ('high', 'http://localhost:8765/next/index.html?explore&gun=pistol&q=high'),
         ('arena', 'http://localhost:8765/next/index.html?q=low')]
 ok = True
 def check(name, good, text):

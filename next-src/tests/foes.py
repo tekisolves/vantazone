@@ -29,7 +29,7 @@ def chk(c, msg):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 640, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); E = pg.evaluate
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); E = pg.evaluate
     roles = E(H); print('roles', roles)
     def shot(n): d = E('T.shot()'); open(f'/home/claude/shots/foes_{n}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))
     # spawn() wants (world, lane, z): use the combat's own world through an existing trooper

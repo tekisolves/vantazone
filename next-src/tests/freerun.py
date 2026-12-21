@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     def page():
         pg = b.new_page(viewport={'width': 200, 'height': 200}); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+        pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
         pg.evaluate(HARNESS); pg.evaluate('H.home()'); return pg
     st = "(()=>{const P=VZN.scene.player;return {leg:P.legOff*57.3,tw:P.ch.state.twist*57.3,sp:Math.hypot(P.vx,P.vz),x:P.pos.x,z:P.pos.z,g:P.ground,lk:P.ch.style.leapK,look:P.ch.style.look}})()"
     pg = page(); E = pg.evaluate

@@ -21,7 +21,7 @@ SHOTS = 'shots' in sys.argv
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 480 if SHOTS else 320, 'height': 360 if SHOTS else 240}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(dt){o.call(this,dt);const i=H.inp;I.jump=!!i.jump;I.roll=!!i.roll;I.rollHeld=!!i.rollHeld;I.pulse=!!i.pulse;I.pulseHeld=!!i.pulseHeld;I.melee=!!i.melee;I.meleeHeld=!!i.meleeHeld;if(i.pulse)i.pulse=0;if(i.melee)i.melee=0;if(i.roll)i.roll=0;if(i.jump===1)i.jump=0}})()")
     E("(()=>{const B=VZN.scene.combat.brain;window.THINK=B.think;VZN.scene.mission.update=()=>{};B.think=()=>false})()")
     E("""(()=>{const ch=VZN.scene.player.ch,nodes=ch.meshes.find(m=>m.skeleton).skeleton.bones.map(b=>b._linkedTransformNode).filter(n=>n?.rotationQuaternion);

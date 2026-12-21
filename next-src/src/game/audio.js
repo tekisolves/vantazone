@@ -41,7 +41,7 @@ export function makeAudio() {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(bus); s.start(t, Math.random() * 1.2); s.stop(t + dur + .02);
   }
   // ---- recorded sounds: a few takes of each, a random one each time with a touch of pitch change (never the same punch twice)
-  const SFX = { punch: 7, body: 2, swing: 6, reflect: 2, zap: 3 }, ONE = ['rushgo', 'rushend', 'full', 'wardon', 'almighty', 'gather', 'push', 'strike', 'boom', 'chain', 'cast', 'embergo', 'emberhit', 'thread', 'threadend', 'still', 'stillrise', 'stillend', 'tell', 'dash', 'jump', 'land'], BUF = {};
+  const SFX = { punch: 7, body: 2, swing: 6, reflect: 2, zap: 3, shot: 3, rifle: 4, hush: 2, clink: 2 }, ONE = ['cellout', 'cellin', 'boltback', 'boltgo', 'ready', 'rushgo', 'rushend', 'full', 'wardon', 'almighty', 'gather', 'push', 'strike', 'boom', 'chain', 'cast', 'embergo', 'emberhit', 'thread', 'threadend', 'still', 'stillrise', 'stillend', 'tell', 'dash', 'jump', 'land'], BUF = {};
   const PEAK = { gather: .32, stillrise: .98, tell: .87 };   // s into the file where a build-up is loudest (tests/sound_files.py checks these)
   // the held loops: how loud at the least and the most, how fast it plays (its pitch), how open it is (Hz), and its true length (the file has a little extra)
   const HELD = { rush: { file: 'humrush', len: 2.5, vol: [.35, .9], rate: [.75, 1.15], open: [1200, 9000] }, charge: { file: 'humcharge', len: 1.9, vol: [.25, .85], rate: [.8, 1.6], open: [500, 9000] },
@@ -67,7 +67,10 @@ export function makeAudio() {
     if (p.still !== was.still) dull.frequency.setTargetAtTime(p.still ? 650 : 20000, ac.currentTime, p.still ? .12 : .012); Object.assign(was, { charge: p.charge || 0, ward: p.ward || 0, rush: p.rush || 0, still: p.still }); }
   const chord = (notes, dur, vol, type = 'triangle', gap = .09) => notes.forEach((f, i) => tone(f, f, dur, vol, type, i * gap));
   const SOUNDS = {
-    shot: () => { hiss(.11, .5, 3200, 500, 'lowpass'); tone(170, 45, .14, .5, 'triangle'); tone(1100, 200, .05, .12, 'square'); },
+    // 0.71 the guns: a film blaster's ping, a crack, a thump and the bolt (tools/make_gun_sfx.py); the coded shot stays for the first moments
+    rifle: v => { if (!sample('rifle', .72 * v)) hiss(.09, .4, 3000, 500, 'lowpass'); }, hush: v => { sample('hush', .7 * v); }, clink: v => { sample('clink', v); },
+    cellout: () => { sample('cellout', .8); }, cellin: () => { sample('cellin', .9); }, boltback: () => { sample('boltback', .8); }, boltgo: () => { sample('boltgo', .9); }, ready: () => { sample('ready', .6); },
+    shot: v => { if (sample('shot', .8 * v)) return; hiss(.11, .5, 3200, 500, 'lowpass'); tone(170, 45, .14, .5, 'triangle'); tone(1100, 200, .05, .12, 'square'); },
     bolt: v => { tone(760, 130, .2, .22 * v, 'sawtooth'); hiss(.1, .12 * v, 2400, 700); },
     warn: v => { tone(520, 1040, .42, .09 * v, 'square', 0, fx, .2); },
     hit: () => tone(1500, 900, .05, .18, 'square'),

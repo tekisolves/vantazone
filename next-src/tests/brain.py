@@ -9,7 +9,7 @@ STATE = """(()=>{const S=VZN.scene,P=S.player,C=S.combat;return {hp:Math.round(P
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     errs = []; pg = b.new_page(viewport={'width': 640, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); E = pg.evaluate
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); E = pg.evaluate
     E(H); E("step(5)")
     E("(()=>{const S=VZN.scene,P=S.player,b=S.marks.beacons[0];P.pos.set(b.x+4,S.worldGround(b.x+4,b.z),b.z);return 0})()"); E("step(5)")   # (walking up to a held Signal brings its guard)
     E("(()=>{const S=VZN.scene,P=S.player,f=S.combat.foes.find(f=>!f.parked).ch.root.position;P.pos.set(f.x+16,S.worldGround(f.x+16,f.z),f.z);P.yaw=P.bodyYaw=-Math.PI/2;return 0})()")

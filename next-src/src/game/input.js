@@ -67,7 +67,7 @@ export function makeInput(canvas, hud) {
   addEventListener('keydown', e => { if (e.code !== 'BracketLeft' && e.code !== 'BracketRight') return;
     sens = Math.max(.2, Math.min(5, sens * (e.code === 'BracketRight' ? 1.25 : .8))); try { localStorage.setItem('vz_sens', sens); } catch (err) {}
     I.toast?.('SENSITIVITY ' + sens.toFixed(2)); });
-  addEventListener('keydown', e => { if (e.code === 'KeyX' && !e.repeat) tap.shoulder = 1; if (e.code === 'KeyT' && !e.repeat) tap.view = 1; });   // X: swap the camera shoulder
+  addEventListener('keydown', e => { if (e.code === 'KeyX' && !e.repeat) tap.shoulder = 1; if (e.code === 'KeyG' && !e.repeat) tap.gun = 1; if (e.code === 'KeyT' && !e.repeat) tap.view = 1; });   // X: swap the camera shoulder
   addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas && !I.free) return;
     I.device = 'kbm'; I.look.dx += e.movementX * SENS * sens; I.look.dy += e.movementY * SENS * sens; });
 
@@ -82,13 +82,14 @@ export function makeInput(canvas, hud) {
   let fireId = null, ring, knob, runl;
   // [side, x, y, size]: the button's CENTRE in px from that side's edge and from the bottom, on a 390px-tall screen
   const LAYOUT = { fire: ['r', 72, 72, 96], jump: ['r', 140, 140, 66], crouch: ['r', 194, 38, 62], aim: ['r', 40, 194, 62], reload: ['r', 240, 132, 54],
-    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], magic: ['r', 252, 200, 58], swap: ['r', 312, 142, 48], fire2: ['l', 72, 205, 64], holster: ['l', 142, 205, 50], view: ['l', 207, 205, 50] };   // (0.69 a row over the stick: the holster used to climb onto the mini map on short screens)
+    roll: ['r', 110, 238, 56], pulse: ['r', 300, 58, 56], melee: ['r', 196, 270, 50], magic: ['r', 252, 200, 58], swap: ['r', 312, 142, 48], fire2: ['l', 72, 205, 64], holster: ['l', 142, 205, 50], view: ['l', 207, 205, 50], gun: ['l', 272, 205, 50] };   // (0.69 a row over the stick: the holster used to climb onto the mini map on short screens)
   const ICON = { fire: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>', fire2: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    gun: '<path d="M3 9h11l1-2h2l1 2h3v3h-9l-1 5H8l1-5H6l-3 2z"/><path d="M8 21l-3-2 3-2M5 19h8"/>',
     view: '<path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/>',
     jump: '<path d="M6 13l6-6 6 6M6 19l6-6 6 6"/>', crouch: '<path d="M6 5l6 6 6-6M5 18h14"/>', reload: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
     aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5"/>', roll: '<path d="M5 6l6 6-6 6M12 6l6 6-6 6"/>',
     pulse: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>', melee: '<path d="M5 19L19 5M14 5h5v5"/>', magic: '<path d="M12 3l4 9-4 9-4-9zM3 12h3M18 12h3"/>', swap: '<path d="M5 9h13l-4-4M19 15H6l4 4"/>', holster: '<path d="M9 3h6v6l-3 3-3-3zM6 13v5a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-5"/>' };
-  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'SLIDE', pulse: 'PULSE', melee: 'MELEE', magic: 'MAGIC', swap: 'NEXT', holster: 'HOLSTER', view: 'VIEW' };
+  const LABEL = { fire: '', fire2: 'FIRE', jump: 'JUMP', crouch: 'CROUCH', reload: 'RELOAD', aim: 'AIM', roll: 'SLIDE', pulse: 'PULSE', melee: 'MELEE', magic: 'MAGIC', swap: 'NEXT', holster: 'HOLSTER', view: 'VIEW', gun: 'GUN' };
   const B = {};
   function placeButtons() {                                       // scale the layout to the screen height (small phones smaller)
     const k = Math.max(.82, Math.min(1.15, innerHeight / 390));
@@ -117,7 +118,7 @@ export function makeInput(canvas, hud) {
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
-    for (const a of ['crouch', 'holster', 'view']) button(a, () => { tap[a] = 1; });
+    for (const a of ['crouch', 'holster', 'view', 'gun']) button(a, () => { tap[a] = 1; });
     button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; });   // 0.57: held with the gun away = guard, then charge
     button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
@@ -188,6 +189,8 @@ export function makeInput(canvas, hud) {
     I.pulseHeld = pulseHeld;
     // 0.57 GUARD / CHARGE: hold R (X on a pad, RELOAD on touch) with the gun put away: a block at once, and past half a second the power-up
     let guardHeld = keys.has('KeyR') || !!I.treload; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) guardHeld = true;
+    // 0.71 a pad has no key to spare: X held half a second with a gun out changes guns (a tap reloads)
+    { let x = false; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) x = true; I.xT = x ? (I.xT ?? 0) + dt : 0; if (I.xT > .45 && !I.xDone) { I.xDone = true; tap.gun = 1; } if (!x) I.xDone = false; }
     I.guardHeld = guardHeld;
     let meleeHeld = keys.has('KeyV') || !!I.tmelee; for (const g of pads) if (g && g.buttons[11] && g.buttons[11].pressed) meleeHeld = true;   // 0.56 held: the fist charges
     I.meleeHeld = meleeHeld;
@@ -206,7 +209,7 @@ export function makeInput(canvas, hud) {
     if (I.noFwd > .35 || aim) I.sprintLatch = false;
     I.move.x = x; I.move.y = y; I.fire = fire; I.jump = jump || !!tap.jump; tap.jump = 0; I.aim = aim; I.sprint = (sprint || !!I.sprintLatch) && y > .3 && !aim;
     I.crouchTap = !!tap.crouch;                                   // (lets go of a wall, closes the glider)
-    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.view = !!tap.view; tap.view = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; I.magicNext = tap.magicNext || 0; I.magicPick = tap.magicPick || 0; tap.magicNext = tap.magicPick = 0; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
+    if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.view = !!tap.view; tap.view = 0; I.gun = !!tap.gun; tap.gun = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; I.magicNext = tap.magicNext || 0; I.magicPick = tap.magicPick || 0; tap.magicNext = tap.magicPick = 0; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
     if (I.mute) { I.move.x = I.move.y = I.look.dx = I.look.dy = I.mag = 0; for (const k of ['fire', 'pending', 'jump', 'sprint', 'aim', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'reload', 'magic', 'holster', 'crouchTap']) I[k] = false; I.magicNext = I.magicPick = 0; }   // 0.67 (the spell book is showing a spell: he stands and casts)
   };

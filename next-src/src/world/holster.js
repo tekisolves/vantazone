@@ -26,14 +26,19 @@ export class Holster {
   constructor(ch) {
     this.ch = ch; this.scene = ch.scene; this.state = 'hand'; this.t = 0; this.auto = true;   // (auto: he holsters it himself when he folds his arms; tests of the gun hold turn it off)
     this.reach = 0; this.bare = 0; this.seat = null;
-    this.gun = ch.gear.gun; this.home = { parent: this.gun.parent, pos: this.gun.position.clone() };   // where the gun hangs in the hand
+    this.seats = {}; this.homes = {}; this.then = null; this.fast = 1; this.bind(ch.gear.name);
     this._p = new Vector3(); this._d = new Vector3(); this._f = new Vector3();
   }
   get inHand() { return this.gun.parent !== this.seat || !this.seat; }
   get ready() { return this.state === 'hand'; }                     // gun out and settled: may aim, fire, reload
   get holstered() { return this.state === 'in'; }
+  // 0.71 TWO GUNS: the pistol lives on his thigh, the rifle across his back. The one he isn't using is always there. swap(name) = put this
+  // one away and draw the other, in one quick move
+  bind(name) { this.name = name; this.gun = this.ch.gear.guns[name].root; this.home = this.homes[name] ??= { parent: this.ch.gear.guns[name].spin, pos: this.gun.position.clone() }; this.seat = this.seats[name] || null; }
+  stow(name) { const cur = this.name; this.bind(name); if (this.build()) this.give(this.seat); this.bind(cur); return !!this.seats[name]; }
+  swap(name) { if (name === this.name) { this.draw(); return; } this.fast = 1.7; if (this.state === 'in') { this.ch.gear.use(name); this.bind(name); this.draw(); } else { this.then = name; if (this.state === 'draw') { this.state = 'hand'; if (!this.inHand) this.give(null); } this.put(); if (this.state !== 'out') { this.then = null; this.give(this.seat); this.ch.gear.use(name); this.bind(name); this.state = 'in'; this.draw(); } } }
   put() { if (this.state === 'hand' && this.build()) { this.state = 'out'; this.t = 0; } }
-  draw() { if (this.state === 'in') { this.state = 'draw'; this.t = 0; } else if (this.state === 'out' && this.t < OUT_SWAP) { this.state = 'hand'; } }   // (caught before it was let go: just keep it)
+  draw() { if (this.state === 'in') { this.state = 'draw'; this.t = 0; } else if (this.state === 'out' && this.t < OUT_SWAP && !this.then) { this.state = 'hand'; } }   // (caught before it was let go: just keep it)
   toggle() { this.state === 'hand' ? this.put() : this.draw(); }
   // straight to holstered / drawn with no animation (respawn, tests)
   snap(inside) { if (inside) { if (!this.build()) return; this.give(this.seat); this.state = 'in'; this.bare = 1; } else { this.give(null); this.state = 'hand'; this.bare = 0; } this.reach = 0; this.t = 0; }
@@ -41,6 +46,7 @@ export class Holster {
   // the seat, made once: everything is measured on the holster garment and the thigh bone in the pose the clothes were made in
   build() {
     if (this.seat) return true;
+    if (this.name === 'rifle') return this.buildBack();
     const ch = this.ch, sk = ch.meshes.find(m => m.skeleton)?.skeleton, thigh = sk?.bones.find(b => b.name.startsWith('thigh_r')), calf = sk?.bones.find(b => b.name.startsWith('calf_r'));
     const P = ch.kit?.wear?.items?.drop?.position, node = thigh?._linkedTransformNode;
     if (!P || !node || !calf) return false;
@@ -65,7 +71,20 @@ export class Holster {
       seat.position.copyFrom(p); seat.rotationQuaternion = q; seat.scaling.copyFrom(s); seat.computeWorldMatrix(true);
       if (det(seat.getWorldMatrix()) === want) break;
     }
-    this.seat = seat; return true;
+    this.seat = this.seats[this.name] = seat; return true;
+  }
+  // the rifle's place: flat against his back, muzzle down to his left hip, stock over the right shoulder (measured from the spine bone, in the
+  // pose he is in when it is first asked for: the chest is upright then)
+  buildBack() {
+    const ch = this.ch, sp = ch.nodes['spine_03_' + ch.tag], ne = ch.nodes['neck_01_' + ch.tag], ar = ch.nodes['upperarm_r_' + ch.tag]; if (!sp || !ne || !ar) return false;
+    for (const n of [ch.root, sp, ne, ar]) n.computeWorldMatrix(true); const m = ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), U = ne.getAbsolutePosition().subtract(sp.getAbsolutePosition()).normalize(), R = Vector3.Cross(U, F).normalize();
+    if (Vector3.Dot(R, ar.getAbsolutePosition().subtract(ne.getAbsolutePosition())) < 0) R.scaleInPlace(-1); F.subtractInPlace(U.scale(Vector3.Dot(U, F))).normalize();
+    const D = U.scale(-.80).subtractInPlace(R.scale(.60)).normalize(), B = F.scale(-1), at = sp.getAbsolutePosition().add(F.scale(-.205)).addInPlace(U.scale(.10)).addInPlace(R.scale(.06));   // (barrel; the gun's flat side lies on the back)
+    this.gun.computeWorldMatrix(true); const det = W => { const a = Vector3.TransformNormal(Vector3.Right(), W), b = Vector3.TransformNormal(Vector3.Up(), W), c = Vector3.TransformNormal(Vector3.Forward(), W); return Math.sign(Vector3.Dot(a, Vector3.Cross(b, c))) || 1; }, want = det(this.gun.getWorldMatrix());
+    const Z0 = Vector3.Cross(B, D).normalize(), Zz = Vector3.Dot(Z0, R) < 0 ? Z0.scale(-1) : Z0, hand = Math.sign(Vector3.Dot(B, Vector3.Cross(D, Zz))), X = hand === want ? B : B.scale(-1), k = ch.root.scaling.x || 1, mid = X.scale(.032 * k);   // (the model's middle plane is 3.2 cm to one side of the hand)
+    const M = Matrix.FromValues(X.x * k, X.y * k, X.z * k, 0, D.x * k, D.y * k, D.z * k, 0, Zz.x * k, Zz.y * k, Zz.z * k, 0, at.x + mid.x, at.y + mid.y, at.z + mid.z, 1), s = new Vector3(), q = new Quaternion(), p = new Vector3(), par = Matrix.Invert(sp.getWorldMatrix());
+    const seat = new TransformNode('backSeat', this.scene); seat.parent = sp; M.multiply(par).decompose(s, q, p); seat.position.copyFrom(p); seat.rotationQuaternion = q; seat.scaling.copyFrom(s); seat.computeWorldMatrix(true);
+    this.seat = this.seats.rifle = seat; return true;
   }
   // hand the gun to the seat (or back to the hand: where = null)
   give(where) {
@@ -82,15 +101,15 @@ export class Holster {
   }
   // once a frame (world/style.js calls it before posing the arms)
   update(dt) {
-    this.t += dt;
+    this.t += dt * this.fast;
     if (this.state === 'out') {
       if (this.t >= OUT_SWAP && this.inHand) this.give(this.seat);
       this.reach = this.t < OUT_SWAP ? smooth(this.t / OUT_SWAP) : 1 - smooth((this.t - OUT_SWAP) / (OUT - OUT_SWAP));
-      if (this.t >= OUT) { this.state = 'in'; this.reach = 0; }
+      if (this.t >= OUT || (this.then && this.t >= OUT_SWAP + .02)) { this.state = 'in'; this.reach = 0; if (this.then) { const n = this.then; this.then = null; if (this.inHand) this.give(this.seat); this.ch.gear.use(n); this.bind(n); this.draw(); } }
     } else if (this.state === 'draw') {
       if (this.t >= DRAW_SWAP && !this.inHand) this.give(null);
       this.reach = this.t < DRAW_SWAP ? smooth(this.t / DRAW_SWAP) : 1 - smooth((this.t - DRAW_SWAP) / (DRAW - DRAW_SWAP));
-      if (this.t >= DRAW) { this.state = 'hand'; this.reach = 0; }
+      if (this.t >= DRAW) { this.state = 'hand'; this.reach = 0; this.fast = 1; }
     } else this.reach = 0;
     // the arm swings like an empty hand while the gun is away; eased so the arm never snaps
     this.bare += ((this.inHand ? 0 : 1) - this.bare) * (1 - Math.exp(-dt / .09));

@@ -113,6 +113,7 @@ export function makeStyle(scene, ch) {
     push: -1,                                      // 0.44: the Refusal (the push): seconds since it began, -1 = not now (combat.js sets it)
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0,
+    lowR: 0, lowRW: 0, relW: 0,                     // 0.71 the rifle carried across the chest; reloading
     drive: 0, pelvisYaw: 0, hipRoll: 0, aimSteady: 0, stance: 0, plant: 0, plantW: 0, vArm: 0 };   // 0.48 DRIVE: whole-body running (see the DRIVE block)   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
@@ -157,7 +158,7 @@ export function makeStyle(scene, ch) {
   // (world/gun.js HOLD). 0.40: this used to be guessed from the gun's bounding box, which picked the wrong 'up': he held
   // the old pistol upside down.
   function calibrateGun(hold, hand) {
-    GH.barrel = hold.barrel; GH.up = hold.up; GH.sight = hold.sight; GH.support = hold.support;
+    GH.long = !!hold.long; GH.barrel = hold.barrel; GH.up = hold.up; GH.sight = hold.sight; GH.support = hold.support;
     // hand -> sight in metres along the gun's barrel / up axes (world scale), for placing the hand from the sight
     refresh(hand); const hw = hand.getWorldMatrix(), sw = Vector3.TransformCoordinates(GH.sight, hw).subtract(hand.getAbsolutePosition());
     GH.sB = Vector3.Dot(sw, Vector3.TransformNormal(GH.barrel, hw).normalize()); GH.sU = Vector3.Dot(sw, Vector3.TransformNormal(GH.up, hw).normalize()); GH.cal = true;
@@ -189,6 +190,7 @@ export function makeStyle(scene, ch) {
   // (SIGN: +a about the body's RIGHT axis tips the bone FORWARD in this rig; measured by tests/pose.py)
   scene.onAfterAnimationsObservable.add(() => {
     if (!p.enabled || ch.state.F === 'Death01') return;
+    if (TPS.moved && !(p.fps?.k > .5)) { armL.position.copyFrom(TPS.base); TPS.moved = false; }
     // ease each pose toward its target: an exponential snap (fast at first, gentle at the end: sharp but never a pop)
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000);   // (0.44: the game's own clock, so slow motion and tests agree)
     for (const k in POSES) p.pose[k] += (p.want[k] - p.pose[k]) * (1 - Math.exp(-dt / p.tau[k]));
@@ -374,8 +376,15 @@ export function makeStyle(scene, ch) {
         let lo = .15, hi = 1.1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, H = eye.add(A.scale(m)).addInPlace(U.scale(-GH.drop)).subtract(off);
           if (Vector3.Distance(H, S0) > reach || Vector3.Distance(H, SL) > reachL) hi = m; else lo = m; }
         const Dads = lo, k = p.ads, rec = p.recoil;
-        const T = eye.add(A.scale(Dads * (1 - .2 * (1 - k)))).addInPlace(U.scale(-GH.drop - .12 * (1 - k) + .035 * rec)).addInPlace(A.scale(-.05 * rec));
-        const M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.3 * rec)).normalize(), Uw = U.subtract(M.scale(Vector3.Dot(U, M))).normalize();
+        let T = eye.add(A.scale(Dads * (1 - .2 * (1 - k)))).addInPlace(U.scale(-GH.drop - .12 * (1 - k) + .035 * rec)).addInPlace(A.scale(-.05 * rec)), M;
+        ez('lowRW', p.lowR || 0, p.lowR ? .13 : .045); ez('relW', ch.gear.reload ? 1 : 0, .07);
+        if (GH.long) {   // 0.71 THE RIFLE: stock in the right shoulder, cheek to it when he aims; carried (lowR): across the chest, muzzle down to his left, both hands on it
+          T = eye.add(A.scale(.215 + .03 * (1 - k) - .035 * rec)).addInPlace(U.scale(-.10 - .085 * (1 - k) + .012 * rec)).addInPlace(R.scale(rs * (.035 + .045 * (1 - k)))); M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.07 * rec));
+          if (p.lowRW > .002) { refresh(spine[2]); const j = Math.max(0, Math.min(1, (p.v - 4.6) / 1.6)), w = p.lowRW, sw = Math.sin(phi) * .018 * Math.min(1, p.v / 4), TL = spine[2].getAbsolutePosition().add(F.scale(.235)).addInPlace(U.scale(.03 + .05 * j + Math.abs(sw))).addInPlace(R.scale(rs * (.085 + sw))), ML = F.scale(.40 + .1 * j).addInPlace(R.scale(-rs * .72)).addInPlace(U.scale(-.52 + .72 * j)).normalize();
+            Vector3.LerpToRef(T, TL, w, T); Vector3.LerpToRef(M.normalize(), ML, w, M); } }
+        else M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.3 * rec));
+        if (p.relW > .002) { M.addInPlace(U.scale(.42 * p.relW)).addInPlace(R.scale(-rs * .25 * p.relW)); T.addInPlace(U.scale(.02 * p.relW)); }   // (a reload: the muzzle comes up and in, the well toward the left hand)
+        M.normalize(); const Ur = U.add(R.scale(rs * .5 * p.relW)), Uw = Ur.subtract(M.scale(Vector3.Dot(Ur, M))).normalize();
         const H = T.subtract(M.scale(GH.sB)).subtractInPlace(Uw.scale(GH.sU));
         const pole = U.scale(-1).addInPlace(R.scale(rs * .7)).normalize();    // elbow down and out (isosceles)
         for (let it = 0; it < 2; it++) {                                       // solve, then correct for the hand-to-sight offset once
@@ -398,10 +407,14 @@ export function makeStyle(scene, ch) {
     // 0.40: the hand now has an exact place AND angle on the gun (world/gun.js HOLD.support), so the fingers really close
     // round the front of the gun hand instead of hovering next to it.
     if (p.supportW > .002 && armL && GH.cal) {
-      const gunH = ARM.r[2], ha = ARM.l[2], S = GH.support; refresh(gunH); const gw = gunH.getWorldMatrix();
+      const gunH = ARM.r[2], ha = ARM.l[2], rl = ch.gear.reload, lh = rl && ch.gear.leftHand(rl, LH), S = lh ? { pos: LH.pos, fingers: LH.f, thumb: LH.t } : GH.support; refresh(gunH);   // (0.71 reloading: the left hand follows the cell)
+      const gw = gunH.getWorldMatrix();
+      if (GH.long) { const tL = Vector3.TransformCoordinates(S.pos, gw), sh = armL.getAbsolutePosition(), Lr = Vector3.Distance(sh, ARM.l[1].getAbsolutePosition()) + Vector3.Distance(ARM.l[1].getAbsolutePosition(), ha.getAbsolutePosition()), dd = Vector3.Distance(sh, tL) - Lr * .97;   // 0.71 a long gun: the left shoulder comes forward to it (a real shooter's does)
+        if (dd > 0) { const v = tL.subtract(sh).normalize().scaleInPlace(Math.min(.16, dd) * p.supportW); armL.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(v, inv, v1); armL.position.addInPlace(v1); refresh(ha); TPS.moved = true; } }
       armIK('l', Vector3.TransformCoordinates(S.pos, gw), U.scale(-1).addInPlace(R.scale(-.6)).normalize(), p.supportW);   // elbow down and out to his left
       orientBone(ha, HAND.fingers, Vector3.TransformNormal(S.fingers, gw).normalize(), p.supportW);
       orientBone(ha, HAND.thumb, Vector3.TransformNormal(S.thumb, gw).normalize(), p.supportW);
+      p.leftErr = rl ? 1 : Vector3.Distance(ha.getAbsolutePosition(), Vector3.TransformCoordinates(S.pos, gw));   // (world/limbs.js closes the fingers only once the hand is really there)
     }
 
     // ---- 0.44 FOLDED ARMS. Left alone for a few seconds he puts the gun away under the coat and folds his arms, chin down, eyes up: the
@@ -464,7 +477,10 @@ export function makeStyle(scene, ch) {
   //      arms can't bring a gun to the eye). You can't see it: the shoulders are out of view, his shadow moves a hand's width.
   //   2. gun in hand: the gun is placed from the eye and the right hand holds it there; the left hand is on it, or fetching a new magazine.
   //   3. no gun, or a move that needs the hands: the arms keep the move they have, turned with the look, so a punch goes where you look.
+  const TPS = { moved: false, base: armL?.position.clone() };
+  const LH = { pos: new Vector3(), f: new Vector3(), t: new Vector3() };
   const base = { r: armR?.position.clone(), l: armL?.position.clone() }, FP = { gun: 0, left: 0, act: 0, moved: false };
+  p.recal = () => { GH.cal = false; };
   p.fpsArms = dt => {
     const fp = p.fps; if (!fp || !armR || !armL) return;
     if (fp.k < .5 || !p.enabled || ch.state.F === 'Death01') { if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; } FP.gun = FP.left = 0; return; }
@@ -487,10 +503,10 @@ export function makeStyle(scene, ch) {
       p.holdDbg = { want: g.dir, got: Vector3.TransformNormal(GH.barrel, hR.getWorldMatrix()).normalize(), sightErr: Vector3.Distance(sightWorld(hR), g.at) };
     }
     if (FP.left > .002 && GH.cal) {
-      const w = FP.left, S = GH.support; refresh(hR); const gw = hR.getWorldMatrix(), P0 = Vector3.TransformCoordinates(S.pos, gw), r = fp.reloadHand?.(P0, gw);
+      const w = FP.left, rl = ch.gear.reload, lh = rl && ch.gear.leftHand(rl, LH), S = lh ? { pos: LH.pos, fingers: LH.f, thumb: LH.t } : GH.support; refresh(hR); const gw = hR.getWorldMatrix(), P0 = Vector3.TransformCoordinates(S.pos, gw);
       const f1 = Vector3.TransformNormal(S.fingers, gw).normalize(), t1 = Vector3.TransformNormal(S.thumb, gw).normalize();
-      armIK('l', r || P0, fp.U.scale(-1).addInPlace(fp.R.scale(-.6)).normalize(), w);
-      orientBone(hL, HAND.fingers, f1, w); orientBone(hL, HAND.thumb, t1, w);
+      armIK('l', P0, fp.U.scale(-1).addInPlace(fp.R.scale(-.6)).normalize(), w);
+      orientBone(hL, HAND.fingers, f1, w); orientBone(hL, HAND.thumb, t1, w); p.leftErr = rl ? 1 : Vector3.Distance(hL.getAbsolutePosition(), P0);
     }
   };
   return p;

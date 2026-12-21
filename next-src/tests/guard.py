@@ -13,7 +13,7 @@ def check(name, good, text):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 240, 'height': 200}); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};H.home();H.inp.y=.7;H.step(30)")
     BAD = "(()=>{const ch=VZN.scene.player.ch,m=ch.meshes.find(x=>x.skeleton);return m.skeleton.bones.filter(b=>{const n=b._linkedTransformNode,q=n&&n.rotationQuaternion;return q&&!Number.isFinite(q.x+q.y+q.z+q.w)}).length})()"
     # FINGER (the hips, in fact): poison the pelvis right after the clips, before every other layer

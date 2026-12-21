@@ -383,7 +383,7 @@ export class Limbs {
     const ch = this.ch, st = ch.style, H = this.hands, s = this.s || {};
     if (!H.l.ok || !H.r.ok) return;
     if (!this.grip && ch.gear?.gun) this.solveGrip();
-    if (this.supportPending && st && st.supportW > .97) this.solveSupport();
+    if (this.supportPending && st && st.supportW > .97 && (st.leftErr ?? 0) < .015) this.solveSupport();
     const gunOn = ch.gear?.gun && ch.gear.gun.isEnabled(false) && (!ch.holster || ch.holster.inHand);   // (0.51: holstered = an empty hand)
     if (this.force) { H.l.want(this.force.l); H.r.want(this.force.r); }
     else if (dead) { H.l.want('relaxed'); H.r.want(gunOn && this.grip ? this.grip.carry : 'relaxed'); H.l.want('open', .6); H.r.want('open', .3); }
@@ -421,6 +421,7 @@ export class Limbs {
       // spread wide to let the Almighty go. Quick on purpose: the jab lands 0.12 s after it starts.
       const act = ch.state.F && (ch.clipHold || 0) > .2 ? clipHands(ch.state.F) : null;
       if (act) { for (const sd of ['l', 'r']) if (!(sd === 'r' && gunOn)) H[sd].want(act, 40 * ch.clipHold); }
+      if (st && st.support && sup > .6 && this.support && !act && !(st.push >= 0)) H.l.want(this.support, 60 * sup);   // 0.71 holding a gun is all that hand does: no brushing the grass on the side
       const sf = this.surf; if (sf && sf.sw > .05 && this.w.bolt < .5 && this.w.throw < .5) { const e = sf.effort, wind = .25 + .75 * sf.speedK;
         for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('blade', sf.sw * 2.5 * (1 - e)); h.want('spread', sf.sw * 3 * e); h.flutter = Math.max(h.flutter, sf.sw * wind * .9); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
@@ -445,7 +446,7 @@ export class Limbs {
   // gets two answers: resting straight along the frame (carry) and wrapped on the trigger (aim, fire)
   solveGrip() {
     const ch = this.ch, gun = ch.gear.gun, hand = this.hands.r; if (!hand.ok) return;
-    const key = gun.getChildMeshes().map(m => m.getTotalVertices()).join('/');
+    const key = gun.getChildMeshes().filter(m => m.isEnabled(false)).map(m => m.getTotalVertices()).join('/');
     if (GRIPS.has(key)) { this.grip = GRIPS.get(key); this.supportPending = !!this.hero && !this.grip.support; this.support = this.grip.support || null; return; }
     this.refresh(hand.node);
     const toHand = Matrix.Invert(hand.node.getWorldMatrix()), pts = gunPoints(gun, toHand);
@@ -468,7 +469,7 @@ const GRIPS = new Map();   // the grip for each gun model, solved once and share
 // and thinned to one per 4 mm cell (enough to stop a finger, a few thousand at most)
 function gunPoints(gun, toHand) {
   const pts = [], seen = new Set();
-  for (const mesh of gun.getChildMeshes()) {
+  for (const mesh of gun.getChildMeshes()) { if (!mesh.isEnabled(false)) continue;
     const P = mesh.getVerticesData(VertexBuffer.PositionKind), I = mesh.getIndices(); if (!P || !I) continue;
     mesh.computeWorldMatrix(true); const m = mesh.getWorldMatrix().multiply(toHand);
     const add = (x, y, z) => { const p = Vector3.TransformCoordinates(new Vector3(x, y, z), m); if (p.length() > .16) return; const k = Math.round(p.x / .004) + ',' + Math.round(p.y / .004) + ',' + Math.round(p.z / .004); if (!seen.has(k)) { seen.add(k); pts.push(p); } };

@@ -16,13 +16,20 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 
 const EYE = { up: .107, fwd: .10, ahead: .02 };                 // from the head bone to the eyes (m); ahead = a touch more, along the look
 // where the rear sight goes, from the eye: right, up, forward (m), then the gun's own turn: yaw (+ = muzzle right), pitch (+ = up), roll
-const POSE = {
+const POSES = { pistol: {
   hip:    { at: [.10, -.098, .40], turn: [-.02, .015, 0] },
   sprint: { at: [.085, -.15, .36], turn: [-.80, .34, .35] },
   wall:   { at: [.10, -.13, .30], turn: [-.25, .95, .1] },
-  reload: { at: [.075, -.085, .36], turn: [-.30, .42, -.42] },   // tipped up and in, the grip's mouth toward the left hand
+  reload: { at: [.065, -.060, .34], turn: [-.32, .30, -.80] },   // tipped up and in, the grip's mouth toward the left hand
   low:    { at: [.12, -.24, .38], turn: [-.2, -.35, .1] },        // dashes, landings, the Rush: down and out of the way
-};
+  ads: { irons: .36, holo: .33 } },
+ rifle: {
+  hip:    { at: [.078, -.072, .165], turn: [-.018, .012, .03] },
+  sprint: { at: [.050, -.105, .150], turn: [-.95, .16, .42] },
+  wall:   { at: [.085, -.10, .10], turn: [-.35, .80, .15] },
+  reload: { at: [.060, -.030, .200], turn: [-.38, .24, -.85] },
+  low:    { at: [.10, -.20, .14], turn: [-.45, -.30, .2] },
+  ads: { irons: .150, holo: .185, scope: .098 } } };
 const mix3 = (o, a, w) => { for (let i = 0; i < 3; i++) o[i] += a[i] * w; };
 
 export function makeFps(scene, cam, P, ch) {
@@ -105,11 +112,6 @@ export function makeFps(scene, cam, P, ch) {
   let hooked = false;
   S.hook = () => { if (hooked) return; hooked = true; scene.onBeforeRenderObservable.add(() => { if (S.k > 0 || S.was) { S.pitch = P.pitch; ch.style?.fpsArms?.(Math.min(.05, scene.getEngine().getDeltaTime() / 1000)); } S.was = S.k > 0; }); };
 
-  // THE RELOAD, the left hand's part: off the grip, down to the belt, back up into the grip with a fresh one (S.rel: 0..1, from combat.js)
-  const RT = [[0, 0, 0, 0], [.14, 0, -.03, -.10], [.24, -.02, -.10, -.22], [.42, -.10, -.18, -.42], [.52, -.10, -.18, -.42], [.70, -.01, -.06, -.20], [.80, 0, -.02, -.09], [.86, 0, 0, -.045], [1, 0, 0, 0]];
-  S.reloadHand = (at, gw) => { const k = S.rel ?? -1; if (k < 0) return null; let i = 0; while (i < RT.length - 2 && RT[i + 1][0] < k) i++; const a = RT[i], b = RT[i + 1]; let t = Math.max(0, Math.min(1, (k - a[0]) / (b[0] - a[0]))); t = t * t * (3 - 2 * t);
-    return at.add(Vector3.TransformNormal(new Vector3(a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t), gw)); };
-
   // THE GUN, asked for by world/style.js while it poses the arms: where the rear sight goes (at), which way the barrel points (dir) and its
   // top (up), all in the world. The camera is already in place for this frame, so what you see never lags.
   const o = { at: new Vector3(), dir: new Vector3(), up: new Vector3() }, A = [0, 0, 0], T = [0, 0, 0];
@@ -129,12 +131,13 @@ export function makeFps(scene, cam, P, ch) {
     S.bob += (st - S.bob) * (1 - Math.exp(-dt / .12));
     const run = 1 + 1.3 * S.sprintW, bx = Math.sin(ph) * .011 * S.bob * run * q, by = -(.5 + .5 * Math.cos(2 * ph)) * .013 * S.bob * run * q + Math.sin(S.breath) * .0022 * q;
     // the pose: the hip, then sprint / low / wall over it, then the sights
-    A.fill(0); T.fill(0); const rk = S.rel ?? -1, rw = rk < 0 ? 0 : Math.min(1, rk / .14, (1 - rk) / .13); S.relW = (S.relW ?? 0) + (rw * rw * (3 - 2 * rw) - (S.relW ?? 0)) * (1 - Math.exp(-dt / .03));
-    const re = S.relW, lw = S.lowW * (1 - re), ww = S.wallW * (1 - lw) * (1 - re), sw = S.sprintW * (1 - lw) * (1 - ww) * (1 - re), hw = Math.max(0, 1 - lw - ww - sw - re), G = S.pose || POSE;
+    A.fill(0); T.fill(0); const rk = ch.gear?.reload ? ch.gear.reload.k : -1, rw = rk < 0 ? 0 : Math.min(1, rk / .14, (1 - rk) / .13); S.relW = (S.relW ?? 0) + (rw * rw * (3 - 2 * rw) - (S.relW ?? 0)) * (1 - Math.exp(-dt / .03));
+    const re = S.relW, lw = S.lowW * (1 - re), ww = S.wallW * (1 - lw) * (1 - re), sw = S.sprintW * (1 - lw) * (1 - ww) * (1 - re), hw = Math.max(0, 1 - lw - ww - sw - re), gear = ch.gear, G = POSES[gear?.name] || POSES.pistol, sg = gear?.cur?.def.sights, si = gear?.cur?.parts.sight || 'irons';
     for (const [k, w] of [['hip', hw], ['sprint', sw], ['wall', ww], ['low', lw], ['reload', re]]) if (w > .001) { mix3(A, G[k].at, w * quiet); mix3(T, G[k].turn, w * quiet); }
-    A[2] += (S.adsAt ?? .36) * ads;
-    const rec = recoil, ax = A[0] + bx - S.swX * .032 * q, ay = A[1] + by + S.swY * .026 * q + S.land * .22 * q + .010 * rec * quiet, az = A[2] - .055 * rec;
-    const yaw = T[0] - S.swX * .10 * q + Math.sin(ph) * .02 * S.bob * q, pit = T[1] + S.swY * .08 * q + (.16 * quiet + .035) * rec, roll = T[2] - S.swX * .10 * q;
+    if (sg && si !== 'irons') { A[1] += (sg[si].z - sg.irons.z) * quiet; A[2] += (sg[si].y - sg.irons.y) * quiet; }   // (the poses are set for the iron sights: another sight sits higher and further on)
+    A[2] += (G.ads[si] ?? .3) * ads; const relK = S.relW; if (relK > .01 && ads > .01) { A[1] -= .045 * relK * ads; A[0] += .03 * relK * ads; T[2] -= .35 * relK * ads; T[1] += .10 * relK * ads; }   // (0.71 reloading down the sights: it tips, but stays near the eye)
+    const rec = recoil, ax = A[0] + bx - S.swX * .032 * q, ay = A[1] + by + S.swY * .026 * q + S.land * .22 * q + .010 * rec * quiet, az = A[2] - (gear?.hold?.long ? .030 : .055) * rec;
+    const yaw = T[0] - S.swX * .10 * q + Math.sin(ph) * .02 * S.bob * q, pit = T[1] + S.swY * .08 * q + (gear?.hold?.long ? .055 * quiet + .012 : .16 * quiet + .035) * rec, roll = T[2] - S.swX * .10 * q;
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cpt = Math.cos(pit), spt = Math.sin(pit);
     o.at.copyFrom(cam.position).addInPlace(R.scale(ax)).addInPlace(U.scale(ay)).addInPlace(F.scale(az));
     // at the hip the barrel still points at what the crosshair is on (30 m out), then the pose turns it

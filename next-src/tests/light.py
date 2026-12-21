@@ -21,7 +21,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     for tod in ('day', 'dusk', 'night'):
         pg = b.new_page(viewport={'width': 400, 'height': 400}); pg.on('pageerror', lambda e: errs.append(str(e))); E = pg.evaluate
-        pg.goto(f'http://localhost:8765/next/index.html?explore&q=mid&tod={tod}'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1200)
+        pg.goto(f'http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod={tod}'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1200)
         pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#clickplay{display:none!important}')
         E(HARNESS); E("H.home()")
         for _ in range(6): E("H.step(25)")
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     # in the morning this spot is in a building's shadow: take every shadow caster away and he must get brighter
     for q in ('mid', 'high'):
         pg = b.new_page(viewport={'width': 400, 'height': 400}); E = pg.evaluate; pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto(f'http://localhost:8765/next/index.html?explore&q={q}&tod=morning'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1200)
+        pg.goto(f'http://localhost:8765/next/index.html?explore&gun=pistol&q={q}&tod=morning'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1200)
         E(HARNESS); E("H.home();H.step(60);Object.assign(H.view,{a:-1.7,d:1.1,h:1.62,th:1.6});H.step(2);VZN.scene.player.update=()=>{};VZN.scene.combat.update=()=>{};VZN.scene.player.ch.style.hold=true;VZN.scene.animationTimeScale=0"); shade = img(E(SHOT))
         E("VZN.scene.lights.find(l=>l.getClassName()==='DirectionalLight').getShadowGenerator().getShadowMap().renderList.length=0;VZN.scene.render()"); sunny = img(E(SHOT)); r = lum(face(shade)).mean() / lum(face(sunny)).mean()
         check('SHADOW', r < .9, f'{q}: in the shadow of a building his head is {r * 100:.0f}% as bright as in the sun'); pg.close()

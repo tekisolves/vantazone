@@ -30,7 +30,7 @@ ST = """(()=>{const P=VZN.scene.player,ch=P.ch,b=n=>ch.nodes[n+'_'+ch.tag].getAb
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 480, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
     pg.evaluate(HARNESS); pg.evaluate('H.home()'); E = pg.evaluate
     def shot(name):
         d = E('H.shot()'); open(f'/home/claude/shots/rush_{name}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))

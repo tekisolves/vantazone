@@ -11,7 +11,7 @@ def check(name, good, text):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 200, 'height': 200}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append(m.text[:300]) if 'rror compiling' in m.text else None); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.engine.setHardwareScalingLevel(4);(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(dt){o.call(this,dt);if(H.inp.pulse){I.pulse=true;H.inp.pulse=0}}})()")
     for y in (.4, .65):
         E(f"H.home();H.inp.y={y};H.step(70)"); m = E("(()=>{const r=[];for(let i=0;i<75;i++){H.step(1);const m=H.measure();r.push([m.foot_l.f,m.foot_r.f,m.pelvis.u])}return r})()")

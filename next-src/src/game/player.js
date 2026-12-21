@@ -149,8 +149,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
     const onWall = P.mode === 'wall';   // 0.69 everything he can do on the ground he can do on a wall
     const canAim = input.aim && (P.mode === 'walk' || onWall) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
-    P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / .07)); P.aiming = canAim;
-    const sensK = 1 - (1 - Math.tan(ADS_FOV / 2) / Math.tan(.5)) * P.ads;
+    const AF = P.gunStat?.zoom ?? ADS_FOV;   // (0.71 how much closer: the sight on the gun decides, game/arsenal.js)
+    P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / (P.gunStat?.ads ?? .07))); P.aiming = canAim;
+    const sensK = 1 - (1 - Math.tan(AF / 2) / Math.tan(.5)) * P.ads;
     P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
     // 0.43: no crouch-slide any more. The flash step (Q / RB / SLIDE button, below) IS this game's slide: same job as the one in
@@ -160,6 +161,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const mag = input.mag ?? Math.min(1, Math.hypot(input.move.x, input.move.y));
     let sp = input.walk ? WALK : input.sprint ? SPRINT : mag < .65 ? WALK * mag / .65 : WALK + (JOG - WALK) * (mag - .65) / .35;
     if (input.crouch) sp *= .5;
+    if (hol?.inHand && P.gunStat) sp *= P.gunStat.move;
     if (canAim) sp = Math.min(sp, ADS_SPEED);                         // aiming: a careful walk (no sprint while aiming)
     if (P.calmT > 0) { P.calmT -= dt; sp *= P.ground ? .22 : 1; }     // (0.44 the Refusal: he slows to almost nothing while he does it. Calm = power)
     if (P.kneelT > 0) sp = 0;
@@ -591,11 +593,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
       // 0.23 two-handed grip whenever the gun is up (hip fire and aiming); not while reloading, punching or pulsing
-      const armsBusy = ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
+      const armsBusy = ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
       sty.ads = P.ads;
       // 0.39 the point the crosshair is on (40 m out along the camera): the gun hold points the gun at it (style.js)
       sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
       sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && (!keyPose || fpg && !(P.vaultT > 0) && !(P.knocked > 0)) && (P.mode === 'walk' || onWall) ? 1 : 0;
+      // 0.71 the rifle is never carried in one hand: gun down, it lies across his chest
+      if (ch.gear?.hold?.long && (carry || tac) && (!hol || hol.ready) && !armsBusy && !(P.vaultT > 0) && !(P.knocked > 0) && !P.rush && (P.mode === 'walk' || onWall) && !(P.rollT > 0)) { sty.support = 1; sty.lowR = 1; sty.carry = 0; sty.freeArm = 0; } else sty.lowR = 0;
       sty.v = onWall ? wv : P.ground ? speed : 0; sty.air = P.ground || onWall ? 0 : 1; ch.wallK = ww.k;
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)
@@ -644,7 +648,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12); P.pushFov = Math.max(0, (P.pushFov || 0) - dt / .9);   // (0.44 the push: the view opens with the blast, then breathes back in)
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.rollT > 0 ? 1.12 : P.rush ? 1.1 + .08 * Math.min(1, speed / RUSH.speed) : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - ADS_FOV) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
+    cam.fov += ((P.rollT > 0 ? 1.12 : P.rush ? 1.1 + .08 * Math.min(1, speed / RUSH.speed) : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - AF) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
     // 0.52 SPEED CAMERA: going fast the camera rises and pulls back, smoothly, so you see the road coming (Forza's chase cam, Sonic
     // Frontiers, Spider-Man's swing cam all widen out with speed). fast: 0 standing .. 1 at full Rush speed; a full sprint is about a third
     const vNow = Math.hypot(P.vx, P.vz), fastW = P.aiming ? 0 : Math.min(1, Math.max(0, (vNow - 6) / (RUSH.speed - 6)) * (P.rush ? 1 : .55) + (P.rush ? .25 : 0));
@@ -677,7 +681,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     cam.setTarget(pivot.add(look.scale(10)));
     if (P.fps) { const f = P.fps, hands = (P.mode === 'walk' || onWall) && !(P.vaultT > 0) && !(P.knocked > 0);   // 0.69 what the first person arms may do this frame (world/style.js fpsArms)
       f.gunOK = hands && !P.vitals?.down; f.leftOK = !(ch.busy('Spell_Simple_Shoot') || (ch.style?.push >= 0 && ch.style.push < .9));
-      f.acting = !f.gunOK || !f.leftOK || !!(st.F && /^M_/.test(st.F)) || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 || P.guardT > 0 || !!P.blocking || P.actT > 0 || !!P.rush; }
+      f.acting = !f.gunOK || !f.leftOK || !!(st.F && /^M_/.test(st.F)) || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 || P.guardT > 0 || !!P.blocking || P.actT > 0; }
     if (fpK > 0) { P.ww = ww; P.fps.camera(dt, look, solidAt);
       const m = P.fps.eye, d = .85; P.fps.nearWall = solidAt(m.x + look.x * d, m.y + look.y * d - .05, m.z + look.z * d) || solidAt(m.x + look.x * .5, m.y + look.y * .5 - .05, m.z + look.z * .5); }   // 0.69 through his eyes (game/fps.js)
     // camera shake (hero landing, signal pulse): small, quick, decays; never on the aim itself

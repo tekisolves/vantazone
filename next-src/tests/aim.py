@@ -39,7 +39,7 @@ with sync_playwright() as p:
     errs = []; ok = True; tiles = []
     def page():
         pg = b.new_page(viewport={'width': 400, 'height': 400}); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto('http://localhost:8765/next/index.html?explore&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); return pg
+        pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); return pg
     pg = page(); pg.evaluate(HARNESS); E = pg.evaluate
     def view(a, d=2.2, h=1.0, th=.95): E(f"H.view.off=false;H.view.a={a};H.view.d={d};H.view.h={h};H.view.th={th}")
     E("H.step(300)"); g = E(GEO); print('REST  pistol to thigh line %.3f m (>= .07) | gun %.2f m up' % (g['thigh'], g['gunY'])); ok &= g['thigh'] >= .07

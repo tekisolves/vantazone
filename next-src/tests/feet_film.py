@@ -15,7 +15,7 @@ with sync_playwright() as p:
     for case,sprint in (('jog',False),('sprint',True)):
         rows=[]
         for off in (True,False):
-            pg=b.new_page(viewport={'width':240,'height':300});pg.goto(f'http://localhost:{port}/next/index.html?explore&q=low&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000)
+            pg=b.new_page(viewport={'width':240,'height':300});pg.goto(f'http://localhost:{port}/next/index.html?explore&gun=pistol&q=low&tod=day');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000)
             pg.evaluate("()=>{window.BABYLON_V=VZN.scene.player.pos.constructor; VZN.scene.getEngine().getRenderingCanvas().getContext && 0}")
             sh=pg.evaluate(SIM.replace('BABYLON_V','window.BABYLON_V'),[off,sprint]); rows.append([Image.open(io.BytesIO(base64.b64decode(s.split(',')[1]))) for s in sh]); pg.close()
         w,h=rows[0][0].size; out=Image.new('RGB',(w*len(rows[0]),h*2))

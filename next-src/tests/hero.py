@@ -8,7 +8,7 @@ with sync_playwright() as p:
     ok=True
     for skin in ['light','dark']:
         pg=b.new_page(viewport={'width':900,'height':600});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
-        pg.goto(f'http://localhost:8765/next/index.html?explore&skin={skin}');pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(1500)
+        pg.goto(f'http://localhost:8765/next/index.html?explore&gun=pistol&skin={skin}');pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(1500)
         for i,(a,d,h,th) in enumerate([(0,2.4,1.45,1.15),(.7,2.6,1.5,1.15),(0,.75,1.7,1.66)]):
             pg.evaluate(f"{S}.player.photo={{a:{a},d:{d},h:{h},th:{th}}}");pg.wait_for_timeout(1200)
             f=f'/home/claude/shots/hero_{skin}_{i}.png';pg.screenshot(path=f)

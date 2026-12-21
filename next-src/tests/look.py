@@ -11,7 +11,7 @@ with sync_playwright() as p:
     errs=[]
     for tod in tods:
         pg=b.new_page(viewport={'width':640,'height':360});pg.on('pageerror',lambda e:errs.append(str(e)))
-        pg.goto(f'http://localhost:{port}/next/index.html?explore&q=mid&tod={tod}');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(2000)
+        pg.goto(f'http://localhost:{port}/next/index.html?explore&gun=pistol&q=mid&tod={tod}');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(2000)
         S='VZN.scene.player'; tiles=[]
         for name,(x,z),yaw,pitch in VIEWS:
             pg.evaluate(f"{S}.pos.set({x},VZN.scene.worldGround?VZN.scene.worldGround({x},{z}):0,{z});{S}.vy=0;{S}.yaw={yaw};{S}.pitch={pitch}");pg.wait_for_timeout(2500)

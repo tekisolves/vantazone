@@ -13,7 +13,7 @@ def img(d): return Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).con
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 320, 'height': 300}); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('console', lambda m: errs.append(m.text[:200]) if 'rror compiling' in m.text else None); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#ghud{display:none!important}')
     E("VZN.scene.mission.update=()=>{};H.home();H.step(20)")
     one = E("""(()=>{const S=VZN.scene,g=S.getMeshByName('grass').material,s=S.getMeshByName('silver').material;H.step(1);

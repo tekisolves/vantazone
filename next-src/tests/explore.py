@@ -8,7 +8,7 @@ with sync_playwright() as p:
                      ('phone',dict(viewport={'width':780,'height':360},device_scale_factor=2.6,is_mobile=True,has_touch=True,
                                    user_agent='Mozilla/5.0 (Linux; Android 13; moto g) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'),'')]:
         c=b.new_context(**ctx);pg=c.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
-        pg.goto('http://localhost:8765/next/index.html?explore'+q);pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(2500)
+        pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol'+q);pg.wait_for_function('window.VZN&&VZN.ready',timeout=120000);pg.wait_for_timeout(2500)
         S="VZN.scene"
         info=pg.evaluate(f"({{tier:VZN.tier.name,meshes:{S}.meshes.length,active:{S}.getActiveMeshes().length,nature:{S}.nature.count,pos:[...{S}.player.pos.asArray()].map(v=>+v.toFixed(1)),hud:document.getElementById('hud').textContent}})")
         print(name,info);pg.screenshot(path=f'/home/claude/shots/explore_{name}_a.png')

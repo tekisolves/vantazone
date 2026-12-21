@@ -7,7 +7,7 @@ with sync_playwright() as p:
     c=b.new_context(viewport={'width':780,'height':360},device_scale_factor=2,is_mobile=True,has_touch=True,
         user_agent='Mozilla/5.0 (Linux; Android 13; moto g) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36')
     pg=c.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(1500)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol');pg.wait_for_function('window.VZN&&VZN.ready',timeout=180000);pg.wait_for_timeout(1500)
     cdp=c.new_cdp_session(pg)
     def t(kind,pts): cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in pts]})
     S='VZN.scene'
