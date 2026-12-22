@@ -6,6 +6,7 @@ installSafety();   // 0.48 FIRST: every frame callback gets its own safety net (
 import { installIdentity } from './style/identity.js';
 installIdentity();   // fonts + colour tokens first, so the loading screen is already in the game's own type
 import { pickTier, adaptiveResolution } from './quality.js';
+import { makePace } from './pace.js';
 import { CAPS, QV } from './style/caps.js';
 import { testScene } from './testScene.js';
 import { lookScene } from './lookScene.js';
@@ -13,11 +14,11 @@ import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
 import { makePerfMeter } from './perfmeter.js';
 
-export const VERSION = '0.86.0';
+export const VERSION = '0.87.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias || tier.phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
-const Q0 = new URLSearchParams(location.search), res = adaptiveResolution(engine, tier);
+const Q0 = new URLSearchParams(location.search), pace = makePace(engine, tier), res = adaptiveResolution(engine, tier, pace);
 // 0.50 does this chip do high-precision maths in pixel shaders? (style/caps.js) Must be known before any material is made
 CAPS.lowp = Q0.has('lowp') || !engine.getCaps().highPrecisionShaderSupported;   // (?lowp forces it, for tests)
 // step 3: the playable slice. ?look = step 2's look test, ?test = step 1's plain scene
@@ -26,7 +27,7 @@ const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lo
 if (!Q.has('test') && !Q.has('look')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
 const hud = document.getElementById('hud');
 const meter = makePerfMeter(engine, scene, tier, res);   // 0.80 ?perf: the on-screen meter (perfmeter.js)
-window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, QV, res, meter };                        // handle for tests and debugging
+window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, QV, res, meter, pace };                        // handle for tests and debugging
 
 let hudT = 0;
 engine.runRenderLoop(safeFrame(() => {   // (0.48: a frame that throws is skipped, never the end of the game)

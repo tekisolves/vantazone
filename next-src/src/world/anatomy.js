@@ -13,6 +13,7 @@
 //    known linear-blend-skinning fault). Half the hand's roll is moved into the forearm, which every game rig without twist bones does.
 //
 // Cost: a few matrix sums per arm per frame, only for characters close enough to see (the hero, near troopers).
+import { beatDt } from './beat.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 
@@ -59,7 +60,7 @@ export class Anatomy {
     const lift = Math.acos(clamp(Vector3.Dot(u, down), -1, 1));
     // (eased over ~1/20 s like the twist: when the pose itself snaps an arm up or down, the shoulder follows it a beat later instead of
     //  adding its own snap on top)
-    const dt = Math.min(.05, L.scene.getEngine().getDeltaTime() / 1000), goal = clamp((lift - RHYTHM.from) * RHYTHM.share, 0, RHYTHM.max) * (1 - .75 * clamp(L.ch.style?.ads || 0));   // (aiming down the sights the shoulders stay quiet: the gun's hold is tuned for it)
+    const dt = beatDt(L.ch, L.scene), goal = clamp((lift - RHYTHM.from) * RHYTHM.share, 0, RHYTHM.max) * (1 - .75 * clamp(L.ch.style?.ads || 0));   // (aiming down the sights the shoulders stay quiet: the gun's hold is tuned for it)
     a.ck = a.ck == null ? goal : a.ck + (goal - a.ck) * (1 - Math.exp(-dt / .05));
     let c = a.ck; if (c < .004) return 0;
     const cd = S0.subtract(C); if (cd.lengthSquared() < 1e-8) return 0; cd.normalize();
@@ -88,7 +89,7 @@ export class Anatomy {
     const fade = clamp((TWIST.max - Math.abs(t)) / .5);   // (eased off toward the limit: no jump where it stops)
     // (the share is eased over ~1/20 s: a hand that snaps round (a gun coming down) doesn't snap the forearm with it; the hand itself is
     //  always exactly where its pose put it, only the skin's share of the roll follows a beat behind)
-    const dt = Math.min(.05, this.L.scene.getEngine().getDeltaTime() / 1000), goal = t * TWIST.share * fade;
+    const dt = beatDt(this.L.ch, this.L.scene), goal = t * TWIST.share * fade;
     a.tk = a.tk == null ? goal : a.tk + (goal - a.tk) * (1 - Math.exp(-dt / .05));
     const k = a.tk * (a.sign || 1);
     a.lo.rotate(a.fore, k, Space.LOCAL); a.lo.computeWorldMatrix(true); this.restore(a);

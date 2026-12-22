@@ -29,6 +29,7 @@ export class BodyGuard {
     ch.scene.onAfterAnimationsObservable.add(() => this.check());   // (added after the style, feet and limbs layers: sees their result)
   }
   check() {
+    if (this.ch.beat?.skip) return;   // (0.87 a held pose was checked when it was made)
     const N = this.nodes, G = this.good; let bad = -1;
     for (let i = 0; i < N.length; i++) if (!ok(N[i].rotationQuaternion) || !okV(N[i].position)) { bad = i; break; }
     if (bad < 0) { for (let i = 0; i < N.length; i++) { G[i].q.copyFrom(N[i].rotationQuaternion); G[i].p.copyFrom(N[i].position); } return; }

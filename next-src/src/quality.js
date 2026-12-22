@@ -43,14 +43,14 @@ export function pickTier() {
 // A step that didn't make it at least 5% faster is undone and that lever left alone for 30 s (the slow part was elsewhere).
 import { CAPS, QV } from './style/caps.js';
 
-export function adaptiveResolution(engine, tier) {
+export function adaptiveResolution(engine, tier, pace = null) {
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const base = Math.min(tier.maxScale, Math.max(tier.minScale, tier.name === 'HIGH' ? dpr / 1.5 : tier.phone ? dpr / 1.6 : dpr / 1.25));
   // three levers, each with its own steps; level 0 = the art bible's normal, -1 = the treat for a device with room to spare.
   // COST = how much the eye notices each step: going down always takes the cheapest next step, going up gives back the dearest
   const HAZE = { '-1': 1.15, 0: 1, 1: .92, 2: .85, 3: .78, 4: .72 }, HCOST = [0, 1, 3, 5.5, 8], RCOST = [0, 2, 4, 6.5, 9], SCOST = 4.5;
   const lv = { haze: 0, res: 0, shed: 0 }, lock = { haze: 0, res: 0, shed: 0 }, top = { haze: 4, res: 4, shed: 1 };
-  let t = 0, frames = 0, slowT = 0, fastT = 0, longT = 0, tried = null, scale = base;
+  let t = 0, frames = 0, slowT = 0, fastT = 0, paceN = pace?.changed ?? 0, longT = 0, tried = null, scale = base;
   const state = { res: 100, haze: 100, note: '', lv };
   const resOf = r => Math.min(tier.maxScale, Math.max(tier.minScale, base + r * .15));
   const cost = (k, l) => l <= 0 ? 0 : k === 'haze' ? HCOST[l] : k === 'res' ? RCOST[l] : SCOST;
@@ -66,17 +66,20 @@ export function adaptiveResolution(engine, tier) {
     if (t < 1) return scale;
     const fps = frames / t; t = 0; frames = 0; for (const k in lock) lock[k]--;
     if (document.hidden || fps < 8) return scale;                                   // (a background tab runs slow on purpose)
+    // 0.87 the beat first (pace.js): a phone that can't hold 60 goes to a steady 30, and the picture is judged against that
+    pace?.judge(fps); if (pace && pace.changed !== paceN) { paceN = pace.changed; tried = null; slowT = fastT = longT = 0; state.note = 'PACE ' + pace.now; return scale; }
+    const half = pace?.on && pace.now === 30, goal = pace?.on ? Math.min(60, pace.real) : 60;
     // did the last step down help? If not, put it back and leave that lever alone for 30 s
     if (tried && tried.n++ >= (tried.k === 'haze' ? 5 : 2)) {   // (the haze takes ~4 s to arrive: judge it after 5)
      if (fps < tried.fps * 1.05) { lv[tried.k]--; lock[tried.k] = 30; apply(); state.note = 'NO GAIN FROM ' + tried.k.toUpperCase(); } tried = null; }
     if (tried) return scale;
-    slowT = fps < 45 ? slowT + 1 : 0; fastT = fps > 56 ? fastT + 1 : 0; longT = fps > 50 ? longT + 1 : 0;
+    slowT = fps < goal * (half ? .88 : .75) ? slowT + 1 : 0; fastT = fps > goal * (half ? .967 : .933) ? fastT + 1 : 0; longT = fps > goal * (half ? .95 : .833) ? longT + 1 : 0;
     if (slowT >= 2 && (slowT === 2 || slowT >= 8 || slowT % 2 === 0)) {                                                               // too slow for 2 s: the cheapest next step down
       let best = null; for (const k of ['haze', 'res', 'shed']) if (lv[k] < top[k] && lock[k] <= 0) { const c = cost(k, lv[k] + 1); if (!best || c < best.c) best = { k, c }; }
       if (best) { if (best.k !== 'shed') tried = { fps, k: best.k, n: 0 }; lv[best.k] = Math.max(0, lv[best.k]) + 1; apply(); state.note = 'EASING ' + best.k.toUpperCase(); slowT = 0; }
       // nothing left that helps and still slow for 8 s (a hot phone slows its own chips): thin the grass anyway
       else if (slowT >= 8 && !lv.shed) { lv.shed = 1; apply(); state.note = 'HOT: LESS GRASS'; slowT = 0; }
-    } else if (fastT >= 3 || (longT >= 20 && lv.shed)) {   // (the grass comes back only after 20 s of 50+: a hot phone needs time to cool)                                                        // room for 3 s: give back the dearest step first
+    } else if (fastT >= (half ? 10 : 3) || (longT >= 20 && lv.shed)) {   // (the grass comes back only after 20 s of 50+: a hot phone needs time to cool)                                                        // room for 3 s: give back the dearest step first
       let best = null; for (const k of ['haze', 'res', 'shed']) if (lv[k] > 0 && (k !== 'shed' || longT >= 20)) { const c = cost(k, lv[k]); if (!best || c > best.c) best = { k, c }; }
       if (best) { lv[best.k]--; state.note = 'GIVING BACK ' + best.k.toUpperCase(); }
       else if (!tier.phone && (lv.haze > -1 || lv.res > -1)) { if (lv.res > -1) lv.res = -1; else lv.haze = -1; state.note = 'ROOM TO SPARE: SHARPER, WIDER'; }

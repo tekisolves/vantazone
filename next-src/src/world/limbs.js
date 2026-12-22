@@ -19,6 +19,7 @@
 //      knife-hand sprint, spread in the air, flat on the ground), with the closing roll and finger drag done there.
 //
 // Used by world/character.js: every Character gets `this.limbs = new Limbs(this, { hero })`; player.js calls limbs.feel({...}).
+import { beatDt } from './beat.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Space } from '@babylonjs/core/Maths/math.axis';
@@ -132,8 +133,8 @@ export class Limbs {
   spring(k, v, half, dt) { const y = 2 * Math.LN2 / half, j0 = this.w[k] - v, j1 = (this.vel[k] || 0) + j0 * y, e = Math.exp(-y * dt); this.w[k] = e * (j0 + j1 * dt) + v; this.vel[k] = e * ((this.vel[k] || 0) - j1 * y * dt); }
 
   tick() {
-    const ch = this.ch; if (ch.off || ch.parked) return;
-    const dt = Math.min(.05, this.scene.getEngine().getDeltaTime() / 1000) * (this.scene.animationTimeScale ?? 1); this.T += dt;
+    const ch = this.ch; if (ch.off || ch.parked || ch.beat?.skip) return;
+    const dt = beatDt(ch, this.scene) * (this.scene.animationTimeScale ?? 1); this.T += dt;
     if (dt <= 0) return;
     const st = ch.style, dead = ch.state.F === 'Death01' || (ch.dead > 0);
     // far troopers (beyond the detail range: a few pixels) keep their last hand pose: no work
@@ -145,7 +146,7 @@ export class Limbs {
     if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
     if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
-    if (!dead) this.limitArms(dt);      // 0.52 safety net, truly last: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
+    if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net, truly last: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
   }
 
   // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over

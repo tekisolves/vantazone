@@ -22,6 +22,7 @@
 //  5. Planted feet keep their planted angle too (they don't swivel on the ground as the body turns).
 // It's all switched off (eased out) in the air, dashing, sliding, climbing, gliding and in full-body moves.
 // Cost: two short bone chains for the hero, a few dozen multiplies per frame. Fine on the Motorola.
+import { beatDt } from './beat.js';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
@@ -128,7 +129,7 @@ export function makeFeet(scene, ch) {
       L.target.set(L.anim.x + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, L.anim.z + (C.z - B.z) * k); solve(L, L.target); L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, null); }
   };
   scene.onAfterAnimationsObservable.add(() => {
-    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
+    if (ch.beat?.skip) return; const dt = beatDt(ch, scene) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
     const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;
     f.w += (want - f.w) * (1 - Math.exp(-dt / .07));
     if (f.w < .01) { f.w = 0; for (const L of legs) { L.mode = 'free'; L.lockW = 0; } if (f.drop) f.drop = 0; f.rise = f.riseV = 0; f.hAvg = null; return; }

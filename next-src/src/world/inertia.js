@@ -3,9 +3,10 @@
 // melts away the way a body's own inertia would. So nothing pops, nothing is the mushy average of two moves (what a cross-fade gives),
 // and a flick of the stick still answers immediately: light, but never snappy. Used by the hero and every trooper.
 //   signature() = a text that changes when the move changes.   half = how long until half the difference is gone (s): bigger = softer
+import { beatDt } from './beat.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 
-export function makeInertia(scene, root, nodes, signature, half = .075) {
+export function makeInertia(scene, root, nodes, signature, half = .075, ch = null) {
   const bones = nodes.map(node => ({ node, last: node.rotationQuaternion.clone(), prev: node.rotationQuaternion.clone(), x: new Vector3(), v: new Vector3() }));
   const qo = new Quaternion(), qi = new Quaternion(), Y = 2 * Math.LN2 / half;
   // a turn as an arrow: its direction is the axis, its length the angle. (Arrows can be added and damped, turns can't)
@@ -13,7 +14,7 @@ export function makeInertia(scene, root, nodes, signature, half = .075) {
   const toTurn = (v, out) => { const a = v.length(), k = a < 1e-5 ? .5 : Math.sin(a / 2) / a; out.set(v.x * k, v.y * k, v.z * k, Math.cos(a / 2)); };
   let was = null, live = 0;
   scene.onAfterAnimationsObservable.add(() => {
-    if (!root.isEnabled(false)) return; const dt = Math.max(1e-3, Math.min(.05, scene.getEngine().getDeltaTime() / 1000)), now = signature(), hit = was !== null && now !== was; was = now;
+    if (!root.isEnabled(false) || ch?.beat?.skip) return; const dt = Math.max(1e-3, ch ? beatDt(ch, scene) : Math.min(.05, scene.getEngine().getDeltaTime() / 1000)), now = signature(), hit = was !== null && now !== was; was = now;
     if (hit) live = .7; else live -= dt; const e = Math.exp(-Y * dt);
     for (const b of bones) { const q = b.node.rotationQuaternion;
       if (hit) {                                                          // a new move: measure how far the old pose is from it, and how fast the bone was turning

@@ -146,7 +146,7 @@ export class Enemy extends Character {
   alive(dt, hero) {
     if (!this.neckB) { const n = b => this.nodes[b + '_' + this.tag]; this.neckB = n('neck_01'); this.headB = n('Head'); this.chestB = n('spine_03'); this.T = Math.random() * 9; this.calm = 0;
       const inward = [['upperarm_l', .24], ['upperarm_r', -.24], ['thigh_l', .13], ['thigh_r', -.13], ['foot_l', -.13], ['foot_r', .13]].map(([b, a]) => [n(b), a]);   // (the stock standing pose is a wide, bow-armed cowboy: close it up to a guard's stand)
-      this.scene.onAfterAnimationsObservable.add(() => { if (this.off || this.state.F || !this.headB || this.mind === 'aim' || this.mind === 'fire') return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
+      this.scene.onAfterAnimationsObservable.add(() => { if (this.beat?.skip || this.off || this.state.F || !this.headB || this.mind === 'aim' || this.mind === 'fire') return; const U = Vector3.UpReadOnly, r = this.root.getDirection(Vector3.RightReadOnly);
         this.neckB.rotate(U, this.gaze * .4, Space.WORLD); this.headB.rotate(U, this.gaze * .6, Space.WORLD); this.chestB.rotate(r, -.03 - .014 * Math.sin(this.T * 1.5), Space.WORLD);
         if (this.calm > .01) { const f = this.root.getDirection(Vector3.Forward()); for (const [b, a] of inward) b?.rotate(f, a * this.calm, Space.WORLD); } }); }
     this.T += dt; this.calm += ((this.state.L === 'Idle_Loop' && !this.air && !this.down ? 1 : 0) - this.calm) * (1 - Math.exp(-dt / .15)); let want = this.pause > 0 ? Math.sin(this.T * 1.1) * .7 : Math.sin(this.T * .37) * .16;

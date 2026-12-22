@@ -1,6 +1,7 @@
 // CHARACTERS: loads the body + animation library once, then makes as many characters as needed.
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
+import { addBeat, beatDt } from './beat.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -284,11 +285,12 @@ export async function loadCharKit(scene, assets, tier) {
     // the first two in its list both have weight 0 (their 0/0 share; seen on spine_02 right after loading). One bad frame is harmless
     // on its own, but every layer that remembers (inertia, cloth sway, coat strings) used to keep it for ever: clothes gone, the body
     // under them hidden. So: straight after the clips, any bad bone gets this bone's last good clip pose. Counted in ch.clipFixes.
+    addBeat(scene, ch, !!opts.npc, new Set(meshes.map(m => m.skeleton).filter(Boolean)));   // 0.87 on twos (world/beat.js)
     { const watched = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), good = watched.map(n => n.rotationQuaternion.clone());
       ch.clipFixes = 0;
-      scene.onAfterAnimationsObservable.add(() => { for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
+      scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
         if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
-    const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075);
+    const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075, ch);
     // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
     // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
     // So the clip's pose (after the inertia blend) is kept here, and just before drawing (onBeforeRender runs after every
@@ -297,13 +299,13 @@ export async function loadCharKit(scene, assets, tier) {
     { const held = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), snap = held.map(n => n.rotationQuaternion.clone()), base = held.map(n => n.name.slice(0, -tag.length - 1));
       const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null;
       ch.clipHold = 0; ch.clipFree = null;
-      scene.onAfterAnimationsObservable.add(() => { const dt = Math.min(.1, scene.getEngine().getDeltaTime() / 1000), want = state.F && /^M_/.test(state.F) ? 1 : 0;
+      scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const dt = beatDt(ch, scene, .1), want = state.F && /^M_/.test(state.F) ? 1 : 0;
         hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
         if (want && state.F !== lastM) { xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
         if (want) lastM = state.F; else lastM = null;
         if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / .075), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
         if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) pelSnap.copyFrom(pel.position); });   // (clip over: the last clip pose is kept and faded out of, not snapped away)
-      scene.onBeforeRenderObservable.add(() => { if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); return; } const w = ch.clipHold, free = ch.clipFree;
+      scene.onBeforeRenderObservable.add(() => { if (ch.beat.skip) return; if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); return; } const w = ch.clipHold, free = ch.clipFree;
         for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }
         if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position);
         for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); }
@@ -311,7 +313,7 @@ export async function loadCharKit(scene, assets, tier) {
     }
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
-    scene.onAfterAnimationsObservable.add(() => { if (!state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
+    scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip || !state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
     // 0.22: the hero is the plain base body for now (no clothes, scarf, cape or gauntlet): the look gets rebuilt on it.
     // ?gear=1 brings the old gear back for comparison.
     if (!opts.npc && new URLSearchParams(location.search).get('gear') === '1') ch.runner = dressRunner(scene, ch, heroMat, { regions });

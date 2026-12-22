@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.87.0 (22 Dec 2026): THE STEADY BEAT (slow after a few minutes on the phone)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how the phone picks 60 or 30, how often it tries 60 again | `src/pace.js` |
+| who is animated every frame, who "on twos", from how far | `src/world/beat.js` `BEAT` |
+| what counts as slow, what the picture gives up | `src/quality.js` |
+| the blocks of the island that are skipped | `src/perf.js` |
+
+**What was wrong.** Nothing was piling up: 4.5 minutes of random play showed the same meshes, textures and script time at the end as at the start. But the phone drew as many frames as it could, flat out, with no rest. A phone that runs flat out gets hot, and a hot phone slows its own chips. That is the likely cause; only the real Motorola can prove it.
+
+- **A steady pace on phones.** Never more than 60 a second (an even 45 on a small phone with a 90 Hz screen). A phone that can't hold that moves to an even 30, remembers it, and tries 60 again after 2 minutes, then 4, then 8. OPTIONS (O) has FRAME PACE: AUTO, 60 or 30.
+- **"On twos".** The hero and the two nearest fighters get a new pose every frame. The next ones hold each drawing for 2 frames, the far ones 3 or 4, as hand-drawn anime and Spider-Verse do. They still move across the ground every frame, and a blow, a fall or a hit is never held.
+- **The island in blocks.** Phones skip whole 32 m blocks that are out of view with one question each: 1,492 objects checked a frame became 712. Nothing visible is lost (the same number of draw calls).
+- **Measured:** script time in a fight with 5 troopers 5.8 to 4.2 ms, alone 2.8 to 1.8 ms, worst phone view 8.1 to 5.1 ms (on the test computer; a phone is several times slower, the share is the same).
+- `?perf` now shows the pace and how many minutes you've played. New test: `node tests/pace.mjs`.
+
 ## 0.86.0 (22 Dec 2026): NO WINGS
 **Want to change something? Start here**
 | I want to change... | File |

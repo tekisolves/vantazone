@@ -104,15 +104,16 @@ export function makeHud(input, player) {
     document.documentElement.style.setProperty('--tb', S.strength); const f = document.getElementById('hud'); if (f) f.style.display = S.fps ? 'block' : 'none'; try { localStorage.vz_hud = JSON.stringify(S); } catch (e) {} };
   const opts = document.createElement('div'); opts.id = 'opts'; document.body.appendChild(opts);
   const dev = () => input.touch ? 'touch' : input.device === 'pad' ? 'pad' : 'kbm', key = id => KEY[id] ? KEY[id][dev() === 'pad' ? 1 : 0] : id;
+  const paceName = () => { const m = window.VZN.pace.mode; return m === 'auto' ? 'AUTO (' + window.VZN.pace.now + ')' : m === 60 ? '60 · SMOOTHER' : '30 · COOLER'; };   // 0.87 (pace.js)
   function drawOpts() {
     const range = (k, l, a, b) => `<label>${l}<input type="range" data-k="${k}" min="${a}" max="${b}" step=".05" value="${S[k]}"></label>`, box = (k, l) => `<label>${l}<input type="checkbox" data-k="${k}" ${S[k] ? 'checked' : ''}></label>`;
-    opts.innerHTML = `<div class="p"><h2>OPTIONS</h2>${range('size', 'HUD SIZE', .7, 1.4)}${range('strength', 'HUD STRENGTH', .3, 1)}${box('hud', 'SHOW THE HUD')}${box('map', 'SMALL MAP')}${box('hints', 'HINTS')}${box('fps', 'SPEED READOUT')}
+    opts.innerHTML = `<div class="p"><h2>OPTIONS</h2>${range('size', 'HUD SIZE', .7, 1.4)}${range('strength', 'HUD STRENGTH', .3, 1)}${box('hud', 'SHOW THE HUD')}${box('map', 'SMALL MAP')}${box('hints', 'HINTS')}${box('fps', 'SPEED READOUT')}${window.VZN?.pace?.on ? `<label>FRAME PACE<button class="pace">${paceName()}</button></label>` : ''}
       <dl>${HELP[dev()].split('|').map(h => { const i = h.search(/ (?=W A|SHIFT|Q$|SPACE|C$|CAPS|RIGHT|LEFT|R$|F$|V$|X$|M$|\[|L3|RB|A$|B$|LT|RT|Y$|R3|PUSH|PRESS|HOLD|2ND|TAP|IN THE|JUMP IN)/); return `<div>${h.slice(0, i)}<span>${h.slice(i + 1)}</span></div>`; }).join('')}</dl>
       <button class="smith">GUNSMITH</button> <div class="v">${document.getElementById('hud')?.textContent || ''}</div><button>PLAY</button></div>`;
   }
   const toggle = on => { on = on ?? !opts.classList.contains('on'); if (on) { drawOpts(); document.exitPointerLock?.(); } opts.classList.toggle('on', on); };
   opts.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; S[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; apply(); });
-  opts.addEventListener('click', e => { if (e.target.classList?.contains('smith')) { toggle(false); H.onSmith?.(); return; } if (e.target === opts || e.target.tagName === 'BUTTON') { toggle(false); if (!input.touch) input.lock?.(); } });
+  opts.addEventListener('click', e => { if (e.target.classList?.contains('pace')) { const p = window.VZN.pace; p.set(p.mode === 'auto' ? 60 : p.mode === 60 ? 30 : 'auto'); e.target.textContent = paceName(); return; } if (e.target.classList?.contains('smith')) { toggle(false); H.onSmith?.(); return; } if (e.target === opts || e.target.tagName === 'BUTTON') { toggle(false); if (!input.touch) input.lock?.(); } });
   $('#vopt').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); toggle(true); });
   addEventListener('keydown', e => { if (e.code === 'KeyO' && !e.repeat) toggle(); });
   apply();

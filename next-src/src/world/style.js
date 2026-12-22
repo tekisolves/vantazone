@@ -17,6 +17,7 @@
 //             player asks for, as ONE line (no hunch). The lean itself comes from the ankles (player.js tilts the body)
 //   arms      both arms placed by angle (upper arm swing + elbow bend) and 2-bone aim, swinging with the stride
 // Cost: about 10 bone rotations + 4 bone aims per frame for the hero only. Troopers don't get it.
+import { beatDt } from './beat.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 const ARMS_OVER = .72;   // 0.63 how much of the run arms is this file's swing; the rest is the captured clip underneath (world/chars.js RECORDED)
@@ -189,10 +190,10 @@ export function makeStyle(scene, ch) {
   }
   // (SIGN: +a about the body's RIGHT axis tips the bone FORWARD in this rig; measured by tests/pose.py)
   scene.onAfterAnimationsObservable.add(() => {
-    if (!p.enabled || ch.state.F === 'Death01') return;
+    if (!p.enabled || ch.beat?.skip || ch.state.F === 'Death01') return;
     if (TPS.moved && !(p.fps?.k > .5)) { armL.position.copyFrom(TPS.base); TPS.moved = false; }
     // ease each pose toward its target: an exponential snap (fast at first, gentle at the end: sharp but never a pop)
-    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000);   // (0.44: the game's own clock, so slow motion and tests agree)
+    const dt = beatDt(ch, scene);   // (0.44: the game's own clock, so slow motion and tests agree)
     for (const k in POSES) p.pose[k] += (p.want[k] - p.pose[k]) * (1 - Math.exp(-dt / p.tau[k]));
     const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
     Vector3.TransformNormalToRef(Vector3.Forward(), m, F); F.normalize();

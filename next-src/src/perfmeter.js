@@ -24,7 +24,7 @@ export function makePerfMeter(engine, scene, tier, director) {
     document.body.appendChild(el);
   }
   const gpuName = (() => { try { const g = engine._gl, x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).replace(/\(.*?\)|ANGLE|Direct3D11|vs_\S+|ps_\S+/g, '').trim().slice(0, 34); } catch (e) { return '?'; } })();
-  function report() { const d = director?.state || {}; return `VANTA ZONE ${window.VZN?.VERSION} ${tier.name} ${gpuName} | ${stats.fps} fps (1% low ${stats.low}) | frame ${stats.frame} ms, script ${stats.script} ms, gpu ${stats.gpu ?? 'n/a'} | ${stats.draws} draws, ${stats.tris}k tris | res ${d.res}% haze ${d.haze}% ${d.note || ''}`; }
+  function report() { const d = director?.state || {}; return `VANTA ZONE ${window.VZN?.VERSION} ${tier.name} ${gpuName} | ${stats.fps} fps (1% low ${stats.low}) | frame ${stats.frame} ms, script ${stats.script} ms, gpu ${stats.gpu ?? 'n/a'} | ${stats.draws} draws, ${stats.tris}k tris | pace ${window.VZN?.pace?.on ? Math.round(window.VZN.pace.real) + '/' + window.VZN.pace.hz + 'Hz' : 'free'} | res ${d.res}% haze ${d.haze}% ${d.note || ''}`; }
   return {
     stats, report,
     // wrap the render: the script time is measured around it
@@ -37,7 +37,7 @@ export function makePerfMeter(engine, scene, tier, director) {
       const g = inst?.gpuFrameTimeCounter?.lastSecAverage; stats.gpu = g > 0 ? +(g * 1e-6).toFixed(1) : null;
       stats.draws = si?.drawCallsCounter?.current ?? 0; stats.tris = Math.round(scene.getActiveIndices() / 3000);
       if (!el) return; const d = director?.state || {};
-      el.textContent = `${stats.fps} FPS   1% LOW ${stats.low}\nFRAME ${stats.frame} ms   SCRIPT ${stats.script}\nGPU ${stats.gpu ?? 'n/a'} ms   ${tier.name} ${gpuName}\n${stats.draws} DRAWS   ${stats.tris}k TRIS\nRES ${d.res}%   HAZE ${d.haze}%   ${d.note || ''}\n(TAP TO COPY)`;
+      el.textContent = `${stats.fps} FPS   1% LOW ${stats.low}\nFRAME ${stats.frame} ms   SCRIPT ${stats.script}\nGPU ${stats.gpu ?? 'n/a'} ms   ${tier.name} ${gpuName}\n${stats.draws} DRAWS   ${stats.tris}k TRIS\nRES ${d.res}%   HAZE ${d.haze}%   ${d.note || ''}\n${window.VZN?.pace?.on ? 'PACE ' + Math.round(window.VZN.pace.real) + ' ON ' + window.VZN.pace.hz + ' HZ' : 'PACE FREE'}   ${Math.round(performance.now() / 60000)} MIN\n(TAP TO COPY)`;
     },
   };
 }
