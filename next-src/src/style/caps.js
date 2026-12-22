@@ -4,3 +4,5 @@
 //         source of bugs even in professionally developed WebGL" (Patrick Cozzi). So on those chips the hatching is switched off.
 //   shed  0 or 1: the phone has stayed slow for a while even at the lowest resolution (heat): grass and plumes thin out (quality.js)
 export const CAPS = { lowp: false, shed: 0 };
+// 0.80 the quality director's haze (quality.js): 1 = the art bible's normal reach, less = the haze comes in, more = it opens up
+export const QV = { haze: 1, hazeTarget: 1 };

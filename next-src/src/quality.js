@@ -28,35 +28,61 @@ export function pickTier() {
   return { ...(cores >= 4 ? TIERS.high : TIERS.mid), phone: false };
 }
 
-// Adaptive resolution. Target 60 fps; below 45 for a second -> fewer pixels, above 58 -> more (slowly, no flicker).
-import { CAPS } from './style/caps.js';
+// 0.80 THE QUALITY DIRECTOR: scale WITH STYLE. It used to have one lever, the resolution, which turns a slow frame into a blurry one.
+// Now it climbs a ladder, taking first what the eye misses most and the art bible can wear best, and giving it all back when the
+// device has room (how AAA games do it: dynamic resolution is the LAST resort, after draw distance and effects; Unreal's scalability
+// groups, Doom Eternal / Call of Duty dynamic scaling):
+//   1. the HAZE comes in a little: the far island melts into the painted air sooner (it is the art bible's own atmosphere, so a
+//      slower phone gets a moodier, more mysterious island, not a broken one). Everything past the haze is not even looked at
+//      (perf.js), so this saves the most and shows the least. It rolls in slowly, like weather, never a jump.
+//   2. then the resolution, a small step at a time (the ink lines and the paint grain are worked out for the real pixel size,
+//      painterly.js, so the picture stays drawn, not smeared)
+//   3. then the grass and plumes thin out (CAPS.shed)
+//   4. last, more of each
+// A strong device climbs the other way: full resolution, and the haze opens wider than normal (more of the island to see).
+// A step that didn't make it at least 5% faster is undone and that lever left alone for 30 s (the slow part was elsewhere).
+import { CAPS, QV } from './style/caps.js';
 
 export function adaptiveResolution(engine, tier) {
-  // start from the device pixel ratio: a 3x phone screen at full res is 9x the pixels of 1x
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  let scale = Math.min(tier.maxScale, Math.max(tier.minScale, tier.name === 'HIGH' ? dpr / 1.5 : tier.phone ? dpr / 1.6 : dpr / 1.25));
-  engine.setHardwareScalingLevel(scale);   // hardware scaling level: above 1 renders fewer pixels
-  let t = 0, frames = 0, tried = null, lockT = 0, slowT = 0, fastT = 0;
-  return function tick(dt) {
+  const base = Math.min(tier.maxScale, Math.max(tier.minScale, tier.name === 'HIGH' ? dpr / 1.5 : tier.phone ? dpr / 1.6 : dpr / 1.25));
+  // three levers, each with its own steps; level 0 = the art bible's normal, -1 = the treat for a device with room to spare.
+  // COST = how much the eye notices each step: going down always takes the cheapest next step, going up gives back the dearest
+  const HAZE = { '-1': 1.15, 0: 1, 1: .92, 2: .85, 3: .78, 4: .72 }, HCOST = [0, 1, 3, 5.5, 8], RCOST = [0, 2, 4, 6.5, 9], SCOST = 4.5;
+  const lv = { haze: 0, res: 0, shed: 0 }, lock = { haze: 0, res: 0, shed: 0 }, top = { haze: 4, res: 4, shed: 1 };
+  let t = 0, frames = 0, slowT = 0, fastT = 0, longT = 0, tried = null, scale = base;
+  const state = { res: 100, haze: 100, note: '', lv };
+  const resOf = r => Math.min(tier.maxScale, Math.max(tier.minScale, base + r * .15));
+  const cost = (k, l) => l <= 0 ? 0 : k === 'haze' ? HCOST[l] : k === 'res' ? RCOST[l] : SCOST;
+  function apply() {
+    QV.hazeTarget = HAZE[lv.haze]; CAPS.shed = lv.shed;
+    const want = resOf(lv.res); if (Math.abs(want - scale) > .001) { scale = want; engine.setHardwareScalingLevel(scale); }
+    state.res = Math.round(100 / scale);
+  }
+  engine.setHardwareScalingLevel(scale); apply();
+  function tick(dt) {
+    QV.haze += (QV.hazeTarget - QV.haze) * Math.min(1, dt / 4); state.haze = Math.round(QV.haze * 100);   // (the haze rolls in over ~4 s: weather, not a switch)
     t += dt; frames++;
     if (t < 1) return scale;
-    const fps = frames / t; t = 0; frames = 0; lockT--;
-    // (0.8: a hidden or background tab runs at a few FPS on purpose; that used to drop the resolution for good. Ignore it.)
-    if (document.hidden || fps < 8) return scale;
-    // 0.50 HEAT. A phone that gets hot slows its chips down (thermal throttling: "a game that starts at 60fps can drop to 30fps or lower").
-    // Fewer pixels is the first answer (below). If it is STILL under 30 a second for 8 s with nothing left to take from the resolution,
-    // shed load: grass and plumes thin out (CAPS.shed, read the next time they are laid). Back to full once it holds 50+ for 20 s.
-    const cannot = scale >= tier.maxScale - .01 || lockT > 0;
-    slowT = fps < 30 && cannot ? slowT + 1 : 0; fastT = fps > 50 ? fastT + 1 : 0;
-    if (!CAPS.shed && slowT >= 8) { CAPS.shed = 1; slowT = 0; }
-    if (CAPS.shed && fastT >= 20) { CAPS.shed = 0; fastT = 0; }
-    // 0.43: fewer pixels only help when pixels are the problem. If a step down didn't make it at least 5% faster, the phone is
-    // busy elsewhere: give the sharpness back and leave it alone for half a minute (it used to go blurry for nothing)
-    if (tried && tried.n++ >= 2) { if (fps < tried.fps * 1.05) { scale = tried.scale; lockT = 30; } tried = null; }
+    const fps = frames / t; t = 0; frames = 0; for (const k in lock) lock[k]--;
+    if (document.hidden || fps < 8) return scale;                                   // (a background tab runs slow on purpose)
+    // did the last step down help? If not, put it back and leave that lever alone for 30 s
+    if (tried && tried.n++ >= (tried.k === 'haze' ? 5 : 2)) {   // (the haze takes ~4 s to arrive: judge it after 5)
+     if (fps < tried.fps * 1.05) { lv[tried.k]--; lock[tried.k] = 30; apply(); state.note = 'NO GAIN FROM ' + tried.k.toUpperCase(); } tried = null; }
     if (tried) return scale;
-    if (fps < 45 && scale < tier.maxScale && lockT <= 0) { tried = { fps, scale, n: 0 }; scale = Math.min(tier.maxScale, scale + .2); }
-    else if (fps > 56 && scale > tier.minScale) scale = Math.max(tier.minScale, scale - .1);
-    engine.setHardwareScalingLevel(scale);
+    slowT = fps < 45 ? slowT + 1 : 0; fastT = fps > 56 ? fastT + 1 : 0; longT = fps > 50 ? longT + 1 : 0;
+    if (slowT >= 2 && (slowT === 2 || slowT >= 8 || slowT % 2 === 0)) {                                                               // too slow for 2 s: the cheapest next step down
+      let best = null; for (const k of ['haze', 'res', 'shed']) if (lv[k] < top[k] && lock[k] <= 0) { const c = cost(k, lv[k] + 1); if (!best || c < best.c) best = { k, c }; }
+      if (best) { if (best.k !== 'shed') tried = { fps, k: best.k, n: 0 }; lv[best.k] = Math.max(0, lv[best.k]) + 1; apply(); state.note = 'EASING ' + best.k.toUpperCase(); slowT = 0; }
+      // nothing left that helps and still slow for 8 s (a hot phone slows its own chips): thin the grass anyway
+      else if (slowT >= 8 && !lv.shed) { lv.shed = 1; apply(); state.note = 'HOT: LESS GRASS'; slowT = 0; }
+    } else if (fastT >= 3 || (longT >= 20 && lv.shed)) {   // (the grass comes back only after 20 s of 50+: a hot phone needs time to cool)                                                        // room for 3 s: give back the dearest step first
+      let best = null; for (const k of ['haze', 'res', 'shed']) if (lv[k] > 0 && (k !== 'shed' || longT >= 20)) { const c = cost(k, lv[k]); if (!best || c > best.c) best = { k, c }; }
+      if (best) { lv[best.k]--; state.note = 'GIVING BACK ' + best.k.toUpperCase(); }
+      else if (!tier.phone && (lv.haze > -1 || lv.res > -1)) { if (lv.res > -1) lv.res = -1; else lv.haze = -1; state.note = 'ROOM TO SPARE: SHARPER, WIDER'; }
+      apply(); fastT = 0;
+    }
     return scale;
-  };
+  }
+  tick.state = state; return tick;
 }

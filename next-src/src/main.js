@@ -6,13 +6,14 @@ installSafety();   // 0.48 FIRST: every frame callback gets its own safety net (
 import { installIdentity } from './style/identity.js';
 installIdentity();   // fonts + colour tokens first, so the loading screen is already in the game's own type
 import { pickTier, adaptiveResolution } from './quality.js';
-import { CAPS } from './style/caps.js';
+import { CAPS, QV } from './style/caps.js';
 import { testScene } from './testScene.js';
 import { lookScene } from './lookScene.js';
 import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
+import { makePerfMeter } from './perfmeter.js';
 
-export const VERSION = '0.79.0';
+export const VERSION = '0.80.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias || tier.phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);
@@ -24,13 +25,14 @@ const Q = new URLSearchParams(location.search);
 const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
 if (!Q.has('test') && !Q.has('look')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
 const hud = document.getElementById('hud');
-window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, res };                        // handle for tests and debugging
+const meter = makePerfMeter(engine, scene, tier, res);   // 0.80 ?perf: the on-screen meter (perfmeter.js)
+window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, QV, res, meter };                        // handle for tests and debugging
 
 let hudT = 0;
 engine.runRenderLoop(safeFrame(() => {   // (0.48: a frame that throws is skipped, never the end of the game)
   const dt = engine.getDeltaTime() / 1000;
   const scale = res(dt);
-  scene.render();
+  meter.render(); meter.tick(dt);
   if ((hudT += dt) > .5) {                                            // HUD text twice a second (DOM writes are not free)
     hudT = 0;
     hud.textContent = `NEXT ${VERSION} · ${tier.name} · ${engine.getFps().toFixed(0)} FPS · ${(100 / scale).toFixed(0)}% RES · WEBGL${engine.webGLVersion}`;

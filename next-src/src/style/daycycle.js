@@ -11,6 +11,7 @@
 // 0.32 dream mood: a slightly rosier morning horizon, creamier day clouds and a warmer sun glow (storybook skies).
 // Time: one loop is ~17.5 min (morning 2.5, midday 7, Signal Hour 2, night 2.5, plus the blends between).
 // URL: ?tod=morning|day|dusk|night locks a mood (tests, screenshots); ?cycle=60 makes a loop take 60 s.
+import { QV } from './caps.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SKY } from '../world/sky.js';
@@ -78,7 +79,7 @@ export function makeDayCycle(scene, { sun, fill, sky, env, tier }) {
     fill.diffuse.set(...m.fillTop); fill.groundColor.set(...m.fillBottom); fill.intensity = m.fillI;
     // haze: the horizon's colour, closer in at night and dusk
     const hz = sky.haze(); scene.fogColor.set(...hz); scene.clearColor.set(hz[0], hz[1], hz[2], 1);
-    const far = tier && tier.name === 'LOW' ? .6 : 1;
+    const far = (tier && tier.name === 'LOW' ? .6 : 1) * QV.haze;   // (0.80 QV.haze: the quality director, quality.js)
     // 0.46 the haze thins as you climb: from the high range you see the island below instead of a white-out (the haze is
     // distance-based, so at 200 m up everything would sit inside it). A phone opens it less, to keep what it draws in check.
     const camY = scene.activeCamera?.globalPosition?.y ?? 0, up = 1 + Math.min(tier && tier.name === 'LOW' ? 1.2 : 3, Math.max(0, camY - 35) / 55);

@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## 0.80.0 (22 Dec 2026): the perf meter, and quality that scales with style
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| what the meter shows | `src/perfmeter.js` |
+| the quality ladder (what goes first, how far) | `src/quality.js` `adaptiveResolution` (`HAZE`, `HCOST`, `RCOST`) |
+
+- **Add `?perf` to the link** and a small panel appears in the corner. It shows:
+  - frames per second, and the "1% low" (the slow frames you feel as a stutter)
+  - frame time and script time in ms: if the frame is slow but the script isn't, the graphics chip is the slow part
+  - the graphics chip's own time, where the phone allows it
+  - draw calls and triangles
+  - the picture's sharpness and haze, and what the quality director is doing
+  Tap the panel to copy a one-line report you can send me.
+- **The quality director scales with style.** Before, a slow frame only made the picture blurrier. Now there are three levers, and when the game is slow it takes the cheapest-looking step first (the AAA order: draw distance and effects before resolution):
+  1. **The haze comes in a little.** The far island melts into the painted air sooner, and everything past the haze isn't even looked at. So a slower phone gets a moodier, more mysterious island, not a broken one. It rolls in over about 4 seconds, like weather.
+  2. **Then the resolution, a small step at a time.** The ink lines and paint grain are worked out for the real pixel size, so it still looks drawn.
+  3. **Then the grass and plumes thin out.**
+- Any step that didn't make things at least 5% faster is undone, and that lever is left alone for 30 seconds. The grass only comes back after 20 seconds of smooth play, so a hot phone can cool down.
+- **Strong devices go the other way:** full sharpness, and the haze opens 15% wider than normal, so you see more of the island.
+
 ## 0.79.0 (22 Dec 2026): lighter on phones
 **Want to change something? Start here**
 | I want to change... | File |
