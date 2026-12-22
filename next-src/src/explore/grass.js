@@ -12,7 +12,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
 import { WIND } from '../world/wind.js';
 import { CAPS } from '../style/caps.js';
-import { T, EXW, X0, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TILE_TH } from './land.js';
+import { T, EXW, X0, heightM, groundCol, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, TILE_TH, SCARS } from './land.js';
 
 function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (vertex colour)
   const pos = [], col = [], idx = [], nor = [];
@@ -30,6 +30,7 @@ function clump() {   // 7 blades in a loose tuft, base darker, tips lighter (ver
 // can grass grow here? (tile units; same rules the first build used)
 function grassy(x, y) {
   if (x < X0 + 2 || y < X0 + 2 || x > EXW - 2 || y > EXW - 2) return 0;
+  for (const s of SCARS) if (Math.hypot(x * T - s.x, y * T - s.z) < s.r * 1.3) return 0;   // (0.88 bare earth where the ground broke)
   const h = TILE_TH(Math.round(x), Math.round(y));
   if (h < -.15 || h > 8.5 || roadD(x, y) < 1.7 || polyD(x, y, RIVER) < 4.2 || rectD(x, y, CITY) < 1.5 || inRect(x, y, FARM, 1) || inRect(x, y, SOLAR, 1)) return 0;
   const s = Math.abs(TILE_TH(Math.round(x) + 1, Math.round(y)) - h) + Math.abs(TILE_TH(Math.round(x), Math.round(y) + 1) - h);
@@ -79,7 +80,7 @@ export function buildGrass(scene, tier) {
     mesh.setEnabled(n > 0);   // (no grass here, e.g. snow or town: switch the mesh off; with 0 instances Babylon built a shader without the instance-colour input and it failed)
   }
   return {
-    mesh,
+    mesh, again() { cx = 1e9; },   // (0.88 the ground changed: lay it afresh)
     get count() { return mesh.thinInstanceCount; },
     // (0.85 high up the tufts are a pixel each: not drawn, not laid. Flying low and fast they are laid less often)
     update(pos, fl) { gP.copyFrom(pos); if (fl?.on && fl.alt > 32) { if (mesh.isEnabled()) mesh.setEnabled(false); cx = 1e9; return; } if (Math.hypot(pos.x - cx, pos.z - cz) > (fl?.on ? 6 + Math.min(8, fl.v * .14) : 6)) lay(pos.x, pos.z); },

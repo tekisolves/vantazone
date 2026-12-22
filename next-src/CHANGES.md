@@ -1,5 +1,25 @@
 # VANTA ZONE NEXT: changes
 
+## 0.88.0 (22 Dec 2026): THE LAND BREAKS (real craters, falling trees)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how tough each tree is, where it breaks, how heavily it falls | `src/explore/fell.js` `NATURE` |
+| how deep and wide craters are | `src/explore/scars.js` `DEPTH`, `src/world/wreck.js` `crater` |
+| when damage heals (how far you must be, how old it is) | `src/world/wreck.js` `MEND` |
+| the black and white ink frame | `src/world/impact.js` |
+| the flying pieces, their ink edges, how long they hang, the stones that rise as he gathers | `src/world/rubble.js` |
+
+- **One rule: force against toughness.** Every blow has an energy, everything has a toughness by its nature, and blows add up. Five sizes: chip, crack, break, collapse, cataclysm.
+- **Real craters.** The land itself opens: he stands in it, takes cover in it, rubble rolls into it. Grass goes, rocks burst. (Out in the open. Streets still crack and throw slabs.)
+- **Trees break, each in its own way.** A pine snaps a third of the way up, a leaf tree goes at the foot, a giant takes many blows, groans, and comes down slowly. They fall away from the blow, hurt whoever is underneath, and can knock the next one down. Then they lie there as cover. Before that they shiver, drop leaves and stay leaning, so you can read what a tree has left. Bullets, fists, bolts, the Rush, a boost and the Almighty all count.
+- **The anime beat.** The biggest blows get one or two drawings in pure ink, then everything goes. Never more often than every 1.6 s, and never if the device asks for less motion. Big pieces hang in the air for a beat before they drop, and every piece has its edges drawn in ink.
+- **The ground answers him.** While he gathers his power, stones come up and turn round him. Let go and they are thrown.
+- **Damage stays while you are near** and heals once you are 95 m away.
+- Fixed: phones were getting the laptop's number of rubble pieces.
+- New test: `python3 tests/wreck.py` (add `film` for pictures).
+
+
 ## 0.87.0 (22 Dec 2026): THE STEADY BEAT (slow after a few minutes on the phone)
 **Want to change something? Start here**
 | I want to change... | File |

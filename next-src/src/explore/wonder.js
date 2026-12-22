@@ -13,7 +13,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly } from '../style/painterly.js';
 import { WIND } from '../world/wind.js';
 import { CAPS } from '../style/caps.js';
-import { T, EXW, X0, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS } from './land.js';
+import { T, EXW, X0, heightM, roadD, polyD, RIVER, CITY, rectD, inRect, FARM, SOLAR, BEACONS, SCARS } from './land.js';
 
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) ^ 1274126177; h = (h ^ (h >>> 13)) * 1103515245; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const FIELDS = [[103, 62, 11], [52, 40, 12], [98, 118, 12], [126, 40, 8], [60, 62, 9], [40, 104, 10]];   // tiles: x, y, radius
@@ -63,7 +63,7 @@ export function buildWonder(scene, tier, world) {
     cx = px; cz = pz; let n = 0;
     for (let i = Math.floor((px - R) / SP); i <= (px + R) / SP; i++) for (let j = Math.floor((pz - R) / SP); j <= (pz + R) / SP; j++) {
       const r1 = hash(i, j), r2 = hash(j, i + 3), x = (i + r1) * SP, z = (j + r2) * SP, d = Math.hypot(x - px, z - pz); if (d > R) continue;
-      const tx = x / T, ty = z / T, f = inField(tx, ty); if (f <= 0 || !open(tx, ty) || hash(i + 9, j) > .25 + f * 2) continue;
+      const tx = x / T, ty = z / T, f = inField(tx, ty); if (f <= 0 || !open(tx, ty) || hash(i + 9, j) > .25 + f * 2 || SCARS.some(s => Math.hypot(x - s.x, z - s.z) < s.r * 1.3)) continue;
       if (CAPS.shed && hash(i + 5, j - 2) < .45) continue;   // (0.50 a hot, slow phone: fewer plumes)
       const s = (.7 + hash(i - 4, j + 8) * .6) * Math.min(1, (R - d) / (R * .25)) * Math.min(1, .45 + f * 2);
       Quaternion.FromEulerAnglesToRef(0, r1 * 6.28, 0, q); sc.set(s, s * (.85 + r2 * .35), s); tr.set(x, heightM(x, z) - .04, z); Matrix.ComposeToRef(sc, q, tr, m); m.copyToArray(mats, n * 16);
@@ -128,7 +128,7 @@ export function buildWonder(scene, tier, world) {
   const grove = { x: BEACONS[1].x * T, z: BEACONS[1].y * T }; let red = 0, lastP = null;
 
   return {
-    drifters, stones,
+    drifters, stones, again() { cx = 1e9; },
     update(dt, pos, mood) {
       time += dt; gP.copyFrom(pos); if (Math.hypot(pos.x - cx, pos.z - cz) > 7) lay(pos.x, pos.z);
       const fog = scene.fogColor, night = mood ? mood.stars || 0 : 0;

@@ -3,6 +3,7 @@
 // Plus the river: one water plane at the river height with a soft painted look.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
@@ -31,6 +32,10 @@ export function buildTerrain(scene, tier) {
   const CH = 32;   // chunk = 32 x 32 tiles (86 m)
   const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, woods: WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
   const mmat = mountainMaterial(scene), chunks = [];
+  // 0.88 the same two materials with round windows in them, for the pieces of ground that have a crater (explore/scars.js)
+  const holes = Array.from({ length: 8 }, () => new Vector4(0, 0, -1, 0)), cutter = m => { for (let i = 0; i < 8; i++) m.AddUniform('hole' + i, 'vec4', holes[i]);
+    m.Fragment_MainBegin(Array.from({ length: 8 }, (_, i) => `{vec2 hd=vPositionW.xz-hole${i}.xy;if(hole${i}.z>0.&&dot(hd,hd)<hole${i}.z*hole${i}.z)discard;}`).join('')); return m; };
+  const cmat = cutter(painterly(scene, 'landCut', null, { stroke: .14, ground: 1, real: .55, woods: WOODLIGHT })), cmmat = cutter(mountainMaterial(scene)); cmat.AddUniform('wTime', 'float', 0);
   const tall = (cx, cy) => { let h = 0; for (let y = cy; y <= cy + CH; y += 2) for (let x = cx; x <= cx + CH; x += 2) h = Math.max(h, mountAt(x, y)); return h > 3; };
   // one chunk at a given grid step (1 = every tile corner)
   function chunk(cx, cy, step, name) {
@@ -58,17 +63,27 @@ export function buildTerrain(scene, tier) {
   // 0.46 LEVELS OF DETAIL (Babylon's mesh LOD, chosen by distance each frame): the high range is now three times the size, so a
   // chunk far away is drawn with a quarter (and further, a sixteenth) of its triangles. The silhouette against the sky barely
   // changes at that distance; the phone's triangle budget does. Near the hero every chunk keeps its full detail.
+  const byKey = new Map();
   const phone = tier.name === 'LOW', LOD = phone ? [[95, 2], [190, 4]] : tier.name === 'MID' ? [[150, 2], [300, 4]] : [[220, 2], [420, 4]];
   for (let cy = X0; cy < EXW; cy += CH) for (let cx = X0; cx < EXW; cx += CH) {
     const mt = tall(cx, cy), step = phone && !mt ? 2 : 1;   // (the mountains keep their detail up close on every phone)
     const m = chunk(cx, cy, step, 'land_' + cx + '_' + cy); m.material = mt ? mmat : mat; if (mt) { m.applyFog = false; m.farSee = true; } m.receiveShadows = true; m.isPickable = true;
-    m.freezeWorldMatrix(); chunks.push(m);
-    for (const [dist, st] of LOD) if (st > step) { const l = chunk(cx, cy, st, m.name + '_lod' + st); l.material = m.material; l.applyFog = m.applyFog; l.farSee = m.farSee; l.isPickable = false; l.receiveShadows = true; l.freezeWorldMatrix(); m.addLODLevel(dist, l); }
+    m.freezeWorldMatrix(); chunks.push(m); const ent = { cx, cy, step, mt, ms: [m] }; byKey.set(cx + '_' + cy, ent);
+    for (const [dist, st] of LOD) if (st > step) { const l = chunk(cx, cy, st, m.name + '_lod' + st); l.material = m.material; l.applyFog = m.applyFog; l.farSee = m.farSee; l.isPickable = false; l.receiveShadows = true; l.freezeWorldMatrix(); ent.ms.push(l); m.addLODLevel(dist, l); }
   }
   // the river: one plane at water height (the valley floor is below it, the banks above)
   const water = CreateGround('water', { width: 2400, height: 2400 }, scene);
   water.position.set(tileToM((EXW + X0) / 2), WATER, tileToM((EXW + X0) / 2));
   water.material = waterMaterial(scene); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
-  let t = 0; mat.onBindObservable.add(() => mat.getEffect()?.setFloat('wTime', t)); scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
-  return { chunks, water };
+  let t = 0; for (const m of [mat, cmat]) m.onBindObservable.add(() => m.getEffect()?.setFloat('wTime', t)); scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
+  // the ground exactly as it is drawn here: height (m) and colour, on the same triangles
+  const colAt = (x, y) => { const h = TILE_TH(x, y), hl = TILE_TH(x - 1, y), hr = TILE_TH(x + 1, y), hu = TILE_TH(x, y - 1), hd = TILE_TH(x, y + 1), slope = Math.hypot(hr - hl, hd - hu) / 2, cav = Math.max(-1, Math.min(1, ((hl + hr + hu + hd) / 4 - h) * 1.6)), c = groundCol(x, y, h, slope), k = 1 - cav * .14 - Math.min(.12, slope * .1); return [h * T, c[0] * k, c[1] * k, c[2] * k]; };
+  const where = (xm, zm) => { const x = xm / T, y = zm / T, cx = X0 + Math.floor((x - X0) / CH) * CH, cy = X0 + Math.floor((y - X0) / CH) * CH; return { x, y, ch: byKey.get(cx + '_' + cy) }; };
+  function drawn(xm, zm) { const { x, y, ch } = where(xm, zm), st = ch?.step ?? 1, i = Math.floor((x - X0) / st) * st + X0, j = Math.floor((y - X0) / st) * st + X0, fx = (x - i) / st, fy = (y - j) / st, b = colAt(i + st, j), c = colAt(i, j + st), a = fx + fy <= 1 ? colAt(i, j) : colAt(i + st, j + st);
+    const v = q => fx + fy <= 1 ? a[q] + (b[q] - a[q]) * fx + (c[q] - a[q]) * fy : a[q] + (c[q] - a[q]) * (1 - fx) + (b[q] - a[q]) * (1 - fy); return { h: v(0), c: [v(1), v(2), v(3)] }; }
+  function cut(list) { holes.forEach((h, i) => list[i] ? h.copyFrom(list[i]) : h.set(0, 0, -1, 0));
+    for (const e of byKey.values()) { const x0 = e.cx * T, z0 = e.cy * T, x1 = x0 + CH * T, z1 = z0 + CH * T, on = list.some(h => h.x + h.z > x0 && h.x - h.z < x1 && h.y + h.z > z0 && h.y - h.z < z1); if (on === !!e.cut) continue; e.cut = on; for (const m of e.ms) m.material = on ? (e.mt ? cmmat : cmat) : e.mt ? mmat : mat; } }
+  // compiled while loading, not at the first explosion
+  const warm = m => { for (const q of [cmat, cmmat, mat]) scene.executeWhenReady(() => q.forceCompilationAsync(m).catch(() => {})); };
+  return { chunks, water, mat, drawn, cut, warm };
 }

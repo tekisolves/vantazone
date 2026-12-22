@@ -103,6 +103,12 @@ export function makeAudio() {
     signal: () => { chord([523, 659, 784, 1047, 1319], 1.4, .13, 'sine', .11); tone(131, 131, 2, .2, 'sine', 0, fx, .4); },
     horn: () => { for (const f of [65, 98, 130.5]) tone(f, f * .97, 2.2, .22, 'sawtooth', 0, fx, .5); },
     charge: () => tone(90, 420, 1.05, .2, 'sawtooth', 0, fx, .8),
+    // 0.88 things breaking, made here: wood splitting, a giant's groan, a trunk landing, rock
+    crack: v => { for (let i = 0; i < 5; i++) { hiss(.05 + .05 * Math.random(), .5 * v, 2600 + 2400 * Math.random(), 500, 'bandpass', i * i * .022); } tone(190, 60, .16, .4 * v, 'square'); },
+    wood: v => { tone(150, 70, .09, .5 * v, 'triangle'); hiss(.05, .3 * v, 1800, 400, 'bandpass'); },
+    groan: v => { tone(74, 41, 1.3, .30 * v, 'sawtooth'); tone(111, 58, 1.1, .16 * v, 'sawtooth', .1); for (let i = 0; i < 7; i++) hiss(.03, .28 * v, 1500, 600, 'bandpass', .12 + i * .16 * (.6 + Math.random())); },
+    timber: v => { tone(66, 26, .8, 1.0 * v); hiss(.7, .55 * v, 900, 70, 'lowpass'); hiss(.9, .22 * v, 3800, 700, 'bandpass', .04); },
+    rock: v => { tone(110, 45, .2, .6 * v); for (let i = 0; i < 4; i++) hiss(.09, .4 * v, 1500 - i * 200, 200, 'lowpass', i * .05); },
     slam: () => { tone(80, 24, .9, .9); hiss(.7, .55, 1200, 60, 'lowpass'); },
     // 0.56 the Almighty, the reflect, the fists (recorded layers + a coded body, so they always sound even before the files load)
     wardOn: () => { sample('wardon'); },

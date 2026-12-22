@@ -93,7 +93,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const facingFoe = fo => { const d = player.pos.subtract(fo.ch.root.position); return Math.cos(Math.atan2(d.x, d.z) - (fo.yaw ?? fo.ch.root.rotation?.y ?? 0)) > .3; };
   const glyphs = makeGlyphs(scene, opt.tier || {});
   const bolts = makeBolts(scene, { tier: opt.tier || {}, glyphs, groundAt: (x, z) => world.groundAt(x, z),
-    solidAt: (x, y, z) => world.cols.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y < c.top && y > (c.bot ?? -99)),
+    solidAt: (x, y, z) => solidAt(x, y, z) || !!world.wreck && world.circlesNear(x, z).some(c => y < c.top && Math.hypot(x - c.cx, z - c.cz) < c.r),   // (0.88 trees stop a bolt)
     foes: () => foes,
     onHit: (fo, B, dmg, at) => { hud.mark('on'); sound('hit'); zap.bolt(at, chest(fo), .2, .6 + B.k);
       if (fo.kit2?.hp > 0 && facingFoe(fo)) { shieldHit(fo, dmg * 1.3, at); return; }
@@ -311,6 +311,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       bolts.fire(at, dir, (k - MELEE.bolt) / (1 - MELEE.bolt)); boltCd = BOLT.cd; player.boltDir = dir; }
     { const wall = player.mode === 'wall', D = player.cam.getDirection(Vector3.Forward()); let broke = false;   // 0.70 a loaded fist into a wall takes a piece out of it
       for (let s = .2; s < 2.2 && !broke; s += .3) { const q = at.add(D.scale(s)); if (solidAt(q.x, q.y, q.z)) broke = world.damage?.hit(q, null, .2 + .8 * k, D); }
+      if (!broke && world.wreck) broke = world.wreck.blow(at.add(D.scale(.9)), 1.5, .16 + 1.0 * k, new Vector3(D.x, 0, D.z).normalize()) > 0;   // 0.88 a fist into a tree
       if (wall && !broke && player.ww?.n) world.damage?.hit(player.pos.clone(), null, .15 + .6 * k); }
     if (k > MELEE.boom) { const b = (k - MELEE.boom) / (1 - MELEE.boom); bolts.boom(at, b); sound('boom', .6 + .4 * b); player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * b);
       for (const fo of foes) { if (fo.dead || hit.includes(fo)) continue; const d = fo.ch.root.position.subtract(at); d.y = 0; const l = d.length(); if (l > 4.5) continue; d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .6 + .5 * b); if (fo.hurt(Math.round(60 + 80 * b), 'chest', true)) { scored(); killFx(fo, at, 1.3); } } }
@@ -345,6 +346,9 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     const cone = coneNow();
     if (cone) { ray.direction.x += (Math.random() - .5) * cone * 2; ray.direction.y += (Math.random() - .5) * cone * 2; ray.direction.z += (Math.random() - .5) * cone * 2; ray.direction.normalize(); }
     const quick = burn((1 - gearOf().cur?.level) * .9 || 0); const hit = scene.pickWithRay(ray, m => m.isPickable && m.isEnabled() && m.name !== 'sky' && !m.name.startsWith('pcam'));
+    // 0.88 trees stop bullets, and a bullet into a crater goes on to the bottom of it
+    const tk = world.wreck?.trunk(ray.origin, ray.direction, hit && hit.hit ? hit.distance : RANGE); if (tk && hit) { hit.hit = true; hit.pickedPoint = tk.p; hit.trunk = tk; }
+    else if (hit && hit.hit && world.wreck && hit.pickedMesh.name.startsWith('land_') && world.groundAt(hit.pickedPoint.x, hit.pickedPoint.z) < hit.pickedPoint.y - .15) { const q = hit.pickedPoint.clone(); for (let i = 0; i < 40 && q.y > world.groundAt(q.x, q.z); i++) q.addInPlace(ray.direction.scale(.2)); hit.pickedPoint = q; }
     // muzzle: in front of the right hand, roughly where the pistol is
     // (0.40: the real end of the barrel, wherever his hand is)
     const gear = player.ch.gear;
@@ -361,6 +365,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     brain.hear(foes, W.quiet); sound(sup ? 'hush' : W.sound);
     const dist = hit?.hit ? hit.distance : 0, DMG = W.dmg + (W.far - W.dmg) * Math.max(0, Math.min(1, (dist - W.range[0]) / (W.range[1] - W.range[0])));
     if (!hit || !hit.hit) return;
+    if (hit.trunk) { world.wreck.shot(hit.trunk, ray.direction); world.damage?.mark(hit.trunk.p, hit.trunk.n, 1, quick); return; }
     const md = hit.pickedMesh.metadata;
     if (md && md.shield) { shieldHit(md.shield, DMG, hit.pickedPoint); hud.mark('on'); puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(.6); puff.setEnabled(true); return; }   // (0.46 the bulwark's shield stops it)
     if (md && md.foe && !md.foe.dead) {

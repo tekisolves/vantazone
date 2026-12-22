@@ -99,7 +99,14 @@ for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) TH[y * W + x] = heightAt
 function thTiles(x, y) { x = Math.max(0, Math.min(SPAN - .001, x - X0)); y = Math.max(0, Math.min(SPAN - .001, y - X0)); const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy,
   a = TH[iy * W + ix], b = TH[iy * W + ix + 1], c = TH[(iy + 1) * W + ix], d = TH[(iy + 1) * W + ix + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
 // metres in, metres out
-export const heightM = (xm, zm) => thTiles(xm / T, zm / T) * T;
+export const heightRaw = (xm, zm) => thTiles(xm / T, zm / T) * T;
+// 0.88 SCARS: the craters open right now (explore/scars.js). Each: x, z, r (bowl radius, m), d (depth, m), k (0..1 how open), a, b (its own ragged shape)
+export const SCARS = [];
+export function scarAt(xm, zm) { let lo = 0, hi = 0;
+  for (const s of SCARS) { const dx = xm - s.x, dz = zm - s.z, d2 = dx * dx + dz * dz; if (d2 > s.r * s.r * 2.6) continue; const a = Math.atan2(dx, dz), u = Math.sqrt(d2) / (s.r * (1 + .10 * Math.sin(3 * a + s.a) + .06 * Math.sin(7 * a + s.b)));
+    if (u < 1) { const v = (-s.d + s.d * 1.16 * u * u * (1.6 - .6 * u)) * s.k; if (v < 0) lo = Math.min(lo, v); else hi = Math.max(hi, v); } else if (u < 1.5) { const f = (1.5 - u) / .5; hi = Math.max(hi, s.d * .16 * f * f * s.k); } }
+  return lo < 0 ? lo : hi; }
+export const heightM = (xm, zm) => SCARS.length ? heightRaw(xm, zm) + scarAt(xm, zm) : heightRaw(xm, zm);
 export const tileToM = v => v * T;
 
 // GROUND COLOUR: grass that varies, rock on steep slopes, earth and sand by the river, roads, city paving, field patchwork, snow

@@ -59,8 +59,8 @@ export async function buildNature(scene, tier, world) {
 
   // ---- COLLIDERS: trunks + big rocks in a 10 m grid
   const G = new Map(), key = (x, z) => (Math.floor(x / 10) * 1000 + Math.floor(z / 10));
-  for (const t of items) { const r = t.k === 'giant' ? 1.15 * t.s : t.k === 'twisted' ? 1 : .45; const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push({ cx: t.x, cz: t.z, r, top: t.y + 20 }); }
-  for (const t of small) if (t.k === 'rock') { const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push({ cx: t.x, cz: t.z, r: .7 * t.s, top: t.y + 1.2 * t.s }); }
+  for (const t of items) { const r = t.k === 'giant' ? 1.15 * t.s : t.k === 'twisted' ? 1 : .45; const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push(t.col = { cx: t.x, cz: t.z, r, top: t.y + 20, tree: t }); }
+  for (const t of small) if (t.k === 'rock') { const k = key(t.x, t.z); if (!G.has(k)) G.set(k, []); G.get(k).push(t.col = { cx: t.x, cz: t.z, r: .7 * t.s, top: t.y + 1.2 * t.s, tree: t }); }
   world.addCircle = c => { const k = key(c.cx, c.cz); if (!G.has(k)) G.set(k, []); G.get(k).push(c); };
   world.circlesNear = (x, z) => { const out = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = G.get(key(x + i * 10, z + j * 10)); if (a) out.push(...a); } return out; };
 
@@ -90,7 +90,7 @@ export async function buildNature(scene, tier, world) {
     if (prepared.has(id)) return prepared.get(id);
     pmat = pmat || puffMaterial(scene);
     const { mesh, lo, hi } = makePuffTree(scene, kind, seed, lod, pmat, v % nv);
-    const e = { ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
+    const e = { id, ps: [mesh], s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
   }
   function prep(cont, name, target, isFar) {
     const id = (isFar ? 'F:' : 'N:') + name; if (prepared.has(id)) return prepared.get(id);
@@ -107,7 +107,7 @@ export async function buildNature(scene, tier, world) {
         if (/Bark|Rock|Trunk|Wood/i.test(p.material.name)) { p.material.transparencyMode = 0; p.material.useAlphaFromAlbedoTexture = false; }
         if (p.material.foliage) p.receiveShadows = false; } }   // (0.10: leaf cards shadowing each other turned bushes black inside; painted foliage is lit as a mass)
     }
-    const e = { ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
+    const e = { id, ps, s: target / (hi - lo), lo, buf: new Float32Array(16 * 64), n: 0, was: -1 }; bind(e); prepared.set(id, e); return e;
   }
   for (const c of [near, far]) for (const n of c.transformNodes) n.setEnabled(false);
   for (const m of [...near.meshes, ...far.meshes]) if (!m.thinInstanceCount) m.isVisible = m.getTotalVertices && m.getTotalVertices() ? m.isVisible : m.isVisible;
@@ -119,16 +119,16 @@ export async function buildNature(scene, tier, world) {
   const GIANT_K = tier.name === 'LOW' ? 115 / FAR_D : 1;
   const mx = new Matrix(), qt = new Quaternion(), sc = new Vector3(), tr = new Vector3();
   function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; e.bound = null; }   // (rare: a bigger GPU buffer, once)
-    const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
+    const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); if (t.leanX || t.leanZ) { ln.set(t.leanZ, 0, -t.leanX); const a = ln.length(); Quaternion.RotationAxisToRef(ln.scaleInPlace(1 / a), a + (t.shakeT > 0 ? Math.sin(t.shakeT * 38) * .025 * t.shakeT : 0), lq); lq.multiplyToRef(qt, qt); }   /* (0.88 hurt, it leans away from the blow, and shivers) */ sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
     Matrix.ComposeToRef(sc, qt, tr, mx); mx.copyToArray(e.buf, e.n * 16); e.n++; }
-  let timer = 0;
+  let timer = 0; const shaking = [], ln = new Vector3(), lq = new Quaternion();
   function pick(px, pz, fx, fz) {
     for (const e of prepared.values()) if (e) e.n = 0;
-    for (const t of items) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz), fd = FAR_D * (t.mt ? .72 : t.k === 'giant' ? GIANT_K : 1); if (d > fd) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
+    for (const t of items) { if (t.gone) continue; const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz), fd = FAR_D * (t.mt ? .72 : t.k === 'giant' ? GIANT_K : 1); if (d > fd) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
       if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (fd - d) / 14));   // (far trees grow in over the last metres: no popping)
       else if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
       else push(prep(far, FAR_KIND[t.k], HEIGHT[t.k], true), t); }
-    for (const t of small) { const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;
+    for (const t of small) { if (t.gone) continue; const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;
       if (t.k === 'grass') continue;                                   // (0.17: grass is the real blades in grass.js; the kit's grass cards were spiky)
       const kind = PUFF[t.k] ? prepPuff(t.k, t.v, tier.name === 'LOW' ? 1 : 0, t.k === 'fern' ? .8 : HEIGHT.bush)
         : tier.name === 'LOW' ? (t.k === 'rock' ? prep(far, 'rock' + (t.v % 3 + 1), HEIGHT.rock, true) : null)
@@ -142,6 +142,11 @@ export async function buildNature(scene, tier, world) {
   }
   return {
     count: items.length + small.length, trees: items,
-    update(dt, pos, yaw) { if ((timer -= dt) > 0) return; timer = .25; pick(pos.x, pos.z, Math.sin(yaw), Math.cos(yaw)); },
+    again() { timer = 0; },
+    // 0.88 for explore/fell.js: the things near a point, and the mesh a tree is drawn with up close
+    near(x, z, r) { const out = []; for (let i = Math.floor((x - r) / 10); i <= Math.floor((x + r) / 10); i++) for (let j = Math.floor((z - r) / 10); j <= Math.floor((z + r) / 10); j++) for (const c of G.get(i * 1000 + j) || []) if (c.tree && Math.hypot(c.tree.x - x, c.tree.z - z) < r) out.push(c.tree); return out; },
+    source(t) { const e = PUFF[t.k] ? prepPuff(t.k, t.v, tier.phone ? 1 : 0, HEIGHT[t.k]) : prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false); return e && { e }; },
+    small,
+    update(dt, pos, yaw) { for (const t of items) if (t.shakeT > 0) { t.shakeT -= dt; timer = 0; } if ((timer -= dt) > 0) return; timer = .25; pick(pos.x, pos.z, Math.sin(yaw), Math.cos(yaw)); },
   };
 }

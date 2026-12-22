@@ -12,11 +12,14 @@
 //   ground(p, k)             the ground breaks: a crater, tilted slabs, clods
 //   mark(p, n, k)            a bolt: a small glowing pock that cools to a scorch, chips and a puff
 //   nick(p, n)               a footstep that cracks the wall (running up it in the Rush)
-// The world still heals (it is the Signal's island), but late and quietly: ~14 s on, the pieces lift and go back while you look elsewhere.
+// 0.88 The big things live next door: this file passes every blow on to world/wreck.js (craters, trees, buildings, cliffs). The pieces now
+// stay where they fell while you are near, big ones hang in the air for a beat before they drop (the anime beat), every one has its edges
+// drawn in ink, and they come up off the ground round him while he gathers his power (lift).
 // Cost: 5 fragment shapes drawn as thin instances (5 draws for up to 150 pieces), one mesh for all pocks, a pool of 14 holes.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -26,7 +29,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { groundCol, T, CITY } from '../explore/land.js';
 
 const G = 14, BOUNCE = .28, GRIP = .62;      // gravity (m/s2, scaled for game feel), speed kept per bounce, sideways speed kept
-const HOLD = [12, 16];                       // seconds before the Signal puts it back
+const HOLD = [7, 12];                        // seconds a small chip stays (anything bigger stays until you have gone: wreck.js MEND)
 const KIND = {                               // colour of the pieces, colour of the broken inside, how it breaks (which hole picture)
   brick:    { out: [.50, .42, .36], inn: [.52, .34, .27], hole: 0, dust: [.80, .68, .60] },
   concrete: { out: [.62, .60, .56], inn: [.76, .74, .70], hole: 1, dust: [.82, .80, .76] },
@@ -43,9 +46,16 @@ function shard(scene, name, slices, flat) {
   const V = P.map(p => new Vector3(...p).normalize().scale(rr(.42, .62)));
   for (let i = 0; i < slices; i++) { const n = new Vector3(rnd() - .5, rnd() - .5, rnd() - .5).normalize(), d = rr(.16, .32); for (const v of V) { const k = Vector3.Dot(v, n) - d; if (k > 0) v.subtractInPlace(n.scale(k)); } }
   for (const v of V) v.y *= flat;
-  const pos = [], nor = [], col = []; for (const f of F) { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); if (Vector3.Dot(n, a) < 0) n.scaleInPlace(-1);
-    const l = rr(.82, 1.1); for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(l, l, l, 1); } }
-  const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = pos; vd.normals = nor; vd.colors = col; vd.indices = pos.map((_, i) => i).slice(0, pos.length / 3); vd.applyToMesh(m); return m; }
+  return facets(scene, name, V, F); }
+// flat faces, each with how far every point is from its edges (bary), so the shader can draw the edge in ink. An edge between two faces that lie flat together isn't an edge
+function facets(scene, name, V, F) {
+  const nrm = f => { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); return Vector3.Dot(n, a.add(b).addInPlace(c)) < 0 ? n.scaleInPlace(-1) : n; }, FN = F.map(nrm), bary = [], flat = (i, a, b) => F.some((h, j) => j !== i && h.includes(a) && h.includes(b) && Vector3.Dot(FN[i], FN[j]) > .94);
+  const pos = [], nor = [], col = []; for (const [fi, f] of F.entries()) { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); if (Vector3.Dot(n, a) < 0) n.scaleInPlace(-1);
+    const l = rr(.82, 1.1), e0 = flat(fi, f[1], f[2]) ? 1 : 0, e1 = flat(fi, f[0], f[2]) ? 1 : 0, e2 = flat(fi, f[0], f[1]) ? 1 : 0; bary.push(1, e1, e2, e0, 1, e2, e0, e1, 1); for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(l, l, l, 1); } }
+  const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = pos; vd.normals = nor; vd.colors = col; vd.indices = pos.map((_, i) => i).slice(0, pos.length / 3); vd.applyToMesh(m); m.setVerticesData('bary', bary, false, 3); return m; }
+// a chiselled block: a box with its corners knocked about and one or two broken off (brickwork and concrete come away like this, not like pebbles)
+function block(scene, name, x, y, z, rough) { const V = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) { const c = rnd() < .22 ? rr(.55, .8) : 1; V.push(new Vector3(i * x * c * rr(1 - rough, 1), j * y * c * rr(1 - rough, 1), k * z * c * rr(1 - rough, 1))); }
+  const Q = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]], F = []; for (const q of Q) F.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); return facets(scene, name, V, F); }
 
 // THE HOLES, drawn once: 0 brick (stepped along the courses), 1 concrete (a shell with cracks), 2 metal / wood (a torn dent), 3 earth (a bowl)
 function holes(scene) {
@@ -75,18 +85,19 @@ function dustTex(scene) { const N = 64, t = new DynamicTexture('rubbleDust', { w
   t.hasAlpha = true; t.update(false); return t; }
 
 export function makeRubble(scene, world, groundAt, opt = {}) {
-  const phone = !!opt.phone, MAXP = phone ? 64 : 150, MAXH = 14, MAXM = phone ? 24 : 48;
+  const phone = !!opt.phone, MAXP = phone ? 90 : 270, MAXH = phone ? 14 : 22, MAXM = phone ? 24 : 48;
   const dead = new Matrix(); dead.reset(); const mt = new Matrix();
   // ---- the pieces
-  const stone = new StandardMaterial('rubble', scene); stone.diffuseColor = new Color3(1, 1, 1); stone.specularColor = new Color3(.03, .03, .03); stone.ambientColor = new Color3(1, 1, 1);
-  const SH = 5, per = Math.ceil(MAXP / SH), shapes = [], pieces = [];
-  for (let i = 0; i < SH; i++) { const m = shard(scene, 'rubble' + i, 3 + (i % 3), i === 4 ? .38 : rrr(i)); m.material = stone; m.isPickable = false; m.receiveShadows = !phone; m.alwaysSelectAsActiveMesh = true; m.useVertexColors = true;
+  const stone = new CustomMaterial('rubble', scene); stone.AddAttribute('bary'); stone.Vertex_Definitions('attribute vec3 bary;varying vec3 vBary;varying float vNear;'); stone.Vertex_MainEnd('vBary=bary;vNear=clamp(gl_Position.w*.05,.0,1.);'); stone.Fragment_Definitions('varying vec3 vBary;varying float vNear;'); stone.Fragment_Before_FragColor('{float e=min(vBary.x,min(vBary.y,vBary.z));float w=mix(.07,.16,vNear)*(.75+.5*sin(vPositionW.x*9.+vPositionW.y*13.));color.rgb*=mix(.16,1.,smoothstep(w*.45,w,e));}'); stone.diffuseColor = new Color3(1, 1, 1); stone.specularColor = new Color3(.03, .03, .03); stone.ambientColor = new Color3(1, 1, 1);
+  const SH = 6, per = Math.ceil(MAXP / SH), shapes = [], pieces = [];
+  for (let i = 0; i < SH; i++) { const m = i === 5 ? block(scene, 'rubble5', .07, .62, .10, .5) : i === 0 ? block(scene, 'rubble0', .5, .34, .4, .22) : i === 1 ? block(scene, 'rubble1', .42, .42, .42, .3) : shard(scene, 'rubble' + i, 3 + (i % 3), i === 4 ? .38 : rrr(i)); m.material = stone; m.isPickable = false; m.receiveShadows = !phone; m.alwaysSelectAsActiveMesh = true; m.useVertexColors = true;
     const buf = new Float32Array(per * 16), col = new Float32Array(per * 4).fill(1); m.thinInstanceSetBuffer('matrix', buf, 16, false); m.thinInstanceSetBuffer('color', col, 4, false); m.setEnabled(false); if (!phone) world.cast?.(m); shapes.push({ m, buf, col, used: 0 }); }
   function rrr(i) { return [.72, .9, .6, .8][i % 4]; }
   for (let i = 0; i < MAXP; i++) pieces.push({ on: false, s: i % SH, i: (i / SH) | 0, p: new Vector3(), v: new Vector3(), q: new Quaternion(), w: new Vector3(), home: new Vector3(), hq: new Quaternion(), size: 1, state: 0, t: 0, hold: 0, floor: 0 });
   let nextP = 0, live = 0;
-  const take = big => { for (let k = 0; k < MAXP; k++) { const c = pieces[nextP = (nextP + 1) % MAXP]; if (!c.on && (big === undefined || (c.s === 4) === big)) return c; } let old = pieces[0]; for (const c of pieces) if (c.t > old.t) old = c; return old; };
-  function throwOut(p, v, size, rgb, slab) { const c = take(slab); if (!c.on) live++; c.on = true; c.state = 0; c.t = 0; c.size = size; c.p.copyFrom(p); c.home.copyFrom(p); c.v.copyFrom(v); c.hold = rr(...HOLD);
+  const fits = (c, kind) => kind === 'slab' ? c.s === 4 : kind === 'splint' ? c.s === 5 : c.s < 4;
+  const take = kind => { for (let k = 0; k < MAXP; k++) { const c = pieces[nextP = (nextP + 1) % MAXP]; if (!c.on && fits(c, kind)) return c; } let old = null; for (const c of pieces) if (fits(c, kind) && (!old || c.t > old.t)) old = c; return old; };
+  function throwOut(p, v, size, rgb, slab) { const c = take(slab); if (!c.on) live++; c.on = true; c.state = 0; c.t = 0; c.size = size; c.p.copyFrom(p); c.home.copyFrom(p); c.v.copyFrom(v); c.hold = size > .16 ? 1e9 : rr(...HOLD); c.hang = 0; c.up = false; c.still = false; c.slab = false; c.age = 0;
     c.w.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).scaleInPlace(Math.min(16, (3 + v.length()) / (.35 + size * 2))); Quaternion.RotationYawPitchRollToRef(rr(0, 6), rr(0, 6), rr(0, 6), c.q); c.hq.copyFrom(c.q); c.floor = null; c.home2 = false;
     const l = rr(.78, 1.12); shapes[c.s].col.set([rgb[0] * l, rgb[1] * l, rgb[2] * l, 1], c.i * 4); shapes[c.s].dirty = true; shapes[c.s].m.setEnabled(true); return c; }
 
@@ -94,7 +105,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
   const tex = holes(scene), hm = new StandardMaterial('holes', scene); hm.diffuseTexture = tex; hm.useAlphaFromDiffuseTexture = true; hm.specularColor = Color3.Black(); hm.zOffset = -6; hm.zOffsetUnits = -6; hm.backFaceCulling = false; hm.transparencyMode = 3; hm.alphaCutOff = .2; hm.forceDepthWrite = true;   // (cut and blended, and it writes depth: window glass behind a hole must not be drawn over it)
   const hp = []; for (let i = 0; i < MAXH; i++) { const m = CreatePlane('hole', { size: 1, updatable: true }, scene); m.material = hm; m.isPickable = false; m.setEnabled(false); m.receiveShadows = !phone; m.rotationQuaternion = new Quaternion(); m.alphaIndex = 5; hp.push({ m, t: 99, hold: 0, size: 1, kind: 0 }); }
   let nextH = 0;
-  function hole(p, n, size, kind) { const h = hp[nextH]; nextH = (nextH + 1) % MAXH; h.t = 0; h.hold = rr(...HOLD) + 1; h.size = size; h.m.setEnabled(true); h.m.visibility = 1; h.m.scaling.setAll(size * .4);
+  function hole(p, n, size, kind) { const h = hp[nextH]; nextH = (nextH + 1) % MAXH; h.t = 0; h.out = 0; h.hold = 1e8; h.size = size; h.m.setEnabled(true); h.m.visibility = 1; h.m.scaling.setAll(size * .4);
     const u = kind % 2 * .5, v = (kind >> 1) * .5; h.m.updateVerticesData('uv', [u, 1 - v - .5, u + .5, 1 - v - .5, u + .5, 1 - v, u, 1 - v]);
     h.m.position.copyFrom(p).addInPlace(n.scale(.03)); face(n, h.m.rotationQuaternion, Math.abs(n.y) > .6 ? rr(0, 6) : 0); return h; }
   const X = new Vector3(), Y = new Vector3(), Z = new Vector3();
@@ -132,21 +143,21 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
     for (let i = 0; i < n0; i++) { const r = R * Math.sqrt(rnd()) * .85, a = rnd() * 6.283, s = sizeOf(.09, .3 + .42 * e), light = Math.min(1.6, Math.pow(.24 / s, .5));
       const from = at.add(side.scale(Math.cos(a) * r)).addInPlace(new Vector3(0, Math.sin(a) * r, 0)).addInPlace(out.scale(s * .4));
       const v = out.scale((1 + 3.4 * e) * light * rr(.5, 1.2)).addInPlace(side.scale(Math.cos(a) * r / R * (1 + 3 * e) * light)).addInPlace(new Vector3(0, (.4 + 3.6 * e * rnd()) * light + Math.sin(a) * 1.4 * e, 0)); if (dir) v.addInPlace(dir.scale(rr(-.6, .4) * e));
-      throwOut(from, v, s, rnd() < .55 ? K.out : K.inn); }
+      const q = throwOut(from, v, s, rnd() < .55 ? K.out : K.inn); if (e > .6 && s > .22) { q.v.y += 3 * e; q.hang = rr(.12, .34) * e; } }
     dust(at, out, K.dust, .35 + .65 * e); return true; }
 
   // the ground: earth in a bowl, a road in slabs. k 0..1
   function ground(p, k = .5) { k = Math.max(0, Math.min(1, k)); const gy = groundAt(p.x, p.z), d = .6, n = new Vector3(groundAt(p.x - d, p.z) - groundAt(p.x + d, p.z), 2 * d, groundAt(p.x, p.z - d) - groundAt(p.x, p.z + d)).normalize(), town = inCity(p.x, p.z);
     if (opt.waterY !== undefined && gy < opt.waterY + .05) return false;
-    const slope = Math.min(2, Math.hypot(n.x, n.z) / Math.max(.2, n.y)), c = town ? [.42, .42, .44] : groundCol(p.x / T, p.z / T, gy / T, slope).map(v => v * .95), dirt = town ? [.56, .54, .50] : [.42, .32, .23], R = .5 + 1.5 * k, at = new Vector3(p.x, gy, p.z);
-    hole(at, n, R * 3, town ? 1 : 3);
+    const slope = Math.min(2, Math.hypot(n.x, n.z) / Math.max(.2, n.y)), c = town ? [.42, .42, .44] : groundCol(p.x / T, p.z / T, gy / T, slope).map(v => v * .95), dirt = town ? [.56, .54, .50] : [.42, .32, .23], at = new Vector3(p.x, gy, p.z); let R = .5 + 1.5 * k;
+    const deep = api.world?.ground(at, k); if (deep) R = deep.r; else hole(at, n, R * 3, town ? 1 : 3);   // (0.88 a real hole in the land where it can be: explore/scars.js)
     // the rim: flat plates of the surface, pushed up and leaning out
-    const plates = Math.round((phone ? 4 : 6) + (phone ? 3 : 7) * k); for (let i = 0; i < plates; i++) { const a = i / plates * 6.283 + rr(-.25, .25), r = R * rr(.72, 1.05), s = rr(.35, .55) + .55 * k * rnd(), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, q = throwOut(new Vector3(x, groundAt(x, z) - .1, z), Vector3.Zero(), s, i % 3 ? c : dirt, true);
+    const plates = Math.round((phone ? 4 : 6) + (phone ? 3 : 7) * k); for (let i = 0; i < plates; i++) { const a = i / plates * 6.283 + rr(-.25, .25), r = R * rr(.72, 1.05), s = rr(.35, .55) + .55 * k * rnd(), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, q = throwOut(new Vector3(x, groundAt(x, z) - .1, z), Vector3.Zero(), s, i % 3 ? c : dirt, 'slab');
       q.state = 3; q.lift = rr(.10, .24) * (.5 + k); Quaternion.RotationAxisToRef(new Vector3(Math.cos(a), 0, -Math.sin(a)), -rr(.35, .85), q.q); q.q.multiplyInPlace(Quaternion.RotationAxis(Vector3.Up(), rnd() * 6)); }
-    const clods = Math.round((phone ? 5 : 9) + (phone ? 8 : 20) * k); for (let i = 0; i < clods; i++) { const a = rnd() * 6.283, s = sizeOf(.06, .16 + .2 * k), l = Math.min(1.5, Math.pow(.14 / s, .5)), u = rr(.4, 1) * (1.5 + 3.4 * k) * l; throwOut(at.add(new Vector3(Math.sin(a) * R * .5, .15, Math.cos(a) * R * .5)), new Vector3(Math.sin(a) * u, (2 + 5 * k * rnd()) * l, Math.cos(a) * u), s, rnd() < .4 ? c : dirt); }
+    const clods = Math.round((phone ? 5 : 9) + (phone ? 8 : 20) * k); for (let i = 0; i < clods; i++) { const a = rnd() * 6.283, s = sizeOf(.06, .16 + .2 * k), l = Math.min(1.5, Math.pow(.14 / s, .5)), u = rr(.4, 1) * (1.5 + 3.4 * k) * l; throwOut(at.add(new Vector3(Math.sin(a) * R * .5, .15, Math.cos(a) * R * .5)), new Vector3(Math.sin(a) * u, (2 + 5 * k * rnd()) * l, Math.cos(a) * u), s, rnd() < .4 ? c : dirt).hang = k > .55 && s > .16 ? rr(.12, .4) * k : 0; }
     dust(at, n, town ? KIND.concrete.dust : [.62, .52, .40], .3 + .6 * k); return true; }
 
-  function blast(at, r, energy = .6) { const done = []; for (const c of world.cols) { if (c.circ || at.y > c.top + 1) continue; const x = Math.max(c.x0, Math.min(at.x, c.x1)), z = Math.max(c.z0, Math.min(at.z, c.z1)), d = Math.hypot(x - at.x, z - at.z); if (d < r && d > .01) done.push([d, new Vector3(x, Math.min(c.top - .3, at.y + rr(-.2, .8)), z)]); }
+  function blast(at, r, energy = .6) { api.world?.blast(at, r, energy); const done = []; for (const c of world.cols) { if (c.circ || at.y > c.top + 1) continue; const x = Math.max(c.x0, Math.min(at.x, c.x1)), z = Math.max(c.z0, Math.min(at.z, c.z1)), d = Math.hypot(x - at.x, z - at.z); if (d < r && d > .01) done.push([d, new Vector3(x, Math.min(c.top - .3, at.y + rr(-.2, .8)), z)]); }
     done.sort((a, b) => a[0] - b[0]); let n = 0; for (const [d, p] of done.slice(0, phone ? 2 : 4)) { const e = energy * (1 - .75 * d / r); if (e > .08 && hit(p, null, e)) n++; } return n; }
 
   function mark(p, n, k = 1, rgb = [1, .78, .5]) { const m = pk[nextM]; const i = nextM; nextM = (nextM + 1) % MAXM; m.t = 0; m.rgb = rgb; hot = 1; const q = new Quaternion(); face(n, q, 0); const s = (.16 + .12 * rnd()) * k; Matrix.ComposeToRef(new Vector3(s, s, s), q, p.add(n.scale(.012)), mt); mt.copyToArray(pb, i * 16); pocks.thinInstanceBufferUpdated('matrix'); pocks.setEnabled(true);
@@ -156,16 +167,32 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
 
   function nick(p, n) { const f = faceAt(p, .4); if (!f) return; const K = kindOf(f.c, p), at = p.clone(); if (f.ax === 'x') at.x = f.plane; else at.z = f.plane; const h = hole(at, n, rr(.7, 1.05), 1); h.hold = 5; for (let j = 0; j < (phone ? 2 : 4); j++) throwOut(at.add(n.scale(.1)), n.scale(rr(1, 3)).addInPlace(new Vector3(rr(-1, 1), rr(-1, 1.5), rr(-1, 1))), sizeOf(.05, .14), K.out).hold = 4; }
 
+  // 0.88 long splinters of wood, the way the trunk went
+  function splinters(at, dir, r, n) { n = Math.round(n * (phone ? .55 : 1)); for (let i = 0; i < n; i++) { const a = rnd() * 6.283, s = sizeOf(.16, .5 + r), l = Math.min(1.5, Math.pow(.3 / s, .5)); const c = throwOut(at.add(new Vector3(Math.sin(a) * r * .7, rr(-.3, .4), Math.cos(a) * r * .7)), new Vector3(Math.sin(a) * rr(1, 4) - dir.x * rr(0, 3), rr(1.5, 6), Math.cos(a) * rr(1, 4) - dir.z * rr(0, 3)).scaleInPlace(l), s, rnd() < .6 ? KIND.wood.inn : KIND.wood.out, 'splint'); if (s < .3) c.hold = rr(...HOLD); } dust(at, dir.scale(-1), KIND.wood.dust, .25 + .3 * r); }
+  // a thing that bursts where it stood
+  function burstOut(at, dir, r, n, a, b) { n = Math.round(n * (phone ? .6 : 1)); for (let i = 0; i < n; i++) { const q = rnd() * 6.283, s = sizeOf(.12, .5 * r), l = Math.min(1.5, Math.pow(.26 / s, .5)); throwOut(at.add(new Vector3(Math.sin(q) * r * .5 * rnd(), rr(-.3, .4) * r, Math.cos(q) * r * .5 * rnd())), new Vector3(Math.sin(q) * rr(1, 3) + dir.x * rr(1, 5), rr(1, 5), Math.cos(q) * rr(1, 3) + dir.z * rr(1, 5)).scaleInPlace(l), s, rnd() < .6 ? a : b); } dust(at, dir, KIND.concrete.dust, .4 * r); }
+  // 0.88 THE GROUND ANSWERS HIM: while he gathers (k 0..1) stones come up off the ground and turn slowly round him; let go, and they are thrown or dropped
+  const held = []; let lastK = -1;
+  function lift(dt, k, at) { if (k > .15) { const want = Math.min(phone ? 9 : 24, Math.round((k - .1) * (phone ? 11 : 28))), gy = groundAt(at.x, at.z), low = at.y - gy < 1.5;
+      if (low && held.length < want && (liftT -= dt) < 0) { liftT = .05; const a = rnd() * 6.283, r = rr(1.1, 3.4), x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r, s = sizeOf(.07, .16 + .26 * k), g = inCity(x, z) ? [.55, .53, .50] : groundCol(x / T, z / T, groundAt(x, z) / T, .3), c = throwOut(new Vector3(x, groundAt(x, z), z), Vector3.Zero(), s, rnd() < .4 ? g : [.46, .40, .34]); c.state = 5; c.a = a; c.r0 = r; c.h0 = rr(.35, 1.9) * Math.min(1.3, Math.pow(.2 / s, .35)); c.sp = rr(-1, 1); c.w.normalize(); held.push(c); }
+      for (const c of held) { c.want = Math.min(1, k * 1.15); c.cx = at.x; c.cz = at.z; } lastK = k; }
+    else if (held.length) { for (const c of held) if (c.state === 5) { c.state = 0; c.t = 0; c.hold = rr(...HOLD); const d = c.p.subtract(at); d.y = 0; d.normalize(); c.v.copyFrom(d.scale(rr(2, 5) * (1 + 2.2 * lastK))); c.v.y = rr(.5, 3); c.w.scaleInPlace(8); } held.length = 0; } }
+  let liftT = 0;
+  function mend(far, after) { for (const c of pieces) if (c.on && c.state === 1 && (c.age = (c.age || 0) + 1) > after && far(c.p.x, c.p.z)) c.hold = 0; for (const h of hp) if (h.t < 1e8 && h.m.isEnabled() && h.t > after && far(h.m.position.x, h.m.position.z)) h.hold = 0; }
+
   const dq = new Quaternion(), sc = new Vector3(), one = new Quaternion();
-  function update(dt) {
+  function update(dt0) { const dt = dt0 * (api.world?.impact.pace ?? 1);
     if (live) for (const c of pieces) { if (!c.on) continue; c.t += dt; const S = shapes[c.s]; let vis = 1;
       if (c.state === 0) {                                      // flying
+        // 0.88 THE BEAT: near the top of its flight a big piece hangs for a moment, then drops
+        if (c.hang > 0 && c.v.y < 2.2) { c.hang -= dt; const k = Math.exp(-dt * 7); c.v.scaleInPlace(k); c.w.scaleInPlace(Math.exp(-dt * 3)); c.v.y += (.25 - c.v.y) * (1 - k); } else
         c.v.y -= G * dt; c.p.addInPlaceFromFloats(c.v.x * dt, c.v.y * dt, c.v.z * dt); const w = c.w.length(); if (w > .01) { Quaternion.RotationAxisToRef(c.w.scale(1 / w), w * dt, dq); dq.multiplyToRef(c.q, c.q); }
         const g = (c.v.y > 0 && c.floor !== null ? c.floor : (c.floor = groundAt(c.p.x, c.p.z))) + c.size * .24;
         if (c.p.y < g) { c.p.y = g; const im = -c.v.y; if (im > 1.1) { c.v.y = im * BOUNCE; c.v.x *= GRIP; c.v.z *= GRIP; const roll = Math.hypot(c.v.x, c.v.z) / (c.size * .5); c.w.set(c.v.z, 0, -c.v.x).normalize().scaleInPlace(Math.min(14, roll)); }   // (it rolls the way it is going)
           else { // out of bounces: slide to a stop, or roll on down a steep slope
             const d = .4, sx = groundAt(c.p.x + d, c.p.z) - groundAt(c.p.x - d, c.p.z), sz = groundAt(c.p.x, c.p.z + d) - groundAt(c.p.x, c.p.z - d), st = Math.hypot(sx, sz) / (2 * d); c.v.y = 0; if (st > .55 && c.t < 5) { c.v.x -= sx * 4 * dt * 10; c.v.z -= sz * 4 * dt * 10; const k = Math.exp(-dt * 1.5); c.v.x *= k; c.v.z *= k; } else { const k = Math.exp(-dt * 9); c.v.x *= k; c.v.z *= k; c.w.scaleInPlace(k); if (c.v.x * c.v.x + c.v.z * c.v.z < .01) { c.state = 1; c.t = 0; } } } }
         if (c.t > 7) { c.state = 1; c.t = 0; } }
+      else if (c.state === 5) { const k = c.want; c.a += dt * (.5 + .5 * c.sp); const r0 = c.r0 * (1 - .15 * k), tx = c.cx + Math.sin(c.a) * r0, tz = c.cz + Math.cos(c.a) * r0, g = groundAt(tx, tz), ty = g + c.h0 * k + Math.sin(c.t * 2.2 + c.a) * .08 * k, e = 1 - Math.exp(-dt * 6); c.p.x += (tx - c.p.x) * e; c.p.z += (tz - c.p.z) * e; c.p.y += (ty - c.p.y) * e; Quaternion.RotationAxisToRef(c.w, dt * (.6 + 2 * k), dq); dq.multiplyToRef(c.q, c.q); }   // (0.88 held up by his power)
       else if (c.state === 3) { const k = Math.min(1, c.t / .09), up = c.lift * (1 - (1 - k) * (1 - k)); c.p.y = c.home.y + up; if (c.t > .12) { c.state = 1; c.t = 0; c.slab = true; } }   // (a plate of ground: thrown up in a tenth of a second, then it stays)
       else if (c.state === 1) { if (c.t > c.hold) { c.state = 2; c.t = 0; } else if (c.t < .02 || c.still) continue; }
       else { const k = Math.min(1, c.t / 1.1), e = k * k * (3 - 2 * k); if (c.slab || c.size < .1) vis = 1 - e; else { Vector3.LerpToRef(c.p, c.home, 1 - Math.exp(-dt * 5), c.p); vis = 1 - Math.max(0, k - .75) * 4; }   // back where it came from (small ones just sink away)
@@ -173,9 +200,10 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
       sc.setAll(c.size * vis); Matrix.ComposeToRef(sc, c.q, c.p, mt); mt.copyToArray(S.buf, c.i * 16); S.mv = true; }
     for (const S of shapes) { if (S.mv) { S.m.thinInstanceBufferUpdated('matrix'); S.mv = false; } if (S.dirty) { S.m.thinInstanceBufferUpdated('color'); S.dirty = false; } }
     if (!live) for (const S of shapes) if (S.m.isEnabled()) S.m.setEnabled(false);
-    for (const h of hp) { if (h.t > 90) continue; h.t += dt; if (h.t < .07) h.m.scaling.setAll(h.size * (.4 + .6 * h.t / .07)); else if (h.t < .2) h.m.scaling.setAll(h.size); if (h.t > h.hold) { const k = (h.t - h.hold) / 1.4; h.m.scaling.setAll(h.size * Math.max(.01, 1 - k * k)); if (k >= 1) { h.m.setEnabled(false); h.t = 99; } } }
+    for (const h of hp) { if (!h.m.isEnabled()) continue; h.t += dt; if (h.t < .07) h.m.scaling.setAll(h.size * (.4 + .6 * h.t / .07)); else if (h.t < .2) h.m.scaling.setAll(h.size); if (h.t > h.hold) { h.out = (h.out || 0) + dt; const k = h.out / 1.4; h.m.scaling.setAll(h.size * Math.max(.01, 1 - k * k)); if (k >= 1) { h.m.setEnabled(false); h.t = 99; } } }
     if (hot) { let any = 0; for (let i = 0; i < MAXM; i++) { const m = pk[i]; if (m.t > 20) { pc[i * 4 + 3] = 0; continue; } m.t += dt; any = 1; const h = Math.exp(-m.t * 2.6), a = Math.min(1, (20 - m.t) / 2); for (let j = 0; j < 3; j++) pc[i * 4 + j] = .07 + (Math.min(1, m.rgb[j] * (.5 + h)) - .07) * Math.min(1, h * 1.5); pc[i * 4 + 3] = a * .92; } pocks.thinInstanceBufferUpdated('color'); if (!any) { hot = 0; pocks.setEnabled(false); } }
   }
-  return { hit, ground, blast, mark, nick, update, get count() { return live; }, pieces, holes: hp,
+  const api = { hit, ground, blast, mark, nick, update, splinters, burst: burstOut, lift, mend, puff: (p, k, rgb) => dust(p, Vector3.UpReadOnly, rgb, k), world: null, get count() { return live; }, pieces, holes: hp,
     dispose() { for (const S of shapes) S.m.dispose(); for (const h of hp) h.m.dispose(); pocks.dispose(); burst.dispose(); cloud.dispose(); } };
+  return api;
 }

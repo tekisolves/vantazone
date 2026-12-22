@@ -48,7 +48,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const fwd = new Vector3(), right = new Vector3();
   // 0.58 WALL-WALK (game/wallwalk.js): the Signal holds his feet to any wall
   // 0.59 RUBBLE: a building's face breaks off in blocks where the Rush hits it, and the Signal heals it back
-  const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!window.VZN?.tier?.phone, waterY: opt.waterY }); world.damage = rubble;   // 0.70 anything that hits the world tells it here (world/rubble.js)
+  const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!(opt.tier || window.VZN?.tier)?.phone, waterY: opt.waterY }); world.damage = rubble;   // 0.70 anything that hits the world tells it here (world/rubble.js)
   P.rubble = rubble;   // (test hook: chunk count)
   const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
     look: () => cam.getDirection(Vector3.Forward()), side: x => Vector3.Dot(x, cam.getDirection(Vector3.Right())) < 0 ? -1 : 1, dash: on => { ch.gear?.dash(on); if (on) { opt.sound?.('dash', .9); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .12); } },   // 0.69
@@ -86,6 +86,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (world.circlesNear) for (const c of world.circlesNear(P.pos.x, P.pos.z)) {   // Explore: tree trunks and rocks are circles
       if (c.top <= P.pos.y + STEP) continue;
       const dx = P.pos.x - c.cx, dz = P.pos.z - c.cz, d = Math.hypot(dx, dz), m = R + c.r;
+      // 0.88 rushing or flying hard into a tree: it goes, or he does (world/wreck.js ram)
+      if (d < m && d > 1e-5 && c.tree && world.wreck && (P.rush || P.flight?.boost)) { const v = Math.hypot(P.vx, P.vz), in_ = -(P.vx * dx + P.vz * dz) / (d * (v || 1)); if (v > 16 && in_ > .35 && c.rammed !== P.ramN) { const D = new Vector3(P.vx / v, 0, P.vz / v); if (world.wreck.ram(c.tree, v, D)) { P.vx *= .88; P.vz *= .88; P.shake = Math.max(P.shake ?? 0, .3); continue; } c.rammed = P.ramN; P.onBonk?.(v, dx / d, dz / d, c); } }
       if (d < m && d > 1e-5) { P.pos.x = c.cx + dx / d * m; P.pos.z = c.cz + dz / d * m; if (c.top - P.pos.y > 2) P.wall = { c, circ: true, nx: dx / d, nz: dz / d }; }   // (0.58 a trunk is a wall to walk up)
     }
   }
@@ -93,6 +95,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let h = world.groundAt(x, z);
     if ((P.rush || P.mode === 'fly') && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
     for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.top);
+    if (world.wreck?.fell.down.length) for (const c of world.circlesNear(x, z)) if (c.log && c.top <= y + STEP && Math.hypot(x - c.cx, z - c.cz) < c.r + .1) h = Math.max(h, c.top);   // (0.88 he can stand on a fallen trunk)
     return h;
   }
 
@@ -112,7 +115,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
   }
   // 0.54 the ground breaks under the base power (world/cracks.js); world.crack(at, k) for anything else that hits the ground (bolts)
-  const cracks = makeCracks(scene, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}); world.crack = (at, k, h) => cracks.add(at, k, h);
+  const cracks = makeCracks(scene, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), opt.tier || window.VZN?.tier || {}); world.crack = (at, k, h) => cracks.add(at, k, h);
   let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
