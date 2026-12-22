@@ -14,6 +14,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import { inkStrokes } from '../style/ink.js';
 import { T, CITY } from './land.js';
+import { buildSkyline } from './skyline.js';
 
 const B = [['Building_Medium_2', 15.1, .57, 12.5], ['Building_Large_2', 20.7, .32, 16.3], ['Building_Small_1', 12.5, 2.31, 12.2]];   // [piece, width, front inset, depth] (m)
 export async function buildTown(scene, world, tier = {}) {
@@ -55,16 +56,16 @@ export async function buildTown(scene, world, tier = {}) {
 
   // BUILDINGS along a street. axis 'z' = street runs along z at x=c; 'x' = runs along x at z=c. side s = which side.
   // The front faces the street; the footprint (width along the street, depth away) becomes a collider.
-  let k = 0; const fronts = [];                                  // (every shop front: where, how wide, which way it faces: citylife.js hangs things on them)
+  let k = 0; const fronts = [], blocks = [];   // (blocks: every building's footprint and roof, for the far city: skyline.js)                                  // (every shop front: where, how wide, which way it faces: citylife.js hangs things on them)
   function row(axis, c, a0, a1, s, line) {
     let u = a0;
     while (u < a1) {
       const [name, w, front, depth] = B[k++ % 3]; if (u + w > a1) break;
       const cu = u + w / 2, off = c + s * (line + front); if (line) fronts.push(axis === 'z' ? { x: off - s * front, z: cu, w, r: s < 0 ? Math.PI / 2 : -Math.PI / 2 } : { x: cu, z: off - s * front, w, r: s < 0 ? 0 : Math.PI });
       if (axis === 'z') { put(name, off, cu, s < 0 ? -Math.PI / 2 : Math.PI / 2);
-        solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); }
+        solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); blocks.push(world.cols[world.cols.length - 1]); }
       else { put(name, cu, off, s < 0 ? Math.PI : 0);
-        solid(cu - w / 2, cu + w / 2, s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, tall[name]); }
+        solid(cu - w / 2, cu + w / 2, s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, tall[name]); blocks.push(world.cols[world.cols.length - 1]); }
       u += w + (k % 4 === 0 ? 5 : .4);                            // every 4th gap is an alley you can walk through
     }
   }
@@ -83,6 +84,10 @@ export async function buildTown(scene, world, tier = {}) {
       const m = inkStrokes(scene, 'ink_' + nm, Float32Array.from(E[nm].slice(0, n * 6)), tier.phone ? 90 : 150); const buf = new Float32Array(at.length * 16); at.forEach((q, i) => q[1].copyToArray(buf, i * 16)); m.thinInstanceSetBuffer('matrix', buf, 16, true); m.thinInstanceRefreshBoundingInfo?.(true); }
   } catch (e) { console.warn('no ink for the city', e); }
 
+  // 0.81 THE FAR CITY: past NEAR metres each building is a monolith of its own size (skyline.js) and the kit model isn't drawn
+  const NEAR = tier.phone || tier.name === 'LOW' ? 70 : tier.name === 'MID' ? 160 : 250;   // (a laptop keeps the real city most of the way to the haze)
+  for (const nm in src) if (nm.startsWith('Building')) for (const p of src[nm]) p.addLODLevel(NEAR, null);
+  const skyline = buildSkyline(scene, blocks.map(b => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: H - .2, top: b.top })), { near: NEAR });
   // courtyards: worn paving at asphalt level (the terrain is sunk under the town)
   const yard = CreateGround('yard', { width: X1 - X0, height: Z1 - Z0 }, scene); yard.position.set((X0 + X1) / 2, H - .16, (Z0 + Z1) / 2);
   yard.material = painterly(scene, 'yard', Color3.FromHexString('#504b45')); yard.receiveShadows = true; yard.freezeWorldMatrix();
@@ -92,5 +97,5 @@ export async function buildTown(scene, world, tier = {}) {
   const base = world.groundAt;
   world.groundAt = (x, z) => { if (!inTown(x, z)) return base(x, z); if (plaza(x, z)) return H;
     const d = Math.min(Math.abs(z - CZ), Math.abs(x - CX)); return d < 6 ? H - .15 : d < 12 ? H : H - .16; };
-  return { center: new Vector3(CX, H, CZ), CX, CZ, H, PLAZA, X0, X1, Z0, Z1, fronts };
+  return { skyline, center: new Vector3(CX, H, CZ), CX, CZ, H, PLAZA, X0, X1, Z0, Z1, fronts };
 }

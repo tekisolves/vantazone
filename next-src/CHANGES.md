@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.81.0 (22 Dec 2026): the far city
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how far away the city turns into monoliths | `src/explore/town.js` `NEAR` |
+| how the monoliths look (stone, windows, roof light, haze) | `src/explore/skyline.js` (the two shaders) |
+
+- **Past a certain distance a building becomes a monolith:** one block of its exact size, in slate-blue stone. It keeps what a far building keeps in a painting (aerial perspective, the way Leonardo wrote about it and the Hudson River and Ghibli background painters use it): its shape, its floor lines and pilasters, dark glass that holds a little sky, and a few lit windows in Signal teal or warm gold.
+  - Some roofs carry a thread of Signal light.
+  - At night more windows light up, and the skyline glows over the dark island.
+  - The haze takes the stone but never all of it, so the city stays a silhouette against the sky, and the lights last longer than the stone.
+- **Distances:** phones switch at 70 m. Mid-range laptops switch at 160 m, and strong laptops at 250 m, so they keep the real city most of the way to the haze.
+- **Cost:** all the monoliths together are one draw call and 12 triangles a building. The real models past the line aren't drawn at all. The switch happens inside the haze, and each monolith grows in over 8 m, so there's no pop.
+- **Phone perf test passes again,** for the first time since 0.44. The river view went from 379k to 271k triangles (the limit is 320k), and the worst draw-call count went from 200 to 182.
+
 ## 0.80.0 (22 Dec 2026): the perf meter, and quality that scales with style
 **Want to change something? Start here**
 | I want to change... | File |
