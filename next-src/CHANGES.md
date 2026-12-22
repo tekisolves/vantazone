@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.86.0 (22 Dec 2026): NO WINGS
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the light, steam, arcs and rings in the air | `src/world/rushfx.js` (search 0.86) |
+| how much of it shows at each speed | `src/game/player.js` `airK` |
+| the crunch and snap of an ignition, the arms in a glide | `src/world/limbs.js` `flight` |
+
+- **The ink wings and trails are gone.** The glide and the flight now wear the Rush's own effects: steam, light behind his feet, lightning over his body, sparks on his hands and feet, the charge in his hair. A slow glide is a whisper of it, a boost is all of it.
+- **A stronger body.** A boost starts with a tenth of a second folded up like a spring, then his whole body cracks open, chest arched and legs driven back. At full speed the air shakes him. In a glide his chest leads, and his arms sweep back as he gains speed.
+- **Two rings.** One cracks open across his path as he goes, and he flies through a second as he reaches full speed.
+- **The lightning stays on him.** It used to hang up to 2 m behind him at speed, in the ground Rush too, because it was drawn from the frame before. Fixed for both.
+- The light fades out just before the camera, so it never crosses the lens.
+- One mesh and one shader fewer.
+
 ## 0.85.0 (22 Dec 2026): VANTA FLIGHT
 **Want to change something? Start here**
 | I want to change... | File |

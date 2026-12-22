@@ -1,6 +1,6 @@
 // VANTA FLIGHT (0.85). Two ways to be in the air, one flowing into the other:
 //
-//   GLIDE   jump again in the air. The Vanta unfolds out of his back (world/flightfx.js) and holds him, but it only holds: it is a real glide.
+//   GLIDE   jump again in the air. The Vanta runs over his body (the Rush's own effects: world/rushfx.js) and holds him, but it only holds: it is a real glide.
 //           No timer. Height is the fuel: look down and he trades height for speed, pull up and he spends that speed to climb, always
 //           less than he fell. Too slow and the nose drops. (The energy model behind Batman: Arkham's cape and a real wing: gravity along the
 //           path, drag that grows with speed squared.)
@@ -34,15 +34,15 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), wrap = a => Math
 const HIP = .95;                                    // he turns about his hips, not his feet
 
 export function makeFlight(P, world, hooks) {
-  const F = { unlocked: FLIGHT.unlocked, on: false, fly: false, v: 0, k: 0, h: 0, boost: false, boostK: 0, roll: 0, pitch: 0, bank: 0, turn: 0, stand: false, brake: 0, alt: 0, spread: 0, w: {} };
-  let gam = 0, hdg = 0, air = 0, tapT = 9, minBoost = 0, held = false, spin = 0, spinWait = false, T = 0, bob = 0, latch = false, pow = 0;
+  const F = { unlocked: FLIGHT.unlocked, on: false, fly: false, v: 0, k: 0, h: 0, boost: false, boostK: 0, roll: 0, pitch: 0, bank: 0, turn: 0, stand: false, brake: 0, alt: 0, kick: 9, w: {} };
+  let gam = 0, hdg = 0, air = 0, tapT = 9, minBoost = 0, held = false, spin = 0, spinWait = false, sonic = false, T = 0, bob = 0, latch = false, pow = 0;
   const L = new Vector3(), want = new Vector3();
   const speed3 = () => Math.hypot(P.vx, P.vy, P.vz);
 
   function enter(mode) {
     const from = P.mode; P.mode = mode; P.ground = false; P.jumpedAir = true; P.skidT = P.brakeT = P.sliding = 0; P.wallRun = 0; tapT = 9; latch = false;
     if (from !== 'glide' && from !== 'fly') { hooks.enter?.(); P.ch.style && (P.ch.style.coil = 0); }
-    if (mode === 'glide') { air = clamp(speed3(), GLIDE.start, GLIDE.max); const h = Math.hypot(P.vx, P.vz); hdg = h > 2 ? Math.atan2(P.vx, P.vz) : P.yaw; gam = Math.asin(clamp(P.vy / Math.max(speed3(), 6), -.95, .95)); hooks.unfold?.(); }
+    if (mode === 'glide') { air = clamp(speed3(), GLIDE.start, GLIDE.max); const h = Math.hypot(P.vx, P.vz); hdg = h > 2 ? Math.atan2(P.vx, P.vz) : P.yaw; gam = Math.asin(clamp(P.vy / Math.max(speed3(), 6), -.95, .95)); hooks.hold?.(); F.kick = .1; }
   }
   function leave(landed) { P.mode = 'walk'; F.boost = false; spin = 0; F.roll = 0; P.ch.clearFull(); if (landed) { P.ground = true; P.vy = 0; } }
   F.leave = () => { if (F.on) leave(false); };
@@ -100,7 +100,7 @@ export function makeFlight(P, world, hooks) {
   function ignite(x, y, up) {
     const cp = Math.cos(P.pitch), s = y < -.3 ? -1 : 1, s0 = speed3(), v = Math.max(s0, FLIGHT.ignite); want.set(Math.sin(P.yaw) * cp * s, -Math.sin(P.pitch) * s + up * .5, Math.cos(P.yaw) * cp * s);
     want.normalize(); P.vx = P.vx * .3 + want.x * v * .7; P.vy = P.vy * .3 + want.y * v * .7; P.vz = P.vz * .3 + want.z * v * .7;
-    if (s0 < FLIGHT.boost * .7) { hooks.ignite?.(want); if (spin <= 0) { spinWait = true; F.spinDir = F.turn >= 0 ? 1 : -1; } }
+    if (s0 < FLIGHT.boost * .7) { hooks.ignite?.(want); F.kick = 0; sonic = true; if (spin <= 0) { spinWait = true; F.spinDir = F.turn >= 0 ? 1 : -1; } }
   }
   // a blow in the air carries him to whoever it is for, up or down (the ground version is player.js REACH IN)
   function chase(dt, c) { const W = P.warp, q = W.foe.ch.root.position; if (W.foe.dead) { P.warp = null; return; }
@@ -125,7 +125,8 @@ export function makeFlight(P, world, hooks) {
       else { if (c.jumpEdge) { if (tapT < .27) { enter('glide'); } else tapT = 0; } if (P.mode === 'fly') fly(dt, I, c); } }
     if (F.on || P.mode === 'glide' || P.mode === 'fly') I.crouch = false;          // (the crouch key is DOWN up here, not a crouch when he lands)
     F.on = P.mode === 'glide' || P.mode === 'fly'; F.fly = P.mode === 'fly'; if (!F.on) { F.boost = false; held = !!I.rollHeld; }
-    F.v = F.on ? speed3() : 0; F.alt = P.pos.y - c.floor(P.pos.x, P.pos.z, P.pos.y);
+    F.v = F.on ? speed3() : 0; F.kick += dt;   // kick: seconds since the last ignition (the body's crunch and snap: world/limbs.js)
+    if (!F.boost) sonic = false; else if (sonic && F.v > FLIGHT.boost * .93) { sonic = false; hooks.sonic?.(new Vector3(P.vx / F.v, P.vy / F.v, P.vz / F.v)); } F.alt = P.pos.y - c.floor(P.pos.x, P.pos.z, P.pos.y);
     weights(dt);
   };
   // may he touch down here? (called with the ground under him; true = stay in the air, held just over it)
@@ -146,7 +147,7 @@ export function makeFlight(P, world, hooks) {
     const hs = Math.hypot(P.vx, P.vz) + Math.max(0, P.vy) * .8, upright = F.stand || F.on && power(), gl = P.mode === 'glide';
     e('h', !F.on || upright ? 0 : gl ? 1 : smooth(5, 19, hs), upright ? .1 : .16);
     e('gl', gl ? 1 : 0, .16); e('dart', smooth(24, 60, F.v), .14); pow += ((F.fly && (P.blocking === 'charge' || P.wardK >= 0) ? 1 : 0) - pow) * (1 - Math.exp(-dt / .12));
-    e('dive', gl ? clamp((-gam - .25) / .6) : 0, .2); F.spread = clamp(F.gl * (1 - .8 * F.dive) + F.brake * .8 * (1 - F.gl));
+    e('dive', gl ? clamp((-gam - .25) / .6) : 0, .2);
     if (!F.on) return;
     // where he points: along the way he flies when he flies, at the crosshair when he fights or hovers
     const hv = Math.hypot(P.vx, P.vz), to = gl ? hdg : upright || hv < 4 || F.h < .25 ? P.yaw : Math.atan2(P.vx, P.vz), d = wrap(to - F.yaw), rate = upright ? 16 : 7 + 5 * F.h; F.yaw = wrap(F.yaw + d * (1 - Math.exp(-dt * rate)));

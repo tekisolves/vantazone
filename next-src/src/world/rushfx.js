@@ -14,6 +14,10 @@
 //  6. ARCS: short crackles between the limbs at full charge, redrawn 25 times a second (the way lightning moves).
 //  7. LOCKS: his hair takes the charge (style/toon.js, uniform 'charge').
 //  8. SPEED LINES: the anime focus lines at the screen edge (CSS, no 3D cost).
+//  9. IN THE AIR (0.86): the glide and the flight wear the same power, not wings. The lane becomes a ribbon of light behind his feet that faces
+//     you, the wake is steam he drags along (it nearly keeps up with him, so it stays a short torn cone and never fills the lens), the arcs
+//     crawl over his body, and a boost cracks a ring open across his path: once as he goes, once more as he reaches full speed.
+// The whole thing is drawn after his pose and place are final (draw(), just before the camera), so nothing hangs behind him at 78 m/s.
 // All of it costs nothing when he isn't rushing: the systems are stopped and the meshes are hidden.
 // References: the steam and kinetic light of Dragon Ball's ki (no flame), the shockwave ring of Naruto's Rasengan and
 // One Punch Man's impact frames, the smear and speed lines of TV anime (Korra's bending, Naruto's dashes), the ground
@@ -27,16 +31,18 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CAPS } from '../style/caps.js';
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 
 const S = Effect.ShadersStore;
 // lane: uv.x = when this sample was laid (s), uv.y = across (-1..1). A hot core and a soft edge, fading with age.
-S.rushStreakVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);}';
-S.rushStreakFragmentShader = `precision highp float;varying vec2 q;uniform float now,life;void main(){float age=(now-q.x)/life;if(age<0.||age>1.)discard;
+// (0.86 near: it fades out just before the lens, so flying with the camera behind him never puts a bar of light across the screen)
+S.rushStreakVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;varying float near;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);near=clamp((gl_Position.w-1.2)/2.4,0.,1.);}';
+S.rushStreakFragmentShader = `precision highp float;varying vec2 q;varying float near;uniform float now,life;void main(){float age=(now-q.x)/life;if(age<0.||age>1.)discard;
  float x=abs(q.y),core=1.-smoothstep(.0,.18,x),edge=1.-smoothstep(.15,1.,x);float fl=.9+.1*sin(q.x*90.+now*26.);
- float f=pow(1.-age,2.);vec3 c=mix(vec3(.12,.78,.84),vec3(.92,1.,.98),core*(1.-age*.7));gl_FragColor=vec4(c*(core*1.1+edge*.32)*f*fl,1.);}`;
+ float f=pow(1.-age,2.);vec3 c=mix(vec3(.12,.78,.84),vec3(.92,1.,.98),core*(1.-age*.7));gl_FragColor=vec4(c*(core*1.1+edge*.32)*f*fl*near,1.);}`;
 // arcs: uv.y across the strip, uv.x = brightness of that arc
-S.rushArcVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);}';
+S.rushArcVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv;gl_Position=worldViewProjection*vec4(position,1.);}';   // (0.86 the points are measured from his hips and the mesh rides on them: between two redraws the lightning stays ON him)
 S.rushArcFragmentShader = 'precision highp float;varying vec2 q;void main(){float x=abs(q.y),core=1.-smoothstep(0.,.35,x),glow=1.-x;vec3 c=mix(vec3(.30,.95,.88),vec3(1.),core);gl_FragColor=vec4(c*(core*1.3+glow*.45)*q.x,1.);}';
 // shockwave: a flat disc on the ground. q = -1..1 across the disc. t = 0..1 through its life, amp = strength.
 S.rushShockVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv*2.-1.;gl_Position=worldViewProjection*vec4(position,1.);}';
@@ -97,9 +103,10 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   for (let k = 0; k < K; k++) for (let s = 0; s < SEG - 1; s++) { const a = (k * SEG + s) * 2; ai.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < K * SEG * 2; i++) au[i * 2 + 1] = i % 2 ? 1 : -1;
   const arcs = new Mesh('rushArcs', scene), av = new VertexData(); av.positions = ap; av.uvs = au; av.indices = ai; av.applyToMesh(arcs, true);
-  arcs.material = mat('rushArc', 'rushArc', 'rushArc', ['viewProjection', 'now']); arcs.isPickable = false; arcs.alwaysSelectAsActiveMesh = true; arcs.alphaIndex = 29; arcs.setEnabled(false);
+  arcs.material = mat('rushArc', 'rushArc', 'rushArc', ['worldViewProjection', 'now']); arcs.isPickable = false; arcs.alwaysSelectAsActiveMesh = true; arcs.alphaIndex = 29; arcs.setEnabled(false);
   const LIMBS = ['Head', 'spine_03', 'pelvis', 'hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'foot_l', 'foot_r', 'calf_l', 'calf_r'].map(node).filter(Boolean);
-  let arcT = 0, arcOn = 0;
+  const ENDS = ['Head', 'hand_l', 'hand_r', 'foot_l', 'foot_r'].map(node).filter(Boolean);
+  let arcT = 0, arcOn = 0; const hip = new Vector3();
 
   // ---- 1, 2, 3: particle systems (steam core, fist/foot sparks, wake)
   const steam = steamTex(scene, 'rushSteam', 7), steam2 = steamTex(scene, 'rushSteam2', 91), spark = sparkTex(scene, 'rushSpark');
@@ -128,6 +135,9 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   const disc = CreatePlane('rushShock', { size: 2 }, scene); disc.rotation.x = Math.PI / 2; disc.isPickable = false; disc.setEnabled(false);
   disc.material = mat('rushShock', 'rushShock', 'rushShock', ['worldViewProjection', 't', 'amp']); disc.material.zOffset = -6; disc.alphaIndex = 30;
   let shockT = -1, shockAmp = 1, shockLife = .6;
+  // 0.86 the same ring standing in the air, across his path
+  const boom = CreatePlane('rushBoom', { size: 2 }, scene); boom.isPickable = false; boom.setEnabled(false); boom.alphaIndex = 30;
+  boom.material = mat('rushBoom', 'rushShock', 'rushShock', ['worldViewProjection', 't', 'amp']); let boomT = -1, boomAmp = 1, boomLife = .5;
   // one-off puffs of steam, out from a point, for a burst
   const burstAt = (p, n, s) => { wake.emitter = wakeAnchor; wakeAnchor.position.copyFrom(p); wake.manualEmitCount = Math.round(n * (phone ? .6 : 1) * (.6 + .4 * s)); };
 
@@ -145,8 +155,8 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       const s = ring[off + i], a = i * 2;
       if (!s) { const f = ring[Math.max(0, off)] || { x: 0, y: -50, z: 0 };   // (no sample yet: fold the strip onto its oldest point)
         for (const v of [a, a + 1]) { sp[v * 3] = f.x; sp[v * 3 + 1] = f.y; sp[v * 3 + 2] = f.z; su[v * 2] = -99; } continue; }
-      sp[a * 3] = s.x + s.nx * W; sp[a * 3 + 1] = s.y; sp[a * 3 + 2] = s.z + s.nz * W;
-      sp[a * 3 + 3] = s.x - s.nx * W; sp[a * 3 + 4] = s.y; sp[a * 3 + 5] = s.z - s.nz * W;
+      sp[a * 3] = s.x + s.nx * W; sp[a * 3 + 1] = s.y + s.ny * W; sp[a * 3 + 2] = s.z + s.nz * W;
+      sp[a * 3 + 3] = s.x - s.nx * W; sp[a * 3 + 4] = s.y - s.ny * W; sp[a * 3 + 5] = s.z - s.nz * W;
       su[a * 2] = su[a * 2 + 2] = s.t;
     }
     streak.updateVerticesData('position', sp); streak.updateVerticesData('uv', su);
@@ -158,23 +168,31 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       const t = s / (SEG - 1), mid = s > 0 && s < SEG - 1 ? 1 : 0, amp = len * .22 * mid;
       const p = a.add(d.scale(t)).addInPlace(side.scale((Math.random() - .5) * amp)).addInPlace(up.scale((Math.random() - .5) * amp));
       const w = (.012 + .02 * (1 - Math.abs(t - .5) * 2)) * (bright > .8 ? 1.4 : 1), v = (k * SEG + s) * 2;
-      ap[v * 3] = p.x + side.x * w; ap[v * 3 + 1] = p.y + side.y * w; ap[v * 3 + 2] = p.z + side.z * w;
+      p.subtractInPlace(hip); ap[v * 3] = p.x + side.x * w; ap[v * 3 + 1] = p.y + side.y * w; ap[v * 3 + 2] = p.z + side.z * w;
       ap[v * 3 + 3] = p.x - side.x * w; ap[v * 3 + 4] = p.y - side.y * w; ap[v * 3 + 5] = p.z - side.z * w;
       au[v * 2] = au[v * 2 + 2] = bright;
     }
   }
+  // how the wake steam behaves on the ground, and dragged along through the air
+  let wakeAir = null; const wakeMode = air => { if (air === wakeAir) return; wakeAir = air;
+    wake.minLifeTime = air ? .16 : .6; wake.maxLifeTime = air ? .30 : 1.15; wake.minSize = air ? .30 : .5; wake.maxSize = air ? .62 : .9; wake.minEmitPower = air ? 1 : .4; wake.maxEmitPower = air ? 1 : 1.2; wake.gravity.y = air ? 0 : .25; };
+  const n3 = new Vector3(), back3 = new Vector3();
   return {
     // k: how much he is rushing (0..1, eased). ground: feet on the ground. dt: seconds. vx, vz: velocity (the wake trails it).
     // aura: the shared Signal charge (player.js P.signal: Rush, flash step, charged jump, push).
-    update(dt, k, ground, pos, vx, vz, aura = k) {
+    // air (0.86): { vy, glide } when he is flying or gliding: the lane and the wake then follow him through the air.
+    update(dt, k, ground, pos, vx, vz, aura = k, air = null) {
       const A = Math.max(k, aura || 0);
-      now += dt;
-      // 3 LANE: lay a sample every 22 cm while he rushes on the ground
-      if (k > .35 && ground) {
+      now += dt; const vy = air ? air.vy : 0;
+      if (A > .02 || arcOn > .02) for (const n of ENDS) ch.limbs?.refresh(n);   // (this frame's body, not the last one's)
+      // 3 LANE: lay a sample every 22 cm while he rushes on the ground, or (0.86) goes hard through the air
+      if (k > .35 && (ground || air)) {
         const fl = node('foot_l')?.getAbsolutePosition(), fr = node('foot_r')?.getAbsolutePosition();
-        const x = fl && fr ? (fl.x + fr.x) / 2 : pos.x, z = fl && fr ? (fl.z + fr.z) / 2 : pos.z, sp2 = Math.hypot(vx, vz) || 1;
-        if (!head || broken || Math.hypot(x - head.x, z - head.z) > .22) {
-          const s = { x, z, y: groundAt(x, z) + .035, nx: vz / sp2, nz: -vx / sp2, t: now };
+        const x = fl && fr ? (fl.x + fr.x) / 2 : pos.x, z = fl && fr ? (fl.z + fr.z) / 2 : pos.z, sp2 = Math.hypot(vx, vz) || 1, ya = air ? (fl && fr ? (fl.y + fr.y) / 2 : pos.y) : 0;
+        if (!head || broken || Math.hypot(x - head.x, air ? ya - head.y : 0, z - head.z) > .22) {
+          const s = { x, z, y: groundAt(x, z) + .035, nx: vz / sp2, ny: 0, nz: -vx / sp2, t: now };
+          if (air) { const c = scene.activeCamera.globalPosition, l = Math.hypot(vx, vy, vz) || 1; n3.set(vx / l, vy / l, vz / l); back3.set(c.x - x, c.y - ya, c.z - z); Vector3.CrossToRef(n3, back3, n3);   // (a ribbon that faces the camera)
+            const m = n3.length() || 1; s.y = ya; s.nx = n3.x / m * .55; s.ny = n3.y / m * .55; s.nz = n3.z / m * .55; }
           if (broken && ring.length) ring.push({ ...ring[ring.length - 1], t: -99 }, { ...s, t: -99 });
           ring.push(s); head = s; broken = false; dirty = true; if (ring.length > N + 4) ring.splice(0, ring.length - N - 4); }
       } else broken = true;
@@ -189,7 +207,12 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       for (const p of fists) p.emitRate = (phone ? 6 : 12) * A * A;
 
       // 3 WAKE: steam behind him, at the feet, when he rushes on the ground
-      if (k > .2 && ground) {
+      if (air && k > .12) { wakeMode(true); const l = Math.hypot(vx, vy, vz), fl = node('foot_l')?.getAbsolutePosition(), fr = node('foot_r')?.getAbsolutePosition();
+        if (fl && fr) wakeAnchor.position.copyFrom(fl).addInPlace(fr).scaleInPlace(.5); else wakeAnchor.position.copyFrom(pos);
+        const u = Math.min(1, 20 / Math.max(l, 1)), a = 1 - u * .95, b = 1 - u * .45, w = 1.2 + 1.6 * k;   // (it falls behind him at 9-19 m/s, whatever his own speed)
+        wake.direction1.set(vx * a - w, vy * a - w, vz * a - w); wake.direction2.set(vx * b + w, vy * b + w, vz * b + w);
+        wake.emitRate = (phone ? 46 : 110) * Math.min(1, k) * Math.min(1, l / 14) * (CAPS.shed ? .5 : 1); if (!wake.isStarted()) wake.start();
+      } else if (k > .2 && ground) { wakeMode(false);
         const fl = node('foot_l')?.getAbsolutePosition(), fr = node('foot_r')?.getAbsolutePosition();
         if (fl && fr) wakeAnchor.position.copyFrom(fl.add(fr).scaleInPlace(.5)); else wakeAnchor.position.copyFrom(pos);
         const sp3 = Math.hypot(vx, vz), back = sp3 > .1 ? -1 / sp3 : 0;
@@ -203,9 +226,12 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
         if (t >= 1) { shockT = -1; disc.setEnabled(false); }
         else { disc.material.setFloat('t', t); disc.material.setFloat('amp', shockAmp); } }
 
+      if (boomT >= 0) { boomT += dt / boomLife; if (boomT >= 1) { boomT = -1; boom.setEnabled(false); } else { boom.material.setFloat('t', boomT); boom.material.setFloat('amp', boomAmp); } }
+
       // 6 ARCS: on while rushing, and a short crackle after (the charge bleeding off)
       arcOn = A > .3 ? Math.max(arcOn * (A < arcOn ? Math.exp(-dt * 3) : 1), A) : Math.max(0, arcOn - dt * 2.2);
       arcs.setEnabled(arcOn > .02 && LIMBS.length > 3);
+      if (arcs.isEnabled()) hip.copyFrom((node('pelvis') ?? node('spine_03')).getAbsolutePosition()), arcs.position.copyFrom(hip);
       if (arcs.isEnabled() && (arcT -= dt) <= 0) {
         arcT = .04; const cam = scene.activeCamera;
         for (let i = 0; i < K; i++) {
@@ -236,8 +262,10 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       shockT = 0; shockAmp = .55 + .45 * Math.min(1, s); shockLife = .5 + .25 * Math.min(1, s);
       burstAt(new Vector3(at.x, gy + .1, at.z), 36 + 60 * s, s);
     },
+    // 0.86 a crack in the air across his path (p = where, d = which way he goes, s = how hard)
+    crack(p, d, s = 1) { arcOn = Math.max(arcOn, 1); boom.position.copyFrom(p); boom.lookAt(p.add(d)); boom.scaling.setAll(3.5 + 4 * s); boom.setEnabled(true); boomT = 0; boomAmp = .5 + .5 * s; boomLife = .4 + .2 * s; },
     dispose() {
-      streak.dispose(); arcs.dispose(); disc.dispose(); lines.remove();
+      boom.dispose(); streak.dispose(); arcs.dispose(); disc.dispose(); lines.remove();
       for (const p of [core, wake, ...fists]) p.dispose();
       wakeAnchor.dispose(); steam.dispose(); steam2.dispose(); spark.dispose();
     },

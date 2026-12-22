@@ -208,7 +208,7 @@ export class Limbs {
       q.set(c.x * a + q.x * e, c.y * a + q.y * e, c.z * a + q.z * e, c.w * a + q.w * e).normalize(); });
     this.refresh(this.arm[sd][2].node); }
 
-  // ---- 0.85 FLIGHT: what the clips can't know. Arms that ARE the wings in a glide; one fist leading a boost with the other arm swept back;
+  // ---- 0.85 FLIGHT: what the clips can't know. Arms spread on the air in a glide, swept back as he gains speed (0.86); one fist leading a boost with the other arm swept back;
   // the spine curling into a turn while the legs swing out behind it; the eyes on where he is going. All on the body's own axes (he may be lying flat)
   flight(s, F, R, U, sgn, at, armW, gunHand, gunUp, dt) {
     const f = s.flight, power = f ? clamp(Math.max(this.w.ward, this.w.coil, this.w.strike, this.w.guard, this.w.bolt, this.w.throw, this.ch.clipHold || 0, this.ch.style.push >= 0 ? 1 : 0)) : 0;
@@ -219,12 +219,20 @@ export class Limbs {
     this.turnE = (this.turnE ?? 0) + (turn - (this.turnE ?? 0)) * (1 - Math.exp(-dt / .14)); const lag = this.turnE - turn;
     if (Math.abs(turn) + Math.abs(this.turnE) > .01) { this.chest.rotate(U, this.turnSign * .26 * turn * w, Space.WORLD);
       for (const sd of ['l', 'r']) { const n = this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]; n?.rotate(U, this.turnSign * (-.22 * this.turnE + .3 * lag) * w, Space.WORLD); } this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node); }
+    // 0.86 THE IGNITION: a tenth of a second folded up like a spring, then the whole body cracks open like a whip: chest arched, legs driven
+    // back past the line, and settling. (Anticipation, then overshoot: what makes a drawn hero look strong.) At full speed the air shakes him.
+    { const t = f.kick, crunch = t < .16 ? Math.sin(Math.PI * t / .16) : 0, u = t - .1, snap = u > 0 && u < 1 ? Math.exp(-u * 5) * Math.sin(Math.min(u, .8) * 11) : 0, sp = clamp((f.v - 40) / 38) * f.h, buzz = sp * (.012 * Math.sin(T * 71) + .009 * Math.sin(T * 47 + 1));
+      const arch = (-.42 * crunch + .40 * snap + .10 * f.gl * (1 - f.dive) + .06 * f.boostK + buzz) * w; if (Math.abs(arch) > .003) {
+        for (const [b, k] of [['spine_02', .4], ['spine_03', .6]]) this.ch.nodes[b + '_' + this.ch.tag]?.rotate(R, -SIGN_UP * arch * k, Space.WORLD);
+        for (const [sd, k] of [['l', 1], ['r', .72]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, (-.62 * crunch * k * SIGN_UP + .30 * snap * SIGN_UP * k + (sd === 'l' ? 1 : -1) * buzz * 1.4) * w, Space.WORLD);
+        this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node); } }
     // legs answer the brakes: pulling up, the feet swing forward under him
     if (f.brake > .02) for (const [sd, k] of [['l', 1], ['r', .6]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, -SIGN_UP * .5 * k * f.brake * w, Space.WORLD);
     const T3 = (sd, out, u, fr) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(up.scale(u)).addInPlace(front.scale(fr));
     this.spring('lead', f.fly && f.boost ? 1 : 0, f.boost ? .13 : .16, dt); this.spring('wing', f.gl > .5 ? 1 - f.dive : 0, .14, dt); const gl = clamp(this.w.wing) * w, lead = clamp(this.w.lead) * f.h * (1 - gl) * w; this.flyGlide = gl; this.flyLead = lead; const ls = gunHand ? 'l' : 'r';
-    if (gl > .01) /* (never dead straight: a soft elbow is a wing, a locked one is a plank, and the shoulder layer needs to see which way it bends) */ for (const sd of ['l', 'r']) { const inside = turn * sgn[sd], br = f.brake;   // + = the inside of the turn: that arm dips and draws in, the outside one reaches
-      this.sweep(sd, T3(sd, .43 - .07 * Math.max(0, inside) - .05 * br, .08 - .16 * inside + .02 * Math.sin(T * 2.1 + (sd === 'l' ? 0 : 1.3)) + .14 * br, -.05 + .10 * inside + .22 * br), R.scale(-sgn[sd] * .1).addInPlace(up.scale(-1)).addInPlace(front.scale(-.25)).normalize(), gl * armW[sd]);
+    if (gl > .01) /* (never dead straight: a soft elbow is a wing, a locked one is a plank, and the shoulder layer needs to see which way it bends) */ for (const sd of ['l', 'r']) { const inside = turn * sgn[sd], br = f.brake, sw = clamp((f.v - 14) / 26) * (1 - br);   // (sw: the faster he goes the further the arms sweep back)
+        // + = the inside of the turn: that arm dips and draws in, the outside one reaches
+      this.sweep(sd, T3(sd, .43 - .07 * Math.max(0, inside) - .05 * br - .13 * sw, .06 - .16 * inside - .24 * sw + .02 * Math.sin(T * 2.1 + (sd === 'l' ? 0 : 1.3)) + .14 * br, -.05 + .10 * inside + .22 * br - .07 * sw), R.scale(-sgn[sd] * .1).addInPlace(up.scale(-1)).addInPlace(front.scale(-.25)).normalize(), gl * armW[sd]);
       this.orient(sd, R.scale(sgn[sd]).addInPlace(up.scale(-.15)).normalize(), front, gl * armW[sd] * .8); }
     if (lead > .01) { const sd = ls, A = this.leadPose || (this.leadPose = {}), p = A[sd] || (A[sd] = ['upperarm_', 'lowerarm_'].map(b => this.ch.clipPose?.('Fly_Super', b + sd))); if (p[0] && p[1]) this.sweep(sd, null, null, lead * (gunHand ? 1 : armW[sd]), p);   // (the arm of the captured 'flying forward, super' clip)
       this.orient(sd, up, front, lead * .85); }

@@ -16,7 +16,6 @@ import { makeRubble } from '../world/rubble.js';
 
 import { makeWallWalk } from './wallwalk.js';
 import { makeFlight, FLIGHT } from './flight.js';   // 0.85 the glide and the flight
-import { makeFlightFx } from '../world/flightfx.js';
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 16.0, ACC = 14;   // 0.52: sprint doubled (8 -> 16 m/s; Khaya)
 const SPRINT_POSE = 8.0;   // (0.52: the body's sprint look - lean, arm drive - is full from here, as before the speed was doubled)   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
@@ -62,15 +61,15 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   const flight = P.flight = makeFlight(P, world, {
     water: (x, z) => opt.waterY !== undefined && world.groundAt(x, z) < opt.waterY - .25,
     enter: () => { ch.clearFull(); if ((P.shotT ?? 9) > 1.5 && !P.fps?.on) ch.holster?.put?.(); },
-    unfold: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .7); opt.sound?.('unfold'); },
-    ignite: d => { P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .22); opt.sound?.('rush', 1); flightFx?.burst(P.pos.add(new Vector3(0, .95, 0)), d); },
+    hold: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .8); opt.sound?.('hold'); },   // (0.86 the Vanta takes his weight: a crackle over his whole body, no wings)
+    ignite: d => { P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .22); opt.sound?.('rush', 1); rushFx()?.crack(P.pos.add(new Vector3(0, .95, 0)), d, 1); },
+    sonic: d => { P.shake = Math.max(P.shake ?? 0, .16); P.signalBurst = 1; opt.sound?.('zap', 1); rushFx()?.crack(P.pos.add(new Vector3(0, .95, 0)).addInPlace(d.scale(3)), d, .55); },   // (0.86 full speed: he goes THROUGH a second ring)
     rush: yaw => { if (P.rushE > RUSH.min) startRush(yaw); },
     slamWall: (w, k) => { rubble.hit(P.pos.add(new Vector3(0, 1, 0)), null, .3 + .6 * k); P.shake = Math.max(P.shake ?? 0, .2 + .2 * k); opt.sound?.('slam'); },
     // boosting straight down into the ground: he lands like a meteor, on one knee, and the ground goes out from him
     meteor: k => { ch.play('Fly_Land', 0, 1.15); P.kneelT = .95; P.crash = true; P.rushLatch = true; P.rollBuf = 0; P.shake = Math.max(P.shake ?? 0, .4 + .35 * k); P.signalBurst = 1; dust(); rushFx()?.crackle(.35, P.pos, .5 + .5 * k); cracks.add(P.pos, .6 + .4 * k); rubble.ground(P.pos, .4 + .6 * k); opt.sound?.('boom', .6 + .4 * k); P.onMeteor?.(k); } });
-  const flightFx = opt.traversal && ch.nodes ? makeFlightFx(scene, ch, window.VZN?.tier || {}) : null; P.flightFx = flightFx;
-  // (drawn once his pose AND his place are final this frame, or at 78 m/s the ink would hang a metre behind him)
-  if (flightFx) scene.onBeforeCameraRenderObservable.add(() => { if (!(flight.on || flightFx.mesh.isEnabled()) || !ch.limbs) return; for (const b of ['spine_03', 'hand_l', 'hand_r', 'foot_l', 'foot_r']) ch.limbs.refresh(ch.nodes[b + '_' + ch.tag]); flightFx.update(P.fdt ?? 1 / 60, flight, P); });
+  // 0.86 the Rush's effects are drawn once his pose AND his place are final this frame, or at 78 m/s they would hang a metre behind him
+  let fxDue = null; scene.onBeforeCameraRenderObservable.add(() => { if (fxDue) { const a = fxDue; fxDue = null; rushFx()?.update(...a); } });
 
   function collide() {                                          // push the body out of any box taller than a step
     if (P.mode === 'wall') return;                                // (0.58 on a wall the wall-walk keeps him on the face)
@@ -647,7 +646,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // hair are one thing: you read the power, not the move.
     P.signalBurst = Math.max(0, (P.signalBurst ?? 0) - dt * 1.6);
     const pushK = ch.style && ch.style.push >= 0 && ch.style.push < .7 ? 1 - ch.style.push / .7 : 0;
-    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .3 + .6 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
+    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .34 + .08 * Math.sin((P.sigT = (P.sigT ?? 0) + dt) * 2.3) + .56 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
     P.signal = (P.signal ?? 0) + (sigWant - (P.signal ?? 0)) * (1 - Math.exp(-dt / (sigWant > (P.signal ?? 0) ? .08 : .35)));
     // 0.54 CRACKS: the longer the Rush is held the harder each footfall breaks the ground (hairlines at first, wide glowing breaks after ~4 s);
     // a charging jump splits the ground under him as it builds, and a charged jump leaves a burst where he took off
@@ -659,7 +658,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.mode === 'wall' && ww.rush && ww.n) { P.nickD = (P.nickD ?? 0) + (ww.speed ?? 0) * dt; if (P.nickD > 3.4) { P.nickD = 0; rubble.nick(P.pos, ww.n); } }   // 0.70 running up a wall in the Rush cracks it under his feet
     cracks.update(dt);
     rubble.update(dt);
-    rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0, flight.boostK * Math.min(1, flight.v / 50)), P.ground && !(P.wallRun > 0) || flight.fly && flight.v > 25 && flight.alt < 2.6, P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
+    // 0.86 in the air the same power, by how fast he goes: a wisp in a slow glide, all of it in a boost
+    const airK = !flight.on ? 0 : flight.fly ? Math.max(flight.boostK * Math.min(1, flight.v / 50), .5 * Math.min(1, Math.max(0, flight.v - 9) / 27)) : .42 * Math.min(1, Math.max(0, flight.v - 11) / 30);
+    fxDue = [dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0, airK), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz, P.signal, flight.on ? { vy: P.vy } : null]; if (P.rush) ch.gear?.rush?.(P.rushK, dt);
 
     // 0.85 the air he moves through reaches his hair and his scarf: the wind he makes himself, on top of the island's
     { const wn = ch.outfit?.worn; if (wn) { const a = wn.air || (wn.air = new Vector3()), v = Math.hypot(P.vx, P.vy, P.vz), q = v > 7 ? Math.min(15, (v - 7) * .42) / v : 0, e = 1 - Math.exp(-dt / .1); a.x += (wind.x - P.vx * q - a.x) * e; a.y += (wind.y - P.vy * q - a.y) * e; a.z += (wind.z - P.vz * q - a.z) * e; } }

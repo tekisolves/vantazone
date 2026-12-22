@@ -7,8 +7,7 @@ JS = """(async(mode)=>{const S=VZN.scene,E=VZN.engine,P=S.player,g=S.worldGround
  let f=0;I.poll=function(dt){c0.call(this,dt);I.move.x=0;I.move.y=mode==='ground'?0:1;I.rollHeld=mode==='boost'||mode==='low';I.roll=I.rollHeld&&f===1;I.jump=mode==='glide'&&f===1;I.crouchHeld=false};
  const gl=E._gl,D=['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'],old={};let dr=0,tr=0;for(const k of D){old[k]=gl[k].bind(gl);gl[k]=(...a)=>{dr++;const cnt=k.startsWith('drawE')?a[1]:a[2],inst=k.endsWith('Instanced')?a[a.length-1]:1;if(a[0]===4)tr+=cnt/3*inst;return old[k](...a)}}
  E.stopRenderLoop();E.getDeltaTime=()=>33;for(f=0;f<44;f++){dr=tr=0;const t=performance.now();S.render();const ms=performance.now()-t;if(f>8){dm=Math.max(dm,dr);tm=Math.max(tm,tr);sc.push(ms)}if(f%8===0)await new Promise(r=>setTimeout(r,0))}
- for(const k of D)delete gl[k];I.poll=c0;sc.sort((a,b)=>a-b);return {mode:P.mode,v:P.flight.v|0,alt:P.pos.y-g(P.pos.x,P.pos.z)|0,draws:dm,tris:Math.round(tm/1000),ms:+sc[sc.length>>1].toFixed(1),ink:P.flightFx.mesh.isEnabled(),pts:P.flightFx.mesh.getTotalVertices()}})"""
-FX = """(()=>{const P=VZN.scene.player,o=P.flightFx.update,N=200;const F=Object.assign(Object.create(P.flight),{on:true});const t=performance.now();for(let i=0;i<N;i++)P.flightFx.update(1/30,F,P);return +((performance.now()-t)/N).toFixed(3)})()"""
+ for(const k of D)delete gl[k];I.poll=c0;sc.sort((a,b)=>a-b);return {mode:P.mode,v:P.flight.v|0,alt:P.pos.y-g(P.pos.x,P.pos.z)|0,draws:dm,tris:Math.round(tm/1000),ms:+sc[sc.length>>1].toFixed(1),parts:S.particleSystems.reduce((n,p)=>n+p.getActiveCount(),0)}})"""
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     for name, q, vp, touch in [('PHONE', 'low&phone', (800, 360), True), ('LAPTOP', 'mid', (960, 540), False)]:
@@ -17,6 +16,6 @@ with sync_playwright() as p:
         for m in ('ground', 'glide', 'boost', 'low'):
             r = pg.evaluate(JS + f"('{m}')"); base = base or r; print(name, m, r)
             if touch: ok &= r['tris'] < 360 and r['draws'] < 260
-        print(name, 'ink, script per frame:', pg.evaluate(FX), 'ms', errs[:2]); ok &= not errs; c.close()
+        print(name, errs[:2]); ok &= not errs; c.close()
     b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')

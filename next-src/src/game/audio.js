@@ -84,7 +84,7 @@ export function makeAudio() {
     step: v => hiss(.07, .10 * v, 850 + Math.random() * 500, 260, 'lowpass'),
     jump: () => { if (!sample('jump')) hiss(.16, .14, 400, 1500); },
     land: () => { if (!sample('land')) { hiss(.18, .3, 700, 120, 'lowpass'); tone(90, 40, .14, .3); } },
-    unfold: () => { sample('swing', .7, .6); hiss(.5, .22, 260, 1500, 'lowpass'); },   // 0.85 the wings open: cloth and air
+    hold: () => { if (!sample('rushgo', .45)) hiss(.35, .2, 400, 3000); hiss(.4, .12, 300, 1600, 'lowpass'); },   // 0.86 the Vanta takes his weight: a soft Rush and air
     dash: () => { if (!sample('dash')) hiss(.3, .22, 500, 2600); },
     // 0.46 the Rush and the new fight
     rush: v => { if (!sample('rushgo', .6 + .4 * v)) hiss(.35, .26, 400, 4200); },
