@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.79.0 (22 Dec 2026): lighter on phones
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| when an enemy's gun stops being drawn | `src/world/character.js` `arm()` |
+| how far troopers keep their outline on a phone | `src/world/wardrobe.js` `FAR` |
+| mid-distance tree crowns | `src/explore/puffs.js` `giant` |
+
+This follows the official Babylon.js "Optimizing your scene" guide: draw less of what can't be seen, and use level of detail.
+- **Enemy guns:** past 9 m their small parts (slide, cell, sights) aren't drawn, since they're a pixel or two. Past 26 m the whole gun isn't drawn. Close up, everything is there.
+- **First person:** the rack and the rifle on your back can't be seen from your eyes, so they aren't drawn (about 11k triangles saved). They still cast their shadow.
+- **Phones:** troopers' outlines stop at 21 m instead of 29 m. Giant trees 18 to 42 m away use one step coarser crowns.
+- The new rings in the camps and lairs, the Choir's rings and the boss shockwaves use 28 segments instead of 48 to 56. That's about a third of the triangles, and they look the same.
+- **Measured on the phone setting:** draws 200 at worst, script 6.4 ms at worst (both within budget). Triangles at the river with a squad close: 379k. The test allows 320k. This view has failed that limit since 0.44 (348k back then), because of the city and the troopers. Getting under it would need a lighter city model or fewer troopers drawn at once, which is a bigger job. Not yet measured on the real Motorola.
+
 ## 0.78.0 (21 Dec 2026): a real back holster for the rifle
 **Want to change something? Start here**
 | I want to change... | File |

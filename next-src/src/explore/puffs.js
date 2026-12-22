@@ -156,7 +156,7 @@ const TEMPLATES = {
   // 0.44 THE GIANTS of the woods (about 24 m; nature.js sets the height). You walk UNDER these: the crown starts ten metres up, the
   // trunk is as thick as a doorway is wide, and roots stand out like buttresses. v = 0 CATHEDRAL (wide flat roofs of leaves, light
   // falls between them), 1 ELDER (leaning, forked, crowded crown), 2 SPIRE (a giant conifer). lod 2 = far away: a handful of lumps
-  giant: (seed, lod, v = 0) => { const R = rng(seed), sub = lod === 0 ? DETAIL : 2, ps = [], parts = [], vein = R() < .35, tess = lod ? (lod > 1 ? 5 : 7) : 11;
+  giant: (seed, lod, v = 0) => { const R = rng(seed), sub = lod === 0 ? DETAIL : Math.max(1, DETAIL - 1),   /* (0.79 phones: mid-distance crowns one step coarser, a quarter of the triangles) */  ps = [], parts = [], vein = R() < .35, tess = lod ? (lod > 1 ? 5 : 7) : 11;
     if (v % 3 === 2) { const n = lod > 1 ? 4 : 6;                                   // SPIRE
       for (let i = 0; i < n; i++) { const t = i / (n - 1), r = 5.2 - t * 3.9; ps.push(puff(r, sub, (R() - .5) * .8, 9.5 + t * 13.5, (R() - .5) * .8, .42 + R() * .1, seed + i, .34));
         if (!lod) for (let k = 0; k < 4; k++) { const a = R() * 6.283; ps.push(puff(1.0 + R() * .5, 1, Math.cos(a) * r * .93, 9.0 + t * 13.5 - r * .16, Math.sin(a) * r * .93, .6, seed + i * 9 + k, .4)); } }

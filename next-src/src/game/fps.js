@@ -65,13 +65,18 @@ export function makeFps(scene, cam, P, ch) {
     show(!hide); S.hidden = hide;
     // his shadow keeps its head: the full mesh goes back for the moment the shadow map is drawn
     if (!shadow) { shadow = true; for (const l of scene.lights) { const map = l.getShadowGenerator?.()?.getShadowMap?.(); if (!map) continue;
-      map.onBeforeRenderObservable.add(() => { if (S.hidden) { show(true); wornOn(true); } }); map.onAfterRenderObservable.add(() => { if (S.hidden) { show(false); wornOn(false); } }); } }
+      map.onBeforeRenderObservable.add(() => { if (S.hidden) { show(true); wornOn(true); S.backOn(true); } }); map.onAfterRenderObservable.add(() => { if (S.hidden) { show(false); wornOn(false); S.backOn(false); } }); } }
   }
 
+  // 0.79 what hangs on his back (the rack, and the rifle when it's in it) can't be seen from his eyes: not drawn in first person
+  // (11k triangles on a phone), still drawn into his shadow
+  let backHid = new Set(); function backOff() { const seat = ch.holster?.seats?.rifle, now = new Set(S.hidden && seat ? seat.getChildMeshes(false) : []);
+    for (const m of backHid) if (!now.has(m)) m.isVisible = true; for (const m of now) m.isVisible = false; backHid = now; }
+  S.backOn = v => { for (const m of backHid) m.isVisible = v; };
   S.toggle = to => { on = to ?? !on; try { localStorage.vznView = on ? 'fp' : 'tp'; } catch (e) { } return on; };
 
   // once a frame, before the third-person camera is worked out: eases the switch
-  S.begin = dt => { S.hook(); const was = S.k; S.k += ((on && !P.photo ? 1 : 0) - S.k) * (1 - Math.exp(-dt / .07)); if (S.k > .995) S.k = 1; if (S.k < .005) S.k = 0; VIEW.k = S.k; if (S.hidden) wornOn(false);
+  S.begin = dt => { S.hook(); const was = S.k; S.k += ((on && !P.photo ? 1 : 0) - S.k) * (1 - Math.exp(-dt / .07)); if (S.k > .995) S.k = 1; if (S.k < .005) S.k = 0; VIEW.k = S.k; if (S.hidden) wornOn(false); backOff();
     // (0.77 the head also goes whenever the camera, on its way in, gets near his face)
     const hd = ch.nodes['Head_' + ch.tag], hide = S.k > .6 || (S.k > .02 && !!hd && Vector3.Distance(cam.position, hd.getAbsolutePosition()) < .45); if (hide !== !!S.hidden) setHead(hide); else if (hide && (S.chk = (S.chk ?? 0) + dt) > 1) { S.chk = 0; setHead(true); } return was; };
 

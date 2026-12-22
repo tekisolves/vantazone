@@ -66,7 +66,7 @@ export function buildStrongholds(scene, world, tier = {}) {
       for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, x = Math.sin(a) * 11, z = Math.cos(a) * 11, h = 5 + (i * 7 % 5) * .6;
         box(1.8, h, .9, x, z, '#3a3440', { ry: a, rx: -.12, sink: .6 }); box(.12, h * .55, .05, x * .955, z * .955, glow('#9b6bff'), { ry: a, rx: -.12, y: h * .2, col: false }); }
       cyl(2.2, 2.6, .8, 0, 0, '#2b2134', { tess: 12 }); flame(0, 0, '#9b6bff', 2.2, .8);
-      const ring = CreateTorus('shRing', { diameter: 6, thickness: .08, tessellation: 48 }, scene); ring.material = glow('#9b6bff', .7); ring.position.set(P.x, P.y + .1, P.z); ring.isPickable = false;
+      const ring = CreateTorus('shRing', { diameter: 6, thickness: .08, tessellation: 28 }, scene); ring.material = glow('#9b6bff', .7); ring.position.set(P.x, P.y + .1, P.z); ring.isPickable = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .3, x = Math.sin(a) * 6.5, z = Math.cos(a) * 6.5; box(1.4, .08, 2, x, z, '#5b2aa8', { ry: a, col: false, sink: 0 }); }
       for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, x = Math.sin(a) * 16, z = Math.cos(a) * 16; cyl(.07, .07, 6, x, z, '#2b2134', { col: false }); const b = CreatePlane('shCloth', { width: 1.2, height: 3.2 }, scene); b.position.set(P.x + x, low(x, z) + 4, P.z + z); b.rotation.y = a; b.material = glow('#5b2aa8', .65); b.isPickable = false; lights.push({ m: b, sway: true, ph: i }); }
     }
@@ -84,7 +84,7 @@ export function buildStrongholds(scene, world, tier = {}) {
         t.position.set(P.x, top - (top - P.y + 1) / 2, P.z); t.receiveShadows = true; world.cast?.(t); t.freezeWorldMatrix(); t.isPickable = true; }
       // the steps are real ground (round, not boxes): you, the Choir and the First Voice all stand on them
       const base = world.groundAt; world.groundAt = (x, z) => { const b = base(x, z), d = Math.hypot(x - P.x, z - P.z); if (d >= 18) return b; const k = Math.min(4, Math.floor((18 - d) / 3.2)); return Math.max(b, P.y + .35 + k * .55); };
-      const stage = CreateTorus('shStage', { diameter: 5, thickness: .1, tessellation: 48 }, scene); stage.material = glow('#9b6bff', .8); stage.position.set(P.x, P.y + .35 + 4 * .55 + .05, P.z); stage.isPickable = false;
+      const stage = CreateTorus('shStage', { diameter: 5, thickness: .1, tessellation: 28 }, scene); stage.material = glow('#9b6bff', .8); stage.position.set(P.x, P.y + .35 + 4 * .55 + .05, P.z); stage.isPickable = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, x = Math.sin(a) * 21, z = Math.cos(a) * 21, h = 12 + (i % 3) * 3; cyl(.9, 1.1, h, x, z, '#2b2134', { tess: 8 }); cyl(.35, .35, h * .8, x * .955, z * .955, glow('#9b6bff', .75), { col: false, tess: 6, y: h * .1 }); }
       const words = CreatePlane('shWords', { size: 14 }, scene); const m = new StandardMaterial('shWordsM', scene); m.disableLighting = true; m.emissiveTexture = wordTexture(scene, 'vanta keru ya'); m.opacityTexture = m.emissiveTexture; m.emissiveColor = hex('#b48cff'); m.backFaceCulling = false; words.material = m; words.rotation.x = Math.PI / 2; words.position.set(P.x, P.y + 9, P.z); words.isPickable = false; lights.push({ spin: words });
     }

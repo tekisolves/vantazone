@@ -70,7 +70,9 @@ export class Enemy extends Character {
   setRole(role) { this.role = role; if (role !== 'trooper') this.kit2 = equip(this.scene, this, role); Object.assign(this, ROLE_STATS[role] || {}); return this; }
   act(clip) { if (this.state.L === clip) return; this.lower(clip, clip === 'Walk_Loop' ? this.pace : 1); this.upper(clip, clip === 'Walk_Loop' ? this.pace : 1); this.state.fallU = clip; }
   // ---- 0.45 what the brain (game/brain.js) asks of the body ----
-  arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; hookTrigger(this); for (const m of g.root.getChildMeshes()) m.isPickable = false; return this; }); }
+  // (0.79 an enemy's gun: past 9 m its small working parts (slide, cell, sights) are a pixel or two and aren't drawn; past 26 m the
+  // whole gun is a few pixels and isn't drawn at all. Close up, every part is there)
+  arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; hookTrigger(this); for (const m of g.root.getChildMeshes()) { m.isPickable = false; if (m.getTotalIndices?.() > 150) m.addLODLevel?.(/frame/.test(m.name) ? 26 : 9, null); } return this; }); }
   // speed in m/s: 0 = hold, up to ~2.2 a walk, above that a run; negative = backing away
   gait(v) {
     const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * a / (clip === 'Walk_Loop' ? 1.6 : 4.4);

@@ -35,7 +35,7 @@ export function makeChoir(scene, world, player, base, opt = {}) {
   const orbs = Array.from({ length: 12 }, () => { const m = CreateSphere('choirOrb', { diameter: .22, segments: 6 }, scene), h = CreateSphere('choirOrbH', { diameter: .55, segments: 6 }, scene);
     m.material = orbMat; h.material = haloMat; h.parent = m; for (const x of [m, h]) { x.isPickable = false; } m.setEnabled(false); return { m, p: new Vector3(), v: new Vector3(), life: 0, from: null, mine: false }; });
   // ---- the ring on the ground
-  const ringMat = glow('choirRing', VIOLET, .8), rings = [0, 1].map(() => { const r = CreateTorus('choirRing', { diameter: 2, thickness: .07, tessellation: 48 }, scene); r.material = ringMat; r.isPickable = false; r.setEnabled(false); return { m: r, t: -1, at: new Vector3() }; });
+  const ringMat = glow('choirRing', VIOLET, .8), rings = [0, 1].map(() => { const r = CreateTorus('choirRing', { diameter: 2, thickness: .07, tessellation: 28 }, scene); r.material = ringMat; r.isPickable = false; r.setEnabled(false); return { m: r, t: -1, at: new Vector3() }; });
   const pillar = CreateCylinder('choirPillar', { height: 6, diameterTop: 0, diameterBottom: 1, tessellation: 18 }, scene); const pm = glow('choirPillar', PALE, .55); pillar.material = pm; pillar.isPickable = false; pillar.setEnabled(false); let pillarT = -1;
   const heroAt = (h = 1.1) => new Vector3(player.pos.x, player.pos.y + h, player.pos.z);
   const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);

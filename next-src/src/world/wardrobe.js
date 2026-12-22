@@ -194,7 +194,7 @@ export async function loadWardrobe(scene, tier) {
     const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), H: spring('Head'), head: new Vector3(), anchor: ch.root.position }; for (const x of m.extra) x.worn = w; let isFar = false;   // (0.50 H: the head's spring, for the hair; head: centre of the skull)
     const zero = [w.T, w.L, w.R, w.H], s0 = () => { for (const s of zero) { s.lag.setAll(0); s.at = null; } };   // (nobody sees a sleeve swing at 30 m)
     w.reset = s0; w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
-      if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0); if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * 2.2; if (isFar) { s0(w); return; } }
+      if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0); if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * (phone ? 1.6 : 2.2); if (isFar) { s0(w); return; } }
       const dt = Math.min(.04, scene.getEngine().getDeltaTime() / 1000);
       w.H.node.getAbsolutePosition().addToRef(UP9, w.head);   // (0.50 the middle of his skull: the hair never sways into it)
       for (const s of [w.T, w.L, w.R, w.H]) { const p = s.node.getAbsolutePosition(); if (!s.at || !(Vector3.DistanceSquared(s.at, p) <= 1)) { s.at = p.clone(); s.v.setAll(0); }   // (0.50: a bad number is treated like a teleport: start again)   // (a teleport is not a gust of wind)

@@ -41,7 +41,7 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
 
   // the Warden's ground-breaking blow: a ring that spreads. Jump it, or dash through it
   const ringMat = new StandardMaterial('shock', scene); ringMat.disableLighting = true; ringMat.emissiveColor = new Color3(1, .35, .18); ringMat.fogEnabled = false;
-  const ring = CreateTorus('shock', { diameter: 2, thickness: .09, tessellation: 56 }, scene); ring.material = ringMat; ring.isPickable = false; ring.setEnabled(false);
+  const ring = CreateTorus('shock', { diameter: 2, thickness: .09, tessellation: 28 }, scene); ring.material = ringMat; ring.isPickable = false; ring.setEnabled(false);
   let slamT = 6, wind = -1, wave = -1, hitByWave = false, called = 0;
 
   function spot(cx, cz, r0, r1) {
@@ -63,7 +63,7 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
   park(boss); pool.forEach(park); choir.forEach(park); park(voice);
   // ---- 0.75 THE FIRST VOICE at the Undersong. Her VERSE: three waves of song run out from her a beat apart. Jump each on the beat (or dash)
   const vMat = new StandardMaterial('verse', scene); vMat.disableLighting = true; vMat.emissiveColor = new Color3(.62, .4, 1); vMat.fogEnabled = false;
-  const verse = [0, 1, 2, 3].map(() => { const m = CreateTorus('verse', { diameter: 2, thickness: .1, tessellation: 56 }, scene); m.material = vMat; m.isPickable = false; m.setEnabled(false); return { m, r: -1, hit: false }; });
+  const verse = [0, 1, 2, 3].map(() => { const m = CreateTorus('verse', { diameter: 2, thickness: .1, tessellation: 28 }, scene); m.material = vMat; m.isPickable = false; m.setEnabled(false); return { m, r: -1, hit: false }; });
   let verseT = 7, verseTell = -1, verseLeft = 0, verseGap = 0;
   function deployVoice() { voiceOn = true; vcalled = 0; verseT = 7; place(voice, { x: LAIR.x, z: LAIR.z + 3 }); Object.assign(voice, { hp: VOICE_HP, maxHp: VOICE_HP, mind: 'fight', cd: 1.5, ringCd: 4, volley: 0 });
     bar.firstChild.textContent = 'THE FIRST VOICE'; fill.style.background = '#9b6bff'; banner('THE FIRST VOICE', 'SHE WILL SING THE LAST DOOR OPEN', 'vanta keru ya'); sound('choirSee'); sound('horn', .6); }
