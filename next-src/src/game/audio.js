@@ -107,6 +107,8 @@ export function makeAudio() {
     crack: v => { for (let i = 0; i < 5; i++) { hiss(.05 + .05 * Math.random(), .5 * v, 2600 + 2400 * Math.random(), 500, 'bandpass', i * i * .022); } tone(190, 60, .16, .4 * v, 'square'); },
     wood: v => { tone(150, 70, .09, .5 * v, 'triangle'); hiss(.05, .3 * v, 1800, 400, 'bandpass'); },
     groan: v => { tone(74, 41, 1.3, .30 * v, 'sawtooth'); tone(111, 58, 1.1, .16 * v, 'sawtooth', .1); for (let i = 0; i < 7; i++) hiss(.03, .28 * v, 1500, 600, 'bandpass', .12 + i * .16 * (.6 + Math.random())); },
+    crumble: v => { for (let i = 0; i < 6; i++) hiss(.12, .4 * v, 1300 - i * 120, 160, 'lowpass', i * .07 * (.6 + Math.random())); },
+    collapse: v => { tone(58, 20, 2.4, 1.1 * v); hiss(2.6, .7 * v, 1100, 50, 'lowpass', .05); for (let i = 0; i < 9; i++) { hiss(.16, .5 * v, 1700 - i * 110, 120, 'lowpass', .15 + i * .19 * (.7 + .6 * Math.random())); } },
     timber: v => { tone(66, 26, .8, 1.0 * v); hiss(.7, .55 * v, 900, 70, 'lowpass'); hiss(.9, .22 * v, 3800, 700, 'bandpass', .04); },
     rock: v => { tone(110, 45, .2, .6 * v); for (let i = 0; i < 4; i++) hiss(.09, .4 * v, 1500 - i * 200, 200, 'lowpass', i * .05); },
     slam: () => { tone(80, 24, .9, .9); hiss(.7, .55, 1200, 60, 'lowpass'); },

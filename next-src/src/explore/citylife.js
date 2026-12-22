@@ -22,10 +22,11 @@ const C = { wood: H('#7A5A41'), woodL: H('#A07C58'), iron: H('#3B3F49'), stone: 
 const CLOTHS = [C.wine, C.teal, C.gold, C.navy, C.rust, C.sky];
 
 // a pile of triangles with colours. kind 'sway' = the 4th colour number says how much a point moves in the wind
+const hangs = new Set();
 class Pile { constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.u = []; }
   quad(a, b, c, d, col, sw = [0, 0, 0, 0], uv = null) { const o = this.p.length / 3, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map(x => -x / l);
     [a, b, c, d].forEach((q, k) => { this.p.push(...q); this.n.push(...n); this.c.push(col[0], col[1], col[2], 1 - sw[k]); if (uv) this.u.push(...uv[k]); }); this.i.push(o, o + 1, o + 2, o, o + 2, o + 3); }
-  mesh(scene, name, mat) { const m = new Mesh(name, scene), v = new VertexData(); v.positions = this.p; v.normals = this.n; v.colors = this.c; v.indices = this.i; if (this.u.length) v.uvs = this.u; v.applyToMesh(m); m.material = mat; m.isPickable = false; m.freezeWorldMatrix(); return m; } }
+  mesh(scene, name, mat) { const m = new Mesh(name, scene); hangs.add(m); const v = new VertexData(); v.positions = this.p; v.normals = this.n; v.colors = this.c; v.indices = this.i; if (this.u.length) v.uvs = this.u; v.applyToMesh(m); m.material = mat; m.isPickable = false; m.freezeWorldMatrix(); return m; } }
 
 export function buildCityLife(scene, world, tier, town) {
   const low = tier.name === 'LOW', solid = new Pile(), cloth = new Pile(), sign = new Pile(), glow = new Pile(), edges = []; let sd = 4242; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, any = a => a[R() * a.length | 0];
@@ -87,7 +88,10 @@ export function buildCityLife(scene, world, tier, town) {
   if (edges.length) { const e = inkStrokes(scene, 'cl_ink', Float32Array.from(edges), 60); const b = new Float32Array(16); Matrix.Identity().copyToArray(b); e.thinInstanceSetBuffer('matrix', b, 16, true); }
   const birds = makeBirds(scene, [[CX, G + 34, CZ, 30], [26 * 2.7, 78, 30 * 2.7, 46]], low ? 5 : 9);
   let t = 0; cm.onBindObservable.add(() => cm.getEffect()?.setFloat('clT', t));
-  return { tris: (solid.i.length + cloth.i.length + sign.i.length + glow.i.length) / 3, update(dt, mood) { t += dt; const n = mood?.stars || 0, d = 1 - .62 * n; gm.emissiveTexture.level = d; lm.emissiveColor.set(.62 + .9 * n, .58 + .66 * n, .50 + .35 * n); birds.update(t); } };
+  // 0.89 the stalls, signs and washing in front of a building go down with it (and come back with it)
+  const hung = scene.meshes.filter(m => hangs.has(m)), kept = new Map();
+  function under(c, on) { for (const m of hung) { const P = m.getVerticesData('position'); if (!P) continue; const id = m.uniqueId + ':' + c.x0 + ':' + c.z0; if (on) { if (kept.has(id)) continue; const L = []; for (let i = 0; i < P.length; i += 3) if (P[i] > c.x0 - 3.4 && P[i] < c.x1 + 3.4 && P[i + 2] > c.z0 - 3.4 && P[i + 2] < c.z1 + 3.4) { L.push(i + 1, P[i + 1]); P[i + 1] = -60; } if (!L.length) continue; kept.set(id, L); } else { const L = kept.get(id); if (!L) continue; for (let i = 0; i < L.length; i += 2) P[L[i]] = L[i + 1]; kept.delete(id); } m.setVerticesData('position', P, true); } }
+  return { under, tris: (solid.i.length + cloth.i.length + sign.i.length + glow.i.length) / 3, update(dt, mood) { t += dt; const n = mood?.stars || 0, d = 1 - .62 * n; gm.emissiveTexture.level = d; lm.emissiveColor.set(.62 + .9 * n, .58 + .66 * n, .50 + .35 * n); birds.update(t); } };
 }
 
 // BIRDS: two small flocks that circle, one over the plaza, one by the mountains. A bird is two triangles that flap

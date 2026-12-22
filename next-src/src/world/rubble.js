@@ -127,6 +127,15 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
   function dust(p, n, rgb, k) { const base = opt.noDust ? 0 : phone ? .5 : 1; for (const [d, c] of [[burst, 26], [cloud, 16]]) { d.emitter.copyFrom(p).addInPlace(n.scale(.3)); const s = d === burst ? .55 : 1.1; d.direction1.set(n.x - s, n.y - s * .3, n.z - s); d.direction2.set(n.x + s, n.y + s * 1.2, n.z + s); const e = .3 + .9 * k; d.minEmitBox.set(-e, -e * .5, -e); d.maxEmitBox.set(e, e, e);
       d.color1 = new Color4(rgb[0], rgb[1], rgb[2], d.a); d.color2 = new Color4(rgb[0] * .85, rgb[1] * .85, rgb[2] * .85, d.a * .7); d.manualEmitCount = Math.max(0, d.manualEmitCount) + Math.round(c * base * (.25 + k)); } }
 
+  // 0.89 THE DUST WALL: when something really big comes down the air itself moves. Few, huge, painted billows with a lit top and a shaded belly
+  // (drawn once), rolling out along the ground and up
+  const bt = new DynamicTexture('billow', { width: 128, height: 128 }, scene, false), bg = bt.getContext(); bg.clearRect(0, 0, 128, 128);
+  for (const [lit, dy, k] of [['150,140,130', 7, 1], ['205,196,184', 0, .93], ['250,244,234', -9, .72]]) for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283, r = (i % 2 ? 30 : 36) * k, x = 64 + Math.cos(a) * r * .85, y = 64 + dy + Math.sin(a) * r * .7, q = rr(15, 22) * k, g = bg.createRadialGradient(x, y - 2, q * .35, x, y, q); g.addColorStop(0, `rgba(${lit},.95)`); g.addColorStop(.72, `rgba(${lit},.8)`); g.addColorStop(1, `rgba(${lit},0)`); bg.fillStyle = g; bg.beginPath(); bg.arc(x, y, q, 0, 7); bg.fill(); }
+  bt.hasAlpha = true; bt.update(false);
+  const wave = mk('dustWall', phone ? 26 : 80, [2.2, 4.6], [3.2, 6.5], [1, 1], .25, .8); wave.particleTexture = bt; wave.removeSizeGradient(0); wave.removeSizeGradient(1); wave.addSizeGradient(0, 2.4, 3.6); wave.addSizeGradient(.25, 5, 7.5); wave.addSizeGradient(1, 7.5, 11); wave.minAngularSpeed = -.25; wave.maxAngularSpeed = .25; wave.minInitialRotation = -.5; wave.maxInitialRotation = .5; wave.addVelocityGradient(0, 1); wave.addVelocityGradient(.3, .32); wave.addVelocityGradient(1, .1);
+  wave.addColorGradient(0, new Color4(1, 1, 1, 0)); wave.addColorGradient(.08, new Color4(1, 1, 1, .85)); wave.addColorGradient(.45, new Color4(1, 1, 1, .6)); wave.addColorGradient(1, new Color4(1, 1, 1, 0));
+  function roll(p, r, n, rgb = [.86, .80, .72], out = 9) { wave.emitter.copyFrom(p); wave.minEmitBox.set(-r, 0, -r); wave.maxEmitBox.set(r, r * .35, r); wave.direction1.set(-out, .4, -out); wave.direction2.set(out, out * .42, out); wave.color1 = new Color4(rgb[0], rgb[1], rgb[2], 1); wave.color2 = new Color4(rgb[0] * .86, rgb[1] * .85, rgb[2] * .86, 1); wave.manualEmitCount = Math.max(0, wave.manualEmitCount) + Math.round(n * (phone ? .4 : 1)); }
+
   // which building face a point is on
   function faceAt(p, m = .3) { let best = null, bd = 1e9; for (const c of world.cols) { if (c.circ) continue; if (p.x < c.x0 - m || p.x > c.x1 + m || p.z < c.z0 - m || p.z > c.z1 + m || p.y > c.top + .3 || p.y < (c.bot ?? groundAt(p.x, p.z)) - .5) continue;
       for (const [ax, plane, sg, d] of [['x', c.x0, -1, Math.abs(p.x - c.x0)], ['x', c.x1, 1, Math.abs(p.x - c.x1)], ['z', c.z0, -1, Math.abs(p.z - c.z0)], ['z', c.z1, 1, Math.abs(p.z - c.z1)]]) if (d < bd) { bd = d; best = { c, ax, plane, sg }; } } return best; }
@@ -138,6 +147,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
   function hit(p, n, energy = .6, dir = null) {
     const f = faceAt(p); if (!f) return false; const e = Math.max(0, Math.min(1, energy)), out = f.ax === 'x' ? new Vector3(f.sg, 0, 0) : new Vector3(0, 0, f.sg), K = kindOf(f.c, p), gy = groundAt(p.x + out.x * .5, p.z + out.z * .5);
     const R = Math.min(.55 + 1.25 * e, Math.max(.4, (f.c.top - gy) * .6)), at = p.clone(); if (f.ax === 'x') at.x = f.plane; else at.z = f.plane; at.y = Math.max(gy + R * .75, Math.min(f.c.top - R * .8, at.y));
+    if (f.c.b && api.world?.wall(f.c.b, at, e, dir || out.scale(-1))) return true;   // (0.89 that piece of the building is gone: explore/ruin.js throws its own rubble)
     hole(at, out, R * 3.4, K.hole);
     const side = Vector3.Cross(Vector3.Up(), out), n0 = Math.round((phone ? 9 : 17) + (phone ? 11 : 26) * e);
     for (let i = 0; i < n0; i++) { const r = R * Math.sqrt(rnd()) * .85, a = rnd() * 6.283, s = sizeOf(.09, .3 + .42 * e), light = Math.min(1.6, Math.pow(.24 / s, .5));
@@ -170,7 +180,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
   // 0.88 long splinters of wood, the way the trunk went
   function splinters(at, dir, r, n) { n = Math.round(n * (phone ? .55 : 1)); for (let i = 0; i < n; i++) { const a = rnd() * 6.283, s = sizeOf(.16, .5 + r), l = Math.min(1.5, Math.pow(.3 / s, .5)); const c = throwOut(at.add(new Vector3(Math.sin(a) * r * .7, rr(-.3, .4), Math.cos(a) * r * .7)), new Vector3(Math.sin(a) * rr(1, 4) - dir.x * rr(0, 3), rr(1.5, 6), Math.cos(a) * rr(1, 4) - dir.z * rr(0, 3)).scaleInPlace(l), s, rnd() < .6 ? KIND.wood.inn : KIND.wood.out, 'splint'); if (s < .3) c.hold = rr(...HOLD); } dust(at, dir.scale(-1), KIND.wood.dust, .25 + .3 * r); }
   // a thing that bursts where it stood
-  function burstOut(at, dir, r, n, a, b) { n = Math.round(n * (phone ? .6 : 1)); for (let i = 0; i < n; i++) { const q = rnd() * 6.283, s = sizeOf(.12, .5 * r), l = Math.min(1.5, Math.pow(.26 / s, .5)); throwOut(at.add(new Vector3(Math.sin(q) * r * .5 * rnd(), rr(-.3, .4) * r, Math.cos(q) * r * .5 * rnd())), new Vector3(Math.sin(q) * rr(1, 3) + dir.x * rr(1, 5), rr(1, 5), Math.cos(q) * rr(1, 3) + dir.z * rr(1, 5)).scaleInPlace(l), s, rnd() < .6 ? a : b); } dust(at, dir, KIND.concrete.dust, .4 * r); }
+  function burstOut(at, dir, r, n, a, b) { n = Math.round(n * (phone ? .6 : 1)); for (let i = 0; i < n; i++) { const q = rnd() * 6.283, s = sizeOf(.12, .34 + .55 * r), l = Math.min(1.5, Math.pow(.26 / s, .5)); throwOut(at.add(new Vector3(Math.sin(q) * r * .5 * rnd(), rr(-.3, .4) * r, Math.cos(q) * r * .5 * rnd())), new Vector3(Math.sin(q) * rr(1, 3) + dir.x * rr(1, 5), rr(1, 5), Math.cos(q) * rr(1, 3) + dir.z * rr(1, 5)).scaleInPlace(l), s, rnd() < .6 ? a : b); } dust(at, dir, KIND.concrete.dust, .4 * r); }
   // 0.88 THE GROUND ANSWERS HIM: while he gathers (k 0..1) stones come up off the ground and turn slowly round him; let go, and they are thrown or dropped
   const held = []; let lastK = -1;
   function lift(dt, k, at) { if (k > .15) { const want = Math.min(phone ? 9 : 24, Math.round((k - .1) * (phone ? 11 : 28))), gy = groundAt(at.x, at.z), low = at.y - gy < 1.5;
@@ -178,6 +188,8 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
       for (const c of held) { c.want = Math.min(1, k * 1.15); c.cx = at.x; c.cz = at.z; } lastK = k; }
     else if (held.length) { for (const c of held) if (c.state === 5) { c.state = 0; c.t = 0; c.hold = rr(...HOLD); const d = c.p.subtract(at); d.y = 0; d.normalize(); c.v.copyFrom(d.scale(rr(2, 5) * (1 + 2.2 * lastK))); c.v.y = rr(.5, 3); c.w.scaleInPlace(8); } held.length = 0; } }
   let liftT = 0;
+  // the marks on a piece of wall go with it
+  function unhole(p, r) { for (const h of hp) if (h.m.isEnabled() && Vector3.Distance(h.m.position, p) < r) h.m.setEnabled(false); }
   function mend(far, after) { for (const c of pieces) if (c.on && c.state === 1 && (c.age = (c.age || 0) + 1) > after && far(c.p.x, c.p.z)) c.hold = 0; for (const h of hp) if (h.t < 1e8 && h.m.isEnabled() && h.t > after && far(h.m.position.x, h.m.position.z)) h.hold = 0; }
 
   const dq = new Quaternion(), sc = new Vector3(), one = new Quaternion();
@@ -203,7 +215,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
     for (const h of hp) { if (!h.m.isEnabled()) continue; h.t += dt; if (h.t < .07) h.m.scaling.setAll(h.size * (.4 + .6 * h.t / .07)); else if (h.t < .2) h.m.scaling.setAll(h.size); if (h.t > h.hold) { h.out = (h.out || 0) + dt; const k = h.out / 1.4; h.m.scaling.setAll(h.size * Math.max(.01, 1 - k * k)); if (k >= 1) { h.m.setEnabled(false); h.t = 99; } } }
     if (hot) { let any = 0; for (let i = 0; i < MAXM; i++) { const m = pk[i]; if (m.t > 20) { pc[i * 4 + 3] = 0; continue; } m.t += dt; any = 1; const h = Math.exp(-m.t * 2.6), a = Math.min(1, (20 - m.t) / 2); for (let j = 0; j < 3; j++) pc[i * 4 + j] = .07 + (Math.min(1, m.rgb[j] * (.5 + h)) - .07) * Math.min(1, h * 1.5); pc[i * 4 + 3] = a * .92; } pocks.thinInstanceBufferUpdated('color'); if (!any) { hot = 0; pocks.setEnabled(false); } }
   }
-  const api = { hit, ground, blast, mark, nick, update, splinters, burst: burstOut, lift, mend, puff: (p, k, rgb) => dust(p, Vector3.UpReadOnly, rgb, k), world: null, get count() { return live; }, pieces, holes: hp,
+  const api = { hit, ground, blast, mark, nick, update, splinters, unhole, roll, burst: burstOut, lift, mend, puff: (p, k, rgb) => dust(p, Vector3.UpReadOnly, rgb, k), world: null, get count() { return live; }, pieces, holes: hp,
     dispose() { for (const S of shapes) S.m.dispose(); for (const h of hp) h.m.dispose(); pocks.dispose(); burst.dispose(); cloud.dispose(); } };
   return api;
 }

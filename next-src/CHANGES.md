@@ -1,5 +1,23 @@
 # VANTA ZONE NEXT: changes
 
+## 0.89.0 (22 Dec 2026): THE CITY FALLS (buildings that come down by what holds them up)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how tough a wall is, how much of a storey must stand, how long it holds its breath | `src/explore/ruin.js` `WALL` |
+| what a collapse sounds, shakes and hurts like | `src/world/wreck.js` (search 0.89) |
+| the rolling dust | `src/world/rubble.js` `roll` |
+
+- **Every building in the town can come down.** Each is made of storeys and bays that know what holds them up. One full blow opens a wall; take out half a storey and it gives, and everything above comes down, leaning towards the side you broke.
+- **The anime beat.** The storey goes, and for half a second nothing moves: light in the cracks, a groan. Then all of it, inside a wall of painted dust.
+- **There's something inside.** Floors, columns, walls, a table here and there. Big pieces lie where they fall, windows and all, and you can hide behind them and climb on them.
+- **Chain reactions.** What falls breaks what it lands on, and hurts whoever is underneath (you too, a little).
+- **Straight through.** A full boost goes through a wall.
+- Stalls, signs and washing in front of a building go down with it. Up to six ruins at once (three on a phone); they stand again once you've gone.
+- Costs the same number of draws as the building it replaces.
+- New test: `python3 tests/ruin.py` (add `film`).
+
+
 ## 0.88.0 (22 Dec 2026): THE LAND BREAKS (real craters, falling trees)
 **Want to change something? Start here**
 | I want to change... | File |

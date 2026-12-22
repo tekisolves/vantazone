@@ -37,8 +37,8 @@ export async function buildTown(scene, world, tier = {}) {
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }
   for (const mat of kit.materials) if (/Decal/i.test(mat.name)) { mat.zOffset = -2; mat.zOffsetUnits = -2; }
-  const inked = [];                                              // (where the ink strokes go, below)
-  const put = (name, x, z, ry = 0, { shadow = true, y = 0 } = {}) => (src[name] || []).map(p => {
+  const bld = [], inks = {}; const inked = [];                                              // (where the ink strokes go, below)
+  let last = []; const put = (name, x, z, ry = 0, { shadow = true, y = 0 } = {}) => last = (src[name] || []).map(p => {
     const i = p.createInstance(name); i.position.set(x, H + y, z); i.rotation.y = ry; i.scaling.set(1, 1, -1);   // (kit is right-handed: mirror)
     i.isPickable = true; i.freezeWorldMatrix(); if (shadow) world.cast(i); if (name.startsWith('Building') && p === src[name][0]) inked.push([name, i.getWorldMatrix().clone(), i.position]); return i; });
   const solid = (x0, x1, z0, z1, top) => world.cols.push({ x0, x1, z0, z1, top: H + top });
@@ -66,6 +66,7 @@ export async function buildTown(scene, world, tier = {}) {
         solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); blocks.push(world.cols[world.cols.length - 1]); }
       else { put(name, cu, off, s < 0 ? Math.PI : 0);
         solid(cu - w / 2, cu + w / 2, s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, tall[name]); blocks.push(world.cols[world.cols.length - 1]); }
+      { const b = { nm: name, insts: last, col: world.cols[world.cols.length - 1] }; if (last.length) { b.ink = inked.filter(q => q[0] === name).length - 1; bld.push(b); } }   // 0.89 every building, for explore/ruin.js
       u += w + (k % 4 === 0 ? 5 : .4);                            // every 4th gap is an alley you can walk through
     }
   }
@@ -81,7 +82,7 @@ export async function buildTown(scene, world, tier = {}) {
   // 0.43 INK: pen strokes along the edges of every building (style/ink.js; the edges come from tools/ink_edges.py)
   try { const E = await (await fetch('./city_ink.json')).json();
     for (const nm in E) { const at = inked.filter(q => q[0] === nm); if (!at.length) continue; const n = tier.phone ? 130 : 420;   // (longest strokes first: phones draw the main ones)
-      const m = inkStrokes(scene, 'ink_' + nm, Float32Array.from(E[nm].slice(0, n * 6)), tier.phone ? 90 : 150); const buf = new Float32Array(at.length * 16); at.forEach((q, i) => q[1].copyToArray(buf, i * 16)); m.thinInstanceSetBuffer('matrix', buf, 16, true); m.thinInstanceRefreshBoundingInfo?.(true); }
+      const m = inkStrokes(scene, 'ink_' + nm, Float32Array.from(E[nm].slice(0, n * 6)), tier.phone ? 90 : 150); const buf = new Float32Array(at.length * 16); at.forEach((q, i) => q[1].copyToArray(buf, i * 16)); inks[nm] = { m, buf, keep: buf.slice() }; m.thinInstanceSetBuffer('matrix', buf, 16, false); m.thinInstanceRefreshBoundingInfo?.(true); }
   } catch (e) { console.warn('no ink for the city', e); }
 
   // 0.81 THE FAR CITY: past NEAR metres each building is a monolith of its own size (skyline.js) and the kit model isn't drawn
@@ -97,5 +98,7 @@ export async function buildTown(scene, world, tier = {}) {
   const base = world.groundAt;
   world.groundAt = (x, z) => { if (!inTown(x, z)) return base(x, z); if (plaza(x, z)) return H;
     const d = Math.min(Math.abs(z - CZ), Math.abs(x - CX)); return d < 6 ? H - .15 : d < 12 ? H : H - .16; };
-  return { skyline, center: new Vector3(CX, H, CZ), CX, CZ, H, PLAZA, X0, X1, Z0, Z1, fronts };
+  // the pen strokes of one building, on or off
+  const ink = (b, on) => { const q = inks[b.nm]; if (!q) return; const o = b.ink * 16; if (on) q.buf.set(q.keep.subarray(o, o + 16), o); else q.buf.fill(0, o, o + 16); q.m.thinInstanceBufferUpdated('matrix'); };
+  return { bld, src, ink, near: NEAR, skyline, center: new Vector3(CX, H, CZ), CX, CZ, H, PLAZA, X0, X1, Z0, Z1, fronts };
 }

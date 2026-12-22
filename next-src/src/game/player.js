@@ -74,9 +74,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   function collide() {                                          // push the body out of any box taller than a step
     if (P.mode === 'wall') return;                                // (0.58 on a wall the wall-walk keeps him on the face)
     for (const c of world.cols) {
-      if (c.top <= P.pos.y + STEP) continue;
+      if (c.top <= P.pos.y + STEP || (c.b && c.bot !== undefined && P.pos.y + 1.75 < c.bot)) continue;   // (0.89 a hole in a building: he can stand under what's left)
       const nx = Math.max(c.x0, Math.min(P.pos.x, c.x1)), nz = Math.max(c.z0, Math.min(P.pos.z, c.z1));
       const dx = P.pos.x - nx, dz = P.pos.z - nz, d = Math.hypot(dx, dz);
+      if (d < R && d > 1e-5 && c.b && world.wreck && (P.rush || P.flight?.boost)) { const v = Math.hypot(P.vx, P.vz, P.flight?.on ? P.vy : 0), h = Math.hypot(P.vx, P.vz) || 1; if (v > 30 && -(P.vx * dx + P.vz * dz) / (d * h) > .5 && world.wreck.ramWall(c, P.pos, new Vector3(P.vx / h, 0, P.vz / h), v)) { P.vx *= .9; P.vz *= .9; break; } }   // 0.89 straight through
       if (d < R) {
         if (d > 1e-5) { P.wall = { c, nx: dx / d, nz: dz / d }; P.pos.x = nx + dx / d * R; P.pos.z = nz + dz / d * R; }
         else { const ex = [P.pos.x - c.x0, c.x1 - P.pos.x, P.pos.z - c.z0, c.z1 - P.pos.z], m = Math.min(...ex), i = ex.indexOf(m);   // (inside: leave by the nearest face)
