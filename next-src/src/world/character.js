@@ -120,7 +120,8 @@ export class Enemy extends Character {
     const tAir = 2 * this.air.y / 15; this.kb = true; this.full('Hit_Knockback', Math.max(.6, Math.min(1.6, .42 / tAir)));
     this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
   }
-  fly(dt) {
+  flung(dt) {   // (0.92: was called fly, the same name as the hero's flight in chars.js, which hid it: from 0.85 nobody was thrown)
+   
     const a = this.air, p = this.root.position, ease = (k, v, t) => { this[k] += (v - this[k]) * (1 - Math.exp(-dt / t)); }; this.flyT += dt;
     if (a) { a.y -= 15 * dt; this.off2 += a.x * dt; this.z += a.z * dt; this.hgt = Math.max(0, (this.hgt || 0) + a.y * dt); ease('tilt', this.dead ? .35 : 1.35, .22);
       if (this.hgt <= 0 && a.y < 0) { this.slide = { x: a.x * .55, z: a.z * .55 }; this.air = null; this.down = this.dead ? 9 : 1.55; } }
@@ -164,7 +165,7 @@ export class Enemy extends Character {
     if (det !== this.det) { this.det = det; for (const m of [this.armour, ...(this.gear?.gun?.getChildMeshes?.() || [])]) if (m) m.isVisible = !!det; }
     if (this.kit2) { const up = !this.dead && !this.air && !this.down && this.mind !== 'patrol' && this.mind !== 'return' && !(this.stagger > 0); this.kit2.tick?.(dt, this.role === 'seer' ? up && this.mind === 'aim' : up); if (this.role === 'lancer' && (this.dead || this.air)) this.kit2.showPath(null); }
     if (this.dead && (this.dead -= dt) <= 0) { this.hgt = 0; if (!this.noRespawn) this.spawn(this.world, this.lane, Math.random() * 8 - 4); else this.dead = 1e9; }
-    else if (this.air || this.down > 0) { this.brain?.stop(this); this.fly(dt); }
+    else if (this.air || this.down > 0) { this.brain?.stop(this); this.flung(dt); }
     else if (!this.dead) {
       if (this.hitT > 0) { this.hitT -= dt; if (this.hitT > 0 && this.yawTo !== undefined) this.turn(this.yawTo, dt, 9); if (this.hitT <= 0) this.clearFull(); }   // (flinching: he can't act)
       else if (this.meleeT > 0 || this.blockT > 0) { this.meleeT = Math.max(0, (this.meleeT || 0) - dt); this.blockT = Math.max(0, (this.blockT || 0) - dt); if (this.blockT <= 0 && this.state.F === 'M_Block') this.clearFull(); }   // 0.57 fighting hand to hand (game/combat.js runs the moves)

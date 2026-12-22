@@ -90,7 +90,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (c.top <= P.pos.y + STEP) continue;
       const dx = P.pos.x - c.cx, dz = P.pos.z - c.cz, d = Math.hypot(dx, dz), m = R + c.r;
       // 0.88 rushing or flying hard into a tree: it goes, or he does (world/wreck.js ram)
-      if (d < m && d > 1e-5 && c.tree && world.wreck && (P.rush || P.flight?.boost)) { const v = Math.hypot(P.vx, P.vz), in_ = -(P.vx * dx + P.vz * dz) / (d * (v || 1)); if (v > 16 && in_ > .35 && c.rammed !== P.ramN) { const D = new Vector3(P.vx / v, 0, P.vz / v); if (world.wreck.ram(c.tree, v, D)) { P.vx *= .88; P.vz *= .88; P.shake = Math.max(P.shake ?? 0, .3); continue; } c.rammed = P.ramN; P.onBonk?.(v, dx / d, dz / d, c); } }
+      if (d < m && d > 1e-5 && c.tree && world.wreck && (P.rush || P.flight?.boost)) { const v = Math.hypot(P.vx, P.vz), in_ = -(P.vx * dx + P.vz * dz) / (d * (v || 1)); if (v > 16 && in_ > .35 && world.wreck.now - (c.ramT ?? -9) > .8) { c.ramT = world.wreck.now;   /* (0.92: this compared two things that were both undefined, so it never ran) */ const D = new Vector3(P.vx / v, 0, P.vz / v); if (world.wreck.ram(c.tree, v, D)) { P.vx *= .88; P.vz *= .88; P.shake = Math.max(P.shake ?? 0, .3); continue; } P.onBonk?.(v, dx / d, dz / d, c); } }
       if (d < m && d > 1e-5) { P.pos.x = c.cx + dx / d * m; P.pos.z = c.cz + dz / d * m; if (c.top - P.pos.y > 2) P.wall = { c, circ: true, nx: dx / d, nz: dz / d }; }   // (0.58 a trunk is a wall to walk up)
     }
   }
@@ -118,8 +118,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
   }
   // 0.54 the ground breaks under the base power (world/cracks.js); world.crack(at, k) for anything else that hits the ground (bolts)
-  const cracks = makeCracks(scene, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), opt.tier || window.VZN?.tier || {}); world.crack = (at, k, h) => cracks.add(at, k, h);
-  let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
+  const cracks = makeCracks(scene, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), opt.tier || window.VZN?.tier || {}); world.cracks = cracks; world.crack = (at, k, h) => cracks.add(at, k, h);
+  let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
   P.startRush = (yaw, keepFx) => { if (!P.rush && P.rushE > RUSH.min) startRush(yaw ?? P.yaw, keepFx); };   // 0.57 (the flying knee: still holding Q, he bursts back into the Rush)
@@ -402,7 +402,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (!combat && P.bodyYaw !== undefined) legOff = wrap(P.bodyYaw - P.yaw);   // stopping from a free run: stay facing the way he ran
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0;
-    if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
+    if (P.bonkT > 0) P.bonkT -= dt;   // (0.92 staggering back from something: he still faces it)
+    else if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (flight.on) { P.bodyYaw = flight.yaw; P.turning = false; }   // 0.85
     else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
@@ -453,6 +454,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
     // 0.59 LANDING = ENERGY. The knees must stop the fall: a fall at v m/s, stopped over the legs' give, needs v^2 / (2 a) of compression,
     // a = what a body can take through the legs (~4 g). The spring is kicked so its peak lands on that depth (the damped spring peaks at ~0.6 x kick / omega, omega = 12.6 rad/s, so the kick is want x 21).
+    if (P.impact > 7 && P.impact < 17 && Math.hypot(P.vx, P.vz) > 3 && !P.rush) ch.limbs?.human?.slip();   // 0.92 now and then a landing on the run catches his foot
     if (P.impact) { const want = Math.min(.18, P.impact * P.impact / (2 * 40)); P.dipV = (P.dipV ?? 0) - Math.min(4.5, want * 21); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
     P.dip = Math.max(-.18, Math.min(.05, P.dip));
@@ -632,7 +634,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.flinchV = (P.flinchV ?? 0) + (-sty.flinch * 170 - (P.flinchV ?? 0) * 16) * dt; sty.flinch += P.flinchV * dt; sty.flinchF = P.flinchF ?? 1; sty.flinchS = P.flinchS ?? 0;
     }
     // 0.49 LIMBS: tell the arm-and-hand layer (world/limbs.js) what the body is doing: jump height, the dash, the Rush, the tall grass
-    if (ch.feet) ch.feet.sink = (P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0;   // 0.56 coiled / holding / driving the strike: weight down
+    if (ch.feet) ch.feet.sink = (ch.limbs?.human?.sink ?? 0) + ((P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0);   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
       ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
@@ -717,6 +719,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
+  // 0.92 he ran into something that won't go: he bounces off it, keeps his feet, and carries on (world/human.js). A third of a second, and the stick is yours all through it
+  P.onBonk = (v, nx, nz) => { if (P.rush) P.endRush(); P.rushLatch = true; P.bonkT = .5; P.vx = nx * 5.5; P.vz = nz * 5.5; if (P.ground) P.vy = 2.2; P.dipV = (P.dipV ?? 0) - 2.2; P.shake = Math.max(P.shake ?? 0, .35); ch.limbs?.human?.bonk(v); opt.sound?.('wood', .8); };
   P.cam = cam; P.ch = ch; P.fps = makeFps(scene, cam, P, ch); if (ch.style) ch.style.fps = P.fps; P.vitals = makeVitals();
   // 0.47 every hit shows on his body: a kick of the flinch spring, sized by the damage, pointing away from where it came from
   { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down;

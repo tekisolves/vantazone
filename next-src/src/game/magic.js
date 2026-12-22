@@ -27,7 +27,7 @@ export function makeMagic({ scene, player, combat, world, tier, hud, sound = () 
     // why he can't cast now, or null
     blocked() { const s = M.spell, P = player; return !M.on ? 'off' : P.vitals?.down || P.mode === 'climb' || P.kneelT > 0 ? 'busy' : M.gap > 0 || M.wind ? 'wait' : !s.steps?.length ? 'empty' : first(s) > M.signal ? 'signal' : null; },
     cast() { const why = M.blocked(); if (why) { if (why === 'signal') { hud?.noSignal?.(); sound('dry'); } return false; }
-      player.ch?.upper?.('Spell_Simple_Shoot'); player.castT = .55; player.shotT = 9; sound('cast'); M.wind = { s: M.spell, t: CAST.wind }; M.gap = CAST.gap; return true; },
+      player.ch?.upper?.('Spell_Simple_Shoot'); player.castT = .55; player.ch?.limbs?.human?.say(M.spell.steps.find(x => x.k === 'say')?.w ?? M.spell.steps.find(x => x.k === 'say')?.word); player.shotT = 9; sound('cast'); M.wind = { s: M.spell, t: CAST.wind }; M.gap = CAST.gap; return true; },
     go(s) { let paid = 0; live.push(start(s.steps, { spawn: k => live.push(k),
         env: at => { const p = at?.p || player.pos, n = combat.foes.filter(f => !f.dead && !f.parked).map(f => Math.hypot(f.ch.root.position.x - p.x, f.ch.root.position.z - p.z)); return { near: Math.min(99, ...n), foes: n.filter(d => d < 12).length, signal: M.signal, health: player.vitals?.hp ?? 100 }; },
         say(w, a, hit, at) { const c = cost(w, a); if (c > M.signal + .01) { if (!at) { hud?.noSignal?.(); sound('dry'); } return false; } player.rushE = Math.max(0, (player.rushE ?? 1) - c / 100); player.rushIdle = 0; paid += c; s.paid = paid; fx.say(w, a, at, hit); } })); M.onCast?.(s); },

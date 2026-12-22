@@ -461,16 +461,22 @@ export function makeStyle(scene, ch) {
       armIK('l', A.scale(1 - go).addInPlace(B.scale(go)), U.scale(-1).addInPlace(R.scale(-.55)).normalize(), on);
       const hl = ARM.l[2]; orientBone(hl, HAND.fingers, U.scale(.62 + .38 * go).addInPlace(F.scale(.55 - .45 * go)).addInPlace(R.scale(.35 * (1 - go))).normalize(), on); orientBone(hl, HAND.thumb, R.scale(1).addInPlace(U.scale(.12)).normalize(), on);
       for (const [b, q] of fingers) Quaternion.SlerpToRef(b.rotationQuaternion, q, on * (.35 + .65 * go), b.rotationQuaternion);
-      for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(head, R, (.10 * sink - .05 * rise) * SIGN);  } }
+      for (const sp of spine) rot(sp, R, (.035 * sink - .030 * rise) * SIGN); rot(head, R, (.10 * sink - .05 * rise) * SIGN);
+      // 0.92 the turn comes up from the hips, each bone a beat after the one below: wound toward the hand as it gathers, through and past as it lets go, and home
+      let ty = 0; spine.forEach((sp, i) => { const u = t - i * .028, a = (-.10 * s(.02, PUSH_HIT - .06, u) * (1 - s(PUSH_HIT - .06, PUSH_HIT + .07, u)) + .13 * s(PUSH_HIT - .06, PUSH_HIT + .10, u) * (1 - s(PUSH_HIT + .22, PUSH_END - .05, u))); ty += a; rot(sp, U, a); }); rot(neck, U, -ty * .45); rot(head, U, -ty * .5);  } }
     // ---- 0.56 THE ALMIGHTY, held: both hands before his chest, palms facing, the orb between them; the fuller, the wider apart and the
     // higher the chest. (Here and not in limbs.js: this layer's arm IK is the one the push and at-ease poses use, and it holds.)
     p.wardW = (p.wardW ?? 0) + (((p.ward ?? -1) >= 0 ? 1 : 0) - (p.wardW ?? 0)) * (1 - Math.exp(-dt / ((p.ward ?? -1) >= 0 ? .1 : .07)));
     if (p.wardW > .003) { const k = Math.max(0, p.ward ?? 0), w = p.wardW * p.wardW * (3 - 2 * p.wardW), tr = .005 * k * Math.sin(breath * 9); refresh(neck);
       for (const sp of spine) rot(sp, R, -.035 * k * w * SIGN);   // (the chest lifts a little)
       const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), g = .07 + .07 * k;
+      // 0.92 the hands don't travel in a line: they open low and wide, scoop it up off the ground and bring it in; then they turn slowly round what they hold,
+      // one over the other, breathing with it. The fuller it is the stiller they get
+      p.wardT = (p.ward ?? -1) >= 0 ? (p.wardT ?? 0) + dt : p.wardT ?? 0; const wt = p.wardT, inn = Math.min(1, wt / .55), sc = inn * inn * (3 - 2 * inn), th = (1 - sc) * 2.0, ro = (.75 * Math.sin(wt * 1.35) + .3 * Math.sin(wt * 2.2)) * sc * (1 - .55 * k), br = 1 + .07 * Math.sin(wt * 2.1);
       for (const [sd, sg] of [['l', -1], ['r', 1]]) { if (sd === 'r' && p.wardFreeR === false) continue;
-        armIK(sd, at(sg * g, -.02 + .05 * k + tr, .36 + .05 * k), R.scale(sg * .9).addInPlace(U.scale(-.35)).addInPlace(F.scale(-.2)).normalize(), w);
-        orientBone(ARM[sd][2], HAND.fingers, U.scale(.6).addInPlace(F.scale(.6)).normalize(), w * .9); } }
+        armIK(sd, at(sg * (g * br * Math.cos(ro) + .40 * Math.sin(th) * (1 - sc)), -.02 + .05 * k + tr + sg * g * br * Math.sin(ro) - .46 * (1 - sc), .36 + .05 * k - .12 * (1 - sc)), R.scale(sg * .9).addInPlace(U.scale(-.35)).addInPlace(F.scale(-.2)).normalize(), w);
+        orientBone(ARM[sd][2], HAND.fingers, U.scale(.6 * sc + .1).addInPlace(F.scale(.6)).addInPlace(R.scale(sg * (.5 * (1 - sc) - .35 * Math.sin(ro)))).normalize(), w * .9); } }
+    else p.wardT = 0;
   });
   // ---- 0.69 FIRST PERSON ARMS (game/fps.js calls this last thing before drawing, when the camera has its place for THIS frame, so the gun
   // never trembles against the view). Three steps:

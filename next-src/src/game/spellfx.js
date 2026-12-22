@@ -41,7 +41,7 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
   const quad = (n, m) => { const q = CreatePlane(n, { size: 1 }, scene); q.material = m; q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.setEnabled(false); q.rotationQuaternion = new Quaternion(); return q; };
   const flames = Array.from({ length: tier.phone ? 9 : 14 }, (_, i) => { const m = mat('spellFlame', ['k', 'seed', 'deep']); m.setColor3('deep', C('#E8902A')); m.setFloat('seed', i * 3.7); return { q: quad('spellFlame' + i, m), on: false }; });
   const threads = [0, 1].map(i => { const m = mat('spellThread', ['k', 'len']); m.setColor3('tint', C(INK.signal)); return { q: quad('spellThread' + i, m), on: false }; });
-  const orbM = orbMaterial(scene, INK.halo), heart = flames.map((f, i) => { const s = CreateSphere('spellOrb' + i, { diameter: 1, segments: tier.phone ? 6 : 8 }, scene); s.material = orbM; s.isPickable = false; s.alwaysSelectAsActiveMesh = true; s.setEnabled(false); return s; });
+  const orbM = orbMaterial(scene, INK.halo), heart = flames.map((f, i) => { const s = CreateSphere('spellOrb' + i, { diameter: 1, segments: tier.phone ? 10 : 14 }, scene); s.material = orbM; s.isPickable = false; s.alwaysSelectAsActiveMesh = true; s.setEnabled(false); return s; });
   let T = 0, still = null, zip = null; const shots = [], burning = new Map(), licks = [];
   const eye = () => scene.activeCamera.globalPosition, chest = fo => fo.ch.root.position.add(new Vector3(0, 1.1 * (fo.k || 1), 0)), alive = fo => !fo.dead && !fo.parked && !fo.off;
   // a flat picture standing from a to b, turned to the camera round that line

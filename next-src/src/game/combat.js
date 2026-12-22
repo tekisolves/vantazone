@@ -314,6 +314,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (!broke && world.wreck) broke = world.wreck.blow(at.add(D.scale(.9)), 1.5, .16 + 1.0 * k, new Vector3(D.x, 0, D.z).normalize()) > 0;   // 0.88 a fist into a tree
       if (wall && !broke && player.ww?.n) world.damage?.hit(player.pos.clone(), null, .15 + .6 * k); }
     if (k > .97 && onFeet() && !inAir() && player.mode !== 'wall') world.wreck?.carve(player.pos, player.cam.getDirection(Vector3.Forward()), 20, .85);   // 0.90 a full blow goes on past what it hits
+    if (k > .7 && !inAir() && world.wreck && player.mode !== 'wall') { const D = player.cam.getDirection(Vector3.Forward()), q = at.add(D.scale(1.2)); if (solidAt(q.x, q.y, q.z) || world.groundAt(q.x, q.z) > at.y - .3) player.ch.limbs?.human?.ouch(); }   // 0.92 stone is hard, even for him
     if (k > MELEE.boom) { const b = (k - MELEE.boom) / (1 - MELEE.boom); bolts.boom(at, b); sound('boom', .6 + .4 * b); player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * b);
       for (const fo of foes) { if (fo.dead || hit.includes(fo)) continue; const d = fo.ch.root.position.subtract(at); d.y = 0; const l = d.length(); if (l > 4.5) continue; d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .6 + .5 * b); if (fo.hurt(Math.round(60 + 80 * b), 'chest', true)) { scored(); killFx(fo, at, 1.3); } } }
     if (k > .6) player.over = Math.max(0, (player.over ?? 0) - .5);   // (a big blow spends the overcharge)
@@ -415,7 +416,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
       bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt);
       if (almighty >= 0) {   // THE ALMIGHTY goes out: no gather (he gathered while you held), the blast leaves at once
-        const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
+        const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); player.ch.limbs?.human?.relief(); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
         push.start(player.pos, .06, player.bodyYaw, reach); player.calmT = .6; if (player.ch.runner) player.ch.runner.glow = 1; player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .3 + .4 * k);
         player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * k); }
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)

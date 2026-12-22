@@ -17,7 +17,8 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { BRUSH, brushTexture } from '../style/brush.js';
 import { INK, vantic } from '../style/identity.js';
 
 export const SCHOOL = { signal: INK.signal, fire: INK.halo, still: INK.bone, dark: '#7A3CFF' };
@@ -26,33 +27,36 @@ const S = Effect.ShadersStore, V = 'precision highp float;attribute vec3 positio
 const INKC = 'const vec3 INK=vec3(.043,.039,.063);float h1(float n){return fract(sin(n*127.1)*43758.5453);}';
 S.sigSealVertexShader = S.sigStarVertexShader = V;
 // seal: t = how much is written (0..1), out_ = how far it has broken outward (0..1), k = power
-S.sigSealFragmentShader = `precision highp float;varying vec2 q;uniform sampler2D word;uniform vec3 tint;uniform float t,out_,k,time;${INKC}
+S.sigSealFragmentShader = `precision highp float;varying vec2 q;uniform sampler2D word;uniform vec3 tint;uniform float t,out_,k,time;uniform sampler2D brush;${INKC}
 float line(float d,float w){return 1.-smoothstep(w,w+.012,abs(d));}
 void main(){float g=1.+out_*.55;vec2 p=q*g;float r=length(p),an=atan(p.x,p.y);if(r>1.)discard;
  float A=abs(an)/3.14159,wr=step(A,t*1.02);float gap=smoothstep(.075,.09,A);
- float a=line(r-.58,.030)*wr*gap+line(r-.945,.014)*wr*(.5+.5*step(.5,fract(an*3.8197)));
- a+=line(p.x,.024)*step(p.y,-.58)*step(-.93,p.y)*step(.6,t);
+ float sw=.016+.022*A,o2=.006+.008*smoothstep(.2,.8,.5+.5*sin(an*3.+1.));float a=line(r-.58,sw)*wr*gap+line(r-.945,o2)*wr*smoothstep(.02,.10,abs(fract(an*.4775+.25)-.5));
+ a+=line(p.x,.010+.026*smoothstep(-.93,-.6,p.y))*step(p.y,-.58)*step(-.93,p.y)*step(.6,t);
  float s=time*(.35+.5*k),c1=cos(s),s1=sin(s);vec2 u=mat2(c1,-s1,s1,c1)*p;float w=texture2D(word,u*.5+.5).a*wr;
- float i=max(a,w);float ed=max(line(r-.58,.058)*wr*gap,max(max(line(r-.945,.032)*wr*.8,line(p.x,.05)*step(p.y,-.55)*step(-.95,p.y)*step(.6,t)),max(texture2D(word,u*.5+.5+vec2(.010,-.010)).a,texture2D(word,u*.5+.5-vec2(.010,-.010)).a)*wr));
- float br=1.-out_;float dis=step(out_*1.1,h1(floor(an*9.)+floor(r*7.)*13.)+.08);
+ float i=max(a,w);float ed=max(line(r-.58,sw+.022)*wr*gap,max(max(line(r-.945,o2+.012)*wr*.8,line(p.x,.045)*step(p.y,-.55)*step(-.95,p.y)*step(.6,t)),max(texture2D(word,u*.5+.5+vec2(.010,-.010)).a,texture2D(word,u*.5+.5-vec2(.010,-.010)).a)*wr));
+ float br=1.-out_;vec3 nb=texture2D(brush,p*.55+.2).rgb;float dis=smoothstep(out_*1.1-.10,out_*1.1,nb.r+.08)*(.62+.38*smoothstep(.3,.6,nb.b));
  vec3 col=mix(INK,mix(tint,vec3(1.),.35+.5*k*w),smoothstep(.2,.8,i));float al=max(i,ed*.75)*dis*min(1.,br*2.);if(al<.01)discard;gl_FragColor=vec4(col,al);}`;
 // star: the impact frame. seed makes each one different
 S.sigStarFragmentShader = `precision highp float;varying vec2 q;uniform vec3 tint;uniform float t,seed,k;${INKC}
-float edge(float an,float n,float s){float x=(an/6.28318+.5)*n,i=floor(x),f=fract(x);float a=h1(mod(i,n)+s),b=.32+.68*a*a;float sp=pow(1.-abs(f-.5)*2.,1.7);return mix(.30,b,sp);}
+float edge(float an,float n,float s){float x=(an/6.28318+.5)*n,i=floor(x),f=fract(x);float a=h1(mod(i,n)+s),b=.32+.68*a*a;float sp=pow(max(0.,1.-abs(f-.5)*2.),1.7);return mix(.30,b,sp);}
 void main(){float r=length(q),an=atan(q.y,q.x),n=11.+floor(k*6.);float e=edge(an,n,seed)*(.62+.38*min(1.,t*5.))*1.02;float in_=smoothstep(.12,1.,t);
  float hole=e*in_*(.9+.25*h1(floor(an*7.)+seed));if(r>e||r<hole)discard;float m=e-r,mh=r-hole;float ink=1.-smoothstep(.02,.045,min(m,mix(1.,mh,step(.02,in_))));
  vec3 c=mix(vec3(1.),tint,smoothstep(.15,.75,r/e)*.9+.25*in_);c=mix(c,INK,ink);gl_FragColor=vec4(c,1.-smoothstep(.8,1.,t));}`;
-S.sigShellVertexShader = 'precision highp float;attribute vec3 position,normal;uniform mat4 world,viewProjection;varying vec3 n,w,o;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;o=position;n=normalize(mat3(world)*normal);gl_Position=viewProjection*p;}';
-S.sigShellFragmentShader = `precision highp float;varying vec3 n,w,o;uniform vec3 eye,tint;uniform float t,seed;${INKC}
-void main(){float f=1.-abs(dot(normalize(n),normalize(eye-w)));float rim=smoothstep(.55,.92,f),ink=smoothstep(.93,.97,f);float hat=step(.55,fract((o.x+o.y*1.7+o.z*.6)*9.))*smoothstep(.45,.8,f);
- float brk=h1(floor(atan(o.x,o.z)*6.)+floor(o.y*7.)*17.+seed);float keep=step(t*1.15,brk+.12);float a=(rim*.55+hat*.30+ink*.9)*keep*(1.-smoothstep(.65,1.,t));if(a<.01)discard;gl_FragColor=vec4(mix(mix(tint,vec3(1.),rim*.5),INK,ink),a);}`;
-// the orb: a held power. A lit heart, two bands of force running round it, a dark drawn edge (it used to be two flat balls)
-S.sigOrbVertexShader = S.sigShellVertexShader;
-S.sigOrbFragmentShader = `precision highp float;varying vec3 n,w,o;uniform vec3 eye,tint;uniform float time,k;${INKC}
-void main(){float f=abs(dot(normalize(n),normalize(eye-w)));vec3 d=normalize(o);float a=atan(d.x,d.z),b1=sin(a*2.+d.y*7.-time*9.),b2=sin(a*3.-d.y*9.+time*13.);
- float band=smoothstep(.72,.9,b1)+smoothstep(.82,.95,b2);float heart=smoothstep(.45,.95,f);vec3 c=mix(tint*.72,vec3(1.),clamp(heart*(.55+.45*k)+band*.55,0.,1.));c=mix(INK,c,smoothstep(.16,.30,f));gl_FragColor=vec4(c,1.);}`;
+// shell (0.91): a painted ball of air. It tears open along the brush's own shapes as it grows, ink on the torn edge (it broke up in square tiles before)
+S.sigShellVertexShader = 'precision highp float;attribute vec3 position,normal;uniform mat4 world,viewProjection;varying vec3 w;void main(){vec4 p=world*vec4(position*1.035,1.);w=p.xyz;gl_Position=viewProjection*p;}';
+S.sigShellFragmentShader = `precision highp float;varying vec3 w;uniform vec3 eye,tint;uniform vec4 c4;uniform float t,seed;${INKC}${BRUSH}
+void main(){float u;vec3 p=ball(eye,w,c4.xyz,c4.w,gl_FrontFacing,u);if(u>1.)discard;float f=1.-sqrt(max(0.,1.-u*u));vec2 fl=flow(p*1.3,seed+t*2.,.026);float g=fl.y*.8+.16-t*.95+.25*f;if(g<0.)discard;
+ float torn=1.-smoothstep(.015,.05,g),rim=smoothstep(.45,.95,f),ink=smoothstep(.90,.95,f)*(1.-smoothstep(.985,1.,u));ink=max(ink,torn*.8*smoothstep(.05,.2,t));
+ float a=(rim*.55+fl.x*.45*(.35+f)+ink*.85)*(1.-smoothstep(.6,1.,t));if(a<.01)discard;gl_FragColor=vec4(mix(mix(tint,vec3(1.),clamp(rim*.4+fl.x*.5,0.,1.)),INK,ink),min(a,1.));}`;
+// the orb: a held power. 0.91 a drop of living light: a white heart, currents turning over in it, one thin dark drawn edge. Its shading is worked out per
+// pixel, so a small ball is as round as a big one (it was a beach ball)
+S.sigOrbVertexShader = 'precision highp float;attribute vec3 position,normal;uniform mat4 world,viewProjection;varying vec3 n,w,o;void main(){vec4 p=world*vec4(position,1.);w=p.xyz;o=position;n=mat3(world)*normal;gl_Position=viewProjection*p;}';
+S.sigOrbFragmentShader = `precision highp float;varying vec3 n,w,o;uniform vec3 eye,tint;uniform float time,k;${INKC}${BRUSH}
+void main(){float f=abs(dot(normalize(n),normalize(eye-w)));vec2 fl=flow(normalize(o)*1.6,time*5.,.09);float heart=smoothstep(.40,.98,f+(fl.y-.5)*.45);
+ vec3 c=mix(tint*.62,tint,smoothstep(.25,.6,f+(fl.y-.5)*.5));c=mix(c,vec3(1.),clamp(heart*(.75+.35*k)+fl.x*.6,0.,1.));c=mix(INK,c,smoothstep(.10,.24,f));gl_FragColor=vec4(c,1.);}`;
 
-export function orbMaterial(scene, hex) { const m = new ShaderMaterial('sigOrb', scene, { vertex: 'sigOrb', fragment: 'sigOrb' }, { attributes: ['position', 'normal'], uniforms: ['world', 'viewProjection', 'eye', 'tint', 'time', 'k'] });
+export function orbMaterial(scene, hex) { const m = new ShaderMaterial('sigOrb', scene, { vertex: 'sigOrb', fragment: 'sigOrb' }, { attributes: ['position', 'normal'], uniforms: ['world', 'viewProjection', 'eye', 'tint', 'time', 'k'], samplers: ['brush'] }); m.setTexture('brush', brushTexture(scene));
   m.setColor3('tint', Color3.FromHexString(hex)); let T = 0; m.setFloat('k', .5); m.onBind = () => { const e = m.getEffect(), c = scene.activeCamera; T = performance.now() / 1000 % 1000; e.setVector3('eye', c.globalPosition); e.setFloat('time', T); }; return m; }
 
 // a word written round a ring, one syllable at a time (a consonant and the vowel mark above it are one shape)
@@ -67,10 +71,10 @@ export function wordTexture(scene, word) {
 export function makeGlyphs(scene, tier = {}) {
   const mat = (n, uniforms, samplers = []) => { const m = new ShaderMaterial(n, scene, { vertex: n, fragment: n }, { attributes: ['position', 'uv', 'normal'], uniforms: ['world', 'viewProjection', 'worldViewProjection', ...uniforms], samplers, needAlphaBlending: true }); m.alphaMode = 2; m.backFaceCulling = false; m.disableDepthWrite = true; return m; };
   const quad = (name, m) => { const q = CreatePlane(name, { size: 1 }, scene); q.material = m; q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.setEnabled(false); return q; };
-  const seals = [0, 1, 2].map(i => ({ q: quad('sigSeal' + i, mat('sigSeal', ['tint', 't', 'out_', 'k', 'time'], ['word'])), live: false, t: 0, at: new Vector3(), dir: new Vector3(0, 0, 1) }));
+  const seals = [0, 1, 2].map(i => ({ q: quad('sigSeal' + i, mat('sigSeal', ['tint', 't', 'out_', 'k', 'time'], ['word', 'brush'])), live: false, t: 0, at: new Vector3(), dir: new Vector3(0, 0, 1) }));
   const stars = [0, 1, 2].map(i => ({ q: quad('sigStar' + i, mat('sigStar', ['tint', 't', 'seed', 'k'])), t: -1, life: 1, r: 1 }));
-  const shell = CreateSphere('sigShell', { diameter: 2, segments: tier.phone ? 12 : 20 }, scene); shell.material = mat('sigShell', ['eye', 'tint', 't', 'seed']); shell.isPickable = false; shell.alwaysSelectAsActiveMesh = true; shell.setEnabled(false); let sh = null, T = 0;
-  for (const s of seals) { s.q.alphaIndex = 40; s.q.material.setTexture('word', wordTexture(scene, 'rilu')); } for (const s of stars) s.q.alphaIndex = 42; shell.alphaIndex = 38;
+  const shell = CreateSphere('sigShell', { diameter: 2, segments: tier.phone ? 12 : 20 }, scene); shell.material = mat('sigShell', ['eye', 'tint', 't', 'seed', 'c4'], ['brush']); shell.material.setTexture('brush', brushTexture(scene)); shell.isPickable = false; shell.alwaysSelectAsActiveMesh = true; shell.setEnabled(false); let sh = null, T = 0;
+  for (const s of seals) { s.q.alphaIndex = 40; s.q.material.setTexture('brush', brushTexture(scene)); s.q.material.setTexture('word', wordTexture(scene, 'rilu')); } for (const s of stars) s.q.alphaIndex = 42; shell.alphaIndex = 38;
   const col = c => Color3.FromHexString(SCHOOL[c] || c || SCHOOL.signal), face = (q, at, dir) => { q.position.copyFrom(at); q.lookAt(at.subtract(dir)); };
   const api = {
     // say a word: returns the seal. follow() gives where it is and which way it faces, every frame, while it is held; let go = it breaks outward
@@ -87,6 +91,6 @@ export function makeGlyphs(scene, tier = {}) {
         if (s.off >= 0) { s.off += dt / .22; if (s.off >= 1) { s.live = false; s.follow = null; s.q.setEnabled(false); continue; } }
         const e = Math.max(0, s.off), M = s.q.material; face(s.q, s.at, s.dir); s.q.scaling.setAll(s.r * 2 * (.86 + .14 * Math.min(1, s.t / .12)) * (1 + e * .5)); M.setFloat('t', Math.min(1, s.t / .12)); M.setFloat('out_', e); M.setFloat('k', s.k); M.setFloat('time', s.frozen ? 0 : T); }   // (frozen: stillness doesn't turn)
       for (const s of stars) { if (s.t < 0) continue; s.t += dt; if (s.t >= s.life) { s.t = -1; s.q.setEnabled(false); continue; } s.q.scaling.setAll(s.r); s.q.lookAt(s.q.position.scale(2).subtract(cam.globalPosition)); s.q.material.setFloat('t', s.t / s.life); }
-      if (sh) { sh.t += dt; const u = sh.t / sh.life; if (u >= 1) { sh = null; shell.setEnabled(false); } else { shell.scaling.setAll(sh.r * (1 - Math.pow(1 - u, 3))); shell.material.setFloat('t', u); shell.material.setVector3('eye', cam.globalPosition); } } } };
+      if (sh) { sh.t += dt; const u = sh.t / sh.life; if (u >= 1) { sh = null; shell.setEnabled(false); } else { shell.scaling.setAll(sh.r * (1 - Math.pow(1 - u, 3))); shell.material.setFloat('t', u); shell.material.setVector4('c4', new Vector4(shell.position.x, shell.position.y, shell.position.z, shell.scaling.x)); shell.material.setVector3('eye', cam.globalPosition); } } } };
   return api;
 }

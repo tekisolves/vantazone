@@ -12,13 +12,14 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { jagged, strip, ARC_LIGHT } from '../style/brush.js';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 
 Effect.ShadersStore.zapVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);}';
-Effect.ShadersStore.zapFragmentShader = 'precision highp float;varying vec2 q;void main(){float x=abs(q.y),core=1.-smoothstep(0.,.3,x),glow=1.-x;vec3 c=mix(vec3(.30,.95,.88),vec3(1.),core);gl_FragColor=vec4(c*(core*1.5+glow*.5)*q.x,1.);}';
+Effect.ShadersStore.zapFragmentShader = 'precision highp float;varying vec2 q;void main(){' + ARC_LIGHT + '}';
 
 export function makeZap(scene, tier = {}) {
-  const NB = tier.phone ? 5 : 8, SEG = 9;
+  const NB = tier.phone ? 5 : 8, SEG = tier.phone ? 17 : 33;
   const P = new Float32Array(NB * SEG * 2 * 3), U = new Float32Array(NB * SEG * 2 * 2), I = [];
   for (let b = 0; b < NB; b++) for (let s = 0; s < SEG - 1; s++) { const a = (b * SEG + s) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < NB * SEG * 2; i++) U[i * 2 + 1] = i % 2 ? 1 : -1;
@@ -28,15 +29,8 @@ export function makeZap(scene, tier = {}) {
   const bolts = Array.from({ length: NB }, () => ({ a: new Vector3(), b: new Vector3(), life: 0, max: 1, w: 1, redraw: 0 }));
   function draw(i) {
     const B = bolts[i], cam = scene.activeCamera, d = B.b.subtract(B.a), len = d.length() || 1e-3, k = Math.max(0, B.life / B.max);
-    const side = Vector3.Cross(d, cam.globalPosition.subtract(B.a)).normalize(), up = Vector3.Cross(side, d).normalize();
-    for (let s = 0; s < SEG; s++) {
-      const t = s / (SEG - 1), mid = Math.sin(t * Math.PI), amp = Math.min(1.2, len * .16) * mid;
-      const p = B.a.add(d.scale(t)).addInPlace(side.scale((Math.random() - .5) * amp)).addInPlace(up.scale((Math.random() - .5) * amp));
-      const w = (.025 + .04 * mid) * B.w, v = (i * SEG + s) * 2;
-      P[v * 3] = p.x + side.x * w; P[v * 3 + 1] = p.y + side.y * w; P[v * 3 + 2] = p.z + side.z * w;
-      P[v * 3 + 3] = p.x - side.x * w; P[v * 3 + 4] = p.y - side.y * w; P[v * 3 + 5] = p.z - side.z * w;
-      U[v * 2] = U[v * 2 + 2] = (.6 + .4 * Math.random()) * Math.min(1, k * 2.5);
-    }
+    jagged(B.a, B.b, SEG, Math.min(1.5, len * .30)); strip(P, i * SEG, SEG, .19 * B.w, cam.globalPosition);
+    for (let s = 0; s < SEG; s++) { const v = (i * SEG + s) * 2; U[v * 2] = U[v * 2 + 2] = (.72 + .28 * Math.random()) * Math.min(1, k * 2.5); }
   }
   // ---- shards
   const NS = tier.phone ? 28 : 56;
@@ -52,8 +46,9 @@ export function makeZap(scene, tier = {}) {
   let groundAt = () => -99, live = 0;
   return {
     setGround(f) { groundAt = f; },
-    // a bolt from a to b, for t seconds; w = width (1 = normal)
-    bolt(a, b, t = .28, w = 1) { const B = bolts.reduce((x, y) => (y.life < x.life ? y : x)); B.a.copyFrom(a); B.b.copyFrom(b); B.life = B.max = t; B.w = w; B.redraw = 0; mesh.setEnabled(true); },
+    // a bolt from a to b, for t seconds; w = width (1 = normal). 0.91 a long one throws off a thinner branch, as lightning does
+    bolt(a, b, t = .28, w = 1, twig = false) { if (!twig && Vector3.Distance(a, b) > 1.6 && Math.random() < .7) { const u = .3 + .4 * Math.random(), L = Vector3.Distance(a, b) * .35, m = Vector3.Lerp(a, b, u); this.bolt(m, m.add(new Vector3((Math.random() - .5) * L * 1.6, (Math.random() - .3) * L, (Math.random() - .5) * L * 1.6)), t * .7, w * .5, true); }
+      const B = bolts.reduce((x, y) => (y.life < x.life ? y : x)); B.a.copyFrom(a); B.b.copyFrom(b); B.life = B.max = t; B.w = w; B.redraw = 0; mesh.setEnabled(true); },
     // n pieces of armour from `at`, flung away from `from` (or all round), coloured like his frame
     shatter(at, from, n = 10, power = 1, tint = [[.86, .82, .74], [.24, .26, .31]]) {
       for (let k = 0; k < n; k++) { const s = parts.reduce((x, y) => (y.life < x.life ? y : x)), a = Math.random() * 6.283;

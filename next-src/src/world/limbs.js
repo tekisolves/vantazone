@@ -27,6 +27,7 @@ import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
 import { Anatomy } from './anatomy.js';
 import { Surf } from './surf.js';
 import { Alive } from './alive.js';
+import { Human } from './human.js';
 const SIGN_UP = 1;   // (0.56: a world rotation of the chest about his right axis by + bends him forward, as the skid-stop lean below; - lifts the chest)
 
 // how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
@@ -74,7 +75,7 @@ export class Limbs {
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
     this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
-    this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
+    this.human = hero ? new Human(this) : null; this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
     if (hero) this.surf = new Surf(this);          // 0.52 the Rush body: surf stance, carve lean, balancing arms, head on the crosshair (world/surf.js)
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
@@ -343,12 +344,13 @@ export class Limbs {
     // the other hand out in front as a guard, open, a karate stance under a street fighter's weight. It shakes as it fills.
     this.spring('coil', (s.coilK ?? -1) >= 0 ? 1 : 0, (s.coilK ?? -1) >= 0 ? .07 : .04, dt);
     const cs = s.coilSide === 'l' ? 'l' : 'r', co = cs === 'l' ? 'r' : 'l';
-    if (this.w.coil > .003) { const k = Math.max(0, s.coilK ?? 0), wc = clamp(this.w.coil), T = this.T || 0, sh = .004 + .012 * k * k;
+    if (this.w.coil > .003) { const k = Math.max(0, s.coilK ?? 0), wc = clamp(this.w.coil), T = this.T || 0, sh = .002 + .007 * k * k, arc = Math.sin(Math.min(1, wc) * Math.PI), cr = .022 * (1 - .5 * k);   // (0.92 the fist loops out and back into the hip, and keeps turning over there: a held thing is never still)
+     
       this.chest?.rotate(U, sgn[cs] * (.18 + .22 * k) * wc, Space.WORLD); this.chest?.rotate(R, .06 * k * wc * SIGN_UP, Space.WORLD); this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
-      const jit = new Vector3(Math.sin(T * 47) * sh, Math.sin(T * 53 + 1) * sh, Math.sin(T * 41 + 2) * sh);
-      this.reach(cs, at(cs, .07, -.46 + .03 * k, -.10 - .10 * k).addInPlace(jit), pole(cs, .45, -.2, .9), wc * free[cs]);
+      const jit = new Vector3(Math.sin(T * 31) * sh, Math.sin(T * 27 + 1) * sh, Math.sin(T * 23 + 2) * sh).addInPlace(U.scale(cr * Math.sin(T * 2.6))).addInPlace(F.scale(cr * Math.cos(T * 2.6)));
+      this.reach(cs, at(cs, .07 + .20 * arc, -.46 + .03 * k + .12 * arc, -.10 - .10 * k).addInPlace(jit), pole(cs, .45, -.2, .9), wc * free[cs]);
       this.orient(cs, F.scale(.9).addInPlace(U.scale(-.2)).normalize(), U.scale(1).addInPlace(R.scale(-sgn[cs] * .2)).normalize(), wc * free[cs] * .9);
-      this.reach(co, at(co, -.04, -.04, .38), pole(co, .7, -.4, .3), wc * free[co] * .85);
+      this.reach(co, at(co, -.04 + .025 * Math.sin(T * 1.7), -.04 + .02 * Math.sin(T * 2.3 + 1) - .10 * arc, .38 + .03 * k - .10 * arc), pole(co, .7, -.4, .3), wc * free[co] * .85);
       this.orient(co, U.scale(.8).addInPlace(F.scale(.3)).normalize(), F.scale(1).addInPlace(R.scale(-sgn[co] * .25)).normalize(), wc * free[co] * .8); }
     // ---------- 0.56 THE GUARD: between strikes of a combo both fists come up by the chin, elbows in, the way any boxer or karateka
     // holds between punches (hands never drop to the sides mid-fight); the striking arm leaves it and comes back to it
@@ -376,6 +378,7 @@ export class Limbs {
       this.reach('l', at('l', .36 - .42 * e, -.02 + .03 * Math.sin(e * 3.14), .12 + .2 * e), R.scale(sgn.l * .85).addInPlace(U.scale(.35)).addInPlace(F.scale(-.2)).normalize(), wh);   // (elbow out to the side at shoulder height, not up)
       this.orient('l', F.scale(.4 + .6 * e).addInPlace(R.scale(-sgn.l * (.8 - .5 * e))).normalize(), U.scale(-.3).addInPlace(F.scale(-.9)).normalize(), wh * .9);
       this.reach('r', at('r', .02, -.08, .26), pole('r', .7, -.4, .4), wh * free.r * .7); }
+    this.human?.update(dt, s, { F, R, U, at, pole, sgn, free, gunUp });   // 0.92 the words' own gestures, and everything he does without being asked (world/human.js)
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
     this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
     if (this.w.plant > .003) {
@@ -392,7 +395,7 @@ export class Limbs {
     }
 
     // ---------- TALL GRASS: the free hand drifts out and brushes the tops (Ghost of Tsushima)
-    const brushOK = s.ground && s.grass > .15 && s.speed > .6 && s.speed < 7.5 && !s.rush && !s.aiming && gunUp < .1 && !s.skid;
+    const brushOK = !this.human?.busy && s.ground && s.grass > .15 && s.speed > .6 && s.speed < 7.5 && !s.rush && !s.aiming && gunUp < .1 && !s.skid;
     this.ease('grass', brushOK ? clamp(s.grass * 1.6) : 0, brushOK ? .32 : .22, dt);
     if (this.wasGrass > .5 && this.w.grass < .5) this.w.clench = 1;       // leaving the grass: the hand comes in and closes
     this.wasGrass = this.w.grass; this.ease('clench', 0, .35, dt);

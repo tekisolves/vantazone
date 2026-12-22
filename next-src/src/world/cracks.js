@@ -42,6 +42,8 @@ export function makeCracks(scene, groundAt, tier = {}) {
       mesh.updateVerticesData('position', P); mesh.updateVerticesData('uv', U); mesh.setEnabled(true);
     },
     update(dt) { now += dt; if (mesh.isEnabled() && now - lastT > LIFE * 1.3) mesh.setEnabled(false); },
+    // 0.92 the land moved under them (a crater opened or healed): lay the cracks near it down again, or they hang in the air where the ground used to be
+    drape(x, z, r) { if (!mesh.isEnabled()) return; const r2 = r * r; for (let i = 0; i < Q * 4; i++) { if (!U[i * 2]) continue; const px = P[i * 3], pz = P[i * 3 + 2]; if ((px - x) ** 2 + (pz - z) ** 2 < r2) P[i * 3 + 1] = groundAt(px, pz) + .03; } mesh.updateVerticesData('position', P); },
     count: () => N, mesh,
   };
 }

@@ -24,6 +24,7 @@
 // streak as a cousin of the Flash's lightning trail. Shockwave timing: fast out, slow settle (the same ease as a dropped stone's ripple).
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { jagged, strip, puffTexture, ARC_LIGHT } from '../style/brush.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Effect } from '@babylonjs/core/Materials/effect';
@@ -43,7 +44,7 @@ S.rushStreakFragmentShader = `precision highp float;varying vec2 q;varying float
  float f=pow(1.-age,2.);vec3 c=mix(vec3(.12,.78,.84),vec3(.92,1.,.98),core*(1.-age*.7));gl_FragColor=vec4(c*(core*1.1+edge*.32)*f*fl*near,1.);}`;
 // arcs: uv.y across the strip, uv.x = brightness of that arc
 S.rushArcVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv;gl_Position=worldViewProjection*vec4(position,1.);}';   // (0.86 the points are measured from his hips and the mesh rides on them: between two redraws the lightning stays ON him)
-S.rushArcFragmentShader = 'precision highp float;varying vec2 q;void main(){float x=abs(q.y),core=1.-smoothstep(0.,.35,x),glow=1.-x;vec3 c=mix(vec3(.30,.95,.88),vec3(1.),core);gl_FragColor=vec4(c*(core*1.3+glow*.45)*q.x,1.);}';
+S.rushArcFragmentShader = 'precision highp float;varying vec2 q;void main(){' + ARC_LIGHT + '}';
 // shockwave: a flat disc on the ground. q = -1..1 across the disc. t = 0..1 through its life, amp = strength.
 S.rushShockVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv*2.-1.;gl_Position=worldViewProjection*vec4(position,1.);}';
 S.rushShockFragmentShader = `precision highp float;varying vec2 q;uniform float t,amp;void main(){float r=length(q);if(r>1.)discard;
@@ -99,7 +100,7 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   sm.onBindObservable.add(() => { const e = sm.getEffect(); if (e) { e.setFloat('now', now); e.setFloat('life', LIFE); } });
 
   // ---- 6. ARCS
-  const K = phone ? 4 : 6, SEG = 6, ap = new Float32Array(K * SEG * 2 * 3), au = new Float32Array(K * SEG * 2 * 2), ai = [];
+  const K = phone ? 4 : 6, SEG = phone ? 9 : 17, ap = new Float32Array(K * SEG * 2 * 3), au = new Float32Array(K * SEG * 2 * 2), ai = [];
   for (let k = 0; k < K; k++) for (let s = 0; s < SEG - 1; s++) { const a = (k * SEG + s) * 2; ai.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < K * SEG * 2; i++) au[i * 2 + 1] = i % 2 ? 1 : -1;
   const arcs = new Mesh('rushArcs', scene), av = new VertexData(); av.positions = ap; av.uvs = au; av.indices = ai; av.applyToMesh(arcs, true);
@@ -161,18 +162,9 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
     }
     streak.updateVerticesData('position', sp); streak.updateVerticesData('uv', su);
   }
-  function jag(a, b, k, bright, cam) {   // one bolt from a to b: SEG points, kinked sideways, a strip facing the camera
-    const d = b.subtract(a), len = d.length(); if (len < 1e-3) return;
-    const side = Vector3.Cross(d, cam.globalPosition.subtract(a)).normalize(), up = Vector3.Cross(side, d).normalize();
-    for (let s = 0; s < SEG; s++) {
-      const t = s / (SEG - 1), mid = s > 0 && s < SEG - 1 ? 1 : 0, amp = len * .22 * mid;
-      const p = a.add(d.scale(t)).addInPlace(side.scale((Math.random() - .5) * amp)).addInPlace(up.scale((Math.random() - .5) * amp));
-      const w = (.012 + .02 * (1 - Math.abs(t - .5) * 2)) * (bright > .8 ? 1.4 : 1), v = (k * SEG + s) * 2;
-      p.subtractInPlace(hip); ap[v * 3] = p.x + side.x * w; ap[v * 3 + 1] = p.y + side.y * w; ap[v * 3 + 2] = p.z + side.z * w;
-      ap[v * 3 + 3] = p.x - side.x * w; ap[v * 3 + 4] = p.y - side.y * w; ap[v * 3 + 5] = p.z - side.z * w;
-      au[v * 2] = au[v * 2 + 2] = bright;
-    }
-  }
+  function jag(a, b, k, bright, cam) {   // one bolt from a to b (style/brush.js: big bends with small ones on them, a point at each end)
+    const len = Vector3.Distance(a, b); if (len < 1e-3) return; jagged(a, b, SEG, len * .34); strip(ap, k * SEG, SEG, bright > .8 ? .11 : .075, cam.globalPosition, hip);
+    for (let s = 0; s < SEG; s++) { const v = (k * SEG + s) * 2; au[v * 2] = au[v * 2 + 2] = bright; } }
   // how the wake steam behaves on the ground, and dragged along through the air
   let wakeAir = null; const wakeMode = air => { if (air === wakeAir) return; wakeAir = air;
     wake.minLifeTime = air ? .16 : .6; wake.maxLifeTime = air ? .30 : 1.15; wake.minSize = air ? .30 : .5; wake.maxSize = air ? .62 : .9; wake.minEmitPower = air ? 1 : .4; wake.maxEmitPower = air ? 1 : 1.2; wake.gravity.y = air ? 0 : .25; };

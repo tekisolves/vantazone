@@ -22,6 +22,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
+import { puffTexture } from '../style/brush.js';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -49,7 +50,7 @@ function shard(scene, name, slices, flat) {
   return facets(scene, name, V, F); }
 // flat faces, each with how far every point is from its edges (bary), so the shader can draw the edge in ink. An edge between two faces that lie flat together isn't an edge
 function facets(scene, name, V, F) {
-  const nrm = f => { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); return Vector3.Dot(n, a.add(b).addInPlace(c)) < 0 ? n.scaleInPlace(-1) : n; }, FN = F.map(nrm), bary = [], flat = (i, a, b) => F.some((h, j) => j !== i && h.includes(a) && h.includes(b) && Vector3.Dot(FN[i], FN[j]) > .94);
+  const nrm = f => { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); return Vector3.Dot(n, a.add(b).addInPlace(c)) < 0 ? n.scaleInPlace(-1) : n; }, FN = F.map(nrm), bary = [], flat = (i, a, b) => F.some((h, j) => j !== i && h.includes(a) && h.includes(b) && Vector3.Dot(FN[i], FN[j]) > .8);
   const pos = [], nor = [], col = []; for (const [fi, f] of F.entries()) { const [a, b, c] = f.map(i => V[i]), n = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize(); if (Vector3.Dot(n, a) < 0) n.scaleInPlace(-1);
     const l = rr(.82, 1.1), e0 = flat(fi, f[1], f[2]) ? 1 : 0, e1 = flat(fi, f[0], f[2]) ? 1 : 0, e2 = flat(fi, f[0], f[1]) ? 1 : 0; bary.push(1, e1, e2, e0, 1, e2, e0, e1, 1); for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); col.push(l, l, l, 1); } }
   const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = pos; vd.normals = nor; vd.colors = col; vd.indices = pos.map((_, i) => i).slice(0, pos.length / 3); vd.applyToMesh(m); m.setVerticesData('bary', bary, false, 3); return m; }
@@ -80,15 +81,11 @@ for (let i = 0; i < 260; i++) { const a = rnd() * 6.283, r = 44 + 62 * Math.pow(
     g.restore(); }
   t.hasAlpha = true; t.update(true); return t; }
 
-function dustTex(scene) { const N = 64, t = new DynamicTexture('rubbleDust', { width: N, height: N }, scene, false), g = t.getContext(); g.clearRect(0, 0, N, N);
-  for (let i = 0; i < 9; i++) { const x = N / 2 + rr(-13, 13), y = N / 2 + rr(-13, 13), r = rr(9, 19), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, N, N); }
-  t.hasAlpha = true; t.update(false); return t; }
-
 export function makeRubble(scene, world, groundAt, opt = {}) {
   const phone = !!opt.phone, MAXP = phone ? 90 : 270, MAXH = phone ? 14 : 22, MAXM = phone ? 24 : 48;
   const dead = new Matrix(); dead.reset(); const mt = new Matrix();
   // ---- the pieces
-  const stone = new CustomMaterial('rubble', scene); stone.AddAttribute('bary'); stone.Vertex_Definitions('attribute vec3 bary;varying vec3 vBary;varying float vNear;'); stone.Vertex_MainEnd('vBary=bary;vNear=clamp(gl_Position.w*.05,.0,1.);'); stone.Fragment_Definitions('varying vec3 vBary;varying float vNear;'); stone.Fragment_Before_FragColor('{float e=min(vBary.x,min(vBary.y,vBary.z));float w=mix(.07,.16,vNear)*(.75+.5*sin(vPositionW.x*9.+vPositionW.y*13.));color.rgb*=mix(.16,1.,smoothstep(w*.45,w,e));}'); stone.diffuseColor = new Color3(1, 1, 1); stone.specularColor = new Color3(.03, .03, .03); stone.ambientColor = new Color3(1, 1, 1);
+  const stone = new CustomMaterial('rubble', scene); stone.AddAttribute('bary'); stone.Vertex_Definitions('attribute vec3 bary;varying vec3 vBary;varying float vNear;'); stone.Vertex_MainEnd('vBary=bary;vNear=clamp(gl_Position.w*.05,.0,1.);'); stone.Fragment_Definitions('varying vec3 vBary;varying float vNear;'); stone.Fragment_Before_FragColor('{if(vNear<.075)discard;float e=min(vBary.x,min(vBary.y,vBary.z));float w=mix(.07,.16,vNear)*(.75+.5*sin(vPositionW.x*9.+vPositionW.y*13.));color.rgb*=mix(.16,1.,smoothstep(w*.45,w,e));}'); stone.diffuseColor = new Color3(1, 1, 1); stone.specularColor = new Color3(.03, .03, .03); stone.ambientColor = new Color3(1, 1, 1);
   const SH = 6, per = Math.ceil(MAXP / SH), shapes = [], pieces = [];
   for (let i = 0; i < SH; i++) { const m = i === 5 ? block(scene, 'rubble5', .07, .62, .10, .5) : i === 0 ? block(scene, 'rubble0', .5, .34, .4, .22) : i === 1 ? block(scene, 'rubble1', .42, .42, .42, .3) : shard(scene, 'rubble' + i, 3 + (i % 3), i === 4 ? .38 : rrr(i)); m.material = stone; m.isPickable = false; m.receiveShadows = !phone; m.alwaysSelectAsActiveMesh = true; m.useVertexColors = true;
     const buf = new Float32Array(per * 16), col = new Float32Array(per * 4).fill(1); m.thinInstanceSetBuffer('matrix', buf, 16, false); m.thinInstanceSetBuffer('color', col, 4, false); m.setEnabled(false); if (!phone) world.cast?.(m); shapes.push({ m, buf, col, used: 0 }); }
@@ -121,7 +118,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
   pocks.thinInstanceSetBuffer('matrix', pb, 16, false); pocks.thinInstanceSetBuffer('color', pc, 4, false); let nextM = 0, hot = 0;
 
   // ---- dust: a fast burst and a slow cloud
-  const dt0 = dustTex(scene), mk = (n, cap, life, size, pow, grav, a) => { const d = new ParticleSystem(n, cap, scene); d.particleTexture = dt0; d.emitRate = 0; d.minLifeTime = life[0]; d.maxLifeTime = life[1]; d.minSize = size[0]; d.maxSize = size[1]; d.minEmitPower = pow[0]; d.maxEmitPower = pow[1]; d.gravity = new Vector3(0, grav, 0);
+  const dt0 = puffTexture(scene, 5), mk = (n, cap, life, size, pow, grav, a) => { const d = new ParticleSystem(n, cap, scene); d.particleTexture = dt0; d.emitRate = 0; d.minLifeTime = life[0]; d.maxLifeTime = life[1]; d.minSize = size[0]; d.maxSize = size[1]; d.minEmitPower = pow[0]; d.maxEmitPower = pow[1]; d.gravity = new Vector3(0, grav, 0);
     d.minAngularSpeed = -.5; d.maxAngularSpeed = .5; d.minInitialRotation = 0; d.maxInitialRotation = 6.28; d.addSizeGradient(0, .5); d.addSizeGradient(1, 1.9); d.blendMode = ParticleSystem.BLENDMODE_STANDARD; d.updateSpeed = 1 / 60; d.emitter = new Vector3(); d.colorDead = new Color4(.6, .58, .55, 0); d.a = a; d.start(); return d; };
   const burst = mk('dustBurst', phone ? 40 : 90, [.25, .6], [.3, .8], [3, 8], -3, .55), cloud = mk('dustCloud', phone ? 26 : 70, [1.6, 3.4], [1, 2.2], [.3, 1.3], .12, .34);
   function dust(p, n, rgb, k) { const base = opt.noDust ? 0 : phone ? .5 : 1; for (const [d, c] of [[burst, 26], [cloud, 16]]) { d.emitter.copyFrom(p).addInPlace(n.scale(.3)); const s = d === burst ? .55 : 1.1; d.direction1.set(n.x - s, n.y - s * .3, n.z - s); d.direction2.set(n.x + s, n.y + s * 1.2, n.z + s); const e = .3 + .9 * k; d.minEmitBox.set(-e, -e * .5, -e); d.maxEmitBox.set(e, e, e);
@@ -129,10 +126,7 @@ export function makeRubble(scene, world, groundAt, opt = {}) {
 
   // 0.89 THE DUST WALL: when something really big comes down the air itself moves. Few, huge, painted billows with a lit top and a shaded belly
   // (drawn once), rolling out along the ground and up
-  const bt = new DynamicTexture('billow', { width: 128, height: 128 }, scene, false), bg = bt.getContext(); bg.clearRect(0, 0, 128, 128);
-  for (const [lit, dy, k] of [['150,140,130', 7, 1], ['205,196,184', 0, .93], ['250,244,234', -9, .72]]) for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283, r = (i % 2 ? 30 : 36) * k, x = 64 + Math.cos(a) * r * .85, y = 64 + dy + Math.sin(a) * r * .7, q = rr(15, 22) * k, g = bg.createRadialGradient(x, y - 2, q * .35, x, y, q); g.addColorStop(0, `rgba(${lit},.95)`); g.addColorStop(.72, `rgba(${lit},.8)`); g.addColorStop(1, `rgba(${lit},0)`); bg.fillStyle = g; bg.beginPath(); bg.arc(x, y, q, 0, 7); bg.fill(); }
-  bt.hasAlpha = true; bt.update(false);
-  const wave = mk('dustWall', phone ? 26 : 80, [2.2, 4.6], [3.2, 6.5], [1, 1], .25, .8); wave.particleTexture = bt; wave.removeSizeGradient(0); wave.removeSizeGradient(1); wave.addSizeGradient(0, 2.4, 3.6); wave.addSizeGradient(.25, 5, 7.5); wave.addSizeGradient(1, 7.5, 11); wave.minAngularSpeed = -.25; wave.maxAngularSpeed = .25; wave.minInitialRotation = -.5; wave.maxInitialRotation = .5; wave.addVelocityGradient(0, 1); wave.addVelocityGradient(.3, .32); wave.addVelocityGradient(1, .1);
+  const wave = mk('dustWall', phone ? 26 : 80, [2.2, 4.6], [3.2, 6.5], [1, 1], .25, .8); wave.particleTexture = puffTexture(scene, 9); wave.removeSizeGradient(0); wave.removeSizeGradient(1); wave.addSizeGradient(0, 2.4, 3.6); wave.addSizeGradient(.25, 5, 7.5); wave.addSizeGradient(1, 7.5, 11); wave.minAngularSpeed = -.25; wave.maxAngularSpeed = .25; wave.minInitialRotation = -.5; wave.maxInitialRotation = .5; wave.addVelocityGradient(0, 1); wave.addVelocityGradient(.3, .32); wave.addVelocityGradient(1, .1);
   wave.addColorGradient(0, new Color4(1, 1, 1, 0)); wave.addColorGradient(.08, new Color4(1, 1, 1, .85)); wave.addColorGradient(.45, new Color4(1, 1, 1, .6)); wave.addColorGradient(1, new Color4(1, 1, 1, 0));
   function roll(p, r, n, rgb = [.86, .80, .72], out = 9) { wave.emitter.copyFrom(p); wave.minEmitBox.set(-r, 0, -r); wave.maxEmitBox.set(r, r * .35, r); wave.direction1.set(-out, .4, -out); wave.direction2.set(out, out * .42, out); wave.color1 = new Color4(rgb[0], rgb[1], rgb[2], 1); wave.color2 = new Color4(rgb[0] * .86, rgb[1] * .85, rgb[2] * .86, 1); wave.manualEmitCount = Math.max(0, wave.manualEmitCount) + Math.round(n * (phone ? .4 : 1)); }
 

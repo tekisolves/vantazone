@@ -24,8 +24,8 @@ export function makeScars(scene, land, tier = {}) {
   const smooth = u => u * u * (3 - 2 * u);
   function shape(S) {                                       // write the patch for how open the scar is now
     const { P, N, C } = S; let i = 0;
-    for (let r = -1; r < RING; r++) for (let s = 0; s < (r < 0 ? 1 : SEG); s++, i++) { const b = S.base[i]; P[i * 3] = b.x; P[i * 3 + 2] = b.z; P[i * 3 + 1] = b.h + scarAt(b.x, b.z) - (r === RING - 1 ? .22 : 0); }
-    VertexData.ComputeNormals(P, idx, N); const o = S.on;
+    for (let r = -1; r < RING; r++) for (let s = 0; s < (r < 0 ? 1 : SEG); s++, i++) { const b = S.base[i]; P[i * 3] = b.x; P[i * 3 + 2] = b.z; P[i * 3 + 1] = b.h + scarAt(b.x, b.z); }
+    VertexData.ComputeNormals(P, idx, N); const o = S.on; for (i = nv - SEG; i < nv; i++) P[i * 3 + 1] -= .22;   // (the last ring is tucked under the land AFTER the light is worked out, or the tuck draws a dark line round the crater)
     for (i = 0; i < nv; i++) { const b = S.base[i], d = Math.max(0, Math.min(1, (b.h - P[i * 3 + 1]) / Math.max(.3, o.d * .5))), lip = Math.max(0, Math.min(1, (P[i * 3 + 1] - b.h) / (o.d * .12))), torn = Math.min(1, Math.max(d * 1.5, lip * .8 * b.n)), sh = 1 - .42 * d * d;
       for (let j = 0; j < 3; j++) { const e = o.soil[j] * (.78 + .44 * b.n) * sh, layer = d > .25 && d < .75 && b.n > .5 ? o.stone[j] * sh : e; C[i * 4 + j] = b.c[j] * (1 - torn) + layer * torn; } }
     S.m.updateVerticesData('position', P); S.m.updateVerticesData('normal', N); S.m.updateVerticesData('color', C); S.m.refreshBoundingInfo(); }

@@ -10,14 +10,15 @@ import { makeFell, NATURE } from '../explore/fell.js';
 import { makeCliffs, onMountain, ROCK } from '../explore/cliffs.js';
 import { makeRuin } from '../explore/ruin.js';
 import { makeImpact } from './impact.js';
-import { CITY, T, inRect, roadD, groundCol } from '../explore/land.js';
+import { CITY, T, scarAt, inRect, roadD, groundCol } from '../explore/land.js';
 
 export const MEND = { far: 95, after: 25 };     // healed when you are this far (m) and it is at least this old (s): never in front of you
 export const sizeOf = e => e < .2 ? 1 : e < .45 ? 2 : e < .8 ? 3 : e < 1.12 ? 4 : 5;
 
 export function makeWreck({ scene, engine, world, land, nature, grass, wonder, player, combat, tier, town = null, life = null, sound = () => {} }) {
   const rubble = world.damage, scars = makeScars(scene, land, tier), impact = makeImpact(scene, engine), props = [], inTown = (x, z) => inRect(x / T, z / T, CITY, 1);
-  const near = (p, r) => 1 / (1 + (Vector3.Distance(p, player.pos) / r) ** 2), shake = (p, k, r = 14) => { player.shake = Math.max(player.shake ?? 0, k * near(p, r)); };
+  const near = (p, r) => 1 / (1 + (Vector3.Distance(p, player.pos) / r) ** 2), shake = (p, k, r = 14) => { const f = k * near(p, r); player.shake = Math.max(player.shake ?? 0, f); player.ch?.limbs?.human?.shock(f, Math.atan2(p.x - player.pos.x, p.z - player.pos.z)); };   // (0.92 and he answers it: world/human.js)
+  world.scarAt = scarAt;
   const relay = () => { grass?.again(); wonder?.again(); nature.again(); };
 
   const fell = makeFell(scene, nature, world, tier, {
@@ -89,8 +90,9 @@ export function makeWreck({ scene, engine, world, land, nature, grass, wonder, p
       return best ? { t: best, d: bt, p: from.add(d.scale(bt)), n: new Vector3(from.x + d.x * bt - best.col.cx, 0, from.z + d.z * bt - best.col.cz).normalize() } : null; },
     shot(h, dir) { if (h.wall) { if (h.wall.b) ruin.wall(h.wall.b, h.p, .012, dir); return; } const d = new Vector3(dir.x, 0, dir.z).normalize(); if (h.t.k === 'rock') { h.t.dmg = (h.t.dmg || 0) + .06 / h.t.s; if (h.t.dmg >= 1) breakProp(h.t, h.p.subtract(d)); } else fell.strike(h.t, .012, d); },
     // he runs or flies into a trunk: true = he went through it
+    get now() { return clock; },
     ram(tree, v, dir) { if (!tree || tree.gone) return false; const en = (v / 45) ** 2 * .85; if (tree.k === 'rock') { if (en > .25 * tree.s) { breakProp(tree, player.pos); return true; } return false; } const r = fell.strike(tree, en, dir); if (r === 2) sound('slam', .6); return r === 2; },
-    update(dt) { const T0 = dt * impact.pace; impact.update(dt); if (scars.update(dt) && false) relay(); fell.update(T0); ruin?.update(T0); cliffs.update(T0); if (furrow) carving(T0); clock += dt; hurtT -= dt; falling -= dt; mendT -= dt; if (mendT < 0) { mendT = 1; mend(); } rubble.lift(dt, Math.max(player.coilK ?? -1, player.wardK ?? -1, player.chargeK ?? -1), player.pos); },
+    update(dt) { const T0 = dt * impact.pace; impact.update(dt); scars.update(dt); if (world.cracks) for (const q of scars.pool) if (q.on && (q.on.heal || q.on.t < .9)) world.cracks.drape(q.on.x, q.on.z, q.on.r * 1.6); fell.update(T0); ruin?.update(T0); cliffs.update(T0); if (furrow) carving(T0); clock += dt; hurtT -= dt; falling -= dt; mendT -= dt; if (mendT < 0) { mendT = 1; mend(); } rubble.lift(dt, Math.max(player.coilK ?? -1, player.wardK ?? -1, player.chargeK ?? -1), player.pos); },
   };
   let mendT = 1, clock = 0, furrow = null;
   function carving(dt) { const f = furrow; if ((f.t -= dt) > 0) return; f.t = .055; const u = f.l / f.len, q = f.p.add(f.d.scale(f.l)); q.y = world.groundAt(q.x, q.z); const e = f.en * (1 - .55 * u);

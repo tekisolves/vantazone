@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.92.0 (22 Dec 2026): powers repainted, words said with the whole body, and a man who reacts
+**Every power repainted by one hand** (`style/brush.js`).
+- The Almighty's dome is a true sphere whatever the phone: a dry-brushed rim and currents curling round it, light pooling where it meets the ground. No more grid.
+- The ground mark is brush strokes; the wave has a wavering front and streaks behind it. No more bar and spokes.
+- Lightning grows the way it really does (big bends with small ones on them) and long bolts throw off a branch. The bolt is a drop of living light with a comet's tail. Shells tear open along the brush's own shapes, not in tiles. Dust is painted puffs, lit from above.
+- Cracks in the ground lie down again when a crater opens under them (they were left hanging in the air). Debris right in front of the lens is cut away.
+- Fixed a rare black square: a soft edge that went a hair below zero.
+
+**He says each word with his whole body, and reacts like a person** (`world/human.js`).
+- Hips, chest, then the hand, always on an arc. EMBER is a backhand flick, THREAD a haul to the hip, STILLNESS presses the air down, NO is a palm set against the world. For the Almighty he scoops the power up off the ground, and his hands keep turning round it.
+- Something breaks near him: an arm up, head turned away, then he looks. He broke it himself: he barely moves.
+- He runs into a tree that won't go: he bounces, windmills, keeps his feet, walks on rubbing his shoulder. Now and then a landing on the run catches his foot (never in a fight). He shakes his hand out after punching stone, brushes himself off when it is quiet, and lets out one long breath after the Almighty.
+- FIXED: rushing or flying into trees did nothing since 0.88 (it compared two empty values). They fall now, or he bounces.
+- FIXED: since 0.85 pushed troopers were hurt but not thrown (two functions had the same name). They fly again.
+- Test: `python3 tests/human.py [film]`.
+
+
 ## 0.90.0 (22 Dec 2026): the mountains break: shelves shear, boulders roll, full blows carve on
 **The mountains break, and the biggest hits go on past what they hit.**
 - Rock is the toughest thing on the island: a small blow only chips it. A full one shears a shelf off (`explore/cliffs.js`): the stone lifts, hangs, then real boulders bounce down the slope, split where they land hard, take trees and people with them, and stay at the bottom as cover. The sea swallows the ones that reach it.
