@@ -49,9 +49,20 @@ export const DARK = {
   },
 };
 
+// 0.96 THE BEAT OF A BLOW. Every clip used to run at one speed from end to end: a machine's punch. In the best fight animation (and in Ninja Storm) the time
+// goes: held, HELD, gone, there, and settling. So each stretch of a move has its own curve: slow off the mark and then a snap into the contact; quick out of
+// it and easing to rest. Every stretch still takes exactly as long as before, so blows land, combos open and tells last the same: only the eye is told more.
+const BEAT = {
+  wind: x => .30 * x + .70 * x * x * x,                       // loads slowly, arrives at 2.4 times the speed
+  next: x => .42 * x + .58 * x ** 2.5,                        // from one blow into the next
+  out:  x => .35 * x + .65 * (1 - (1 - x) ** 2.2),            // follow-through: past the target fast, then it dies away
+  rest: x => .45 * x + .55 * x * x * (3 - 2 * x),             // and home
+};
 // a move player for one character. hooks: onStart(m), onHit(m, i), onEnd(m). ch must have play(clip, fromFrac, speed) + clearFull()
 export function makeFighter(ch, path, hooks = {}) {
-  let cur = null, name = null, t = 0, hitI = 0, queued = null;
+  let cur = null, name = null, t = 0, hitI = 0, queued = null, line = [], seg = 0, el = 0, fresh = false;
+  // where in the clip he is, `ahead` seconds from now
+  const at = ahead => { let i = seg, e = el + ahead; if (!line[i]) return t; while (i < line.length - 1 && e >= line[i].d) e -= line[i++].d; const s = line[i]; return s.a + (s.b - s.a) * BEAT[s.k](Math.min(1, e / s.d)); };
   const F = {
     path,
     get move() { return cur; }, get name() { return name; }, get t() { return t; },
@@ -59,16 +70,19 @@ export function makeFighter(ch, path, hooks = {}) {
     get open() { return !cur || t >= cur.cancel; },            // in the cancel window (or idle): a new move may start
     get active() { return !!cur && hitI < cur.hits.length; },  // a blow still to land
     // seconds (game time) until the next blow lands, or -1
-    get toHit() { return cur && hitI < cur.hits.length ? (cur.hits[hitI] - t) / cur.speed : -1; },
+    get toHit() { if (!cur || hitI >= cur.hits.length) return -1; let s = -el; for (let i = seg; i <= hitI && i < line.length; i++) s += line[i].d; return Math.max(0, s); },
     start(n, opt = {}) { const m = (opt.path || path).moves[n]; if (!m) return false; const sp = m.speed * (opt.speed || 1);
-      cur = { ...m, speed: sp }; name = n; t = m.from; hitI = 0; queued = null;
+      cur = { ...m, speed: sp }; name = n; t = m.from; hitI = 0; queued = null; seg = 0; el = 0; fresh = true;
+      { const P = [m.from, ...m.hits, m.cancel, m.end].filter((x, i, A) => i === 0 || x > A[i - 1]), h = m.hits.length; line = P.slice(1).map((b, i) => ({ a: P[i], b, d: (b - P[i]) / sp, k: i < h ? (i ? 'next' : 'wind') : i === P.length - 2 ? 'rest' : 'out' })); }
       ch.play(m.clip, m.from / (LEN[m.clip] || 1), sp); hooks.onStart?.(cur, n); return true; },
     // press during a move: kept, and started when the cancel window opens
     queue(n) { if (!cur || t >= cur.cancel) return F.start(n); queued = n; return false; },
     stop() { if (cur) { cur = null; name = null; queued = null; ch.clearFull(); } },
     update(dt) {
       if (!cur) return;
-      t += dt * cur.speed;
+      el += dt; while (seg < line.length - 1 && el >= line[seg].d) { el -= line[seg].d; seg++; } t = el >= line[seg].d - 1e-6 && seg === line.length - 1 ? cur.end : Math.max(t, at(0));
+      if (fresh) fresh = false;                                   // (the frame he starts on: touching the clip's speed now would show its raw pose for one frame, before the blend)
+      else if (dt > 1e-4) ch.beatRate?.(cur.clip, Math.max(.05, (at(dt) - at(0)) / dt));
       while (hitI < cur.hits.length && t >= cur.hits[hitI]) hooks.onHit?.(cur, hitI++, name);
       if (queued && t >= cur.cancel) { const q = queued; queued = null; F.start(q); return; }
       if (t >= cur.end) { const m = cur, n = name; cur = null; name = null; if (ch.state.F === m.clip) ch.clearFull(); hooks.onEnd?.(m, n); }

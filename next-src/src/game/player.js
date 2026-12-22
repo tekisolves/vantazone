@@ -447,7 +447,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
     const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0;
     const bankMax = P.rush ? .3 : .16;   // (0.48: .12 -> .16, ~9 deg: he leans into a hard turn like he means it)   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
-    const wt = P.weight || (P.weight = new Weight()); wt.update(dt, aF * dir, aR, onFoot && !P.rush && !(P.kneelT > 0) && !(P.actT > 0) ? 1 : 0, P.aiming ? 1 : 0); if (ch.feet) ch.feet.weight = wt;   // 0.95 (world/weight.js)
+    const wt = P.weight || (P.weight = new Weight()); wt.update(dt, aF * dir, aR, onFoot && !P.rush && !(P.kneelT > 0) && !(P.actT > 0) ? 1 : 0, P.aiming ? 1 : 0, powerDrive()); if (ch.feet) ch.feet.weight = wt;   // 0.95 (world/weight.js)
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-bankMax, Math.min(bankMax, aR * (P.rush ? .006 : .01))) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));

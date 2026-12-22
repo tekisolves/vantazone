@@ -142,7 +142,7 @@ export function makeFeet(scene, ch) {
     const root = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Forward(), root, fwd); fwd.y = 0; fwd.normalize();
     const groundY = ch.root.position.y, wt = f.weight, wF0 = wt ? wt.fwd * f.w : 0, ahead = legs.map(L => (L.target.x - ch.root.position.x) * fwd.x + (L.target.z - ch.root.position.z) * fwd.z), front = ahead[0] > ahead[1] ? 0 : 1,
       // braking, the hips only go back as far as there is a foot out in front to lean against (or he sits down on nothing)
-      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45)) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, mx = fwd.x * wF + fwd.z * wS, mz = fwd.z * wF - fwd.x * wS;   // 0.95 (mx, mz: how far the hips are carried over the feet)
+      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45), wt?.load > 0 ? Math.min(.14, -ahead[1 - front]) * wt.load : 0) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, mx = fwd.x * wF + fwd.z * wS, mz = fwd.z * wF - fwd.x * wS;   // 0.95 (mx, mz: how far the hips are carried over the feet)
     // 1. STRIDE SCALE: real speed / how fast the clips' planted foot slides back (chars.js works out st.u each frame)
     const u = st.u || 0, s = u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1;
     f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
@@ -169,7 +169,8 @@ export function makeFeet(scene, ch) {
       const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1) + FRONT * Math.min(1, f.v / 1.2) * Math.max(0, 1 - Math.max(0, f.v - 2) / 3) + (L.br = (L.br || 0) + ((wt ? Math.min(1.2, wt.brake) * wt.k * WEIGHT.reach * (f.v > 1.6 ? 1 : legs[front] === L ? 1 : -.5) : 0) - (L.br || 0)) * (1 - Math.exp(-dt / .07))));   // (0.95 braking: the step lands further out in front) (FRONT: the walk clip steps mostly BEHIND the hips, which drags; a light walk reaches in front)
       // 0.21 at rest the foot's spot is the rest stance (body-relative), not the clip's wide idle
       L.rb = resting ? 1 - (1 - (L.rb || 0)) * Math.exp(-dt / .07) : standing ? (L.rb || 0) * Math.exp(-dt / .07) : 0;   // (0.95: eased in, the spot itself used to jump)
-      if (L.rb > .001) { const [rr, rf] = REST[L.side];
+      const pw = wt?.stance > .02 ? wt.stance : 0;
+      if (L.rb > .001) { const S = WEIGHT.stance[L.side], rr = REST[L.side][0] + S[0] * pw, rf = REST[L.side][1] + S[1] * pw;
         shift.x += (rp.x + fwd.z * rr + fwd.x * rf - L.anim.x) * L.rb; shift.z += (rp.z - fwd.x * rr + fwd.z * rf - L.anim.z) * L.rb; }
       // shorter strides also lift the foot less (a short quick step doesn't knee-raise like a long bound)
       shift.y = Math.max(0, L.anim.y - groundY - ANKLE_FLAT) * (Math.min(1, .3 + .7 * f.s) - 1);
@@ -199,7 +200,7 @@ export function makeFeet(scene, ch) {
       else if (L.mode === 'lock' && resting && errXZ > SETTLE_ERR && other.mode !== 'step' && !(other.lockW > 0 && other.lockW < 1)) {
         // 0.21 SETTLE STEP: come to rest in the rest stance, one foot after the other (never both at once: that's a hop),
         // a small calm step; a bigger gap (stopping from a run) gets a slightly longer, higher step
-        L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = errXZ > MAX_ERR ? STEP_T * 1.2 : SETTLE_T; L.stepLift = errXZ > MAX_ERR ? STEP_LIFT : SETTLE_LIFT; }
+        L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = wt?.keep > 0 ? .14 : errXZ > MAX_ERR ? STEP_T * 1.2 : SETTLE_T; L.stepLift = errXZ > MAX_ERR ? STEP_LIFT : SETTLE_LIFT; }
       // 0.95 he came to rest with this foot still in the air: it steps to its place too (it used to be there one frame later, 18 cm away)
       if (resting && !L.rested && L.mode === 'free') { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = STEP_T * 1.2; L.stepLift = SETTLE_LIFT; }
       L.rested = resting;

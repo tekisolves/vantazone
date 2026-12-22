@@ -222,7 +222,7 @@ export async function loadCharKit(scene, assets, tier) {
       // hold a full-body clip at a point (0..1): the anime "key pose" trick, used for the hero landing (0.14)
       pose(name, frac) { const c = layers.F[name]; if (!c) return; jumpTo(c, frac); state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
-      rate(name, speed) { const c = layers.F[name]; if (c && state.F === name) c.g.speedRatio = speed; },   // 0.96 a move's own beat (game/melee.js)
+      beatRate(name, speed) { const c = layers.F[name]; if (c && state.F === name) c.g.speedRatio = speed; },   // 0.96 a move's own beat (game/melee.js)
       play(name, from = 0, speed = 1) { const c = layers.F[name]; if (!c) return false; restart(c, from, speed); c.g.speedRatio = speed; state.F = name; state.posed = false; return true; },   // 0.57 a full-body clip from a point in it (0..1), at a speed (game/melee.js)
       // 0.85 one bone's turn in a clip's first frame (a key pose to blend one arm toward: world/limbs.js flight)
       clipPose(clip, bone) { const g = animsF.animationGroups.find(a => a.name === clip), t = g?.targetedAnimations.find(x => x.target.name === bone && x.animation.targetProperty === 'rotationQuaternion'); return t ? t.animation.getKeys()[0].value.clone() : null; },

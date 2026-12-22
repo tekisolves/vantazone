@@ -11,7 +11,8 @@ export const WEIGHT = {
   sink: .085,                                // how much lower he gets while he does it (m)
   hz: 2.5, damp: .62,                        // the spring: how quick, and how much it swings past (1 = not at all)
   reach: .20,                                // a braking step lands this much further out in front (m)
-  cast: { load: -.12, go: .17 },             // 0.96 a power: the hips draw back as he gathers and drive through as he lets go (m)
+  cast: { load: -.20, go: .17 },             // 0.96 a power: the hips draw back as he gathers and drive through as he lets go (m)
+  stance: { l: [-.05, .26], r: [.05, -.17], keep: .7 },   // 0.96 he steps INTO a power: how much wider each foot stands ([to his right, forward] m), and how long he stays in it (s)
   chest: .30, back: .07,                     // the chest: forward into the push; braking it stays nearly upright over the front foot (leaning back reads as sitting down) (rad)
 };
 const soft = (x, m) => m * Math.tanh(x / m);
@@ -24,7 +25,7 @@ export class Weight {
     const W = WEIGHT, e = 1 - Math.exp(-dt / .035); this.a += (Math.max(-40, Math.min(40, aF)) - this.a) * e; this.b += (Math.max(-40, Math.min(40, aR)) - this.b) * e;
     this.k += (on * (1 - .65 * calm) - this.k) * (1 - Math.exp(-dt / (on ? .08 : .05))); const g = Math.tanh(this.a / W.full * 1.2), l = Math.tanh(this.b / W.full);
     this.f.to((g > 0 ? g * W.push : g * W.brake) + (drive < 0 ? -drive * W.cast.load : drive * W.cast.go), W.hz, W.damp, dt); this.s.to(l * W.side, W.hz, W.damp + .1, dt); this.d.to(Math.min(1, Math.abs(g) + .5 * Math.abs(l) + .7 * Math.abs(drive)) * W.sink, W.hz * 1.15, W.damp, dt);
-    const x = this.f.x; this.push = Math.max(0, x / W.push); this.brake = Math.max(0, -x / W.brake); return this; }
+    const x = this.f.x; this.push = Math.max(0, x / W.push); if (Math.abs(drive) > .2) this.keep = W.stance.keep; else this.keep = Math.max(0, (this.keep || 0) - dt); this.stance = (this.stance || 0) + ((this.keep > 0 ? 1 : 0) - (this.stance || 0)) * (1 - Math.exp(-dt / (this.keep > 0 ? .03 : .2))); this.load = (this.load || 0) + (Math.max(0, -drive) - (this.load || 0)) * (1 - Math.exp(-dt / .06)); this.brake = Math.max(0, -x / W.brake) * (1 - this.load); return this; }   // (loading a power is not braking: the feet stay where they are)
   get fwd() { return soft(this.f.x, .30) * this.k; } get side() { return soft(this.s.x, .2) * this.k; } get down() { return Math.max(0, this.d.x) * this.k; }
   get lean() { return (this.f.x > 0 ? this.f.x / WEIGHT.push * WEIGHT.chest : this.f.x / WEIGHT.brake * WEIGHT.back) * this.k; }
 }

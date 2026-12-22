@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.96.0 (22 Dec 2026): body flow, step 4: blows snap, powers come up from the ground
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the timing of a blow (hold, snap, settle) | `BEAT` in `src/game/melee.js` |
+| how far the hips load and drive for a power | `WEIGHT.cast` in `src/world/weight.js` |
+| the power stance | `WEIGHT.stance` in `src/world/weight.js` |
+
+- **Blows snap.** Every move played at one even speed from start to end, like a machine. Now it loads slowly, whips into the hit and dies away. The roundhouse's foot goes 4 m/s loading and 19 m/s landing. Every blow still lands on the same frame, and combos and enemy warnings keep their timing.
+- **Powers come up from the ground.** He steps into a power stance, sinks back over his rear leg as he gathers, and drives his hips through as it leaves him: the push, the bolt, the coil, the Almighty and the spoken words.
+- The Almighty starts more smoothly (biggest jump of a bone in one frame 63 degrees before, 42 now).
+- The troopers' blows use the same timing.
+
+Test: `python3 tests/beat.py`.
+
 ## 0.95.0 (22 Dec 2026): BODY FLOW, steps 1 and 2: he turns and he weighs something
 **Want to change something? Start here**
 | I want to change... | File |
