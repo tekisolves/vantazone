@@ -1,6 +1,9 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { PUSH_HIT } from '../world/style.js';
+import { Weight } from '../world/weight.js';
+import { Turner, TURN } from '../world/turn.js';
 import { makeFps } from './fps.js';
 import { makeVitals } from './vitals.js';
 import { report, finite } from '../safety.js';
@@ -122,6 +125,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
+  // 0.96 EVERY POWER COMES UP FROM THE GROUND: -1..0 while he gathers it, 0..1 as it leaves him (world/weight.js moves his hips over his feet with it).
+  // It only reads what he is doing, so in a match his copy on the other screens throws just as hard
+  const powerDrive = () => { const h = ch.limbs?.human, w = h?.word, t = h?.wt ?? 9, p = ch.style?.push ?? -1; let d = 0;
+    if ((P.boltK ?? -1) >= 0) d = -(.45 + .55 * P.boltK); else if ((P.boltThrowT ?? 0) > 0) d = 1;
+    else if ((P.coilK ?? -1) >= 0) d = -(.3 + .7 * P.coilK); else if ((P.wardK ?? -1) >= 0) d = -.35 * (1 - .5 * P.wardK);
+    else if (p >= 0) d = p < PUSH_HIT - .06 ? -Math.min(1, p / .16) : p < PUSH_HIT + .22 ? 1 : p < 1 ? .25 : 0;
+    else if (w && t < w.end) d = t < w.hit * .7 ? -.8 : t < w.hit + .14 ? 1 : 0;
+    return d; };
   P.startRush = (yaw, keepFx) => { if (!P.rush && P.rushE > RUSH.min) startRush(yaw ?? P.yaw, keepFx); };   // 0.57 (the flying knee: still holding Q, he bursts back into the Rush)
   // 0.46 knocked by something big (a lancer's charge): thrown off his feet in that direction, a Rush is broken
   // 0.48 NaN GUARD (safety.js): checked every frame after the update. If any number of the hero's state went bad (a
@@ -401,7 +412,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       } else { P.back = false; legOff = a; } }
     else if (!combat && P.bodyYaw !== undefined) legOff = wrap(P.bodyYaw - P.yaw);   // stopping from a free run: stay facing the way he ran
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
-    let turnStep = 0;
+    let turnStep = 0; const tn = P.turn || (P.turn = new Turner()), y0 = P.bodyYaw; if (tn.on && Math.abs(wrap(P.bodyYaw - tn.hips.a)) > .02) tn.set(P.bodyYaw);   /* (put there from outside: a respawn, a test, a match's correction) */    // 0.94 head, chest and hips each on their own spring (world/turn.js)
+    const eyes = !combat && Math.hypot(input.move.x, input.move.y) > .2 ? P.yaw + Math.atan2(input.move.x, input.move.y) : speed > .6 ? P.yaw + legOff : P.bodyYaw;   // where he means to go
+    let owned = true;                                                // (something else sets his facing: the springs only follow along)
     if (P.bonkT > 0) P.bonkT -= dt;   // (0.92 staggering back from something: he still faces it)
     else if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
     else if (flight.on) { P.bodyYaw = flight.yaw; P.turning = false; }   // 0.85
@@ -410,15 +423,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
     else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
-    else if (speed > .6 || !P.ground) {
-      const want = P.yaw + legOff, d = wrap(want - P.bodyYaw), rate = (P.ground ? (combat ? 15 : 11) : 6) * dt;    // turn speed limit: no snapping (0.28: a free-run turn is a carved arc, ~0.3 s for a full about-face)
-      P.bodyYaw += Math.max(-rate, Math.min(rate, d * Math.min(1, dt * 12) * 3)) ; P.turning = false;
-    } else {
-      const d = wrap(P.yaw - P.bodyYaw);
-      if (Math.abs(d) > 1.05) P.turning = true;
-      if (P.turning) { const step = Math.sign(d) * Math.min(Math.abs(d), 5.5 * dt); P.bodyYaw += step; turnStep = 1.2;
-        if (Math.abs(d) < .12) P.turning = false; }
+    else if (speed > .6 || !P.ground) { owned = false; P.bodyYaw = tn.to(P.yaw + legOff, P.ground ? (combat ? TURN.aim : TURN.hips) : TURN.air, dt, 1 - P.combatK, eyes); P.turning = false; tn.lateT = 0; }
+    else {
+      const d = wrap(P.yaw - P.bodyYaw); if (tn.tooFar(d, dt)) P.turning = true;      // the feet stay where they are until he has looked far enough round, or long enough
+      if (P.turning) { owned = false; P.bodyYaw = tn.to(P.yaw, TURN.spot, dt, 0); turnStep = 1.2; if (Math.abs(d) < .07 && Math.abs(tn.hips.v) < .5) P.turning = false; }
+      else { owned = false; P.bodyYaw = tn.to(tn.on ? tn.hips.a : P.bodyYaw, TURN.hips, dt, 1 - P.combatK, eyes); }   // (slowing to nothing: the hips stay, chest and head come to rest over them, or are already on their way to where he goes next)
     }
+    if (owned) tn.carry(P.bodyYaw, dt); else if (P.bodyYaw !== y0 && !Number.isFinite(P.bodyYaw)) P.bodyYaw = y0;
     P.bodyYaw = wrap(P.bodyYaw); P.legOff = wrap(P.bodyYaw - P.yaw);
     ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.bodyYaw + FACE;
     // torso turns back to the aim in combat (at most ~60 deg, shared over the three spine bones); free running: none,
@@ -426,7 +437,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const twMax = P.ground && speed < .6 ? 1.25 : 1.05 * (P.combatK ?? 0);
     // (0.28 at rest: the head turns first and the chest only part of the way: people look with the eyes and head, the
     //  torso follows; the head does the rest in style.js)
-    st.twist = Math.max(-twMax, Math.min(twMax, -P.legOff * (1 - .45 * (ch.style?.restW ?? 0)))); st.pitch = P.pitch / 1.1;
+    st.twist = Math.max(-twMax, Math.min(twMax, -P.legOff * (1 - .45 * (ch.style?.restW ?? 0)))) + (P.ground || P.air < .2 ? tn.waist : 0);   // (0.94 + on the run the chest goes into the turn before the hips)
+    st.pitch = P.pitch / 1.1;
     if (P.mode === 'wall' && ww.n) { const lk = cam.getDirection(Vector3.Forward()); st.pitch = -Math.asin(Math.max(-1, Math.min(1, Vector3.Dot(lk, ww.n)))) / 1.1; }   // (0.69 on a wall 'up' is out from it)
 
     // 2. Lean: into speed-ups (forward), against braking (back), into turns (sideways), from the real acceleration.
@@ -435,6 +447,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
     const onFoot = P.ground && P.mode === 'walk' && P.rollT <= 0;
     const bankMax = P.rush ? .3 : .16;   // (0.48: .12 -> .16, ~9 deg: he leans into a hard turn like he means it)   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
+    const wt = P.weight || (P.weight = new Weight()); wt.update(dt, aF * dir, aR, onFoot && !P.rush && !(P.kneelT > 0) && !(P.actT > 0) ? 1 : 0, P.aiming ? 1 : 0); if (ch.feet) ch.feet.weight = wt;   // 0.95 (world/weight.js)
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-bankMax, Math.min(bankMax, aR * (P.rush ? .006 : .01))) : 0;
     P.leanF = (P.leanF ?? 0) + (leanF - (P.leanF ?? 0)) * (1 - Math.exp(-dt / .12));
     P.leanS = (P.leanS ?? 0) + (leanS - (P.leanS ?? 0)) * (1 - Math.exp(-dt / .12));
@@ -600,10 +613,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.plantKick = Math.max(0, (P.plantKick ?? 0) - dt);
       if (onFoot && !P.rush && vlen < 3 && aV > 11 && P.burstCd <= 0 && dir > 0) { P.burstCd = .6; P.dipV = (P.dipV ?? 0) - .55; }
       const plantK = Math.max(P.plantT / .26, P.pivotT / .24);
-      const leanFwd = onFoot && dir > 0 && !P.aiming ? .19 * runK + .2 * sprK + Math.max(-.06, Math.min(.17, aF * .014)) : 0;
-      const brakeBack = onFoot && !P.aiming && vlen > 1 ? Math.max(-.16, Math.min(0, aV * .009)) : 0;
-      P.trunkE = (P.trunkE ?? 0) + (leanFwd + brakeBack - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));
-      sty.trunk = P.trunkE + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
+      const leanFwd = onFoot && dir > 0 && !P.aiming ? .19 * runK + .2 * sprK : 0;
+      P.trunkE = (P.trunkE ?? 0) + (leanFwd - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));   // (0.95 the push and the brake themselves come from P.weight.lean below)
+      sty.trunk = P.trunkE + wt.lean * (P.aiming ? .3 : 1) + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
       // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady
@@ -625,8 +637,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // 0.71 the rifle is never carried in one hand: gun down, it lies across his chest
       if (ch.gear?.hold?.long && (carry || tac) && (!hol || hol.ready) && !armsBusy && !(P.vaultT > 0) && !(P.knocked > 0) && !P.rush && (P.mode === 'walk' || onWall) && !(P.rollT > 0)) { sty.support = 1; sty.lowR = 1; sty.carry = 0; sty.freeArm = 0; } else sty.lowR = 0;
       sty.v = onWall ? wv : P.ground ? speed : 0; sty.air = P.ground || onWall || flight.on ? 0 : 1; ch.wallK = ww.k;
-      const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
-      ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)
+      ease('lead', tn.neck, .02);   // 0.94 the head first of all
+
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6) + .5 * (P.charge ?? 0);   // (0.52: and the charged jump's gather: chest down over the knees)
       // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
@@ -648,6 +660,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (!ch.busy('Pistol_Shoot') && !ch.busy('Pistol_Reload') && !ch.busy('Spell_Simple_Shoot') && !ch.busy('Punch_Cross') && !ch.busy('Punch_Jab')) ch.upper(st.fallU);
     P.crouch = crouch; P.speed = crouch ? .5 : 1;
     ch.update(dt);
+    ch.settle?.();   // 0.94 his hips have turned since this frame's pose was made: the chest gives that turn back now, not a frame late
     // 0.52 THE SIGNAL, one power with one look: whatever he draws on it (the Rush, the flash step, a charging jump, the push) fills
     // the same charge: his locks glow from the tips, arcs crawl over him and jump to the ground, and at the top a faint rim of light
     // outlines him (style/toon.js). The way Fortnite's or Overwatch's abilities share one colour language, or a Super Saiyan's aura and

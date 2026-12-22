@@ -18,6 +18,10 @@ def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'htt
         except Exception: print('DID NOT START', errs[:6]); raise SystemExit(1)
         pg.wait_for_timeout(400); E(HARNESS)
         E("(()=>{const I=VZN.scene.input,o=I.poll,K=%s,once=['pulse','melee','roll','magic','magicNext'];I.poll=function(dt){o.call(this,dt);const i=H.inp;for(const k of K)I[k]=!!i[k];for(const k of once)if(i[k])i[k]=0;if(i.jump===1)i.jump=0}})()" % BTN)
+        # 0.94 DRAW ONLY FOR A PICTURE. With no graphics chip here the drawing is done by one core, frames queue up behind the numbers and a long H.step() looks like a
+        # frozen game (it cost an evening). The skeleton doesn't need the picture: draw calls are dropped except inside H.shot(). studio.draw = True puts them back
+        if not getattr(studio, 'draw', False):
+            E("(()=>{const g=VZN.engine._gl;window.DRAW=false;for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){const o=g[k].bind(g);g[k]=(...a)=>{if(DRAW)o(...a)}}const sh=H.shot;H.shot=()=>{DRAW=true;try{return sh()}finally{DRAW=false}}})()")
         pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#ghud{display:none!important}')
         # flat ground to stand on, troopers parked, brains off
         E("""(()=>{const S=VZN.scene,P=S.player,g=S.worldGround;S.mission.update=()=>{};window.THINK=S.combat.brain.think;S.combat.brain.think=()=>false;

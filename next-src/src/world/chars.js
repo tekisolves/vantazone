@@ -222,6 +222,7 @@ export async function loadCharKit(scene, assets, tier) {
       // hold a full-body clip at a point (0..1): the anime "key pose" trick, used for the hero landing (0.14)
       pose(name, frac) { const c = layers.F[name]; if (!c) return; jumpTo(c, frac); state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
+      rate(name, speed) { const c = layers.F[name]; if (c && state.F === name) c.g.speedRatio = speed; },   // 0.96 a move's own beat (game/melee.js)
       play(name, from = 0, speed = 1) { const c = layers.F[name]; if (!c) return false; restart(c, from, speed); c.g.speedRatio = speed; state.F = name; state.posed = false; return true; },   // 0.57 a full-body clip from a point in it (0..1), at a speed (game/melee.js)
       // 0.85 one bone's turn in a clip's first frame (a key pose to blend one arm toward: world/limbs.js flight)
       clipPose(clip, bone) { const g = animsF.animationGroups.find(a => a.name === clip), t = g?.targetedAnimations.find(x => x.target.name === bone && x.animation.targetProperty === 'rotationQuaternion'); return t ? t.animation.getKeys()[0].value.clone() : null; },
@@ -314,6 +315,10 @@ export async function loadCharKit(scene, assets, tier) {
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);
     scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip || !state.twist || state.F) return; for (const sp of spines) sp.rotate(Axis.Y, state.twist / spines.length * TWIST_SIGN, Space.WORLD); });
+    // 0.94 NOT A FRAME LATE. The pose is made before the player's update, which then turns the hips. While he aims the chest must not go with them, but it
+    // only learned that on the next frame: at every change of direction his whole upper body jumped 14 degrees and came back. Now it is put right at once.
+    let posed = 0; scene.onAfterAnimationsObservable.add(() => { if (!ch.beat.skip) posed = state.F ? null : state.twist; });
+    ch.settle = () => { if (posed === null || state.F || ch.clipHold > .05) return; const d = state.twist - posed; posed = state.twist; if (Math.abs(d) > 1e-4) for (const sp of spines) sp.rotate(Axis.Y, d / spines.length * TWIST_SIGN, Space.WORLD); };
     // 0.22: the hero is the plain base body for now (no clothes, scarf, cape or gauntlet): the look gets rebuilt on it.
     // ?gear=1 brings the old gear back for comparison.
     if (!opts.npc && new URLSearchParams(location.search).get('gear') === '1') ch.runner = dressRunner(scene, ch, heroMat, { regions });

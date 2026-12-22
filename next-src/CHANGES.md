@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## 0.95.0 (22 Dec 2026): BODY FLOW, steps 1 and 2: he turns and he weighs something
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how fast head, chest, hips and feet come round | `TURN` in `src/world/turn.js` |
+| how hard he pushes off, brakes, sinks | `WEIGHT` in `src/world/weight.js` |
+| feet: pins, steps, heel roll | `src/world/feet.js` |
+
+**Step 1, turning (0.94).**
+- The body comes round in order: eyes, chest, hips, feet. It used to turn as one block.
+- Each part starts slowly, swings and settles (a curve, not a constant speed). Changing direction while aiming moved his chest and arms 14 degrees in one frame; now 6.7 at most.
+- Looking round on the spot, the feet wait and then step round.
+
+**Step 2, weight (0.95).**
+- Starting: his hips go ahead of his feet and the back leg drives out long. Stopping: a foot plants in front, he sinks, then he rises. Turning back: plant, swing through, drive out.
+- A planted leg that runs out of length comes up on its toes; the ball of the foot stays put. A foot in the air when he comes to rest steps to its place (it could jump 18 cm).
+- Full speed is reached in the same 19 frames: the controls feel as quick as before.
+
+Everything is made from where he faces, looks and moves, never from the camera, so another player's screen can draw exactly the same body.
+Tests: `python3 tests/turns.py`, `python3 tests/weight.py`.
+
 ## 0.93.0 (22 Dec 2026): LIGHT ON MEMORY (the same picture, a seventh of the graphics memory)
 **Want to change something? Start here**
 | I want to change... | File |
