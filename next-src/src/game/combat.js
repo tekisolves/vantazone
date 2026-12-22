@@ -313,6 +313,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       for (let s = .2; s < 2.2 && !broke; s += .3) { const q = at.add(D.scale(s)); if (solidAt(q.x, q.y, q.z)) broke = world.damage?.hit(q, null, .2 + .8 * k, D); }
       if (!broke && world.wreck) broke = world.wreck.blow(at.add(D.scale(.9)), 1.5, .16 + 1.0 * k, new Vector3(D.x, 0, D.z).normalize()) > 0;   // 0.88 a fist into a tree
       if (wall && !broke && player.ww?.n) world.damage?.hit(player.pos.clone(), null, .15 + .6 * k); }
+    if (k > .97 && onFeet() && !inAir() && player.mode !== 'wall') world.wreck?.carve(player.pos, player.cam.getDirection(Vector3.Forward()), 20, .85);   // 0.90 a full blow goes on past what it hits
     if (k > MELEE.boom) { const b = (k - MELEE.boom) / (1 - MELEE.boom); bolts.boom(at, b); sound('boom', .6 + .4 * b); player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * b);
       for (const fo of foes) { if (fo.dead || hit.includes(fo)) continue; const d = fo.ch.root.position.subtract(at); d.y = 0; const l = d.length(); if (l > 4.5) continue; d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .6 + .5 * b); if (fo.hurt(Math.round(60 + 80 * b), 'chest', true)) { scored(); killFx(fo, at, 1.3); } } }
     if (k > .6) player.over = Math.max(0, (player.over ?? 0) - .5);   // (a big blow spends the overcharge)

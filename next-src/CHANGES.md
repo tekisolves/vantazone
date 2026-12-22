@@ -1,5 +1,14 @@
 # VANTA ZONE NEXT: changes
 
+## 0.90.0 (22 Dec 2026): the mountains break: shelves shear, boulders roll, full blows carve on
+**The mountains break, and the biggest hits go on past what they hit.**
+- Rock is the toughest thing on the island: a small blow only chips it. A full one shears a shelf off (`explore/cliffs.js`): the stone lifts, hangs, then real boulders bounce down the slope, split where they land hard, take trees and people with them, and stay at the bottom as cover. The sea swallows the ones that reach it.
+- Boosting into a steep mountainside takes the shelf with it.
+- A fully loaded blow, or a high dive landing, carves a furrow on ahead: bites in the ground, trees down, walls opened, foes thrown.
+- It all heals like the rest once you've gone. At most 7 boulders at once on a phone, 18 on a laptop.
+- Test: `python3 tests/cliffs.py [film] [phone]`.
+
+
 ## 0.89.0 (22 Dec 2026): THE CITY FALLS (buildings that come down by what holds them up)
 **Want to change something? Start here**
 | I want to change... | File |

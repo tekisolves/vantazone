@@ -85,5 +85,5 @@ export function buildTerrain(scene, tier) {
     for (const e of byKey.values()) { const x0 = e.cx * T, z0 = e.cy * T, x1 = x0 + CH * T, z1 = z0 + CH * T, on = list.some(h => h.x + h.z > x0 && h.x - h.z < x1 && h.y + h.z > z0 && h.y - h.z < z1); if (on === !!e.cut) continue; e.cut = on; for (const m of e.ms) m.material = on ? (e.mt ? cmmat : cmat) : e.mt ? mmat : mat; } }
   // compiled while loading, not at the first explosion
   const warm = m => { for (const q of [cmat, cmmat, mat]) scene.executeWhenReady(() => q.forceCompilationAsync(m).catch(() => {})); };
-  return { chunks, water, mat, drawn, cut, warm };
+  return { chunks, water, mat, mmat, drawn, cut, warm };
 }

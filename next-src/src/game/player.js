@@ -65,9 +65,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ignite: d => { P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .22); opt.sound?.('rush', 1); rushFx()?.crack(P.pos.add(new Vector3(0, .95, 0)), d, 1); },
     sonic: d => { P.shake = Math.max(P.shake ?? 0, .16); P.signalBurst = 1; opt.sound?.('zap', 1); rushFx()?.crack(P.pos.add(new Vector3(0, .95, 0)).addInPlace(d.scale(3)), d, .55); },   // (0.86 full speed: he goes THROUGH a second ring)
     rush: yaw => { if (P.rushE > RUSH.min) startRush(yaw); },
+    // 0.90 a boost straight into a mountainside: a shelf goes
+    cliff: v => { const h = Math.hypot(P.vx, P.vz) || 1, p = P.pos.add(new Vector3(P.vx / h * 2.5, 0, P.vz / h * 2.5)); p.y = world.groundAt(p.x, p.z); rubble.ground(p, Math.min(1.3, .5 + v / 95)); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .5); opt.sound?.('boom', 1); },
     slamWall: (w, k) => { rubble.hit(P.pos.add(new Vector3(0, 1, 0)), null, .3 + .6 * k); P.shake = Math.max(P.shake ?? 0, .2 + .2 * k); opt.sound?.('slam'); },
     // boosting straight down into the ground: he lands like a meteor, on one knee, and the ground goes out from him
-    meteor: k => { ch.play('Fly_Land', 0, 1.15); P.kneelT = .95; P.crash = true; P.rushLatch = true; P.rollBuf = 0; P.shake = Math.max(P.shake ?? 0, .4 + .35 * k); P.signalBurst = 1; dust(); rushFx()?.crackle(.35, P.pos, .5 + .5 * k); cracks.add(P.pos, .6 + .4 * k); rubble.ground(P.pos, .4 + .6 * k); opt.sound?.('boom', .6 + .4 * k); P.onMeteor?.(k); } });
+    meteor: k => { ch.play('Fly_Land', 0, 1.15); P.kneelT = .95; P.crash = true; P.rushLatch = true; P.rollBuf = 0; P.shake = Math.max(P.shake ?? 0, .4 + .35 * k); P.signalBurst = 1; dust(); rushFx()?.crackle(.35, P.pos, .5 + .5 * k); cracks.add(P.pos, .6 + .4 * k); { const v = Math.hypot(P.vx, P.vz), D = v > 1 ? new Vector3(P.vx / v, 0, P.vz / v) : new Vector3(Math.sin(P.bodyYaw), 0, Math.cos(P.bodyYaw)); rubble.ground(P.pos, .4 + .9 * k); if (k > .7) world.wreck?.carve(P.pos, D, 12 + 10 * k, .9 * k); }   /* (0.90 all of it, and he comes in like a comet: a furrow runs out ahead of him) */ opt.sound?.('boom', .6 + .4 * k); P.onMeteor?.(k); } });
   // 0.86 the Rush's effects are drawn once his pose AND his place are final this frame, or at 78 m/s they would hang a metre behind him
   let fxDue = null; scene.onBeforeCameraRenderObservable.add(() => { if (fxDue) { const a = fxDue; fxDue = null; rushFx()?.update(...a); } });
 

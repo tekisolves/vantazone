@@ -130,7 +130,10 @@ export function makeFlight(P, world, hooks) {
     weights(dt);
   };
   // may he touch down here? (called with the ground under him; true = stay in the air, held just over it)
-  F.floats = (fl, I) => { if (P.mode !== 'fly') return false; if ((I.crouchHeld || F.dive) && !hooks.water?.(P.pos.x, P.pos.z)) return false; F.dive = false; P.pos.y = Math.max(P.pos.y, fl + .02); P.vy = Math.max(0, P.vy); return true; };
+  F.floats = (fl, I) => { if (P.mode !== 'fly') return false; if ((I.crouchHeld || F.dive) && !hooks.water?.(P.pos.x, P.pos.z)) return false; F.dive = false;
+    // 0.90 boosting into a steep face: how fast the ground is coming up under him tells how hard he hit it
+    if (F.boost && F.v > 45 && T - (F.cliffT ?? -9) > 1.6) { const h = Math.hypot(P.vx, P.vz) || 1, a = 1.5, up = (world.groundAt?.(P.pos.x + P.vx / h * a, P.pos.z + P.vz / h * a) ?? fl) - fl; if (up > a * 1.1) { F.cliffT = T; hooks.cliff?.(F.v); } }
+    P.pos.y = Math.max(P.pos.y, fl + .02); P.vy = Math.max(0, P.vy); return true; };
 
   function land(I) {
     const v = P.touchV ?? 0, h = Math.hypot(P.vx, P.vz), was = P.mode, dive = F.dive; leave(true); P.impact = 0; F.dive = false;

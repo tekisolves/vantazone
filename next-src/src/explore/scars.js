@@ -37,10 +37,10 @@ export function makeScars(scene, land, tier = {}) {
   return {
     pool,
     // open one: where, how wide (m), how deep. Returns the scar (or null: too close to another of its size: that one grows instead)
-    add(x, z, r, soil = [.36, .29, .23], stone = [.50, .49, .47]) {
-      for (const S of pool) if (S.on && !S.on.heal && Math.hypot(S.on.x - x, S.on.z - z) < S.on.r * .7) { const o = S.on; if (r > o.r * .6 && o.r < 9) { o.r = Math.min(9, Math.hypot(o.r, r * .7)); o.d = o.r * DEPTH; o.t = Math.min(o.t, .1); lay(S); } return o; }
+    add(x, z, r, soil = [.36, .29, .23], stone = [.50, .49, .47], mt = false, big = 9) {
+      for (const S of pool) if (S.on && !S.on.heal && Math.hypot(S.on.x - x, S.on.z - z) < S.on.r * .7) { const o = S.on; if (r > o.r * .6 && o.r < big) { o.r = Math.min(big, Math.hypot(o.r, r * .7)); o.d = o.r * DEPTH; o.t = Math.min(o.t, .1); lay(S); } return o; }
       let S = pool.find(q => !q.on); if (!S) { S = pool.reduce((a, b) => (a.on.age > b.on.age ? a : b)); this.drop(S.on); }
-      const o = { x, z, r, d: r * DEPTH, k: .01, t: 0, age: 0, a: Math.random() * 6.28, b: Math.random() * 6.28, soil, stone }; S.on = o; SCARS.push(o); lay(S); return o; },
+      const o = { x, z, r, d: r * DEPTH, k: .01, t: 0, age: 0, a: Math.random() * 6.28, b: Math.random() * 6.28, soil, stone }; S.on = o; S.m.material = mt ? land.mmat : land.mat; S.m.applyFog = !mt; SCARS.push(o); lay(S); return o; },
     heal(o) { o.heal = true; o.t = 0; },
     drop(o) { const i = SCARS.indexOf(o); if (i >= 0) SCARS.splice(i, 1); const S = pool.find(q => q.on === o); if (S) { S.on = false; S.m.setEnabled(false); } recut(); },
     update(dt) { let moved = false; for (const S of pool) { const o = S.on; if (!o) continue; o.t += dt; o.age += dt;
