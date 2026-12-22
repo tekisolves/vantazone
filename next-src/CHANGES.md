@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.83.0 (22 Dec 2026): phone shadows with the sun in them
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the shadow pool's shape, length, colour | `src/world/blob.js` |
+
+- **Phones draw no real shadows, so each person gets a painted one,** and it now follows the sun. It leans away from the sun and grows longer as the sun sinks: long shadows in the morning and at dusk, a tight pool at noon. That's how a painter places a figure's shadow.
+- **A darker core right under the feet,** the contact shadow every illustrator draws to set a figure on the ground.
+- Its colour is the art bible's shadow teal, not black.
+- **Fixed:** the bosses (the Warden, the First Voice) and the Choir had no shadow on phones, because they were added after the shadow list was made. The list grows now.
+- Still one draw call for everyone.
+
 ## 0.82.0 (22 Dec 2026): only the nearest fighters in full detail
 **Want to change something? Start here**
 | I want to change... | File |
