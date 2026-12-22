@@ -29,6 +29,13 @@ export function setupPost(scene, camera, tier) {
   // pixel footprint for the anti-aliased paint noise (painterly.js); kept up to date when the resolution changes
   const eng = scene.getEngine(), upd = () => setPixelFootprint(camera.fov, eng.getRenderHeight());
   upd(); let lastH = 0; scene.onBeforeRenderObservable.add(() => { const h = eng.getRenderHeight(); if (h !== lastH) { lastH = h; upd(); } });
+  // 0.84 THE FINISH, every tier (each is a few instructions in the final colour step, phones included):
+  //  - DITHER: a whisper of noise (1/255) so the big soft gradients (sky, haze, dusk) never break into bands, a 'cheap game' tell
+  //  - A PAINTED VIGNETTE: not a black ring but the Vanta's own deep violet at the corners, soft and wide, the way a painter lets the
+  //    edges of a canvas fall into shadow so the eye stays in the middle (0.16 removed a black one: it made the screen feel dim)
+  ip.ditheringEnabled = true; ip.ditheringIntensity = 1 / 255;
+  ip.vignetteEnabled = true; ip.vignetteColor.set(.42, .32, .58, 0); ip.vignetteWeight = 1.6; ip.vignetteStretch = 0; ip.vignetteCameraFov = .5;
+  ip.vignetteBlendMode = ImageProcessingConfiguration.VIGNETTEMODE_MULTIPLY;
   if (tier.phone) {   // phones: no post chain (see quality.js). Grade + tone mapping run in the materials.
     ip.colorCurvesEnabled = true; const cc = ip.colorCurves;
     cc.globalSaturation = 14; cc.shadowsHue = 190; cc.shadowsDensity = 18; cc.shadowsSaturation = 10;
@@ -43,7 +50,9 @@ export function setupPost(scene, camera, tier) {
     p.sharpenEnabled = true; p.sharpen.edgeAmount = hi ? .25 : .35; p.sharpen.colorAmount = 1;
     // 0.16: a SOFT GLOW on bright things (sky, sun, beacons, lit windows, the Signal): the dreamy anime finish, gentle
     p.bloomEnabled = true; p.bloomThreshold = 1.3; p.bloomWeight = .12; p.bloomKernel = 64; p.bloomScale = .5;   // (0.32 dream mood: a touch more glow; 0.41: .2 -> .12, bright grass was glowing over his shoulders)
-    ip.vignetteEnabled = false;                                   // (0.16: the dark vignette made the whole screen feel dim)
+    // 0.84 PAPER GRAIN: a fine moving grain, very light, like the tooth of the paper under a painting (it also hides banding and the
+    // edge of the resolution when the quality director lowers it: the eye reads texture, not blur)
+    p.grainEnabled = true; p.grain.intensity = hi ? 4 : 5; p.grain.animated = true;
   }
   // 0.8.1 COLOUR GRADE, every tier (it's a few multiplies inside the final pass): ONE grade over everything, so the
   // painted terrain, the textured kits and the hero look like one world. A painter's split-tone: shadows lean

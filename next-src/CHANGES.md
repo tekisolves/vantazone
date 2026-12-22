@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.84.0 (22 Dec 2026): the finish
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the vignette, the grain, the dither | `src/style/post.js` (search 0.84) |
+
+The little things a painting has and a game screen usually doesn't:
+- **A painted vignette.** The corners of the screen fall softly into the Vanta's deep violet, never black, the way a painter lets the edges of a canvas sink so the eye stays in the middle. It's wide and gentle: the sky keeps its colour.
+- **Paper grain** (laptops): a fine moving grain, very light, like the tooth of the paper under a painting. It also hides any softness when the quality director lowers the resolution, because the eye reads texture, not blur.
+- **No more banding.** A whisper of dither (1/255) in the final colour step stops big soft gradients (the dusk sky, the haze) from breaking into stripes.
+- All of it is a few instructions in the last colour step: no extra pass, no measurable cost.
+
 ## 0.83.0 (22 Dec 2026): phone shadows with the sun in them
 **Want to change something? Start here**
 | I want to change... | File |
