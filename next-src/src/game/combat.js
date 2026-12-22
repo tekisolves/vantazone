@@ -125,9 +125,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   }
   // foes in front of the hero, within range and a cone (cos of the half-angle)
   function inFront(range, cosHalf) { const wall = player.mode === 'wall', f = wall ? player.cam.getDirection(Vector3.Forward()) : new Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)), out = [];
-    for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); if (wall) d.y += .9; else d.y = 0; const l = d.length();
+    for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos); if (wall) d.y += .9; else if (inAir() && Math.abs(d.y) > 2.2) { d.y += .9; const l3 = d.length(); if (l3 < range && Vector3.Dot(d.scale(1 / l3), player.cam.getDirection(Vector3.Forward())) > cosHalf) out.push(fo); continue; } else d.y = 0; const l = d.length();
       if (l < range && l > .01 && Vector3.Dot(d.scale(1 / l), f) > cosHalf) out.push(fo); } return out; }
-  const onFeet = () => player.mode === 'walk' || player.mode === 'wall';   // 0.69 a wall is ground to him: every move works on it
+  const inAir = () => player.mode === 'fly';   // 0.85 flying, the Vanta holds him as firmly as ground: every move works up there too
+  const onFeet = () => player.mode === 'walk' || player.mode === 'wall' || inAir() || player.mode === 'glide' && player.flight?.unlocked;   // 0.69 a wall is ground to him: every move works on it
   let cd = 0, kills = 0, fxT = 0, ammo = arms.ammo[arms.cur], rel = 0, relT = 1, relEmpty = false, meleeRush = false;
   // is the bulwark's shield between him and the hero? (the shield faces where he faces)
   const facing = fo => { const d = player.pos.subtract(fo.ch.root.position); d.y = 0; d.normalize(); return Math.sin(fo.yaw) * d.x + Math.cos(fo.yaw) * d.z > .35; };
@@ -138,12 +139,15 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (best.kit2?.hp > 0) shieldHit(best, 60); else if (best.hurt(30, 'chest')) { scored(); killFx(best, s.ch.root.position, .8); } hud.mark('on'); }
     if (k) sound('chain'); }
   // 0.46 RUSH CONTACT: rushing into a trooper bowls him over (30, thrown) with a crack of lightning; into a bulwark's shield, you bounce off it
-  function rushHits(dt) { if (!player.rush) return; const sp = Math.hypot(player.vx, player.vz); if (sp < 10) return;
+  function rushHits(dt) { if (!player.rush && !player.flight?.boost) return; const sp = Math.hypot(player.vx, player.vz); if (sp < 10) return;
     for (const fo of foes) { if (fo.dead || fo.air || fo.down > 0 || (fo.rushHitT = (fo.rushHitT || 0) - dt) > 0) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > 1.25 || Math.abs(d.y) > 1.6) continue;
       fo.rushHitT = .7; const nx = d.x / (l || 1), nz = d.z / (l || 1);
       if (fo.kit2?.hp > 0 && facing(fo) && fo.kit2.upK > .5) { shieldHit(fo, 45); player.knock(-nx, -nz, 7, 3); hitStop(.05); continue; }
       fo.throw(nx, nz, .7); zap.bolt(chest(player), chest(fo), .2, 1); hud.mark('on'); sound('hit'); hitStop(.04); player.shake = Math.max(player.shake ?? 0, .22);
       if (fo.hurt(30, 'chest', true)) { scored(); killFx(fo, player.pos, 1.1); } } }
+  // 0.85 THE METEOR: he boosted straight into the ground. Everyone near is thrown, by how hard he came down
+  player.onMeteor = k => { push.start(player.pos, .01, player.bodyYaw, 7 + 7 * k); const R0 = 5 + 5 * k; for (const fo of foes) { if (fo.dead) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > R0 || Math.abs(d.y) > 3) continue; const f = 1 - .6 * l / R0;
+    if (fo.kit2?.hp > 0) shieldHit(fo, 200 * f); fo.throw(d.x / (l || 1), d.z / (l || 1), .6 + .7 * k * f); hud.mark('on'); if (fo.hurt(Math.round((60 + 110 * k) * f), 'chest', true)) { scored(); killFx(fo, player.pos, 1 + k); } } hitStop(.05 + .04 * k); };
   // ---- 0.56 THE ALMIGHTY SPHERE and THE LOADED FIST: both turn back anything that touches them (game/brain.js reads player.ward)
   let pushPow = 1, repelT = 0;
   player.wardK = -1; player.coilK = -1; player.coilSide = 'r'; player.strikeT = 0; player.hookT = 0; player.ward = null;
@@ -183,8 +187,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const STEP = { range: 3.6, heavy: 5.2, cone: 1.15, speed: 15, rush: 34 };   // (rush: the charged strike crosses the gap like a flash step)
   function aimFor(m, n) {
     let look = player.yaw; if (Math.hypot(input.move.x, input.move.y) > .35) look = player.yaw + Math.atan2(input.move.x, input.move.y);
-    let best = null, score = 1e9; const far = n === 'heavy' ? STEP.heavy : STEP.range;
-    for (const fo of foes) { if (fo.dead || fo.parked || fo.off || fo.down > .9) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > far || Math.abs(d.y) > 1.6) continue;
+    let best = null, score = 1e9; const sky = inAir(), far = (n === 'heavy' ? STEP.heavy : STEP.range) * (sky ? 2.4 : 1);   // (0.85 from the air he comes down on them)
+    for (const fo of foes) { if (fo.dead || fo.parked || fo.off || fo.down > .9) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > far || Math.abs(d.y) > (sky ? 9 : 1.6)) continue;
       const a = Math.abs(Math.atan2(Math.sin(Math.atan2(d.x, d.z) - look), Math.cos(Math.atan2(d.x, d.z) - look))); if (a > (l < 1.3 ? 1.6 : STEP.cone)) continue; const s = l + a * 1.6 - (fo === player.lastFoe ? .5 : 0); if (s < score) { score = s; best = fo; } }
     return best; }
   function stepIn(m, i, foe) { const from = i ? m.hits[i - 1] : m.from; player.warp = foe ? { foe, near: m.near ?? 1, t: Math.max(.03, (m.hits[i] - from) / m.speed), max: m.near && m.reach > 3.1 ? STEP.rush : STEP.speed } : null; }
@@ -281,7 +285,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     // GUARD and the POWER-UP (hold R with the gun away)
     const guarding = input.guardHeld && fists && !busy && !hf.busy && !player.rush && meleeHold < 0;
     if (guarding) { guardT += dt; if (guardT < CHARGE_UP.after) { player.blocking = 'guard'; if (player.ch.state.F !== 'M_Block') player.ch.pose('M_Block', .32); }
-      else { player.blocking = 'charge'; if (player.ch.state.F !== 'M_Power_Up') player.ch.pose('M_Power_Up', .44);
+      else { player.blocking = 'charge'; if (inAir()) { if (player.ch.state.F === 'M_Block') player.ch.clearFull(); } else if (player.ch.state.F !== 'M_Power_Up') player.ch.pose('M_Power_Up', .44);   // (0.85 in the air the hover's own power stance: game/flight.js)
+       
         const was = player.rushE ?? 1; player.rushE = Math.min(1, was + CHARGE_UP.rate * dt); if (was >= 1) player.over = Math.min(1, (player.over ?? 0) + CHARGE_UP.over * dt);
         pulseCd = Math.max(0, pulseCd - dt); boltCd -= dt; player.rushIdle = 9; player.chargeK = Math.min(1, (guardT - CHARGE_UP.after) / 1.2);
         player.flow?.('all', .5 + .5 * player.chargeK); chargeHum = 1; } }
@@ -418,7 +423,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       // 0.46 THE REFUSAL HITS HARDER: near him it kills (within ~4 m: 100+, 6 m: ~95, the edge ~70), a kill breaks the trooper's frame
       // apart, a bulwark's shield shatters, and the charge JUMPS: from each of the first three it hits to the nearest trooper
       // the wave didn't reach (within 9 m), 30 damage and a flinch. A Rush push reaches 30% further and hits 20% harder.
-      if (waveT >= 0) { waveT += dt; const grow = PUSH.grow * Math.max(1, reach / PUSH.reach * .7), r = reach * (1 - Math.pow(1 - Math.min(1, waveT / grow), 3)); let n = 0; for (const fo of foes) { if (fo.dead || fo.air || fo.pushed === pulseN) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > r || l > reach || Math.abs(d.y) > 5) continue;
+      if (waveT >= 0) { waveT += dt; const grow = PUSH.grow * Math.max(1, reach / PUSH.reach * .7), r = reach * (1 - Math.pow(1 - Math.min(1, waveT / grow), 3)); let n = 0; for (const fo of foes) { if (fo.dead || fo.air || fo.pushed === pulseN) continue; const d = fo.ch.root.position.subtract(player.pos), l = Math.hypot(d.x, d.z); if (l > r || l > reach || Math.abs(d.y) > (inAir() ? reach * .9 : 5)) continue;
           fo.pushed = pulseN; const f = 1 - .6 * l / reach; hud.mark('on'); if (n < 3) sound('punch', .7, fo.ch.root.position);   /* (heard as the wave reaches him) */ if (fo.kit2?.hp > 0) shieldHit(fo, 999);
           fo.throw(d.x / (l || 1), d.z / (l || 1), Math.min(1.25 + .35 * (pushPow - 1), f * (rushPush ? 1.2 : 1) * pushPow)); if (fo.hurt(Math.round((50 + 75 * Math.pow(f, 1.5)) * (rushPush ? 1.2 : 1) * pushPow), 'chest', true)) { scored(); killFx(fo, player.pos, 1 + f * .6); } n++; hitList.push(fo); }
         if (n) hitStop(.05 + .04 * (pushPow - 1)); if (waveT > grow) { waveT = -1; pulseN++; chain(hitList.slice(0, 3)); hitList = []; } }

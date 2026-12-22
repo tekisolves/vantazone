@@ -204,7 +204,8 @@ export async function loadWardrobe(scene, tier) {
       if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0) || (w.rank ?? 0) >= FULL; w.d = d; if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * (phone ? 1.6 : 2.2); if (isFar && d > FAR) { s0(w); return; } }
       const dt = Math.min(.04, scene.getEngine().getDeltaTime() / 1000);
       w.H.node.getAbsolutePosition().addToRef(UP9, w.head);   // (0.50 the middle of his skull: the hair never sways into it)
-      for (const s of [w.T, w.L, w.R, w.H]) { const p = s.node.getAbsolutePosition(); if (!s.at || !(Vector3.DistanceSquared(s.at, p) <= 1)) { s.at = p.clone(); s.v.setAll(0); }   // (0.50: a bad number is treated like a teleport: start again)   // (a teleport is not a gust of wind)
+      for (const s of [w.T, w.L, w.R, w.H]) { const p = s.node.getAbsolutePosition(); if (!s.at || !(Vector3.DistanceSquared(s.p0, p) <= 36)) { s.at = p.clone(); s.p0 = p.clone(); s.v.setAll(0); } s.p0.copyFrom(p); { const far = Vector3.Distance(s.at, p); if (far > 1) s.at.subtractInPlace(p).scaleInPlace(1 / far).addInPlace(p); }   // (0.85 judged by how far he moved in ONE frame: past 25 m/s the old test, how far the spring lagged, called his own speed a teleport and his hair stood still in the Rush)
+          // (0.50: a bad number is treated like a teleport: start again)   // (a teleport is not a gust of wind)
         for (let k = 0; k < 2; k++) { const h = dt / 2; for (const a of ['x', 'y', 'z']) { s.v[a] += ((p[a] - s.at[a]) * 420 - s.v[a] * 24) * h; s.at[a] += s.v[a] * h; } }
         s.at.subtractToRef(p, s.lag); const l = s.lag.length(); s.lag.scaleInPlace(l > 1e-5 ? .075 * Math.tanh(l / .16) / l : 0); } });   // (never more than 7.5 cm)
     return m;

@@ -7,6 +7,8 @@
 | char_m.glb, char_f.glb: the outfit (2.9) | MakeHuman community clothes, fitted to our operators by tools/fit_outfit.py: "MC SkinSuit 2022" by MatCreator, "Cargo pants" by Cortu, "Hero/heroine hood 1" by CulturaLibre (all CC0 1.0); "Tactical vest male/female", "Biker boots male/female", "Helmet KZ45" by **Mindfront (Sweden)** | CC0 1.0 / **CC BY 4.0** (Mindfront: credit required) |
 | char_m.glb, char_f.glb: the STREET outfit (2.10) | MakeHuman community clothes, fitted by tools/fit_outfit.py (OUTSET=street): "Knitted Sweater 01" and "Tactical vest male/female" by **Mindfront (Sweden)**, "Comfortable sneakers" by **punkduck**, "Cargo pants" by Cortu (CC0), "Hero/heroine hood 1" by CulturaLibre (CC0) | **CC BY 4.0** (Mindfront, punkduck: credit required) / CC0 1.0 |
 | next/hero_m.glb (NEXT hero) | the STREET outfit without the balaclava, plus the body's own eyes and brows and "Hair_Buzzed" from Quaternius **Universal Base Characters** | CC0 1.0 |
+| next/anims_fly.glb: Fly_Hover, Fly_Power, Fly_Dart, Fly_Super, Fly_Land | Mesh2Motion (Scott Petrovic), github.com/Mesh2Motion/mesh2motion-app, some human clips by Quaternius; packed by next-src/tools/build_anims_fly.mjs | CC0 1.0 |
+| next/anims_fly.glb: Fly_Cruise | Mixamo "Flying" (Adobe), retargeted by next-src/tools/retarget_mixamo.mjs | Mixamo, free to use in games |
 | (fitting reference) | MakeHuman base mesh, default skeleton and weights, makehumancommunity.org | CC0 1.0 |
 | next/trooper_m.glb (NEXT troopers) | char_m.glb above, toon-baked (smooth normals, rounded head, AO mask) by tools/bake_toon.py | as char_m.glb |
 | next/fonts/display-*.woff2 | **Saira Condensed** by Omnibus-Type, via Google Fonts (@expo-google-fonts), subset by tools/subset_fonts.py | SIL Open Font License 1.1 |

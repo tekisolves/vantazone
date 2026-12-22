@@ -214,7 +214,7 @@ export class Surf {
   }
 
   // ---- the head on the crosshair: chest a little, neck more, head the rest
-  look(s, F, U) {
+  look(s, F, U, max = SURF.look) {
     const L = this.L, w = Math.min(1, this.sw); if (!this.head || !this.neck) return;
     L.refresh(this.head);
     if (!this.hf) return;
@@ -225,7 +225,7 @@ export class Surf {
       if (!nd) continue; L.refresh(this.head);
       const hp = this.head.getAbsolutePosition(), fd = Vector3.TransformNormal(this.hf, this.head.getWorldMatrix()).normalize(), dd = tgt.subtract(hp).normalize();
       const axis = Vector3.Cross(fd, dd), sn = axis.length(); if (sn < 1e-4) break; axis.scaleInPlace(1 / sn);
-      let ang = Math.atan2(sn, Vector3.Dot(fd, dd)) * frac; ang = Math.min(ang, Math.max(0, SURF.look - total)); total += ang;
+      let ang = Math.atan2(sn, Vector3.Dot(fd, dd)) * frac; ang = Math.min(ang, Math.max(0, max - total)); total += ang;
       nd.rotate(axis, ang * w, Space.WORLD);
     }
     L.refresh(this.head);

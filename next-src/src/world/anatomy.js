@@ -74,7 +74,8 @@ export class Anatomy {
     // the way it already pointed, or, for an arm the pose had dead straight (no 'way'), out to the side, away from the body
     const S1 = a.up.getAbsolutePosition(), E1 = a.lo.getAbsolutePosition(), toH = H0.subtract(S1), dl = toH.length();
     if (dl > 1e-4) { toH.scaleInPlace(1 / dl); const pole = E1.subtract(S1); pole.subtractInPlace(toH.scale(Vector3.Dot(pole, toH)));
-      if (pole.length() < Vector3.Distance(S1, E1) * .15) pole.copyFrom(cd).subtractInPlace(toH.scale(Vector3.Dot(cd, toH)));
+      // (0.85 handed over smoothly as the arm straightens, not at one threshold: that threshold swung the forearm ~40 deg in a single frame)
+      const bend = pole.length() / Vector3.Distance(S1, E1), str = clamp((.22 - bend) / .16); if (str > 0) { const out = cd.subtract(toH.scale(Vector3.Dot(cd, toH))), ol = out.length(); if (ol > 1e-3) pole.addInPlace(out.scale(str * str * .22 * Vector3.Distance(S1, E1) / ol)); }
       if (pole.lengthSquared() > 1e-8) L.reachFrom(a.up, a.lo, a.ha, H0, pole.normalize(), 1, .9999); }
     this.restore(a); return c;
   }

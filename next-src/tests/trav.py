@@ -1,7 +1,7 @@
 # TRAVERSAL + EXPLORE HUD test (?explore, laptop): real key presses, checks the game state after each.
 # (runs on ?q=low: this checks game logic, and the software renderer here is slow; the look has its own test, look.py)
 #  1 CLIMB: walk into a town building wall holding W -> climbs (mode 'climb', stamina drains) -> mantles onto the roof
-#  2 GLIDE: from 40 m up, press jump in the air -> glider opens, sinks slowly (> -2.3 m/s) and flies forward, lands
+#  2 GLIDE: from 40 m up, press jump in the air -> the ink wings open, he sinks slowly (> -2.3 m/s) and flies forward, lands (tests/flight.py has the rest)
 #  3 BEACON: walk onto a beacon -> found, counter + banner update, saved (still found after a reload)
 #  4 MAP: M opens the map, M closes it; clicking the compass opens it too
 from playwright.sync_api import sync_playwright
@@ -36,8 +36,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300);pg.keyboard.press('Space')
     try: pg.wait_for_function(f"{S}.player.mode==='glide'",timeout=10000);res['glide']=True
     except Exception: res['glide']=False
-    pg.wait_for_timeout(2500);g=pg.evaluate(f"({{vy:+{S}.player.vy.toFixed(2),v:+Math.hypot({S}.player.vx,{S}.player.vz).toFixed(1),mode:{S}.player.mode,canopy:{S}.getMeshByName('glider').isEnabled()}})")
+    pg.wait_for_timeout(2500);g=pg.evaluate(f"({{vy:+{S}.player.vy.toFixed(2),v:+Math.hypot({S}.player.vx,{S}.player.vz).toFixed(1),mode:{S}.player.mode,wings:{S}.player.flightFx.mesh.isEnabled(),stam:{S}.player.stam}})")
     res['glide_state']=g;pg.screenshot(path='/home/claude/shots/trav_glide.png')
+    pg.evaluate(f"{S}.player.pitch=.5")   # (0.85 no timer brings him down any more: look down to come down)
     try: pg.wait_for_function(f"{S}.player.ground&&{S}.player.mode==='walk'",timeout=90000);res['glide_land']=True
     except Exception: res['glide_land']=False
     # ---- 3 BEACON

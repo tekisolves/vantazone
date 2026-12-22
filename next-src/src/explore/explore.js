@@ -39,8 +39,7 @@ import { buildDream } from './dream.js';
 import { buildCityLife } from './citylife.js';
 import { buildAir } from './air.js';
 import { buildWonder } from './wonder.js';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { painterly, setPaintLite } from '../style/painterly.js';
+import { setPaintLite } from '../style/painterly.js';
 import { makePerf } from '../perf.js';
 import { SIGNAL } from './puffs.js';
 import { T, SPAWN, heightM, EXW, X0, WATER } from './land.js';
@@ -98,9 +97,6 @@ export async function explore(engine, tier) {
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
   const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier });
-  // the glider: a painted canopy over the hero, shown while gliding
-  const glider = CreateBox('glider', { width: 3.4, height: .08, depth: 1.3 }, scene); glider.material = painterly(scene, 'glider', Color3.FromHexString('#e8743b'));
-  glider.parent = hero.root; glider.position.set(0, 3.1, .2); glider.rotation.x = -.12; glider.isPickable = false; glider.setEnabled(false); cast(glider);
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
   const smith = makeGunsmith({ arms: combat.arms, combat, input, player, sound: audio.play }); hud.smith = smith; hud.onSmith = () => smith.toggle(true); input.onSmith = () => smith.toggle(true);   // 0.72 the loadout (game/gunsmith.js)
   const magic = makeMagic({ scene, player, combat, world, tier, hud, sound: audio.play }); hud.magicOn = input.magicOn = magic.on; input.onTouchUI = () => hud.spell(magic.spell);   // 0.66 EMBER, THREAD, STILLNESS (game/magic.js)
@@ -132,8 +128,8 @@ export async function explore(engine, tier) {
     guard('heroSane', () => player.sane?.());   // (0.48 NaN guard: puts the hero back to his last good state if any number went bad)
     guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
       // 0.68 the held powers, straight from the state of the game: nothing to hear when it is paused
-      powers: hold ? { still: false } : { rush: player.rush ? Math.max(.05, Math.min(1, Math.hypot(player.vx, player.vz) / 45)) : 0, charge: Math.max(0, player.coilK ?? 0, player.blocking === 'charge' ? player.chargeK ?? 0 : 0, player.charge ?? 0), ward: player.wardK >= 0 ? Math.max(.02, player.wardK) : 0,
-        thread: magic.fx.taut(), burn: magic.fx.blaze(), still: !!magic.fx.still && player.timeAt(player.pos) < .5 }, rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.mode === 'glide', ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
+      powers: hold ? { still: false } : { rush: player.rush ? Math.max(.05, Math.min(1, Math.hypot(player.vx, player.vz) / 45)) : player.flight.boostK > .05 ? player.flight.boostK * Math.min(1, player.flight.v / 70) : 0, charge: Math.max(0, player.coilK ?? 0, player.blocking === 'charge' ? player.chargeK ?? 0 : 0, player.charge ?? 0), ward: player.wardK >= 0 ? Math.max(.02, player.wardK) : 0,
+        thread: magic.fx.taut(), burn: magic.fx.blaze(), still: !!magic.fx.still && player.timeAt(player.pos) < .5 }, rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.flight.on, airK: Math.min(1, player.flight.v / 78), ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;
     // map edge. 0.48: the speed INTO the edge is taken away too. Before, only the position was held, so at the west edge (which runs
@@ -142,14 +138,14 @@ export async function explore(engine, tier) {
       if (P.pos.x !== x0 && P.vx * (x0 - P.pos.x) > 0) P.vx = 0; if (P.pos.z !== z0 && P.vz * (z0 - P.pos.z) > 0) P.vz = 0; }
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
-      hero.runner.glow = Math.max(near, player.mode === 'glide' ? .8 : 0); }
+      hero.runner.glow = Math.max(near, player.flight.on ? .8 : 0); }
     // 0.18 THE ISLAND LISTENS: Signal veins in bark and rock glow with the night (faint by day), brighter near the
     // nearest signal you haven't found; the clock drives the crowns' sway and the pulse shiver (puffs.js)
     SIGNAL.clock.x += dt; SIGNAL.clock.y += dt;
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt)); guard('glider', () => glider.setEnabled(player.mode === 'glide'));
+    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
   return Object.assign(scene, { holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)

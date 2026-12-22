@@ -4,6 +4,7 @@
 import { makeFps } from './fps.js';
 import { makeVitals } from './vitals.js';
 import { report, finite } from '../safety.js';
+import { wind } from '../world/wind.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
@@ -14,6 +15,8 @@ import { makeRushFx } from '../world/rushfx.js';
 import { makeRubble } from '../world/rubble.js';
 
 import { makeWallWalk } from './wallwalk.js';
+import { makeFlight, FLIGHT } from './flight.js';   // 0.85 the glide and the flight
+import { makeFlightFx } from '../world/flightfx.js';
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 16.0, ACC = 14;   // 0.52: sprint doubled (8 -> 16 m/s; Khaya)
 const SPRINT_POSE = 8.0;   // (0.52: the body's sprint look - lean, arm drive - is full from here, as before the speed was doubled)   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
 // 0.13 how fast speed can change (m/s per second): quick to a walk, then a build-up to the run and the sprint,
@@ -55,6 +58,20 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     corner: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .3); },
     top: (yaw, rush) => { if (rush && input.rollHeld && P.rushE > RUSH.min) startRush(yaw, true); } });
 
+  // 0.85 VANTA FLIGHT (game/flight.js): the numbers and the feel live there; here is what it does to the rest of him
+  const flight = P.flight = makeFlight(P, world, {
+    water: (x, z) => opt.waterY !== undefined && world.groundAt(x, z) < opt.waterY - .25,
+    enter: () => { ch.clearFull(); if ((P.shotT ?? 9) > 1.5 && !P.fps?.on) ch.holster?.put?.(); },
+    unfold: () => { P.signalBurst = Math.max(P.signalBurst ?? 0, .7); opt.sound?.('unfold'); },
+    ignite: d => { P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .22); opt.sound?.('rush', 1); flightFx?.burst(P.pos.add(new Vector3(0, .95, 0)), d); },
+    rush: yaw => { if (P.rushE > RUSH.min) startRush(yaw); },
+    slamWall: (w, k) => { rubble.hit(P.pos.add(new Vector3(0, 1, 0)), null, .3 + .6 * k); P.shake = Math.max(P.shake ?? 0, .2 + .2 * k); opt.sound?.('slam'); },
+    // boosting straight down into the ground: he lands like a meteor, on one knee, and the ground goes out from him
+    meteor: k => { ch.play('Fly_Land', 0, 1.15); P.kneelT = .95; P.crash = true; P.rushLatch = true; P.rollBuf = 0; P.shake = Math.max(P.shake ?? 0, .4 + .35 * k); P.signalBurst = 1; dust(); rushFx()?.crackle(.35, P.pos, .5 + .5 * k); cracks.add(P.pos, .6 + .4 * k); rubble.ground(P.pos, .4 + .6 * k); opt.sound?.('boom', .6 + .4 * k); P.onMeteor?.(k); } });
+  const flightFx = opt.traversal && ch.nodes ? makeFlightFx(scene, ch, window.VZN?.tier || {}) : null; P.flightFx = flightFx;
+  // (drawn once his pose AND his place are final this frame, or at 78 m/s the ink would hang a metre behind him)
+  if (flightFx) scene.onBeforeCameraRenderObservable.add(() => { if (!(flight.on || flightFx.mesh.isEnabled()) || !ch.limbs) return; for (const b of ['spine_03', 'hand_l', 'hand_r', 'foot_l', 'foot_r']) ch.limbs.refresh(ch.nodes[b + '_' + ch.tag]); flightFx.update(P.fdt ?? 1 / 60, flight, P); });
+
   function collide() {                                          // push the body out of any box taller than a step
     if (P.mode === 'wall') return;                                // (0.58 on a wall the wall-walk keeps him on the face)
     for (const c of world.cols) {
@@ -75,7 +92,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   }
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
     let h = world.groundAt(x, z);
-    if (P.rush && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
+    if ((P.rush || P.mode === 'fly') && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
     for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.top);
     return h;
   }
@@ -112,18 +129,18 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const bad = Object.entries({ x: P.pos.x, y: P.pos.y, z: P.pos.z, vx: P.vx, vy: P.vy, vz: P.vz, yaw: P.yaw, pitch: P.pitch, bodyYaw: P.bodyYaw ?? 0, cx: cam.position.x, cy: cam.position.y, cz: cam.position.z }).filter(([k, v]) => !finite(v)).map(([k]) => k).join(',');
     report(new Error('hero state not finite: ' + bad), 'heroNaN');
     P.pos.set(good.x, good.y + .05, good.z); P.vx = P.vy = P.vz = 0; P.yaw = good.yaw; P.pitch = good.pitch; if (!finite(P.bodyYaw ?? 0)) P.bodyYaw = good.yaw;
-    P.rush = false; P.rollT = 0; P.skidT = 0; P.knocked = 0; P.mode = 'walk'; P.ground = false; P.wall = null; P.wallRun = 0;
+    P.rush = false; P.rollT = 0; P.skidT = 0; P.knocked = 0; if (flight.on) flight.leave(); P.mode = 'walk'; P.ground = false; P.wall = null; P.wallRun = 0;
     try { ch.clearFull?.(); } catch (e) { }
     cam.position.set(good.x, good.y + 2, good.z - 3);
   };
-  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } P.mode = P.mode === 'glide' ? 'walk' : P.mode; if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
+  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } if (flight.on) flight.leave(); if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
     P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
     // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
     // until he lands; then the landing dip takes over. You keep control the whole time (it is a hit, not a cutscene).
     if (ch.pose && P.mode === 'walk') { ch.pose('Hit_Knockback', .18); P.knocked = .15; } };
   P.update = function (dt) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
-    input.poll(dt);
+    input.poll(dt); P.fdt = dt;
     const lk = input.consumeLook();
     // 0.20 INPUT BUFFER: a jump or dash pressed up to 0.15 s too early (still in the air, mid-dash, mid-landing) still
     // happens the moment it can, instead of being lost. Every action game does this; it's why controls feel 'tight'.
@@ -148,7 +165,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (input.view) { const f = P.fps.toggle(); input.toast?.(f ? 'FIRST PERSON' : 'THIRD PERSON'); }   // 0.69 T: through his eyes, or over his shoulder
     if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
     const onWall = P.mode === 'wall';   // 0.69 everything he can do on the ground he can do on a wall
-    const canAim = input.aim && (P.mode === 'walk' || onWall) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
+    const canAim = input.aim && (P.mode === 'walk' || onWall || flight.on) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
     const AF = P.gunStat?.zoom ?? ADS_FOV;   // (0.71 how much closer: the sight on the gun decides, game/arsenal.js)
     P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / (P.gunStat?.ads ?? .07))); P.aiming = canAim;
     const sensK = 1 - (1 - Math.tan(AF / 2) / Math.tan(.5)) * P.ads;
@@ -221,13 +238,14 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const fw = { x: Math.sin(P.bodyYaw ?? P.yaw), z: Math.cos(P.bodyYaw ?? P.yaw) }, fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag];
       if (fl && fr) { const a = fl.getAbsolutePosition(), b = fr.getAbsolutePosition(); P.leapSide = ((b.x - a.x) * fw.x + (b.z - a.z) * fw.z) > 0 ? 1 : -1; } }
     if (P.ground && !P.jumped) { P.jumpedAir = false; P.leapK = 0; }
-    if (P.mode === 'glide') P.vy = Math.max(P.vy - G * .35 * dt, -2.2);              // the glider holds you up: slow sink
+    if (flight.on) { }   // (0.85 game/flight.js owns his speed, up and down too)
     // 0.28 JUMP ARC (standard platformer feel): full gravity on the way up, a short hang near the top (60%), a faster
     // fall (130%): snappy and athletic instead of floaty. Same height as before (~1.2 m).
     else if (P.mode !== 'climb' && P.mode !== 'wall') { P.vy -= G * (P.ground ? 1 : P.vy > 1.2 ? 1 : P.vy > -1.2 ? .6 : 1.3) * dt; P.vy = Math.max(P.vy, -40); }
     P.pos.y += P.vy * dt;
     if (P.mode === 'wall') { }
-    else if (P.pos.y <= fl) { if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
+    else if (P.pos.y <= fl && flight.on && flight.floats(fl, input)) { }   // (0.85 flying low: the Vanta holds him just over the ground)
+    else if (P.pos.y <= fl) { P.touchV = -P.vy; if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
     else if (P.pos.y > fl + .05) P.ground = false;
 
@@ -273,15 +291,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.mode === 'climb') P.wall = w;
       else if (P.rushClimb) { P.rushClimb = false; ch.gear?.dash(false); }   // (left the wall any other way: the smears stop)
     }
-    let opened = false;   // (the same jump press must not open AND close the glider: that was the untested-WIP bug)
-    if (P.mode === 'walk' && opt.traversal && !P.ground && jumpEdge && P.vy < 1.5 && P.stam > .05 && P.air > .15) { P.mode = 'glide'; opened = true; ch.full('Jump_Loop'); }
-    if (P.mode === 'glide') {
-      const gs = 8.5; P.vx += (fwd.x * gs + right.x * input.move.x * 3 - P.vx) * Math.min(1, dt * 2); P.vz += (fwd.z * gs + right.z * input.move.x * 3 - P.vz) * Math.min(1, dt * 2);
-      P.stam -= dt * .035;
-      if (P.ground || (jumpEdge && !opened) || input.crouchTap || P.stam <= 0) { P.mode = 'walk'; ch.clearFull(); }
-    }
+    flight.sync(P.bodyYaw ?? P.yaw); flight.update(dt, input, { fwd, right, jumpEdge: opt.traversal && jumpEdge, wall, T: scene.animationTimeScale ?? 1, floor: (x, z, y) => Math.max(floorAt(x, z, y), opt.waterY ?? -1e9) });   // 0.85
     if (P.ground && P.mode === 'walk') P.stam = Math.min(1, P.stam + dt * .45);
-    if (opt.inWater && opt.inWater(P.pos.x, P.pos.z)) { P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
+    if (opt.inWater && !flight.on && P.pos.y < (opt.waterY ?? 0) + .4 && opt.inWater(P.pos.x, P.pos.z)) {   // (0.85 only when he is IN it: jumping or flying over the river used to be slowed too)
+      P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
 
     // ROLL: a quick dodge in the direction you're moving (or forward), with the full-body roll clip
     // FLASH STEP (0.15, Bleach's shunpo; replaces the roll; Q / RB / ROLL): gone in a blink, ~5 m in the direction
@@ -385,6 +398,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0;
     if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
+    else if (flight.on) { P.bodyYaw = flight.yaw; P.turning = false; }   // 0.85
     else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
@@ -430,7 +444,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
     if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
-      if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; ch.clearFull(); } }
+      if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; P.crash = false; ch.clearFull(); } }
     if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
     // 0.59 LANDING = ENERGY. The knees must stop the fall: a fall at v m/s, stopped over the legs' give, needs v^2 / (2 a) of compression,
     // a = what a body can take through the legs (~4 g). The spring is kicked so its peak lands on that depth (the damped spring peaks at ~0.6 x kick / omega, omega = 12.6 rad/s, so the kick is want x 21).
@@ -450,6 +464,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.wasGround = P.ground; P.snapY = (P.snapY ?? 0) * Math.exp(-dt / .05); if (Math.abs(P.snapY) < 1e-3) P.snapY = 0; }
     ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
+    flight.pose(ch, dt);   // 0.85 pitched down his path, banked into the turn, about his hips
     ww.pose(ch, dt);   // 0.58 the body onto the wall and back
 
     // 3. Legs.
@@ -466,7 +481,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.jumped = false;
     }
     const hgt = P.pos.y - fl;
-    if (P.mode === 'wall') { ch.loco(Math.min(ww.speed ?? 0, 9.5), 1, false); st.fallL = 'loco'; P.air = 0; }   // (0.58 on the wall he walks and runs, the ground clips)
+    if (flight.on) { P.air += dt; ch.lower('Fly_Hover'); st.fallL = 'Fly_Hover';   // 0.85 the flight clips, mixed by what he is doing; with the gun up only the legs hang, the arms aim
+      if (flight.stand) { if (st.F === 'fly') ch.clearFull(); } else if (!st.F || st.F === 'fly') ch.fly(flight.w); }
+    else if (P.mode === 'wall') { ch.loco(Math.min(ww.speed ?? 0, 9.5), 1, false); st.fallL = 'loco'; P.air = 0; }   // (0.58 on the wall he walks and runs, the ground clips)
     else if (!P.ground && P.wrK > .5) { ch.loco(Math.min(speed, 9.5), 1, false); st.fallL = 'loco'; P.air += dt; }   // (0.46 on the wall his legs RUN: a full stride, along the wall)
     else if (!P.ground) {
       if (airPose && st.L !== 'NinjaJump_Land' && !(st.L === 'NinjaJump_Start' && P.air < .3)) ch.lower(((P.leapK ?? 0) > .3 && P.vy > .5) || P.rush || P.wallRun > 0 || P.vaultT > 0 ? 'Jump_Loop' : 'NinjaJump_Idle_Loop');   // (0.46: a Rush leap stays a long bound, never the tuck: at 15 m/s it lands running)
@@ -474,7 +491,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // ground, then it absorbs, deep, and rises. Only when coming down slowly enough to stop; at a run he lands running.
       if (P.vy < -2 && hgt < -P.vy * .08 && P.air > .3 && speed < 3) ch.lower('NinjaJump_Land', 1.5, .06);
       P.air += dt; }
-    if (P.ground || !airPose) {
+    if (!flight.on && (P.ground || !airPose)) {
       // landing: moving = flow straight back into the stride (the dip does the work); a drop standing still = land clip
       if (P.ground && P.air > .3 && speed < 3 && st.L !== 'NinjaJump_Land') ch.lower('NinjaJump_Land', 1.5, .15);
       if (P.ground) P.air = 0;
@@ -494,11 +511,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // with the stride). Firing snaps it up at once (the shot itself never waits). Crouched, sprinting (tac sprint),
     // climbing or gliding keep their own arms.
     P.shotT = (P.shotT ?? 9) + dt;
-    const special = P.rollT > 0 || P.kneelT > 0 || (P.mode !== 'walk' && !onWall) || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
+    const special = P.rollT > 0 || P.kneelT > 0 || (P.mode !== 'walk' && !onWall && !flight.stand) || P.rush || P.skidT > 0 || P.wallRun > 0 || P.vaultT > 0 || P.sliding > .3;
     const fpg = P.fps?.k > .5 && (!hol || hol.inHand);   // 0.69 first person with the gun in hand: it stays up in view (game/fps.js poses it)
     const tac = !fpg && P.ground && P.mode === 'walk' && speed > 5.6 && P.shotT > .6 && !(P.rollT > 0) && !P.aiming;
     const oneShot = ch.busy('Pistol_Shoot') || ch.busy('Pistol_Reload') || ch.busy('Spell_Simple_Shoot') || ch.busy('Punch_Cross') || ch.busy('Punch_Jab');
-    const carry = !fpg && (P.shotT > 1.5 || tac || (hol && !hol.inHand)) && !crouch && !special && !oneShot && !P.aiming;   // (0.51: holstered = arms down too)   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
+    const carry = !fpg && !flight.on && (P.shotT > 1.5 || tac || (hol && !hol.inHand)) && !crouch && !special && !oneShot && !P.aiming;   // (0.51: holstered = arms down too)   // (0.23: aiming = gun up)   // (reload, melee, pulse keep their own arms)
     // REST: standing still with the gun down for a moment -> the relaxed stand (weight on one leg, feet under him)
     const wv = onWall ? Math.min(8.5, ww.speed ?? 0) : speed;   // (how fast his feet go: on a wall, along it)
     P.stillT = speed < .3 && P.ground && !P.turning && carry ? (P.stillT ?? 0) + dt : 0;
@@ -520,7 +537,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       //  ankles. Hunch is left for the crouch and the glide)
       // (0.28: in the ninja tuck the chest folds over the knees, compact; upright it read as sitting cross-legged)
       const tuckAir = !P.ground && P.mode === 'walk' && /NinjaJump_(Idle|Start)/.test(st.L);
-      ease('hunch', (crouch ? .08 : 0) + (P.mode === 'glide' ? .25 : 0) + (tuckAir ? .3 : 0), .1);
+      ease('hunch', (crouch ? .08 : 0) + (tuckAir ? .3 : 0), .1);
       ease('proud', P.ground && speed < 2.5 && !rest ? .15 : 0, .25);   // (at rest the heroic stand in style.js does the chest)
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.43: no crouch-slide; the flash step does that job)
@@ -536,7 +553,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.brake = P.brakeT > 0 || P.skidT > 0 ? 1 : 0; T.brake = W.brake ? .04 : .16;
       sty.plant = (P.plantT > 0 || P.pivotT > 0) && !P.aiming ? Math.min(1, Math.max(P.plantT / .26, P.pivotT / .24) * 1.6) : 0;   // 0.48 the plant: the free arm comes out front for balance (style.js arms)
       
-      W.land3 = P.kneelT > 0 ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
+      W.land3 = P.kneelT > 0 && !P.crash ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
       const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.vaultT > 0) && !(P.wallRun > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
       const down = Math.min(1, Math.max(0, (-vy - 1) / 4));
@@ -558,7 +575,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // 0.44 left alone for 3 s: the gun goes away and the arms fold (style.js). Anything he does undoes it at once
       sty.ward = P.wardK ?? -1; sty.wardFreeR = !hol || !hol.inHand;   // 0.56 the Almighty pose (world/style.js)
       sty.fold = rest && P.stillT > 3 && sty.push < 0 && (P.wardK ?? -1) < 0 && (P.coilK ?? -1) < 0 && !((P.strikeT ?? 0) > 0) && !((P.hookT ?? 0) > 0) &&   /* (0.56: never at ease while a power is held or a strike is out) */ !(P.kneelT > 0) && !input.fire && !input.aim && !(hol && hol.state === 'draw') ? 1 : 0;   // (0.51: reaching for the gun unfolds the arms at once)
-      const keyPose = P.knocked > 0 || P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3;
+      const keyPose = P.knocked > 0 || P.rollT > 0 || P.kneelT > 0 || P.brakeT > 0 || P.skidT > 0 || P.rush || P.vaultT > 0 || P.wallRun > 0 || P.sliding > .3 || flight.on;
       sty.straight = P.ground && P.mode === 'walk' && !keyPose && !crouch ? 1 : 0;
       // 0.26 RUN LEAN, hips + chest + head as one mass: ~9 deg at a jog, ~16 at a sprint, up to ~6 more while speeding up
       const runK = Math.min(1, Math.max(0, (speed - 1.2) / (JOG - 1.2))), sprK = Math.min(1, Math.max(0, (speed - JOG) / (SPRINT_POSE - JOG)));
@@ -588,7 +605,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('pelvisYaw', driveOK ? .07 * runK + .06 * sprK : 0, .15);
       ease('hipRoll', driveOK ? .03 * runK + .02 * sprK : 0, .15);
       ease('aimSteady', P.aiming || P.ads > .2 ? 1 : 0, .1);
-      sty.curve = speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
+      sty.curve = flight.on ? 0 : speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.swag = carry && !tac && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
       sty.carry = carry ? 1 : 0; sty.carryTau = .15;                   // (down in ~0.4 s, relaxed; up again in a snap)
       sty.freeArm = (carry || tac) && !keyPose && !oneShot ? 1 : 0;
@@ -597,10 +614,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.ads = P.ads;
       // 0.39 the point the crosshair is on (40 m out along the camera): the gun hold points the gun at it (style.js)
       sty.aimPt = cam.position.add(cam.getDirection(Vector3.Forward()).scale(40));
-      sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && (!keyPose || fpg && !(P.vaultT > 0) && !(P.knocked > 0)) && (P.mode === 'walk' || onWall) ? 1 : 0;
+      sty.support = !carry && !tac && !(hol && !hol.ready) && !armsBusy && (!keyPose || flight.stand || fpg && !(P.vaultT > 0) && !(P.knocked > 0)) && (P.mode === 'walk' || onWall || flight.stand) ? 1 : 0;
       // 0.71 the rifle is never carried in one hand: gun down, it lies across his chest
       if (ch.gear?.hold?.long && (carry || tac) && (!hol || hol.ready) && !armsBusy && !(P.vaultT > 0) && !(P.knocked > 0) && !P.rush && (P.mode === 'walk' || onWall) && !(P.rollT > 0)) { sty.support = 1; sty.lowR = 1; sty.carry = 0; sty.freeArm = 0; } else sty.lowR = 0;
-      sty.v = onWall ? wv : P.ground ? speed : 0; sty.air = P.ground || onWall ? 0 : 1; ch.wallK = ww.k;
+      sty.v = onWall ? wv : P.ground ? speed : 0; sty.air = P.ground || onWall || flight.on ? 0 : 1; ch.wallK = ww.k;
       const yr = (P.bodyYaw - (P.pBodyYaw ?? P.bodyYaw)); P.pBodyYaw = P.bodyYaw;
       ease('lead', Math.max(-.4, Math.min(.4, Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(dt, 1e-3) * .09)), .1);   // (0.48: a bit more; the chest follows the head, style.js)
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6) + .5 * (P.charge ?? 0);   // (0.52: and the charged jump's gather: chest down over the knees)
@@ -613,8 +630,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.feet) ch.feet.sink = (P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0;   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
-      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0,
-        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: P.mode === 'glide', knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
+      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
+        wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: flight.on, flight: flight.k > .01 ? flight : null, knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
         yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: P.leapK ?? 0, boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
@@ -630,7 +647,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // hair are one thing: you read the power, not the move.
     P.signalBurst = Math.max(0, (P.signalBurst ?? 0) - dt * 1.6);
     const pushK = ch.style && ch.style.push >= 0 && ch.style.push < .7 ? 1 - ch.style.push / .7 : 0;
-    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
+    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .3 + .6 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
     P.signal = (P.signal ?? 0) + (sigWant - (P.signal ?? 0)) * (1 - Math.exp(-dt / (sigWant > (P.signal ?? 0) ? .08 : .35)));
     // 0.54 CRACKS: the longer the Rush is held the harder each footfall breaks the ground (hairlines at first, wide glowing breaks after ~4 s);
     // a charging jump splits the ground under him as it builds, and a charged jump leaves a burst where he took off
@@ -642,18 +659,20 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.mode === 'wall' && ww.rush && ww.n) { P.nickD = (P.nickD ?? 0) + (ww.speed ?? 0) * dt; if (P.nickD > 3.4) { P.nickD = 0; rubble.nick(P.pos, ww.n); } }   // 0.70 running up a wall in the Rush cracks it under his feet
     cracks.update(dt);
     rubble.update(dt);
-    rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0), P.ground && !(P.wallRun > 0), P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
+    rushFx()?.update(dt, Math.max(P.rushK ?? 0, P.skidT > 0 ? .7 : 0, flight.boostK * Math.min(1, flight.v / 50)), P.ground && !(P.wallRun > 0) || flight.fly && flight.v > 25 && flight.alt < 2.6, P.pos, P.vx, P.vz, P.signal); if (P.rush) ch.gear?.rush?.(P.rushK, dt);
 
+    // 0.85 the air he moves through reaches his hair and his scarf: the wind he makes himself, on top of the island's
+    { const wn = ch.outfit?.worn; if (wn) { const a = wn.air || (wn.air = new Vector3()), v = Math.hypot(P.vx, P.vy, P.vz), q = v > 7 ? Math.min(15, (v - 7) * .42) / v : 0, e = 1 - Math.exp(-dt / .1); a.x += (wind.x - P.vx * q - a.x) * e; a.y += (wind.y - P.vy * q - a.y) * e; a.z += (wind.z - P.vz * q - a.z) * e; } }
     P.fps?.begin(dt); const fpK = P.fps?.k ?? 0;
     // camera: over the right shoulder, pitched with the aim; recoil kick eases back
     P.kick *= Math.max(0, 1 - dt * 12); P.pushFov = Math.max(0, (P.pushFov || 0) - dt / .9);   // (0.44 the push: the view opens with the blast, then breathes back in)
     const pitch = P.pitch - P.kick, cp = Math.cos(pitch), sp2 = Math.sin(pitch);
-    cam.fov += ((P.rollT > 0 ? 1.12 : P.rush ? 1.1 + .08 * Math.min(1, speed / RUSH.speed) : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - AF) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
+    cam.fov += ((P.rollT > 0 ? 1.12 : P.rush ? 1.1 + .08 * Math.min(1, speed / RUSH.speed) : flight.on ? 1 + .06 * Math.min(1, flight.v / 38) + .16 * flight.boostK : speed > 5.4 ? 1.06 : 1.0 + .13 * P.pushFov * P.pushFov - (ch.style?.push >= 0 && ch.style.push < .34 ? .05 : 0)) * (1 - (1 - AF) * P.ads) - cam.fov) * Math.min(1, dt * (P.aiming ? 14 : 6));   // (0.23: zooms in when aiming)   // speed feel: FOV opens when sprinting / sliding
     // 0.52 SPEED CAMERA: going fast the camera rises and pulls back, smoothly, so you see the road coming (Forza's chase cam, Sonic
     // Frontiers, Spider-Man's swing cam all widen out with speed). fast: 0 standing .. 1 at full Rush speed; a full sprint is about a third
-    const vNow = Math.hypot(P.vx, P.vz), fastW = P.aiming ? 0 : Math.min(1, Math.max(0, (vNow - 6) / (RUSH.speed - 6)) * (P.rush ? 1 : .55) + (P.rush ? .25 : 0));
+    const vNow = Math.hypot(P.vx, P.vz), fastW = P.aiming ? 0 : flight.on ? (flight.stand ? 0 : .12 + 1.05 * Math.min(1, flight.v / FLIGHT.boost)) : Math.min(1, Math.max(0, (vNow - 6) / (RUSH.speed - 6)) * (P.rush ? 1 : .55) + (P.rush ? .25 : 0));
     P.fast = (P.fast ?? 0) + (fastW - (P.fast ?? 0)) * (1 - Math.exp(-dt / (fastW > (P.fast ?? 0) ? .45 : .6)));
-    P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 || P.skidT > 0 ? 1.2 : P.rush ? 1.42 : P.sliding > .3 ? 1.1 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
+    P.eye = (P.eye ?? 1.6) + ((P.brakeT > 0 || P.rollT > 0 || P.skidT > 0 ? 1.2 : P.rush ? 1.42 : P.sliding > .3 ? 1.1 : flight.on && !flight.stand ? 1.3 : P.crouch ? 1.15 : 1.6) - (P.eye ?? 1.6)) * Math.min(1, dt * 10);   // camera drops when you crouch
     // 0.10 SPRING ARM (like Unreal's camera boom): the camera never goes inside a wall or a box. Walk the line from
     // the hero's head out to where the camera wants to be; stop just before the first solid. It snaps in fast and
     // eases back out, so it doesn't jitter along walls.
@@ -665,7 +684,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
     P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);
-    const sideMax = (.8 - .2 * P.ads) * P.sh;                        // (0.23: aiming pulls the camera in over the shoulder)
+    const sideMax = (.8 - .2 * P.ads) * P.sh * (1 - .45 * flight.k * flight.h);                        // (0.23: aiming pulls the camera in over the shoulder)
     let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
@@ -679,7 +698,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.camLift = (P.camLift ?? 0) + (need - (P.camLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.camLift ?? 0) ? .05 : .25)));
       cam.position.y = Math.max(cam.position.y + P.camLift, gy + .12); }
     cam.setTarget(pivot.add(look.scale(10)));
-    if (P.fps) { const f = P.fps, hands = (P.mode === 'walk' || onWall) && !(P.vaultT > 0) && !(P.knocked > 0);   // 0.69 what the first person arms may do this frame (world/style.js fpsArms)
+    P.camRoll = (P.camRoll ?? 0) + (flight.bank * .085 * flight.h * flight.k * (1 - fpK) - (P.camRoll ?? 0)) * (1 - Math.exp(-dt / .18)); cam.rotation.z = P.camRoll;   // 0.85 a breath of bank in the horizon (5 degrees at most: felt, never sick)
+    if (P.fps) { const f = P.fps, hands = (P.mode === 'walk' || onWall || flight.stand) && !(P.vaultT > 0) && !(P.knocked > 0);   // 0.69 what the first person arms may do this frame (world/style.js fpsArms)
       f.gunOK = hands && !P.vitals?.down; f.leftOK = !(ch.busy('Spell_Simple_Shoot') || (ch.style?.push >= 0 && ch.style.push < .9));
       f.acting = !f.gunOK || !f.leftOK || !!(st.F && /^M_/.test(st.F)) || (P.wardK ?? -1) >= 0 || (P.coilK ?? -1) >= 0 || P.guardT > 0 || !!P.blocking || P.actT > 0; }
     if (fpK > 0) { P.ww = ww; P.fps.camera(dt, look, solidAt);

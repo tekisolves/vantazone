@@ -69,8 +69,8 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 // frame jump threw the clip back to its first frame. A crawl keeps the frame and still counts as playing, so it keeps
 // its share of the blend; at 1/1000 speed it drifts about one frame a minute.)
 const HOLD = 1e-3;
-const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
-const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|^M_(?!.*_Loop$)/;
+const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat|Fly_Land/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
+const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|Fly_Land|^M_(?!.*_Loop$)/;
 const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier) {
@@ -92,7 +92,9 @@ export async function loadCharKit(scene, assets, tier) {
   const animsX2 = await LoadAssetContainerAsync('./anims_x3.glb', scene);   // (0.47: + Hit_Knockback; new name so no browser keeps the old file)
   // 0.57: melee, power and hit-reaction clips (Mixamo, retargeted onto this rig by tools/retarget_mixamo.mjs; names start M_)
   const animsM = await LoadAssetContainerAsync('./anims_m.glb', scene);
-  for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups]) g.stop();
+  // 0.85: flight (Mesh2Motion CC0 + Mixamo 'Flying', tools/build_anims_fly.mjs; names start Fly_)
+  const animsF = await LoadAssetContainerAsync('./anims_fly.glb', scene);
+  for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups, ...animsF.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
   const heroMat = toon(scene, 'hero');
@@ -156,12 +158,12 @@ export async function loadCharKit(scene, assets, tier) {
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
-      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name) || animsX2.animationGroups.find(a => a.name === name) || animsM.animationGroups.find(a => a.name === name); if (!g) return;
+      const g = anims.animationGroups.find(a => a.name === name) || animsX.animationGroups.find(a => a.name === name) || animsX2.animationGroups.find(a => a.name === name) || animsM.animationGroups.find(a => a.name === name) || animsF.animationGroups.find(a => a.name === name); if (!g) return;
       const c = g.clone(name + '_' + layer + '_' + tag, t => nodes[t.name + '_' + tag] || t);
       if (masks[layer]) { c.mask = masks[layer]; c.removeUnmaskedAnimations(); }   // legs-only clips drop their arm tracks (and back): half the work
       const fps = c.targetedAnimations[0]?.animation.framePerSecond || 30;
       c.loopAnimation = !ONCE.test(name); c.start(true, 1, c.from, c.to); c.weight = 0;   // all clips run; weights choose
-      layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps, f0: c.from, f1: c.to };
+      layers[layer][name] = { g: c, w: 0, t: 0, dur: (c.to - c.from) / fps, f0: c.from, f1: c.to, fly: /^Fly_(?!Land)/.test(name), awake: false };
     };
     // troopers (opts.npc) only get the clips they use: walk, jog, idle, aim, shoot, hits, death (fewer clips = less work per frame)
     const want = n => !opts.npc || /Walk|Jog|Idle|Death|Hit|Pistol_Aim|Pistol_Shoot/.test(n);   // (Hit covers Hit_Knockback too)
@@ -169,6 +171,7 @@ export async function loadCharKit(scene, assets, tier) {
     // 0.57 MELEE: every M_ clip on the full-body layer for the hero; troopers get what the dark path fights and falls with
     for (const g of animsM.animationGroups) if (!opts.npc || M_NPC.test(g.name)) add('F', g.name);
     if (!opts.npc) { for (const n of ['Spell_Simple_Shoot', 'Punch_Cross', 'Punch_Jab']) add('U', n); add('F', 'Fixing_Kneeling'); add('L', 'Fixing_Kneeling');
+      for (const g of animsF.animationGroups) add('F', g.name); add('L', 'Fly_Hover'); for (const n in layers.F) if (/^Fly_/.test(n) && n !== 'Fly_Land') layers.F[n].g.pause();   // (0.85 the flight clips sleep until he flies: nothing to pay on the ground)
       for (const n of ['NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land']) { add('L', n); add('U', n); } }   // (legs-only kneel = the slide's leg pose: one knee down, the other leg out front)   // hero-only moves (0.14)
     const state = { L: opts.lower || 'Idle_Loop', U: opts.upper || 'aim', F: null, pitch: 0, twist: 0, fallL: 'Idle_Loop', fallU: 'aim' };
     // blend-space weights for the current speed, and the phase lock (a soft PLL: each clip's speed is nudged so its
@@ -219,6 +222,10 @@ export async function loadCharKit(scene, assets, tier) {
       pose(name, frac) { const c = layers.F[name]; if (!c) return; jumpTo(c, frac); state.F = name; state.posed = true; },   // (plays fast into the pose, then holds it: a jump straight to a frame doesn't stick)
       lowerPose(name, frac) { const c = layers.L[name]; if (!c) return; if (state.L !== name) jumpTo(c, frac); state.L = name; },
       play(name, from = 0, speed = 1) { const c = layers.F[name]; if (!c) return false; restart(c, from, speed); c.g.speedRatio = speed; state.F = name; state.posed = false; return true; },   // 0.57 a full-body clip from a point in it (0..1), at a speed (game/melee.js)
+      // 0.85 one bone's turn in a clip's first frame (a key pose to blend one arm toward: world/limbs.js flight)
+      clipPose(clip, bone) { const g = animsF.animationGroups.find(a => a.name === clip), t = g?.targetedAnimations.find(x => x.target.name === bone && x.animation.targetProperty === 'rotationQuaternion'); return t ? t.animation.getKeys()[0].value.clone() : null; },
+      // 0.85 several full-body clips at once, by weight: { Fly_Hover: .3, Fly_Cruise: .7 } (game/flight.js works out the mix every frame)
+      fly(w) { state.F = 'fly'; state.posed = false; state.flyW = w; },
       clearFull() { state.F = null; state.posed = false; },
       recorded() { let r = 0; for (const n in GAIT) r += layers.U[n]?.w || 0; return r; },   // (0.63 for tests: the captured share of the upper body)
       busy(name) { return state.U === name || state.F === name; },
@@ -251,7 +258,8 @@ export async function loadCharKit(scene, assets, tier) {
             if (L === 'F' && state.F === nm && !HOLD_END.test(nm)) state.F = null;   // (0.47: the knockback ends lying down: held there too, until the get-up)
           }
           let w;
-          if (state.F) w = L === 'F' && nm === state.F ? 1 : 0;
+          if (state.F === 'fly') { w = L === 'F' ? state.flyW[nm] || 0 : 0; }
+          else if (state.F) w = L === 'F' && nm === state.F ? 1 : 0;
           else if (L === 'F') w = 0;
           else if (L === 'U' && state.U === 'aim') w = nm === 'Pistol_Aim_Up' ? Math.max(0, -p) : nm === 'Pistol_Aim_Down' ? Math.max(0, p) : nm === 'Pistol_Aim_Neutral' ? 1 - Math.abs(p) : 0;
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
@@ -259,6 +267,7 @@ export async function loadCharKit(scene, assets, tier) {
           else w = nm === state[L] ? 1 : 0;
           c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U') ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
             // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
+          if (L === 'F' && c.fly) { const awake = state.F === 'fly' || c.w > .002; if (awake !== c.awake) { c.awake = awake; awake ? c.g.play(true) : c.g.pause(); } }   // 0.85
           c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           if (slowed && c.g.animatables) for (const a of c.g.animatables) a.speedRatio = c.g.speedRatio * (this.slow ?? 1);
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.

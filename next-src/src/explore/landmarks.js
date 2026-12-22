@@ -12,9 +12,11 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ink } from '../style/toon.js';
+import { weld } from '../world/weld.js';
 import { painterly } from '../style/painterly.js';
 import { T, heightM, BRIDGE, RELAY, SOLAR, FARM, TURBINES, BEACONS, ROADS, RIVER, CITY, polyD, rectD } from './land.js';
 
@@ -26,10 +28,10 @@ export function buildLandmarks(scene, world) {
   const parts = [];
   function box(w, h, d, x, y, z, col, { ry = 0, rx = 0, rz = 0, cast = true, parent = null } = {}) {
     const b = CreateBox('lm', { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); b.rotation.set(rx, ry, rz);
-    b.material = typeof col === 'string' ? mat(col) : col; b.receiveShadows = true; if (parent) b.parent = parent; if (cast) world.cast(b); parts.push(b); return b; }
+    b.material = typeof col === 'string' ? mat(col) : col; b.receiveShadows = true; if (parent) b.parent = parent; if (cast) { world.cast(b); b.casts = true; } parts.push(b); return b; }
   function cyl(rt, rb, h, x, y, z, col, { tess = 10, cast = true, parent = null } = {}) {
     const c = CreateCylinder('lm', { diameterTop: rt * 2, diameterBottom: rb * 2, height: h, tessellation: tess }, scene); c.position.set(x, y, z);
-    c.material = typeof col === 'string' ? mat(col) : col; c.receiveShadows = true; if (parent) c.parent = parent; if (cast) world.cast(c); parts.push(c); return c; }
+    c.material = typeof col === 'string' ? mat(col) : col; c.receiveShadows = true; if (parent) c.parent = parent; if (cast) { world.cast(c); c.casts = true; } parts.push(c); return c; }
   const solid = (x0, x1, z0, z1, top) => world.cols.push({ x0, x1, z0, z1, top });
   const M = v => v * T;
 
@@ -63,8 +65,8 @@ export function buildLandmarks(scene, world) {
     const face = -.6;
     box(1.4, 1.4, 3.6, x, y + H + .5, z, '#e3e1da', { ry: face });
     const hub = new TransformNode('hub', scene); hub.position.set(x - Math.sin(face) * 2, y + H + .5, z - Math.cos(face) * 2); hub.rotation.y = face;
-    for (let b = 0; b < 3; b++) { const bl = box(.7, 13, .18, 0, 6.5, 0, '#f2f1ec', { parent: null });
-      const arm = new TransformNode('arm', scene); arm.parent = hub; arm.rotation.z = b * Math.PI * 2 / 3; bl.parent = arm; bl.position.set(0, 6.8, 0); }
+    const blades = [0, 1, 2].map(b => { const bl = box(.7, 13, .18, 0, 0, 0, '#f2f1ec'); parts.pop(); bl.position.setAll(0); bl.bakeTransformIntoVertices(Matrix.Translation(0, 6.8, 0).multiply(Matrix.RotationZ(b * Math.PI * 2 / 3))); return bl; });
+    const rotor = Mesh.MergeMeshes(blades, true); rotor.name = 'lm'; rotor.parent = hub; rotor.receiveShadows = true; world.cast(rotor); rotor.casts = true; parts.push(rotor);   // (0.85 the three blades turn as one piece)
     rotors.push({ hub, ph: tx * .37 }); }
 
   // ---- SOLAR FIELD: rows of tilted panels, one thin-instanced mesh
@@ -110,7 +112,8 @@ export function buildLandmarks(scene, world) {
     beam.position.set(x + 1, y + 60, z); beam.material = glow('#7ff0e0', .18).clone('beam' + i); beam.isPickable = false; beam.applyFog = false;
     return { ...b, i, x, z, y, beam }; });
   for (const p of parts) if (p.getTotalVertices?.() > 8 && p.getTotalIndices() < 20000 && p.material && /^lm/.test(p.material.name)) { p.renderOutline = true; p.outlineWidth = 1.2; p.outlineColor = ink(scene); }   // 0.43: the pen line (style/ink.js)
-  for (const p of parts) { p.isPickable = true; if (!p.parent) p.freezeWorldMatrix(); }
+  for (const p of parts) p.isPickable = true;
+  for (const p of weld(parts, { cast: world.cast })) if (!p.parent) p.freezeWorldMatrix();   // 0.85
 
   let t = 0;
   return {

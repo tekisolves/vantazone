@@ -81,6 +81,7 @@ export function buildGrass(scene, tier) {
   return {
     mesh,
     get count() { return mesh.thinInstanceCount; },
-    update(pos) { gP.copyFrom(pos); if (Math.hypot(pos.x - cx, pos.z - cz) > 6) lay(pos.x, pos.z); },
+    // (0.85 high up the tufts are a pixel each: not drawn, not laid. Flying low and fast they are laid less often)
+    update(pos, fl) { gP.copyFrom(pos); if (fl?.on && fl.alt > 32) { if (mesh.isEnabled()) mesh.setEnabled(false); cx = 1e9; return; } if (Math.hypot(pos.x - cx, pos.z - cz) > (fl?.on ? 6 + Math.min(8, fl.v * .14) : 6)) lay(pos.x, pos.z); },
   };
 }

@@ -18,6 +18,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
+import { weld } from '../world/weld.js';
 import { wordTexture } from '../game/glyphs.js';
 import { T, GROVE } from './land.js';
 
@@ -90,6 +91,7 @@ export function buildStrongholds(scene, world, tier = {}) {
     }
   }
   for (const P of PLACES) place(P);
+  { const still = scene.meshes.filter(m => (m.name === 'sh' || m.name === 'shChain') && !lights.some(l => l.m === m || l.beam === m || l.spin === m)); for (const m of still) m.casts = m.receiveShadows; weld(still, { cast: world.cast }); }   // 0.85
   let t = 0;
   return { places: PLACES, update(dt, pos) { t += dt;
     for (const L of lights) { if (L.beam) { L.beam.rotation.set(1.15, t * .5, 0); continue; } if (L.spin) { L.spin.rotation.y = t * .25; continue; } if (L.sway) { L.m.rotation.z = Math.sin(t * 1.3 + L.ph) * .08; continue; } const k = 1 + Math.sin(t * 11 + L.ph) * .08 + Math.sin(t * 17 + L.ph) * .05; L.m.scaling.set(k, 1 + (k - 1) * 2, k); } } };

@@ -1,5 +1,29 @@
 # VANTA ZONE NEXT: changes
 
+## 0.85.0 (22 Dec 2026): VANTA FLIGHT
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how fast, how sharp, how high he flies | `src/game/flight.js` `FLIGHT` |
+| how the glide falls and speeds up | `src/game/flight.js` `GLIDE` |
+| how his body mixes the clips, banks, rolls | `src/game/flight.js` `weights` and `pose` |
+| wing arms, the lead fist, legs in a turn, the head | `src/world/limbs.js` `flight` |
+| the ink wings and trails | `src/world/flightfx.js` |
+| when the hero can fly (story) | `player.flight.unlocked` (false = he can only glide) |
+
+- **The glide has no timer and no canopy.** Jump again in the air and the Vanta unfolds out of his back as two torn wings of ink. It holds him, but it is still a glide: height is the fuel. Look down and he trades height for speed (up to 46 m/s), pull up and he spends that speed to climb, always less than he fell. Too slow and his nose drops. Sideways turns him, forward tucks him into a dive, back flares and brakes.
+- **Flight.** Q (RB, FLY on touch) in a glide. He goes where you look. Let go of everything and he hovers. Hold Q to boost: 78 m/s, against 45 for the Rush, with no energy cost. Cruise is 21, sprint 38. SPACE up, C down. Tap SPACE twice to drop back into a glide. On touch the buttons rename themselves UP, DOWN and BOOST.
+- **Low flying:** the Vanta keeps him about a metre off the land at any speed, so he can follow the hills flat out. Hold DOWN to land; land still holding Q and the Rush carries on.
+- **The meteor:** boost straight down into the ground and he lands on one knee, breaks it, and throws everyone near.
+- **Every attack works in the air:** guns and aiming, combo, power strike, push, Almighty, guard, power-up, spells. A punch from above comes down onto its target. Attack out of a glide and the Vanta catches him in a hover.
+- **His body:** one fist leads a boost, the other arm trails; a corkscrew starts it; he banks into turns with the chest first and the legs a beat behind; the feet swing forward when he brakes; his eyes stay on the crosshair. No joint turns more than 10 degrees in a frame between glide, flight, boost and stop.
+- **His hair and scarf feel his own speed.** They used to stand still past about 25 m/s, in the Rush too, because the cloth took fast movement for a teleport. Fixed.
+- **The look is drawn, not simulated:** black ink, a violet edge, one Signal line. The torn edge is redrawn 12 times a second ("on twos", like hand-drawn anime) while he moves at full rate.
+- **Performance:** wings and trails are one mesh and one draw call. Phones draw 4 broader feathers a wing instead of 6, with shorter trails. The flight clips sleep until he flies. Grass tufts aren't drawn from above 32 m and are laid less often at speed.
+- **Fewer draw calls everywhere:** the farm, bridge, mast, turbines and camps were up to 250 tiny objects, each its own draw call. They are welded by colour at load (`src/world/weld.js`): 132 landmark pieces became 21 and look the same. Worst phone view on foot: 200 draws down to 141. Boosting on the phone setting: 218 at most.
+- **Fixed on the way:** the river slowed him from any height, even in a jump. The shoulder layer could swing a straight arm's forearm about 40 degrees in one frame.
+- Clips: Mesh2Motion (CC0) and Mixamo "Flying". New tests: `flight.py`, `flight_perf.py`.
+
 ## 0.84.0 (22 Dec 2026): the finish
 **Want to change something? Start here**
 | I want to change... | File |

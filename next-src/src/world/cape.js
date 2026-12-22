@@ -85,7 +85,7 @@ export function makeCape(ch, spec) {
     const k = ch.root.scaling.y;
     spec.top.forEach((t, c) => { v.set(t[0], t[1], t[2]); Vector3.TransformCoordinatesToRef(v, W, anchor[c]); });
     for (const C of caps) { C.a.computeWorldMatrix(true); C.b.computeWorldMatrix(true); C.A.copyFrom(C.a.getAbsolutePosition()); C.B.copyFrom(C.b.getAbsolutePosition()); }
-    if (!ready || Vector3.DistanceSquared(last, anchor[0]) > 4) {      // just arrived: hang it the way it was cut
+    if (!ready || Vector3.DistanceSquared(last, anchor[0]) > 36) {      // just arrived: hang it the way it was cut
       for (let j = 0; j < N; j++) { v.set(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, v); p[j * 3] = o[j * 3] = v.x; p[j * 3 + 1] = o[j * 3 + 1] = v.y; p[j * 3 + 2] = o[j * 3 + 2] = v.z; } ready = true; acc = 0; }
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000); acc = Math.min(acc + dt, STEP * 3);
     const steps = Math.floor(acc / STEP), from = anchor.map((a, c) => new Vector3(p[c * 3], p[c * 3 + 1], p[c * 3 + 2]));

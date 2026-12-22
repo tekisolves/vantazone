@@ -84,6 +84,7 @@ export function makeAudio() {
     step: v => hiss(.07, .10 * v, 850 + Math.random() * 500, 260, 'lowpass'),
     jump: () => { if (!sample('jump')) hiss(.16, .14, 400, 1500); },
     land: () => { if (!sample('land')) { hiss(.18, .3, 700, 120, 'lowpass'); tone(90, 40, .14, .3); } },
+    unfold: () => { sample('swing', .7, .6); hiss(.5, .22, 260, 1500, 'lowpass'); },   // 0.85 the wings open: cloth and air
     dash: () => { if (!sample('dash')) hiss(.3, .22, 500, 2600); },
     // 0.46 the Rush and the new fight
     rush: v => { if (!sample('rushgo', .6 + .4 * v)) hiss(.35, .26, 400, 4200); },
@@ -151,7 +152,7 @@ export function makeAudio() {
       if (s.ground && s.speed > .6) { stride += s.speed * dt; const len = s.speed > 5 ? 1.9 : 1.1; if (stride > len) { stride -= len; play('step', .5 + s.speed * .07); } } else stride = .8;
       if (s.rush && Math.random() < dt * 7) play('zap', .5 + Math.random() * .4);   // (0.46 the Rush crackles while it lasts)
       if (wasAir && s.ground) play('land'); if (!wasAir && !s.ground) play('jump'); wasAir = !s.ground;
-      windG.gain.value += ((s.air ? .22 : .045) - windG.gain.value) * Math.min(1, dt * 3);
+      windG.gain.value += ((s.air ? .12 + .3 * (s.airK ?? .3) : .045) - windG.gain.value) * Math.min(1, dt * 3);
       if (!s.night && heat < .2 && (birdT -= dt) < 0) { birdT = 3 + Math.random() * 7; const f = 2200 + Math.random() * 1400; for (let i = 0; i < 2 + Math.random() * 3; i++) tone(f, f * (1.15 + Math.random() * .2), .07, .025, 'sine', i * .11, music); }
     } };
 }

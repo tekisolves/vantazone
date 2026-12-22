@@ -134,7 +134,8 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
       for (const P of PLACES) { const d = Math.hypot(player.pos.x - P.x, player.pos.z - P.z); if (d < 22 && !P.inside) { P.inside = true; banner(P.n, (P.clan === 'watch' ? 'THE DARK WATCH' : 'THE HOLLOW CHOIR') + (P.kind === 'camp' ? ' · CAMP' : P.id === 'wardenLair' ? ' · THE WARDEN WAITS HERE' : ' · THE FIRST VOICE WAITS HERE'), P.v); } else if (d > 34) P.inside = false; }
       if (banT > 0 && (banT -= dt) <= 0) ban.classList.remove('on');
       // stamina ring
-      const show = player.stam < .999 || player.mode !== 'walk'; stc.style.opacity = show ? 1 : 0;
+      const show = (player.stam < .999 || player.mode !== 'walk') && !player.flight?.on;   // (0.85 the air has no timer)
+      stc.style.opacity = show ? 1 : 0;
       if (show) { sg.clearRect(0, 0, 88, 88); sg.lineWidth = 9; sg.strokeStyle = 'rgba(0,0,0,.35)'; sg.beginPath(); sg.arc(44, 44, 34, 0, Math.PI * 2); sg.stroke();
         sg.strokeStyle = player.stam < .25 ? INK.ember : INK.bone; sg.beginPath(); sg.arc(44, 44, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, player.stam)); sg.stroke(); }
       if (this.mapOpen && Math.random() < .2) drawMap();

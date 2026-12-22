@@ -6,7 +6,7 @@ import re, os, io, base64, contextlib
 from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = re.search(r'HARNESS = """(.*?)"""', open(os.path.join(HERE, 'aim.py')).read(), re.S).group(1)
-BTN = ['jump', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'magic', 'magicHeld', 'magicNext']
+BTN = ['jump', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'magic', 'magicHeld', 'magicNext', 'crouchHeld']
 @contextlib.contextmanager
 def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&tod=day'):
     with sync_playwright() as p:
@@ -27,7 +27,7 @@ def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'htt
           P.ch.holster?.snap(true);if(P.ch.holster)P.ch.holster.auto=false;
           H.tap=k=>{H.inp[k]=1;H.inp[k+'Held']=1;H.step(2);H.inp[k+'Held']=0}})()""" % BTN)
         if not world:
-            E("""(()=>{const keep=new Set([VZN.scene.player.ch.root,...VZN.scene.combat.foes.map(f=>f.root)]);for(const m of VZN.scene.meshes){let x=m,ok=/fx|flow|bolt|push|zap|glyph|sig|boom|rush|spell|ember|thread|still/i.test(m.name);while(x&&!ok){if(keep.has(x))ok=true;x=x.parent}if(!ok&&!/^land_/.test(m.name))m.layerMask=0}})()""")
+            E("""(()=>{const keep=new Set([VZN.scene.player.ch.root,...VZN.scene.combat.foes.map(f=>f.root)]);for(const m of VZN.scene.meshes){let x=m,ok=/fx|flow|bolt|push|zap|glyph|sig|boom|rush|spell|ember|thread|still|vanta/i.test(m.name);while(x&&!ok){if(keep.has(x))ok=true;x=x.parent}if(!ok&&!/^land_/.test(m.name))m.layerMask=0}})()""")
         yield E, pg, errs
         b.close()
 def shot(E):

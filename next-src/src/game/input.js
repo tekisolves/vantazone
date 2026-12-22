@@ -118,7 +118,8 @@ export function makeInput(canvas, hud) {
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
       () => { const quick = performance.now() - aimT < 260; I.taim = quick ? !I.aimOn : false; I.aimOn = I.taim; setTimeout(() => aimB.classList.toggle('on', I.taim), 0); }, true);
-    for (const a of ['crouch', 'holster', 'view']) button(a, () => { tap[a] = 1; });
+    for (const a of ['holster', 'view']) button(a, () => { tap[a] = 1; });
+    button('crouch', () => { tap.crouch = 1; I.tcrouch = true; }, () => { I.tcrouch = false; });   // 0.85 held = DOWN while flying
     { let gT = 0; button('gun', () => { gT = setTimeout(() => { gT = 0; I.onSmith?.(); }, 450); }, () => { if (gT) { clearTimeout(gT); gT = 0; tap.gun = 1; } }); }   // 0.72 tap = change guns, hold = the gunsmith
     button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; });   // 0.57: held with the gun away = guard, then charge
     button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
@@ -164,6 +165,8 @@ export function makeInput(canvas, hud) {
   // phones and tablets get the touch controls straight away (no CLICK TO PLAY screen in the way)
   if (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer:fine)').matches)) setTimeout(touchUI, 0);
 
+  // 0.85 in the air three buttons mean something else, so they say so: { jump: 'UP', crouch: 'DOWN', roll: 'BOOST' }; null = back to normal
+  let named = null; I.relabel = m => { if (m === named) return; named = m; for (const id of ['jump', 'crouch', 'roll']) { const t = B[id]?.querySelector('i'); if (t) t.textContent = m?.[id] || LABEL[id]; } };
   // called once per frame: combine everything into I.move / fire / jump / sprint
   I.poll = function (dt) {
     let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -195,6 +198,8 @@ export function makeInput(canvas, hud) {
     I.guardHeld = guardHeld;
     let meleeHeld = keys.has('KeyV') || !!I.tmelee; for (const g of pads) if (g && g.buttons[11] && g.buttons[11].pressed) meleeHeld = true;   // 0.56 held: the fist charges
     I.meleeHeld = meleeHeld;
+    let crouchHeld = keys.has('KeyC') || keys.has('ControlLeft') || !!I.tcrouch; for (const g of pads) if (g && g.buttons[1] && g.buttons[1].pressed) crouchHeld = true;   // 0.85 held in flight: down
+    I.crouchHeld = crouchHeld;
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     // a jump tap shorter than one frame (a quick key tap, a quick thumb on JUMP, very likely at 20 FPS on a phone) still counts:
     // the press is latched until this poll, like the fire button (I.pending)
@@ -212,7 +217,7 @@ export function makeInput(canvas, hud) {
     I.crouchTap = !!tap.crouch;                                   // (lets go of a wall, closes the glider)
     if (tap.crouch) I.crouch = !I.crouch; I.roll = !!tap.roll; I.reload = !!tap.reload; I.pulse = !!tap.pulse; I.melee = !!tap.melee; I.holster = !!tap.holster; tap.holster = 0; I.view = !!tap.view; tap.view = 0; I.gun = !!tap.gun; tap.gun = 0; I.shoulder = !!tap.shoulder; I.magic = !!tap.magic; I.magicNext = tap.magicNext || 0; I.magicPick = tap.magicPick || 0; tap.magicNext = tap.magicPick = 0; if (tap.options) I.optionsTap = true; if (tap.map) I.mapTap = true; tap.magic = tap.options = tap.map = 0; tap.crouch = tap.roll = tap.reload = tap.pulse = tap.melee = tap.shoulder = 0;
     if (I.sprint || I.roll) I.crouch = false;
-    if (I.mute) { I.move.x = I.move.y = I.look.dx = I.look.dy = I.mag = 0; for (const k of ['fire', 'pending', 'jump', 'sprint', 'aim', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'reload', 'magic', 'holster', 'crouchTap']) I[k] = false; I.magicNext = I.magicPick = 0; }   // 0.67 (the spell book is showing a spell: he stands and casts)
+    if (I.mute) { I.move.x = I.move.y = I.look.dx = I.look.dy = I.mag = 0; for (const k of ['fire', 'pending', 'jump', 'sprint', 'aim', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'crouchHeld', 'reload', 'magic', 'holster', 'crouchTap']) I[k] = false; I.magicNext = I.magicPick = 0; }   // 0.67 (the spell book is showing a spell: he stands and casts)
   };
   I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
   return I;
