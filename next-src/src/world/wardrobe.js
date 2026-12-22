@@ -69,6 +69,7 @@ function lip(o, tri, triLo, start, layer, t) {
         if (fn[0] * vn[0] + fn[1] * vn[1] + fn[2] * vn[2] >= 0) tri.push(x, z, y); else tri.push(x, y, z); } } }   // (Babylon's front face is clockwise, the opposite of the maths' order)
 }
 
+const CROWD = [];   // 0.82 every dressed fighter's wear state (w), ranked by distance four times a second
 export async function loadWardrobe(scene, tier) {
   const box = await LoadAssetContainerAsync('./wardrobe.glb', scene), items = {}, K = ['position', 'normal', 'uv', 'matricesIndices', 'matricesWeights', 'color'];
   for (const m of box.meshes) { if (!m.getTotalVertices()) continue; const bits = Uint8Array.from(atob(m.metadata.gltf.extras.cover), c => c.charCodeAt(0));
@@ -76,7 +77,13 @@ export async function loadWardrobe(scene, tier) {
   box.dispose();
   const mat = toon(scene, 'cloth', { cloth: { small: !tier || tier.name !== 'HIGH' } });   // (laptops: 2048 pictures; phones: 1024)
 
-  const inkM = inkCloth(scene), phone = !!(tier && tier.phone), FAR = phone ? 13 : 30;   // (m) further than this: the light version
+  const inkM = inkCloth(scene), phone = !!(tier && tier.phone), FAR = phone ? 13 : 30;
+  // 0.82 only the nearest few wear the full outfit: the rest (even if near) wear the light one. The eye reads the one or two people
+  // in front of it, and the rest of a squad is movement and silhouette; the light outfit keeps both (it's the same shape, less of it).
+  // Their cloth still sways: only distance stops that
+  const FULL = phone ? 3 : 6;
+  if (!CROWD.ranked) { CROWD.ranked = true; let rt = 0; scene.onBeforeRenderObservable.add(() => { if ((rt -= scene.getEngine().getDeltaTime() / 1000) > 0) return; rt = .25;
+    const live = CROWD.filter(x => x.d !== undefined && x.on?.()).sort((a, b) => a.d - b.d); CROWD.forEach(x => { x.rank = 99; }); live.forEach((x, i) => { x.rank = i; }); }); }   // (m) further than this: the light version
   let hipBone = 0; const built = new Map();                                                // a uniform is put together once, every trooper in it shares the result
   // an outfit as one set of points: colours filled in, layers settled
   function build(look, bodyGeo, nBones) {
@@ -191,10 +198,10 @@ export async function loadWardrobe(scene, tier) {
     // a coat or a half-skirt gets its strings (world/coat.js), once per person
     const long = Object.values(look.wears).map(w => w.item).find(n => ROWS[n]); if (long && ch.tails?.kind !== long) { ch.tails = makeTails(ch, body.skeleton, body, long); ch.tails.kind = long; }
     // springs: each follows one bone, pulled back by a soft spring (about 3 swings a second, settling quickly)
-    const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), H: spring('Head'), head: new Vector3(), anchor: ch.root.position }; for (const x of m.extra) x.worn = w; let isFar = false;   // (0.50 H: the head's spring, for the hair; head: centre of the skull)
+    const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), H: spring('Head'), head: new Vector3(), anchor: ch.root.position }; for (const x of m.extra) x.worn = w; let isFar = false; if (far) CROWD.push(w);   // (0.50 H: the head's spring, for the hair; head: centre of the skull)
     const zero = [w.T, w.L, w.R, w.H], s0 = () => { for (const s of zero) { s.lag.setAll(0); s.at = null; } };   // (nobody sees a sleeve swing at 30 m)
-    w.reset = s0; w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
-      if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0); if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * (phone ? 1.6 : 2.2); if (isFar) { s0(w); return; } }
+    w.reset = s0; w.on = () => m.isEnabled(); w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
+      if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0) || (w.rank ?? 0) >= FULL; w.d = d; if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * (phone ? 1.6 : 2.2); if (isFar && d > FAR) { s0(w); return; } }
       const dt = Math.min(.04, scene.getEngine().getDeltaTime() / 1000);
       w.H.node.getAbsolutePosition().addToRef(UP9, w.head);   // (0.50 the middle of his skull: the hair never sways into it)
       for (const s of [w.T, w.L, w.R, w.H]) { const p = s.node.getAbsolutePosition(); if (!s.at || !(Vector3.DistanceSquared(s.at, p) <= 1)) { s.at = p.clone(); s.v.setAll(0); }   // (0.50: a bad number is treated like a teleport: start again)   // (a teleport is not a gust of wind)

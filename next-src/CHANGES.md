@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.82.0 (22 Dec 2026): only the nearest fighters in full detail
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how many wear the full outfit | `src/world/wardrobe.js` `FULL` (3 on phones, 6 on laptops) |
+
+- **Only the nearest few fighters wear the full outfit,** even when more are close: 3 on phones, 6 on laptops. The rest wear the light version. Your eye reads the one or two people in front of you, and the rest of a squad reads as silhouette and movement. The light version has the same shape and colours with fewer small pieces, so it keeps both.
+- Fighters are ranked by distance four times a second, so whoever steps up to you gets the full outfit within a quarter of a second.
+- Their cloth keeps swaying. Only real distance turns that off.
+- New test: `crowd.py` (five troopers close, the three nearest in full).
+
 ## 0.81.0 (22 Dec 2026): the far city
 **Want to change something? Start here**
 | I want to change... | File |
