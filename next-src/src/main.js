@@ -14,7 +14,7 @@ import { slice } from './slice.js';
 import { explore } from './explore/explore.js';
 import { makePerfMeter } from './perfmeter.js';
 
-export const VERSION = '0.92.0';
+export const VERSION = '0.93.0';
 const canvas = document.getElementById('c');
 const tier = pickTier();
 const engine = new Engine(canvas, tier.antialias || tier.phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', disableWebGL2Support: false }, false);

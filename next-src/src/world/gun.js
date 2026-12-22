@@ -11,7 +11,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadOnce, pic, packs } from '../style/packs.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/loaders/glTF';
@@ -57,10 +57,10 @@ export function burn(k, out = [0, 0, 0]) { const a = k < .6 ? k / .6 : 1, b = k 
 const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, span = (k, a, b) => smooth((k - a) / (b - a));
 
 export async function makeGun(scene, hand, name = 'pistol') {
-  const D = GUNS[name], box = await LoadAssetContainerAsync('./' + D.file + '.glb', scene); box.addAllToScene();
+  const D = GUNS[name], box = await loadOnce('./' + D.file + '.glb', scene); box.addAllToScene();
   const spin = new TransformNode('gunspin', scene); spin.parent = hand; spin.position.set(...D.trigger);   // the twirl turns this
   const root = new TransformNode('gun', scene); root.parent = spin; root.position.set(-D.trigger[0], -D.trigger[1], -D.trigger[2]);
-  const mat = gunPaint(scene, 'gun', './' + D.file + '.webp'), part = {}, E = mat.energy;
+  const mat = gunPaint(scene, 'gun', pic(D.file, D.file === 'rifle' && packs.small ? 'rifle_s' : null)), part = {}, E = mat.energy;
   for (const m of box.meshes) { if (!m.getTotalVertices || !m.getTotalVertices()) continue;
     m.parent = root; m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
     m.material = mat; m.isPickable = false; m.receiveShadows = true;

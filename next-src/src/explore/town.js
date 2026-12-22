@@ -10,7 +10,7 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
 import { paintKit } from '../style/paintkit.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadKit } from '../style/packs.js';
 import '@babylonjs/loaders/glTF';
 import { inkStrokes } from '../style/ink.js';
 import { T, CITY } from './land.js';
@@ -20,7 +20,7 @@ const B = [['Building_Medium_2', 15.1, .57, 12.5], ['Building_Large_2', 20.7, .3
 export async function buildTown(scene, world, tier = {}) {
   const H = CITY.h * T, X0 = CITY.x0 * T, X1 = CITY.x1 * T, Z0 = CITY.y0 * T, Z1 = CITY.y1 * T;
   const CX = 148 * T, CZ = 50 * T, PLAZA = 15;                    // street centre lines (the old roads) and the plaza half-size (m)
-  const kit = await LoadAssetContainerAsync(tier.phone ? './city_lo.glb' : './city.glb', scene)   /* (phones: a third of the triangles) */; kit.addAllToScene();
+  const kit = await loadKit(tier.phone ? 'city_lo' : 'city', scene)   /* (phones: a third of the triangles) */; kit.addAllToScene();
   const src = {};
   for (const m of kit.meshes) {
     if (!m.getTotalVertices || !m.getTotalVertices()) continue;

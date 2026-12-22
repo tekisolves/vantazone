@@ -17,6 +17,7 @@
 // The sums are done in linear light (so light adds up the way it does in life). Vertex colour: rgb = colour, alpha = baked AO packed with the old skin flag
 // (skin .55 + ao * .45, the rest ao * .45). Attribute lightN: xyz = light normal, w = material: 0 cloth, 1 skin, 2 hair, 3 prop.
 // Cost: no textures, about 30 lines of maths, no loops. Cheaper than before on phones; same look on every tier.
+import { pic } from './packs.js';
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -146,7 +147,7 @@ export function toon(scene, name, opts = {}) {
   m.Vertex_Definitions(LIGHT_VERT + (C ? CLOTH_VERT : '')); m.Vertex_MainEnd(VERT + 'vHead=position;' + (C ? 'vClothUV=uv;vCloth=cloth;vTrim=trimC;vClothT=vec4(mat3(finalWorld)*clothT.xyz,clothT.w*sign(determinant(mat3(finalWorld))));if(abs(cloth.y-.25)<.1){vec3 tw=cross(cRight,cUp)*.055;vec4 a=viewProjection*vec4(worldPos.xyz+tw,1.),b=viewProjection*vec4(worldPos.xyz-tw,1.);vec4 n=a.w<b.w?a:b;gl_Position.z=n.z/max(n.w,.05)*gl_Position.w;}'   /* (0.44: the outside of a coat tail is drawn as if it were 5 cm nearer to you, so a knee pressing into it never shows through: a classic trick for game coats) */ : ''));
   if (C) {
     const tex = (f, wrap) => { const t = new Texture(f, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 4; if (!wrap) t.wrapU = t.wrapV = 0; return t; }, s = C.small ? '_s' : '';
-    m.AddUniform('clothP', 'sampler2D', tex('./cloth_paint' + s + '.webp')); m.AddUniform('clothN', 'sampler2D', tex('./cloth_normal' + s + '.webp')); m.AddUniform('clothG', 'sampler2D', tex('./cloth_pattern.webp', true));
+    m.AddUniform('clothP', 'sampler2D', tex(pic('cloth_paint' + s))); m.AddUniform('clothN', 'sampler2D', tex(pic('cloth_normal' + s))); m.AddUniform('clothG', 'sampler2D', tex(pic('cloth_pattern'), true));
     m.AddUniform('cRight', 'vec3', L.right); m.AddUniform('cUp', 'vec3', L.up);
     for (const n of ['lagT', 'lagL', 'lagR', 'cAnchor', 'lagH', 'cHead', 'cWind']) m.AddUniform(n, 'vec3', Vector3.Zero()); m.AddUniform('cTime', 'float', 0); m.AddUniform('cSurge', 'float', 0);   // (0.57 cSurge: the power lifting his locks) (0.50 lagH, cHead, cWind, cTime: hair sway, world/wind.js)
     m.AddUniform('charge', 'float', 0); m.AddUniform('chargeT', 'float', 0);   // (0.46 the Rush: his locks go blue)

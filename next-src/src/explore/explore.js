@@ -40,6 +40,7 @@ import { buildCityLife } from './citylife.js';
 import { buildAir } from './air.js';
 import { makeWreck } from '../world/wreck.js';
 import { buildWonder } from './wonder.js';
+import { tryPacks } from '../style/packs.js';
 import { setPaintLite } from '../style/painterly.js';
 import { makePerf } from '../perf.js';
 import { SIGNAL } from './puffs.js';
@@ -53,6 +54,7 @@ export async function explore(engine, tier) {
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = tier.name === 'LOW' ? 55 : tier.name === 'MID' ? 95 : 110; scene.fogEnd = tier.name === 'LOW' ? 180 : tier.name === 'MID' ? 300 : 360;   // (0.8.1: starts further out: the brighter sky-coloured haze was washing out the town)   // the haze hides the draw distance (and gives depth: far = paler)
   scene.skipPointerMovePicking = true;
+  await tryPacks(scene, tier);   // 0.93 can this device read packed textures? (style/packs.js)
 
   // light: warm low sun + cool sky fill (golden-hour read, like the slice)
   const sky = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);

@@ -11,6 +11,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
+import { loadKit } from '../style/packs.js';
 import { paintKit } from '../style/paintkit.js';
 import { makePuffTree, puffMaterial, setPuffDetail } from './puffs.js';
 import { PLACES } from './strongholds.js';
@@ -65,7 +66,7 @@ export async function buildNature(scene, tier, world) {
   world.circlesNear = (x, z) => { const out = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = G.get(key(x + i * 10, z + j * 10)); if (a) out.push(...a); } return out; };
 
   // ---- MESHES: near (textured kit) and far (light trees), each source part gets a thin-instance buffer
-  const near = await LoadAssetContainerAsync('./nature.glb', scene); near.addAllToScene();
+  const near = await loadKit('nature', scene); near.addAllToScene();
   const far = await LoadAssetContainerAsync('../assets/world.glb', scene); far.addAllToScene();
   paintKit(scene, near.materials, { detail: .6, blur: .8, gain: { Rocks: 1.5, PathRocks: 1.4, Leaves: 1.15, Flowers: 1.1 } });   // 0.10: kit trees, rocks and plants into the painted world
   const parts = (cont, name) => cont.meshes.filter(m => m.getTotalVertices && m.getTotalVertices() && (m.name === name || m.name.startsWith(name + '_primitive')));

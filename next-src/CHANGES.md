@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.93.0 (22 Dec 2026): LIGHT ON MEMORY (the same picture, a seventh of the graphics memory)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how pictures are packed, or add a new one | `tools/pack_textures.mjs` |
+| which version a device loads | `src/style/packs.js` |
+
+- **Graphics memory on a phone: 188 MB down to 28 MB.** Running out of memory is what closes a game on a cheap phone.
+- 14 surface maps of the city (75 MB) were loaded and never used: the paint style only reads the colour picture. Every device skips them now.
+- The rest is packed in a format the graphics chip reads directly (KTX2). It is not repainted. If a browser can't read it, the plain version loads instead. `?webp` in the link forces the plain one.
+- The rifle's picture is half size on phones. Every trooper's pistol file is asked for once, not seven times.
+- Nothing was thrown away: the full kits with every map are in `next-src/archive/`.
+- The first download is bigger (packed files are larger than WebP).
+- Test: `python3 tests/packs.py [phone|laptop]` compares the pictures.
+
 ## 0.92.0 (22 Dec 2026): powers repainted, words said with the whole body, and a man who reacts
 **Every power repainted by one hand** (`style/brush.js`).
 - The Almighty's dome is a true sphere whatever the phone: a dry-brushed rim and currents curling round it, light pooling where it meets the ground. No more grid.

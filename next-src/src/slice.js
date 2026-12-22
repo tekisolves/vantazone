@@ -14,6 +14,7 @@ import { makeHud } from './game/hud.js';
 import { makeMagic } from './game/magic.js';
 import { makeCombat } from './game/combat.js';
 import { makeDayCycle } from './style/daycycle.js';
+import { tryPacks } from './style/packs.js';
 import { setPaintLite } from './style/painterly.js';
 import { blow } from './world/coat.js';
 import { makeBlobs } from './world/blob.js';
@@ -27,6 +28,7 @@ export async function slice(engine, tier) {
   scene.clearColor = new Color4(.86, .78, .70, 1);
   scene.fogMode = Scene.FOGMODE_LINEAR; scene.fogStart = 35; scene.fogEnd = 130; scene.fogColor = new Color3(.80, .76, .74);   // warm haze, matches the sky's horizon
   scene.skipPointerMovePicking = true;
+  await tryPacks(scene, tier);   // 0.93 can this device read packed textures? (style/packs.js)
 
   // 0.5: the textured Downtown City kit street (?flat = 0.4's flat-colour street)
   const world = new URLSearchParams(location.search).has('flat') ? await buildStreet(scene, tier, ASSETS) : await buildCity(scene, tier, './');
