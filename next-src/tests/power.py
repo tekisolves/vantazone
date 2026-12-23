@@ -123,10 +123,14 @@ with sync_playwright() as p:
     check('CRACKS', cr, f"2.5 s into the Rush the ground is cracking: {cr}")
     E("H.inp.rollHeld=false;H.inp.y=0;H.step(120)")
     # ---- 0.54 running leap (air-run) and at ease
-    E("window.SEC='leap';GO();H.step(10);H.inp.y=1;H.inp.sprint=true;H.step(70);H.inp.jump=1"); lw = 0
-    for i in range(40): E("H.step(1)"); lw = max(lw, E("VZN.scene.player.ch.limbs.surf.lw"))
-    E("H.inp.y=0;H.inp.sprint=false;H.step(60)")
-    check('LEAP', lw > .8, f"sprint jump: air-run weight {lw:.2f} (legs keep running, arms circle high)")
+    # (0.97: a plain sprint jump is one long stride, world/air.js; the air-run is for a leap high over the ground, here lifted 9 m as off a roof)
+    for hi in (0, 1):
+        E("window.SEC='leap';GO();H.step(10);H.inp.y=1;H.inp.sprint=true;H.step(70);H.inp.jump=1"); lw = 0
+        for i in range(40):
+            if hi and i == 6: E("VZN.scene.player.pos.y+=9")
+            E("H.step(1)"); lw = max(lw, E("VZN.scene.player.ch.limbs.surf.lw"))
+        E("H.inp.y=0;H.inp.sprint=false;H.step(150)")
+        check('LEAP', lw > .8 if hi else lw < .05, f"{'off a height' if hi else 'plain sprint jump'}: air-run weight {lw:.2f}")
     E("window.SEC='rest';VZN.scene.player.ch.holster.auto=true;GO();H.step(330)"); r = E("[VZN.scene.player.ch.style.easeH,VZN.scene.player.ch.holster.state]"); E("VZN.scene.player.ch.holster.auto=false")
     check('EASE', r[0] > .9 and r[1] == 'in', f"left alone: gun {r[1]} the holster, at-ease pose {r[0]:.2f} (right hand on the hip, left arm loose)")
     j = E("JUMP")

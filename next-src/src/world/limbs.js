@@ -270,7 +270,7 @@ export class Limbs {
     const sideOf = sd => Math.sign(Vector3.Dot(this.arm[sd][0].node.getAbsolutePosition().subtract(this.neck.getAbsolutePosition()), R)) || (sd === 'r' ? 1 : -1);
     const sgn = { l: sideOf('l'), r: sideOf('r') };
     const gunUp = clamp((st.supportW || 0) * 1.4), gunHand = this.ch.gear?.gun && (st.stow ?? 0) < .5 && (!this.ch.holster || this.ch.holster.inHand);   // gun in the right hand?
-    const armW = { l: 1, r: gunHand ? .55 * (1 - gunUp) : 1 - gunUp };   // how much each arm may act (the gun arm less, never while aiming)
+    const armW = { l: 1, r: gunHand ? (this.ch.air?.on && this.ch.air.free ? .9 : .55) * (1 - gunUp) : 1 - gunUp };   // how much each arm may act (the gun arm less, never while aiming)
     // shoulder-frame target: out (along the arm's side), up, forward, in metres of reach
     const at = (sd, out, up, fwd) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(U.scale(up)).addInPlace(F.scale(fwd));
     const pole = (sd, out, up, back) => R.scale(sgn[sd] * out).addInPlace(U.scale(up)).addInPlace(F.scale(-back)).normalize();
@@ -285,15 +285,17 @@ export class Limbs {
     this.bigE = inAir ? Math.max(this.bigE ?? 0, big) : mix(this.bigE ?? 0, 0, 1 - Math.exp(-dt / .12));   // (once big, the jump stays big till he lands)
     if (this.w.air > .003) {
       const rise = clamp(s.vy / 5), fall = clamp(-s.vy / 7), tl = s.vy < -.5 ? s.height / -s.vy : 9, land = clamp(1 - (tl - .06) / .2) * (s.height < 1.6 ? 1 : 0);
-      const b = this.bigE, wa = this.w.air * (.15 + .85 * b) * (1 - sw);             // a small hop: a touch; a big leap: the whole show
+      const b = this.bigE, wa = this.w.air * Math.max(.15 + .85 * b, this.ch.air?.on ? .85 : 0) * (1 - sw);             // a step off a kerb: a touch; a jump: the whole show
       for (const sd of ['l', 'r']) {
         // three key poses (top, rising, falling) blended by vertical speed, then the landing reach on top. Slightly
         // different per arm (the left leads, the right a beat behind and lower: never twins, it reads as alive)
-        const k = sd === 'l' ? 1 : .88;
-        let o = [.5 + .15 * b, .02 + .18 * b, .12], tmp;
-        tmp = [.18, .34 + .1 * b, .34]; o = o.map((x, i) => mix(x, tmp[i], rise * (1 - .5 * b)));             // drive up
-        tmp = [.42 + .1 * b, .18 + .38 * b * k, -.04]; o = o.map((x, i) => mix(x, tmp[i], fall));                 // up and out: balance
-        tmp = [.28, -.12, .36]; o = o.map((x, i) => mix(x, tmp[i], land));                                      // reach to land
+        // 0.97 the arms belong to the same four drawings as the legs (world/air.js): thrown up with the stretch, folding in over the knees (on the run the
+        // arm across from the front leg goes forward, the other one back), spread by the fall, down and forward for the ground. They used to hang by his ears.
+        const k = sd === 'l' ? 1 : .88, A = this.ch.air, W = A?.w, L = A ? A.leap : 0, fr = A ? ((A.side > 0) === (sd === 'l') ? 1 : -1) : 1, o = [0, 0, 0];
+        const add = (w, a, r) => { if (w > .001) for (let i = 0; i < 3; i++) o[i] += w * mix(a[i], r[i], L); };
+        if (W && A.on) { add(W.stretch, [.16, .38 * k, .26], fr > 0 ? [.18, .10, .42] : [.26, -.26, -.30]); add(W.gather, [.36, -.10 * k, .30], fr > 0 ? [.24, -.04, .42] : [.38, -.18, -.28]);
+          add(W.open, [.46, .20 * k + .1 * b, .02], fr > 0 ? [.44, .10, .20] : [.46, .06, -.18]); add(W.reach, [.32, -.14 * k, .34], fr > 0 ? [.36, -.14, .24] : [.34, -.16, .10]); this.airO = this.airO || {}; this.airO[sd] = o; }
+        else { const l = this.airO?.[sd] || [.32, -.14, .34]; o[0] = l[0]; o[1] = l[1]; o[2] = l[2]; }
         this.reach(sd, at(sd, o[0], o[1], o[2]), pole(sd, .5, -.5, .6), wa * armW[sd]);
       }
       this.airSpread = clamp(b * 1.2 + fall * .6) * this.w.air * (1 - land);

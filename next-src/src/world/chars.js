@@ -14,6 +14,7 @@ import { loadWardrobe } from './wardrobe.js';
 import { dressRunner, RUNNER } from './runner.js';
 import { makeStyle } from './style.js';
 import { makeFeet, SOLE } from './feet.js';
+import { makeAir } from './air.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
@@ -324,6 +325,7 @@ export async function loadCharKit(scene, assets, tier) {
     if (!opts.npc && new URLSearchParams(location.search).get('gear') === '1') ch.runner = dressRunner(scene, ch, heroMat, { regions });
     ch.inertia = inertia;                              // (0.50 world/guard.js resets it if a pose ever goes bad)
     if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
+    if (!opts.npc) ch.air = makeAir(scene, ch);       // 0.97 the body in a jump or a fall: legs and chest
     if (!opts.npc) ch.feet = makeFeet(scene, ch);     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;
   }

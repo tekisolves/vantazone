@@ -321,7 +321,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.rollBuf = 0;
       const mx = input.move.x || 0, my = (input.move.x || input.move.y) ? input.move.y : 1, l = Math.hypot(mx, my) || 1;
       const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
-      P.rollT = FLASH.t; P.flashCd = FLASH.cd; P.rollV = { x: dx * FLASH.v, z: dz * FLASH.v }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground;
+      P.rollT = FLASH.t; P.flashCd = FLASH.cd; P.rollV = { x: dx * FLASH.v, z: dz * FLASH.v }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground; { const fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag]; if (fl && fr) { const a = fl.getAbsolutePosition(), b = fr.getAbsolutePosition(); P.dashSide = (b.x - a.x) * dx + (b.z - a.z) * dz > 0 ? 1 : -1; } }   // (the leg in front leads)
       if (!P.ground) P.vy = Math.max(P.vy, 1.5);
       ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15);
     }
@@ -468,6 +468,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.59 LANDING = ENERGY. The knees must stop the fall: a fall at v m/s, stopped over the legs' give, needs v^2 / (2 a) of compression,
     // a = what a body can take through the legs (~4 g). The spring is kicked so its peak lands on that depth (the damped spring peaks at ~0.6 x kick / omega, omega = 12.6 rad/s, so the kick is want x 21).
     if (P.impact > 7 && P.impact < 17 && Math.hypot(P.vx, P.vz) > 3 && !P.rush) ch.limbs?.human?.slip();   // 0.92 now and then a landing on the run catches his foot
+    if (P.impact > 4 && speed > 3 && !P.rush) P.weight?.land(P.impact);   // 0.97 landing on the run: the hips sink over the front foot and the run takes him on
     if (P.impact) { const want = Math.min(.18, P.impact * P.impact / (2 * 40)); P.dipV = (P.dipV ?? 0) - Math.min(4.5, want * 21); P.impact = 0; }
     P.dip = (P.dip ?? 0) + (P.dipV ?? 0) * dt; P.dipV = (P.dipV ?? 0) + (-P.dip * 160 - (P.dipV ?? 0) * 18) * dt;    // a damped spring
     P.dip = Math.max(-.18, Math.min(.05, P.dip));
@@ -557,7 +558,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       //  ankles. Hunch is left for the crouch and the glide)
       // (0.28: in the ninja tuck the chest folds over the knees, compact; upright it read as sitting cross-legged)
       const tuckAir = !P.ground && P.mode === 'walk' && /NinjaJump_(Idle|Start)/.test(st.L);
-      ease('hunch', (crouch ? .08 : 0) + (tuckAir ? .3 : 0), .1);
+      ease('hunch', (crouch ? .08 : 0) + (ch.air ? 0 : tuckAir ? .3 : 0), .1); if (ch.air) { ch.air.free = P.shotT > 1.5 && !P.aiming ? 1 : 0; sty.airBend = ch.air.chest * .4; }
       ease('proud', P.ground && speed < 2.5 && !rest ? .15 : 0, .25);   // (at rest the heroic stand in style.js does the chest)
       ease('bank', P.leanS * 1.4, .12);
       ease('slide', 0, .08); ease('armTrail', 0, .1);                // (0.43: no crouch-slide; the flash step does that job)
@@ -576,6 +577,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       W.land3 = P.kneelT > 0 && !P.crash ? 1 : 0; T.land3 = P.kneelT > 0 ? .05 : .16;
       // 0.28 AIR POSES: leap (up), tuck (top), reach (down); out in a snap on landing, the dip spring takes the impact
       const inAir = !P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.vaultT > 0) && !(P.wallRun > 0) && (P.air > .04 || P.vy > 2), lk = P.leapK ?? 0, vy = P.vy;
+      P.airRun = !P.ground && (P.airRun || hgt > 2.8);   // 0.97 a running jump that takes him high over the ground (off a roof, a hill): he runs on in the air till he lands
+      if (ch.air) { const A = ch.air; if (P.ground) A.v0 = 0; else A.v0 = Math.max(A.v0, vy);
+        A.dash = P.rollT > 0 && !P.rush; A.on = A.dash || inAir && !P.rush && !flight.on && !(P.knocked > 0) && airPose; if (A.dash) A.side = P.dashSide ?? 1; A.vy = vy; A.h = hgt; A.leap = lk; if (!A.dash) A.side = P.leapSide ?? 1; }   // 0.97 (world/air.js)
       const down = Math.min(1, Math.max(0, (-vy - 1) / 4));
       // (a running leap holds its stride through the top of the arc, like a long jumper's hang; a standing jump tucks)
       const hold = Math.min(1, Math.max(0, (vy + 2.5) / 3));
@@ -651,7 +655,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
       ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: !!P.rush, dash: P.rollT > 0, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
         wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: flight.on, flight: flight.k > .01 ? flight : null, knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
-        yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: P.leapK ?? 0, boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
+        yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: ch.air && !P.airRun ? 0 : P.leapK ?? 0,   // (0.97 the air-run is for the big leaps; a plain running jump is world/air.js)
+        boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).
     // (0.14-0.20 used a two-handed low-ready carry at a run and held the aim standing still: it read as a stiff demo.)

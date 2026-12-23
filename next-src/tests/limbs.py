@@ -35,7 +35,7 @@ with sync_playwright() as p:
             sh = Image.new('RGB', (320 * min(6, len(tiles)), 300 * ((len(tiles) + 5) // 6)))
             for i, t in enumerate(tiles): sh.paste(t, ((i % 6) * 320, (i // 6) * 300))
             sh.save(f'/home/claude/shots/limbs_{name}.png')
-    # ---- JUMP: a standing hop vs a sprint jump (widest arms in the air)
+    # ---- JUMP: a standing hop and a sprint jump (widest arms in the air). 0.97: both use the arms, a hop is no longer a statue
     def jump(sprint):
         E(f"H.home();H.view.a=-1.57;H.view.d=4;H.view.h=1.2;H.view.th=1;H.inp.y={1 if sprint else 0};H.inp.sprint={'true' if sprint else 'false'};H.step({70 if sprint else 20});H.inp.jump=1")
         best = {'out': 0, 'up': -9}
@@ -44,7 +44,7 @@ with sync_playwright() as p:
             if m['air']: best['out'] = max(best['out'], m['out']); best['up'] = max(best['up'], m['up'])
         E("H.inp.y=0;H.inp.sprint=false;H.step(40)"); return best
     hop = jump(False); big = jump(True)
-    check('JUMP', big['out'] > hop['out'] + .12 and big['out'] > .5, f"free hand out from the middle: hop {hop['out']:.2f} m, sprint jump {big['out']:.2f} m (highest hand {big['up']:.2f} m over the chest)")
+    check('JUMP', hop['out'] > .45 and big['out'] > .5, f"free hand out from the middle: hop {hop['out']:.2f} m, sprint jump {big['out']:.2f} m (highest hand {big['up']:.2f} m over the chest)")
     if FILM:
         E("H.home();H.view.a=-.5;H.view.d=3.4;H.view.h=1.4;H.view.th=1.2;H.inp.y=1;H.inp.sprint=true;H.step(70);H.inp.jump=1"); film('jump', "0", 48, 4); E("H.inp.y=0;H.inp.sprint=false;H.step(30)")
     # ---- GRASS: find a thick patch of silver grass, walk through it and out

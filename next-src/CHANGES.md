@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## 0.97.0 (23 Dec 2026): body flow, step 3: jumps, landings and dashes that flow
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| any pose in the air, or the dash | `AIR` in `src/world/air.js` |
+| how far he sinks landing on the run | `WEIGHT.land` in `src/world/weight.js` |
+
+- **A jump is four drawings that flow into each other:** stretch, curl, unfold, reach for the ground. Before, a standing jump was one frozen sitting pose, and on the run his legs pedalled with his arms by his ears.
+- **On the run** it is one long stride that slowly scissors over the top. Landing, his hips sink over the front foot (about 14 cm) and the run takes him on.
+- **The flash step** is one long lunge, on the ground and in the air. His legs used to jog on under a folded body.
+- **The air-run** (legs running, arms circling) is kept for big leaps: a running jump that takes him more than 2.8 m over the ground.
+- How high, how far and how long he jumps is untouched.
+- The pose comes only from his speed up or down and his height, so another player's screen can draw the same jump.
+
+Test: `python3 tests/air.py`.
+
 ## 0.96.0 (22 Dec 2026): body flow, step 4: blows snap, powers come up from the ground
 **Want to change something? Start here**
 | I want to change... | File |

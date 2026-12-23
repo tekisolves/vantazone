@@ -204,10 +204,10 @@ export function makeStyle(scene, ch) {
     // 0.47 HIT FLINCH (player.js springs p.flinch when he takes damage): the chest is knocked AWAY from the shot, back for a hit from in
     // front, forward from behind, sideways from the side. Partial and additive, like every shooter's hit reaction: legs, aim and control
     // stay his; only the upper body takes the blow and the spring brings it straight back. (Done further down, after the posture.)
-    const fwdBend = p.hunch + p.coil * .9 - p.proud * .35 - p.slide * .55 - p.recoil * .5;
+    const fwdBend = (p.airBend || 0) + p.hunch + p.coil * .9 - p.proud * .35 - p.slide * .55 - p.recoil * .5;
     for (const s of spine) { rot(s, R, fwdBend / spine.length * SIGN); rot(s, F, -p.bank / spine.length); }
     // head and neck: take back most of the bend so the eyes stay level on the target; chin down when proud; lead turns
-    const headBack = -(p.hunch + p.coil * .9) * .8 + p.proud * .25 + p.slide * .4;
+    const headBack = -((p.airBend || 0) + p.hunch + p.coil * .9) * .8 + p.proud * .25 + p.slide * .4;
     rot(neck, R, headBack * .5 * SIGN); rot(head, R, headBack * .5 * SIGN); rot(head, U, p.lead);
     // arms: the gun arm rides the recoil; in a slide the free (left) arm trails low and back for balance
     rot(armR, R, -p.recoil * .9 * SIGN); rot(foreR, R, -p.recoil * .5 * SIGN);

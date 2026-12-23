@@ -242,9 +242,10 @@ export function makeFeet(scene, ch) {
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
     f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
     f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
-    let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w - (wt ? wt.down * f.w : 0);
+    let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;
     // 0.62 a runner's hips travel ~8 cm up and down, not 15: past +-RIDE from their own average they lean into a soft limit (moving only)
     { const h = relY + net, go = TALL.ride(f.v); f.hAvg = f.hAvg == null ? h : f.hAvg + (h - f.hAvg) * (1 - Math.exp(-dt / .25)); if (go > 0) { const lim = TALL.rideMax(f.v), d = h - f.hAvg; net += (lim * Math.tanh(d / lim) - d) * go * f.w; } }   // (net of the lift, the bob smoothing (0.26) and the hip drop)
+    if (wt) net -= wt.down * f.w;   // 0.95 (after that limit: pushing off, planting and landing are meant to take him lower)
     if (Math.abs(net) + Math.abs(mx) + Math.abs(mz) > .001) {
       pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(new Vector3(mx, net, mz), inv, v1);
       pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);
