@@ -17,7 +17,7 @@ import { CAPS } from '../style/caps.js';
 import { toon, ink } from '../style/toon.js';
 
 export const SKREE = { scale: 5, credit: '"Griffin" by vinish.dev, CC BY 4.0, changed' };   // scale 5 = about 12 m of beast without the tail
-export const GLOW = { calm: .75, full: 1.9, breath: .16, speed: 1.5 };                       // resting light, roaring light, how much it breathes, how fast
+export const GLOW = { calm: .42, full: 2.1, breath: .16, speed: 1.5 };                       // resting light, roaring light, how much it breathes, how fast
 
 // vBeast = across the feather (-1..1), along it (0..1), what it is: 0 fur, 1 feather, 2 hard (iron, horn, leather)
 const INKED = `
@@ -50,13 +50,21 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   part.Vertex_Definitions = (part.Vertex_Definitions || '') + 'attribute vec3 beast;varying vec3 vBeast;'; part.Vertex_MainEnd += 'vBeast=beast;';
   part.Fragment_Definitions = (part.Fragment_Definitions || '') + 'varying vec3 vBeast;'; part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' float a=vColor.a', INKED + ' float a=vColor.a');
   mat.onBindObservable.add(() => mat.getEffect()?.setFloat('cHatch', CAPS.lowp ? 0 : .4));   // lighter hatching than on people: he is mostly black and white already
+  // when he burns: a red rim on every edge of him that turns away from you, and an under-light from the fire
+  mat.AddUniform('burnK', 'float', 0); mat.AddUniform('burnT', 'float', 0);
+  part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ' if(burnK>.01){float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}\n color.rgb=pow(max(c');
+  mat.onBindObservable.add(() => { const e = mat.getEffect(); e?.setFloat('burnK', me.power); e?.setFloat('burnT', me.t); });
   hide.material = mat; hide.renderOutline = true; hide.outlineWidth = 1.5; hide.outlineColor = ink(scene, '#17131a'); hide.receiveShadows = true;
 
   // his power: eyes, forehead seals and the lines in the harness. Lit by itself, at any hour
   const g = new CustomMaterial('skreeGlow', scene); g.disableLighting = true; g.emissiveColor = Color3.White(); g.AddUniform('burn', 'float', 1);
-  g.Fragment_Before_Fog('color.rgb=pow(max(vColor.rgb*burn,vec3(0.)),vec3(.4545));color.a=1.;'); g.transparencyMode = 0; g.backFaceCulling = false;
-  const me = { root, hide, glow, meshes, power: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1 };
-  g.onBindObservable.add(() => g.getEffect()?.setFloat('burn', me.burn)); glow.material = g;
+  // THE EYES. Calm: a dark eye with a pale ring and a bright white pupil. With his power up the whole eye burns red. (vColor.a = how far from the middle)
+  g.AddUniform('hot', 'float', 0); g.Fragment_Before_Fog(`vec3 gc=vColor.rgb*burn;if(vColor.a<.95){float r=(vColor.a-.1)/.7;
+ vec3 calm=mix(vec3(1.),vec3(.012,.010,.014),smoothstep(.27,.33,r));calm=mix(calm,vec3(.30,.29,.31),smoothstep(.40,.46,r)*(1.-smoothstep(.70,.80,r)));calm=mix(calm,vec3(.01),smoothstep(.80,.92,r));
+ vec3 fire=mix(vec3(1.6,.75,.45),vec3(1.5,.05,.05),smoothstep(.05,.42,r));fire=mix(fire,vec3(.35,.0,.01),smoothstep(.72,1.,r));gc=mix(calm,fire,hot);}
+ color.rgb=pow(max(gc,vec3(0.)),vec3(.4545));color.a=1.;`); g.transparencyMode = 0; g.backFaceCulling = false;
+  const me = { root, hide, glow, meshes, power: 0, t: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1 };
+  g.onBindObservable.add(() => { const e = g.getEffect(); e?.setFloat('burn', me.burn); e?.setFloat('hot', Math.min(1, me.power * 1.4)); }); glow.material = g;
 
   // change clip with a short cross-fade, so he never snaps from one pose to the next
   for (const a of box.animationGroups) { a.stop(); a.enableBlending = true; a.blendingSpeed = .06; }
@@ -67,6 +75,7 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   // FEET ON THE GROUND: some of the borrowed moves were made for smaller paws, so the lowest toe or heel sets his height. me.grounded = false in the air
   const paws = ['Front_Paw_L', 'Front_Paw_R', 'Hind_Paw_L', 'Hind_Paw_R'].map(n => root.getDescendants().find(x => x.name === n)), SOLE = [new Vector3(0, -.088, .38), new Vector3(0, -.095, .12), new Vector3(0, -.09, -.09)], at = new Vector3(); let lift = 0; me.grounded = true;
   const settle = () => { let low = 1e9; for (const p of paws) { const m = p.computeWorldMatrix(true); for (const s of SOLE) low = Math.min(low, Vector3.TransformCoordinatesToRef(s, m, at).y); } return low - root.getAbsolutePosition().y; };
-  let t = 0; me.tick = dt => { t += dt; for (const [b, rest] of idle) Quaternion.SlerpToRef(b.rotationQuaternion, rest, 1 - Math.exp(-dt * 6), b.rotationQuaternion); const want = me.grounded ? Math.max(0, -settle()) : 0; lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
+  let t = 0; me.tick = dt => { t += dt; me.t = t; for (const [b, rest] of idle) Quaternion.SlerpToRef(b.rotationQuaternion, rest, 1 - Math.exp(-dt * 6), b.rotationQuaternion); const want = me.grounded ? Math.max(0, -settle()) : 0; lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
+  me.seat = root.getDescendants().find(x => x.name === 'Seat'); me.tips = ['Tip_L', 'Tip_R'].map(n => root.getDescendants().find(x => x.name === n));   // where the rider sits; the ends of his wings
   me.play('Idle'); return me;
 }

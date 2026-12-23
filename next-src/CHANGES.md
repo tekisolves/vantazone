@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## Skree's showcase (23 Dec 2026, branch `skree`, not on main yet)
+Open `next/?skree` and press **Play the show**, or any button. One-file version: `tools/beast/card/`.
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how he holds himself in any move (wing height, sweep, beat, legs, lean) | `POSES` in `src/world/skreeBody.js` (plain numbers, in degrees) |
+| where he flies, how fast, where the camera sits | `MOVES` in `src/skreeShow.js` |
+| the order of the show | `SHOW` in `src/skreeShow.js` |
+| the rescue's timing | `RES` in `src/skreeShow.js` (seconds) |
+| the fire: colours, how much | `skreeAuraFragmentShader`, `TONGUES` in `src/world/skreeAura.js` |
+| his eyes, calm and burning | "THE EYES" in `src/world/skree.js` |
+| the saddle and the Watch's armour | sections 6b and 6c in `tools/beast/sculpt.py` |
+- **No flight clips.** Every bone is worked out each frame from a few numbers that ease, so any move flows into any other. He banks by exactly as much as the turn is hard.
+- **Moves:** soar, fly, bank, dive, claw strike, speed, rescue, land, take off, rear up, roar, stand, sit, walk, run. His wings fold on the ground.
+- **The saddle** is a narrow seat on an iron frame (his back is 4 m wide, nobody could straddle it), with grips, foot pegs and vanta cells that brighten with his power.
+- **Eyes:** white pupils when calm, burning red with power.
+- **Aura:** 330 flame shapes on a laptop, 150 on a phone, one draw call, fixed to his skin.
+- **Cost, phone tier:** him, the Runner and the whole island: about 144,000 triangles and 29 draw calls (budget 150,000 and 60). He is 18,687 triangles; working out his body takes 0.02 ms a frame on the test machine.
+- **Test:** `tests/run.sh skree` plays the whole show, then presses buttons at random. `smoke` and `campaign` still pass.
+- **Not checked:** the real Motorola, and the sound by ear.
+
 ## Skree, first look (23 Dec 2026, branch `skree`, not on main yet)
 Open `next/?skree`: turn him, play his moves, press POWER. How he is made and what to change: `tools/beast/README.md`.
 - **The base** is the free "Griffin" by vinish.dev (CC BY 4.0, credit needed). Kept: body, skeleton, seven moves. Made new: head, beak, wings, ruff, claws, harness, colours.

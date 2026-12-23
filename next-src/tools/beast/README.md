@@ -17,4 +17,4 @@ python3 tools/beast/sculpt.py /tmp/raw.json /tmp/skree.json
 node tools/beast/build.mjs tools/beast/griffin.raw.glb /tmp/skree.json public/skree.glb
 npm run build
 ```
-Look at him: `next/?skree`, or build the one-file viewer in `card/`.
+Look at him: `next/?skree` (the showcase, `src/skreeShow.js`), or build the one-file version in `card/`. How he moves: `src/world/skreeBody.js`. His fire: `src/world/skreeAura.js`.

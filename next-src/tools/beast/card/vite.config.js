@@ -1,5 +1,7 @@
-// packs the viewer into ONE html file: the code and the model go inside it
+// packs the showcase into ONE html file: the code, the models, the Runner's clothes and the sounds go inside it
 import { defineConfig } from 'vite'; import fs from 'fs'; import path from 'path';
-const here = import.meta.dirname, page = fs.readFileSync(path.join(here, 'page.html'), 'utf8');
-export default defineConfig({ publicDir: false, build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'es2020', lib: { entry: path.join(here, 'main.js'), formats: ['iife'], name: 'V', fileName: () => 'v.js' }, rollupOptions: { output: { inlineDynamicImports: true } } },
-  plugins: [{ name: 'one-file', closeBundle() { const js = fs.readFileSync(path.join(here, 'dist/v.js'), 'utf8').replaceAll('</script', '<\\/script'), glb = fs.readFileSync(path.join(here, '../../../public/skree.glb')).toString('base64'); fs.writeFileSync(path.join(here, 'dist/index.html'), page.replace('/*GLB*/', () => glb).replace('/*JS*/', () => js)); fs.rmSync(path.join(here, 'dist/v.js')); } }] });
+const here = import.meta.dirname, pub = path.join(here, '../../../public'), page = fs.readFileSync(path.join(here, 'page.html'), 'utf8');
+const FILES = ['skree.glb', 'wardrobe.glb', 'runner_kit.glb', 'hero_tee.glb', 'anims_x.glb', 'anims_x3.glb', 'anims_m.glb', 'anims_fly.glb', 'cloth_paint.webp', 'cloth_normal.webp', 'cloth_paint_s.webp', 'cloth_normal_s.webp', 'cloth_pattern.webp', 'sfx/skree_roar.mp3', 'sfx/boom.mp3', 'sfx/rushgo.mp3', 'sfx/land.mp3'].map(f => path.join(pub, f)).concat(path.join(pub, '../../assets/anims.glb'));
+export default defineConfig({ publicDir: false, build: { outDir: path.join(here, 'dist'), emptyOutDir: true, target: 'es2022', lib: { entry: path.join(here, 'main.js'), formats: ['iife'], name: 'V', fileName: () => 'v.js' }, rollupOptions: { output: { inlineDynamicImports: true } } },
+  plugins: [{ name: 'one-file', closeBundle() { const js = fs.readFileSync(path.join(here, 'dist/v.js'), 'utf8').replaceAll('</script', '<\\/script'), pack = JSON.stringify(Object.fromEntries(FILES.map(f => [path.basename(f), fs.readFileSync(f).toString('base64')])));
+    fs.writeFileSync(path.join(here, 'dist/index.html'), page.replace('/*PACK*/', () => 'window.PACK=' + pack).replace('/*JS*/', () => js)); fs.rmSync(path.join(here, 'dist/v.js')); } }] });

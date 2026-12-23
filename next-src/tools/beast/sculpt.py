@@ -36,8 +36,8 @@ for s, k in ((1, 'L'), (-1, 'R')):                                    # wing bon
 # every finished piece goes in here: points, triangles, bones, weights, colour, what it is, and a small drawing guide (uv)
 OUT = []
 FUR, FEATHER, HARD = 0., 1., 2.                                        # what the shader draws on it: fur strokes, feather ink, nothing
-def add(P, F, J, W, C, kind, uv=None, glow=False, tag=''):
-    P = np.asarray(P, float); n = len(P); C = np.broadcast_to(C, (n, 3)); OUT.append(dict(P=P, F=np.asarray(F, int), J=np.broadcast_to(J, (n, 4)), W=np.broadcast_to(W, (n, 4)), C=np.array(C, float), K=np.full(n, float(kind)), UV=np.zeros((n, 2)) if uv is None else np.asarray(uv, float), glow=glow, tag=tag))
+def add(P, F, J, W, C, kind, uv=None, glow=False, tag='', eye=None):
+    P = np.asarray(P, float); n = len(P); C = np.broadcast_to(C, (n, 3)); OUT.append(dict(P=P, F=np.asarray(F, int), J=np.broadcast_to(J, (n, 4)), W=np.broadcast_to(W, (n, 4)), C=np.array(C, float), K=np.full(n, float(kind)), UV=np.zeros((n, 2)) if uv is None else np.asarray(uv, float), glow=glow, tag=tag, E=np.ones(n) if eye is None else .1 + .7 * np.asarray(eye, float)))
 def on(*bw): J = [ID[b] for b, _ in bw] + [0] * (4 - len(bw)); W = [w for _, w in bw] + [0.] * (4 - len(bw)); return J, W
 
 # ---------- 2. THE BODY: same cat, twice the animal ----------
@@ -72,7 +72,7 @@ def patch(faces, budget, tag):                                         # thin a 
     near, _, tri = trimesh.proximity.closest_point(full, p2); b = np.clip(trimesh.triangles.points_to_barycentric(p[t[tri]], near), 0, 1); b /= b.sum(1, keepdims=True)
     D = (DW[u][t[tri]] * b[..., None]).sum(1); J = np.argsort(-D, 1)[:, :4]; W = np.take_along_axis(D, J, 1); W /= W.sum(1, keepdims=True); return np.asarray(p2, float), np.asarray(t2, int), J, W, D
 for l in keep:
-    f = T[lab == l]; big = len(f) > 20000; p, t, J, W, D = patch(f, 5600 if big else 330, 'body'); y, z, x = p[:, 1], p[:, 2], np.abs(p[:, 0])
+    f = T[lab == l]; big = len(f) > 20000; p, t, J, W, D = patch(f, 4900 if big else 300, 'body'); y, z, x = p[:, 1], p[:, 2], np.abs(p[:, 0])
     n = trimesh.Trimesh(p, t, process=False).vertex_normals; C = np.tile(BLACK, (len(p), 1))
     if big:
         top = ss(.2, .9, n[:, 1]); C = C + (SOOT - BLACK) * top[:, None] * .7                          # a little lighter along the back
@@ -124,12 +124,12 @@ v, t = clay(beak, (-.13, -.16, .20), (.13, .16, .57), 620, 80); C = HORN + (HORN
 add(v + HEAD, t, *on(('Head', 1)), C, HARD, tag='beak')
 v, t = clay(jaw, (-.10, -.18, .10), (.10, -.02, .51), 260, 60); add(v + HEAD, t, *on(('Jaw', 1)), HORN2 + (HORN - HORN2) * ss(.42, .30, v[:, 2])[:, None] * .7, HARD, tag='beak')
 for s in (1, -1):                                                      # the eyes: a hot ember with a slit, set back under the brow
-    c = HEAD + A(s * .112, .060, .258); look = unit(A(s * .80, .02, .60)); a = unit(np.cross(A(0, 1, 0), look)); b = np.cross(look, a); pts, cols, tri = [], [], []; R = 14
+    c = HEAD + A(s * .112, .060, .258); look = unit(A(s * .80, .02, .60)); a = unit(np.cross(A(0, 1, 0), look)); b = np.cross(look, a); pts, cols, tri, er = [], [], [], []; R = 14
     for r, k in ((0, HORN2 * .3), (.20, HORN2 * .3), (.26, HOT), (.62, RED), (1., RED * .32)):
-        for i in range(R): th = 2 * np.pi * i / R; ex, ey = np.cos(th) * r, np.sin(th) * r; slit = r <= .26; ey = min(ey, .16 - .50 * ex * -s); pts.append(c + a * .044 * ex * (.35 if slit else 1) + b * .036 * ey * (2.6 if slit else 1) + look * .022 * np.sqrt(max(0, 1 - min(1, r) ** 2))); cols.append(k)
+        for i in range(R): th = 2 * np.pi * i / R; ex, ey = np.cos(th) * r, np.sin(th) * r; slit = r <= .26; ey = min(ey, .16 - .50 * ex * -s); pts.append(c + a * .044 * ex * (.55 if slit else 1) + b * .036 * ey * (2.6 if slit else 1) + look * .022 * np.sqrt(max(0, 1 - min(1, r) ** 2))); cols.append(k); er.append(r)
     for k in range(4):
         for i in range(R): i0, i1 = k * R + i, k * R + (i + 1) % R; tri += [(i0, i0 + R, i1 + R), (i0, i1 + R, i1)]
-    add(pts, tri, *on(('Head', 1)), np.array(cols), HARD, glow=True, tag='eye')
+    add(pts, tri, *on(('Head', 1)), np.array(cols), HARD, glow=True, tag='eye', eye=er)
 
 # ---------- 4. FEATHERS ----------
 # one feather: a pointed leaf along `d`, facing `n`, bent by `curl` (tips drop) and folded a little along its middle. uv.x = across (-1..1), uv.y = along (0..1)
@@ -264,8 +264,8 @@ def plate(c, fw, n, L, w, h, col, bone=None, glow=True):
     if np.cross(P[F[8][1]] - P[F[8][0]], P[F[8][2]] - P[F[8][0]]) @ n < 0: F = F[:, ::-1]
     sk = on((bone, 1)) if bone else rigid(c); C = np.tile(col, (20, 1)); C[[1, 2, 3]] = STEEL * .8; C[15:] = IRON2; add(P, F, *sk, C, HARD, tag='harness')
     if glow: G = np.array([c + fw * t * L + s * e * w * .5 + n * h * 1.16 for t, e in ((-.22, 0), (-.02, .10), (-.02, -.10), (.34, 0))]); GF = np.array([(0, 1, 2), (1, 3, 2)]); GF = GF[:, ::-1] if np.cross(G[1] - G[0], G[2] - G[0]) @ n < 0 else GF; add(G, GF, *sk, RED, HARD, glow=True, tag='line')
-for i in range(7):
-    z = .17 - i * .118; loc, _, _ = ray.intersects_location([A(0, 1.0, z)], [A(0, 1, 0)], multiple_hits=True); y = loc[:, 1].max() if len(loc) else 1.4; plate(A(0, y + .010, z), (0, .10, -1), (0, 1, 0), .175, .25 - .019 * i, .046, IRON)
+for i in range(5):
+    z = -.235 - i * .112; loc, _, _ = ray.intersects_location([A(0, 1.0, z)], [A(0, 1, 0)], multiple_hits=True); y = loc[:, 1].max() if len(loc) else 1.4; plate(A(0, y + .010, z), (0, .10, -1), (0, 1, 0), .170, .22 - .017 * i, .046, IRON)
 # the breast ring and the two straps that hold it
 loc, _, _ = ray.intersects_location([A(0, .96, .2)], [A(0, -.04, 1)], multiple_hits=True); ringc = loc[np.argmax(loc[:, 2])] + A(0, 0, .075)
 for rr, tk, col, gl in ((.082, .017, IRON2, False), (.060, .006, RED, True)):
@@ -303,6 +303,58 @@ for q in range(6):
     for j in range(5): a0, a1 = q * 5 + j, q * 5 + (j + 1) % 5; F += [(a0, a1, a1 + 5), (a0, a1 + 5, a0 + 5)]
 P, F = np.array(P), np.array(F); mm = trimesh.Trimesh(P, F, process=False); F = F[:, ::-1] if (mm.face_normals[0] * (mm.triangles_center[0] - arc[0])).sum() < 0 else F; add(P, F, *skin_like(np.tile(c, (len(P), 1))), LEATHER * 1.9, HARD, tag='handle')
 
+# ---------- 6b. THE SADDLE. A person is 1.8 m and Skree's back is 4 m wide, so nobody can straddle it: the Watch built a narrow seat, like a
+# motorbike's, on an iron frame along his spine. 0.2 units = 1 m of rider
+def box(sections, col, bone, tag='saddle', glow=False):               # a solid drawn through cross-sections: (middle, half width, half height), front to back
+    P, F = [], []
+    for c, w, h in sections: P += [A(*c) + A(x * w, y * h, 0) for x, y in ((-1, -.7), (-.7, 1), (.7, 1), (1, -.7), (.6, -1), (-.6, -1))]
+    n = len(sections)
+    for i in range(n - 1):
+        for j in range(6): a, b = i * 6 + j, i * 6 + (j + 1) % 6; F += [(a, b, b + 6), (a, b + 6, a + 6)]
+    for e, flip in ((0, 1), ((n - 1) * 6, 0)): F += [((e, e + j, e + j + 1) if flip else (e, e + j + 1, e + j)) for j in range(1, 5)]
+    P, F = np.array(P), np.array(F); mm = trimesh.Trimesh(P, F, process=False); F = F[:, ::-1] if mm.volume < 0 else F; add(P, F, *on((bone, 1)), col, HARD, glow=glow, tag='line' if glow else tag)
+def rod(a, b, rad, col, bone, R=6, glow=False):
+    a, b = A(*a), A(*b); d = unit(b - a); u = unit(np.cross(d, A(.3, 1, .2))); w = np.cross(d, u); P = [q + (u * np.cos(g) + w * np.sin(g)) * rad for q in (a, b) for g in np.arange(R) * 2 * np.pi / R] + [a, b]; F = [t for j in range(R) for t in ((j, (j + 1) % R, R + (j + 1) % R), (j, R + (j + 1) % R, R + j), (2 * R, (j + 1) % R, j), (2 * R + 1, R + j, R + (j + 1) % R))]
+    P, F = np.array(P), np.array(F); mm = trimesh.Trimesh(P, F, process=False); F = F[:, ::-1] if mm.volume < 0 else F; add(P, F, *on((bone, 1)), col, HARD, glow=glow, tag='line' if glow else 'saddle')
+def back_y(x, z): loc, _, _ = ray.intersects_location([A(x, .95, z)], [A(0, 1, 0)], multiple_hits=True); return loc[:, 1].max() if len(loc) else 1.4
+SEAT = 'Spine'; Z = .03; top = max(back_y(0, Z + d) for d in (-.1, 0, .1))
+# the blanket: dark cloth with an iron hem, lying on his back
+gx, gz = np.linspace(-.27, .27, 9), np.linspace(.20, -.17, 6); P = np.array([(x, back_y(x, z) + .016 - .010 * (abs(x) > .26), z) for z in gz for x in gx]); F = np.array([t for i in range(5) for j in range(8) for t in ((i * 9 + j, i * 9 + j + 1, i * 9 + j + 10), (i * 9 + j, i * 9 + j + 10, i * 9 + j + 9))]); F = F if np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]])[1] > 0 else F[:, ::-1]
+C = np.array([IRON if j in (0, 8) or i in (0, 5) else lin('#3a1218') for i in range(6) for j in range(9)]); add(P, F, *skin_like(P), C, HARD, tag='saddle')
+box([((0, top + .020, Z + .155), .050, .022), ((0, top + .030, Z + .10), .085, .030), ((0, top + .030, Z - .10), .085, .030), ((0, top + .018, Z - .155), .055, .022)], IRON, SEAT)                        # the frame on his spine
+box([((0, top + .115, Z + .125), .020, .030), ((0, top + .098, Z + .075), .032, .036), ((0, top + .088, Z), .044, .038), ((0, top + .096, Z - .065), .050, .040), ((0, top + .125, Z - .100), .046, .050), ((0, top + .140, Z - .118), .036, .044)], LEATHER * 1.5, SEAT)   # the seat, raised behind him so speed can't slide him off
+box([((0, top + .150, Z + .165), .016, .014), ((0, top + .135, Z + .125), .026, .030), ((0, top + .075, Z + .105), .030, .040)], IRON2, SEAT)                                                          # the console
+for s2 in (1, -1):
+    rod((s2 * .012, top + .150, Z + .135), (s2 * .062, top + .158, Z + .118), .0075, STEEL * .7, SEAT); rod((s2 * .040, top + .155, Z + .126), (s2 * .064, top + .159, Z + .117), .0105, LEATHER, SEAT)      # the grips
+    rod((s2 * .040, top + .035, Z + .02), (s2 * .092, top + .032, Z + .015), .0085, STEEL * .7, SEAT)                                                                                                     # the foot pegs
+    rod((s2 * .098, top + .045, Z + .10), (s2 * .098, top + .045, Z - .13), .019, IRON2, SEAT); rod((s2 * .099, top + .050, Z + .075), (s2 * .099, top + .050, Z - .105), .0205, RED, SEAT, glow=True)       # vanta cells: they brighten with his power
+    rod((s2 * .098, top + .045, Z + .13), (s2 * .098, top + .045, Z + .072), .026, IRON, SEAT); rod((s2 * .098, top + .045, Z - .100), (s2 * .098, top + .045, Z - .16), .027, IRON, SEAT); rod((s2 * .098, top + .045, Z - .150), (s2 * .098, top + .045, Z - .163), .019, HOT, SEAT, glow=True)
+box([((0, top + .1655, Z + .160), .010, .001), ((0, top + .1665, Z + .130), .016, .001)], HOT, SEAT, glow=True)   # the console's screen
+SEAT_AT = A(0, top + .128, Z - .010)                                   # where the rider sits (skree.js reads this)
+
+# ---------- 6c. WATCH TECH: armour on the wings and legs, and an ear-piece. Same iron, same crimson lines
+def shell(c, ax, front, rad, L, col, bone, arc=1.9, taper=.86, line=True):          # a curved plate wrapped round the front of a limb. ax = along the limb, front = where it faces
+    ax = unit(A(*ax)); f = unit(A(*front) - ax * (A(*front) @ ax)); sd = np.cross(ax, f); P = []; G = []; gs = np.linspace(-arc, arc, 6)
+    for t, k in ((-.5, .97), (-.38, 1.10), (.30, 1.06 * taper + .08), (.5, .90 * taper)):
+        for g in gs: P.append(c + ax * t * L + (f * np.cos(g) + sd * np.sin(g)) * rad * k)
+    F = [q for i in range(3) for j in range(5) for q in ((i * 6 + j, i * 6 + j + 1, i * 6 + j + 7), (i * 6 + j, i * 6 + j + 7, i * 6 + j + 6))]; P, F = np.array(P), np.array(F); fn = np.cross(P[F[14][1]] - P[F[14][0]], P[F[14][2]] - P[F[14][0]]); F = F if fn @ f > 0 else F[:, ::-1]
+    C = np.tile(col, (24, 1)); C[6:12] = IRON2; add(P, F, *on((bone, 1)), C, HARD, tag='armour')
+    if line: w = rad * .10; G = np.array([c + ax * t * L + f * rad * k + sd * e for t, k in ((-.30, 1.17), (.36, 1.08 * taper + .10)) for e in (-w, w)]); GF = np.array([(0, 1, 3), (0, 3, 2)]); GF = GF if np.cross(G[1] - G[0], G[3] - G[0]) @ f > 0 else GF[:, ::-1]; add(G, GF, *on((bone, 1)), RED, HARD, glow=True, tag='line')
+for s2, k in ((1, 'L'), (-1, 'R')):
+    q = [B1[ID[f'Wing_{b}_{k}']] for b in ('Arm', 'Fore', 'Hand')]; end = q[2] + unit(A(s2 * .74, .42, -.42)) * .80
+    for (a, b, bone, r0, r1), n in zip(((q[0], q[1], f'Wing_Arm_{k}', .150, .100), (q[1], q[2], f'Wing_Fore_{k}', .100, .066), (q[2], end, f'Wing_Hand_{k}', .066, .034)), (4, 4, 3)):
+        ax = unit(b - a); up = unit(np.cross(ax, A(0, 0, 1)) * s2); up = up if up[1] > 0 else -up
+        for i in range(n): t = (i + (1.0 if bone.startswith('Wing_Arm') else .55)) / (n + .4); rr = r0 + (r1 - r0) * t; c = a + (b - a) * t - A(0, 0, 1) * rr * .42; shell(c, ax, A(0, 0, 1) + up * .35, rr * 1.10, np.linalg.norm(b - a) / n * .86, IRON, bone, arc=1.25)
+    # the wrist vent: where his power pours out at speed
+    w = q[2] + A(0, 0, -.02); ax = unit(q[2] - q[1]); up = unit(np.cross(ax, A(0, 0, 1)) * s2); up = up if up[1] > 0 else -up
+    rod(w + up * .055 + A(0, 0, .10), w + up * .060 + A(0, 0, -.12), .034, IRON2, f'Wing_Hand_{k}', R=7); rod(w + up * .060 + A(0, 0, -.115), w + up * .060 + A(0, 0, -.126), .025, HOT, f'Wing_Hand_{k}', R=7, glow=True)
+    # leg armour: two plates down each foreleg, one on each hock
+    c = B1[LEGS['Front' + k]]; o = np.argsort(c[:, 1])
+    for y, L, bone in ((.36, .15, 'Lower'), (.23, .13, 'Lower')): shell(A(np.interp(y, c[o, 1], c[o, 0]), y, np.interp(y, c[o, 1], c[o, 2]) + .012), (0, -1, .05), (0, 0, 1), .128, L, IRON, f'Front_{bone}_{k}', arc=1.15)
+    c = B1[LEGS['Hind' + k]]; a, b = c[1], c[2]; shell(a + (b - a) * .52 + A(0, .03, .03), b - a, (0, 1, 1), .125, .20, IRON, f'Hind_Lower_{k}', arc=1.1)
+    # the ear-piece: how the Watch talks to him. A disc behind the eye and a thin blade of aerial
+    e = HEAD + A(s2 * .158, .065, .085); shell(e, (0, -.25, -1), (s2, .15, 0), .050, .10, IRON2, 'Head', arc=.9); rod(e + A(s2 * .030, .02, -.03), e + A(s2 * .075, .11, -.30), .0065, IRON, 'Head', R=5); rod(e + A(s2 * .066, .092, -.24), e + A(s2 * .076, .112, -.305), .0085, RED, 'Head', R=5, glow=True)
+
 # ---------- 7. THE SEALS on his forehead: drawn lines, laid on the skull ----------
 hull = trimesh.Trimesh(*[next(o for o in OUT if o['tag'] == 'head')[k] for k in ('P', 'F')], process=False)
 def seal(pts, w):                                                     # pts = (sideways, along): along runs from between the eyes, up and back
@@ -332,5 +384,5 @@ C = np.clip(C * (1 + rnd.normal(0, .02, (len(C), 1))), 0, 1)
 g = finish([o for o in OUT if o['glow']])
 tri = {}; [tri.__setitem__(o['tag'], tri.get(o['tag'], 0) + len(o['F'])) for o in OUT]; print('triangles', len(F) + len(g[1]), tri, 'points', len(P) + len(g[0]))
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
-json.dump(dict(bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
-    hide=dict(P=R5(P), N=R5(N), L=R5(np.c_[L, K]), C=R5(np.c_[C, ao]), UV=R5(UV), J=J.ravel().tolist(), W=R5(W), I=F.ravel().tolist()), glow=dict(P=R5(g[0]), N=R5(g[7]), C=R5(np.c_[g[4], np.ones(len(g[0]))]), J=g[2].ravel().tolist(), W=R5(g[3]), I=g[1].ravel().tolist())), open(sys.argv[2], 'w'))
+json.dump(dict(seat=dict(bone=SEAT, at=(SEAT_AT - B1[ID[SEAT]]).round(4).tolist()), bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
+    hide=dict(P=R5(P), N=R5(N), L=R5(np.c_[L, K]), C=R5(np.c_[C, ao]), UV=R5(UV), J=J.ravel().tolist(), W=R5(W), I=F.ravel().tolist()), glow=dict(P=R5(g[0]), N=R5(g[7]), C=R5(np.c_[g[4], np.concatenate([o['E'] for o in OUT if o['glow']])]), J=g[2].ravel().tolist(), W=R5(g[3]), I=g[1].ravel().tolist())), open(sys.argv[2], 'w'))

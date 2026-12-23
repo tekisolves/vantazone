@@ -26,5 +26,8 @@ for (const [name, G] of [['skree_hide', S.hide], ['skree_glow', S.glow]]) {
   if (G.L) p.setAttribute('TANGENT', acc('VEC4', new Float32Array(G.L))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(G.UV)));   // TANGENT carries the light normal and what the surface is (world/skree.js unpacks it)
   mesh.addPrimitive(p);
 }
-node.setMesh(mesh); node.setName('skree'); r.getAsset().copyright = '"Griffin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Changed for VANTA ZONE: reshaped body, new head, wings, ruff, harness and colours.';
-await d.transform(resample(), dedup(), prune({ keepAttributes: true })); await io.write(out, d); console.log(out, (fs.statSync(out).size / 1024 | 0) + ' KB');
+node.setMesh(mesh); node.setName('skree');
+joints.find(j => j.getName() === S.seat.bone).addChild(d.createNode('Seat').setTranslation(S.seat.at));   // an empty point on his back: the rider is put here
+for (const [n, at, on] of [['Tip_L', [.59, .33, -.33], 'Wing_Hand_L'], ['Tip_R', [-.59, .33, -.33], 'Wing_Hand_R']]) joints.find(j => j.getName() === on).addChild(d.createNode(n).setTranslation(at));   // wing tips, for the trails
+ r.getAsset().copyright = '"Griffin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Changed for VANTA ZONE: reshaped body, new head, wings, ruff, harness and colours.';
+await d.transform(resample(), dedup(), prune({ keepAttributes: true, keepLeaves: true })); await io.write(out, d); console.log(out, (fs.statSync(out).size / 1024 | 0) + ' KB');

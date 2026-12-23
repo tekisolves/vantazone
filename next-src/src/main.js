@@ -23,7 +23,7 @@ const Q0 = new URLSearchParams(location.search), pace = makePace(engine, tier), 
 CAPS.lowp = Q0.has('lowp') || !engine.getCaps().highPrecisionShaderSupported;   // (?lowp forces it, for tests)
 // step 3: the playable slice. ?look = step 2's look test, ?test = step 1's plain scene
 const Q = new URLSearchParams(location.search);
-const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('skree') ? await (await import('./skreeStudio.js')).skreeStudio(engine, tier) : Q.has('campaign') ? await (await import('./campaign/campaign.js')).campaign(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
+const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('skree') ? await (await import('./skreeShow.js')).skreeShow(engine, tier) : Q.has('campaign') ? await (await import('./campaign/campaign.js')).campaign(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
 if (!Q.has('test') && !Q.has('look') && !Q.has('skree')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
 const hud = document.getElementById('hud');
 const meter = makePerfMeter(engine, scene, tier, res);   // 0.80 ?perf: the on-screen meter (perfmeter.js)
