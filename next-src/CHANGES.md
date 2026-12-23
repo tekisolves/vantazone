@@ -1,5 +1,15 @@
 # VANTA ZONE NEXT: changes
 
+## Skree, first look (23 Dec 2026, branch `skree`, not on main yet)
+Open `next/?skree`: turn him, play his moves, press POWER. How he is made and what to change: `tools/beast/README.md`.
+- **The base** is the free "Griffin" by vinish.dev (CC BY 4.0, credit needed). Kept: body, skeleton, seven moves. Made new: head, beak, wings, ruff, claws, harness, colours.
+- **The design:** black and white, hooded red eyes, crimson seals on the forehead, a pale ruff that echoes the Runner's fur collar, a white band under the wings, war-iron harness with the Warden's mark and the small handle at child height.
+- **Same light and ink as the Runner** (`style/toon.js`). No pictures at all: everything is painted by the shader.
+- **Cost:** 79,867 triangles down to 17,747. On the phone tier he adds 4 draw calls and about 52,000 drawn triangles (his ink outline draws him again). `skree.glb` is 981 KB.
+- **Fixed on the way:** tail and claws no longer go through the floor in the borrowed moves; the chest bends with the neck in the roar.
+- **Tested:** `smoke` and `campaign` pass. Explore and campaign code not touched (one new line in `main.js`).
+- **Known:** in the sit, his hindquarters go about half a metre into the ground. He can't fold his wings yet. Not tested on the real Motorola.
+
 ## 0.100.0 (23 Dec 2026): CAMPAIGN, the story's own island, as grey boxes
 Open `next/?campaign`. Chapter 1, scenes 1, 4 and 5: the broken wall, over the roofs to Oru's house, the letter, the tower, the long glide home to the yard.
 **Want to change something? Start here**

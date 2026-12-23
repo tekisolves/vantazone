@@ -1,0 +1,72 @@
+// SKREE, the Warden's griffin. Loads him, gives him the game's own character light and ink, and makes his seals and eyes breathe.
+//   const skree = await loadSkree(scene, tier);  skree.play('Walk');  skree.tick(dt) every frame;  skree.power = 0..1 (calm .. about to roar)
+// Want to change something? Start here
+//   his shape, colours, feathers, harness   tools/beast/sculpt.py (then dump, sculpt, build: see tools/beast/README.md)
+//   how the feathers and fur are inked      INKED below
+//   how brightly his power glows            GLOW below
+// Cost: about 15,000 triangles, no pictures at all, 3 draw calls (his body, its outline, his glow).
+// Base model: "Griffin" by vinish.dev, CC BY 4.0. That line must stay in the game's credits.
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import '@babylonjs/loaders/glTF';
+import '@babylonjs/core/Rendering/outlineRenderer';
+import '@babylonjs/core/Animations/animatable';
+import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { CAPS } from '../style/caps.js';
+import { toon, ink } from '../style/toon.js';
+
+export const SKREE = { scale: 5, credit: '"Griffin" by vinish.dev, CC BY 4.0, changed' };   // scale 5 = about 12 m of beast without the tail
+export const GLOW = { calm: .75, full: 1.9, breath: .16, speed: 1.5 };                       // resting light, roaring light, how much it breathes, how fast
+
+// vBeast = across the feather (-1..1), along it (0..1), what it is: 0 fur, 1 feather, 2 hard (iron, horn, leather)
+const INKED = `
+ if(vBeast.z<.5){                                                      // FUR: long dry-brush strokes that run back along his body
+  vec3 q=vHead*vec3(95.,95.,17.);vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+  #define HB(o) fract(sin(dot(i+o,vec3(12.9898,78.233,37.719)))*43758.5453)
+  float n=mix(mix(mix(HB(vec3(0.,0.,0.)),HB(vec3(1.,0.,0.)),f.x),mix(HB(vec3(0.,1.,0.)),HB(vec3(1.,1.,0.)),f.x),f.y),mix(mix(HB(vec3(0.,0.,1.)),HB(vec3(1.,0.,1.)),f.x),mix(HB(vec3(0.,1.,1.)),HB(vec3(1.,1.,1.)),f.x),f.y),f.z);
+  float seen=1.-smoothstep(.35,1.1,fwidth(vHead.y)*95.);alb*=mix(1.,.74+.52*n,seen*.75);
+ }else if(vBeast.z<1.5){                                               // FEATHERS: a dark root, a pale edge, one quill line, a few splits
+  float e=abs(vBeast.x),v=vBeast.y,aw=max(fwidth(vBeast.x),.001),dk=1.-smoothstep(.02,.12,dot(alb,vec3(.33)));
+  alb*=mix(.42,1.,smoothstep(.0,.42,v));
+  float quill=(1.-smoothstep(.035,.035+aw*1.5,e))*(1.-smoothstep(.2,.7,aw)),rim=smoothstep(.80-aw,.86,e)*(1.-smoothstep(.25,.8,aw));
+  float split=smoothstep(.93,.98,fract(v*7.-e*1.6))*smoothstep(.35,.6,e)*(1.-smoothstep(.12,.4,aw));
+  alb=mix(alb,mix(alb*.45,alb*2.1+.006,dk),clamp(rim*.75+quill*.6,0.,1.));alb*=1.-split*.5;
+ }
+`;
+export async function loadSkree(scene, tier, url = 'skree.glb') {
+  const box = await LoadAssetContainerAsync(url, scene, typeof url === 'string' ? undefined : { pluginExtension: '.glb' }); box.addAllToScene();
+  const root = box.rootNodes[0], meshes = box.meshes.filter(m => m.getTotalVertices() > 0), hide = meshes.find(m => m.material?.name === 'skree_hide'), glow = meshes.find(m => m.material?.name === 'skree_glow');
+  root.scaling.scaleInPlace(SKREE.scale); for (const m of meshes) { m.isPickable = false; m.alwaysSelectAsActiveMesh = false; }
+
+  // unpack: the light normal and the drawing guide travelled in the file as "tangent" and "uv"
+  const T = hide.getVerticesData('tangent'), U = hide.getVerticesData('uv'), n = T.length / 4, L = new Float32Array(n * 4), B = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { L[i * 4] = T[i * 4]; L[i * 4 + 1] = T[i * 4 + 1]; L[i * 4 + 2] = T[i * 4 + 2]; L[i * 4 + 3] = 0; B[i * 3] = U[i * 2]; B[i * 3 + 1] = U[i * 2 + 1]; B[i * 3 + 2] = T[i * 4 + 3]; }
+  hide.removeVerticesData('tangent'); hide.setVerticesData('lightN', L, false, 4); hide.setVerticesData('beast', B, false, 3);
+  const C = hide.getVerticesData('color'); for (let i = 3; i < C.length; i += 4) C[i] *= .45; hide.setVerticesData('color', C, false, 4);   // folds, packed the way toon.js expects them (not skin)
+
+  // the same light, hatching and outline as the Runner, plus the feathers
+  const mat = toon(scene, 'skree'), part = mat.CustomParts; mat.AddAttribute('beast');
+  part.Vertex_Definitions = (part.Vertex_Definitions || '') + 'attribute vec3 beast;varying vec3 vBeast;'; part.Vertex_MainEnd += 'vBeast=beast;';
+  part.Fragment_Definitions = (part.Fragment_Definitions || '') + 'varying vec3 vBeast;'; part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' float a=vColor.a', INKED + ' float a=vColor.a');
+  mat.onBindObservable.add(() => mat.getEffect()?.setFloat('cHatch', CAPS.lowp ? 0 : .4));   // lighter hatching than on people: he is mostly black and white already
+  hide.material = mat; hide.renderOutline = true; hide.outlineWidth = 1.5; hide.outlineColor = ink(scene, '#17131a'); hide.receiveShadows = true;
+
+  // his power: eyes, forehead seals and the lines in the harness. Lit by itself, at any hour
+  const g = new CustomMaterial('skreeGlow', scene); g.disableLighting = true; g.emissiveColor = Color3.White(); g.AddUniform('burn', 'float', 1);
+  g.Fragment_Before_Fog('color.rgb=pow(max(vColor.rgb*burn,vec3(0.)),vec3(.4545));color.a=1.;'); g.transparencyMode = 0; g.backFaceCulling = false;
+  const me = { root, hide, glow, meshes, power: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1 };
+  g.onBindObservable.add(() => g.getEffect()?.setFloat('burn', me.burn)); glow.material = g;
+
+  // change clip with a short cross-fade, so he never snaps from one pose to the next
+  for (const a of box.animationGroups) { a.stop(); a.enableBlending = true; a.blendingSpeed = .06; }
+  // (some moves say nothing about some bones, the tail mostly: those drift back to rest instead of staying bent from the last move)
+  const bones = new Map(); for (const a of box.animationGroups) for (const x of a.targetedAnimations) if (x.animation.targetProperty === 'rotationQuaternion' && !bones.has(x.target)) bones.set(x.target, Quaternion.Identity());
+  let idle = [];
+  me.play = (name, loop = true, speed = 1) => { const a = me.clips[name]; if (!a || (a === me.now && loop)) return; me.now?.stop(); me.now = a; a.start(loop, speed, a.from, a.to); const used = new Set(a.targetedAnimations.map(x => x.target)); idle = [...bones].filter(([b]) => !used.has(b)); };
+  // FEET ON THE GROUND: some of the borrowed moves were made for smaller paws, so the lowest toe or heel sets his height. me.grounded = false in the air
+  const paws = ['Front_Paw_L', 'Front_Paw_R', 'Hind_Paw_L', 'Hind_Paw_R'].map(n => root.getDescendants().find(x => x.name === n)), SOLE = [new Vector3(0, -.088, .38), new Vector3(0, -.095, .12), new Vector3(0, -.09, -.09)], at = new Vector3(); let lift = 0; me.grounded = true;
+  const settle = () => { let low = 1e9; for (const p of paws) { const m = p.computeWorldMatrix(true); for (const s of SOLE) low = Math.min(low, Vector3.TransformCoordinatesToRef(s, m, at).y); } return low - root.getAbsolutePosition().y; };
+  let t = 0; me.tick = dt => { t += dt; for (const [b, rest] of idle) Quaternion.SlerpToRef(b.rotationQuaternion, rest, 1 - Math.exp(-dt * 6), b.rotationQuaternion); const want = me.grounded ? Math.max(0, -settle()) : 0; lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
+  me.play('Idle'); return me;
+}
