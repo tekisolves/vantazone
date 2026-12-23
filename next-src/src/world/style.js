@@ -514,6 +514,7 @@ export function makeStyle(scene, ch) {
       const w = FP.left, rl = ch.gear.reload, lh = rl && ch.gear.leftHand(rl, LH), S = lh ? { pos: LH.pos, fingers: LH.f, thumb: LH.t } : GH.support; refresh(hR); const gw = hR.getWorldMatrix(), P0 = Vector3.TransformCoordinates(S.pos, gw);
       const f1 = Vector3.TransformNormal(S.fingers, gw).normalize(), t1 = Vector3.TransformNormal(S.thumb, gw).normalize();
       // (v2: with the sights pushed far out the grip is past his arm's length: the shoulder goes after it, as in third person, up to 16 cm)
+      refresh(hL);   // (the shoulder was just moved: without this the elbow and wrist are still last frame's, and the arm is solved with the wrong bone lengths)
       { const sh = armL.getAbsolutePosition(), e = foreR.getAbsolutePosition(), len = (Vector3.Distance(armR.getAbsolutePosition(), e) + Vector3.Distance(e, hR.getAbsolutePosition())) * .985, dd = Vector3.Distance(P0, sh) - len;
         if (dd > 0) { const v = P0.subtract(sh).normalize().scaleInPlace(Math.min(.16, dd) * w); armL.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(v, inv, v1); armL.position.addInPlace(v1); refresh(hL); } }
       armIK('l', P0, fp.U.scale(-1).addInPlace(fp.R.scale(-.6)).normalize(), w);

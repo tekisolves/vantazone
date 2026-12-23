@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## NOT LIVE YET (branch runner-v2, 23 Dec 2026): THE RUNNER v2, from Khaya's two new sheets
+| I want to change... | File |
+|---|---|
+| any colour he wears, the shades' size | `LOOKS.hero` in `src/world/looks.js` (the 0.99 long coat is kept there as `OLD_LOOKS.coat`) |
+| his build, his face drawing, the razor lines | `tools/cloth/runner2_body.py` (`BUILD`, `front`, `side`) |
+| any piece of clothing, the fur, the dreads | `tools/cloth/runner2_kit.py` |
+
+- New body: broader all over, not cut. New head with the face DRAWN on it (`face_paint`), Spider-Verse style: brows, moustache, chin beard, razor lines, fade.
+- New clothes, each layer with its own thickness: tee, trousers, belt, open boxy jacket, scarf, chest strap (it presses the jacket in), fur (about 520 locks), thigh holster back on show.
+- Aiming, the shoulders draw in round the gun (`squeeze` in `world/chars.js`).
+- FIXED (was in 0.99 too): in first person the left hand stopped 4 to 6 cm short of the rifle. The arm was solved with last frame's elbow (`world/style.js`).
+- Cost: outfit 27.6k triangles, still one draw. Whole game 141 draws, 310k triangles at worst. Face picture is packed, half size on phones.
+- Tests now expect this outfit (`runner.py`: under 30k triangles, pistol on show; `holster.py`). Not tried on a real phone.
+
 ## 0.99.0 (23 Dec 2026): THE RUNNER, dressed as on the approved design sheet
 **Want to change something? Start here**
 | I want to change... | File |

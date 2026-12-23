@@ -40,3 +40,6 @@ Shadows between layers, hiding what is covered and tucking under are worked out 
 `python3 body.py` then `python3 runner_kit.py` (3 seconds) -> `public/runner_kit.glb`. Everything from the approved design sheet except the cape, which is
 simulated cloth (`src/world/cape.js`). It needs `public/wardrobe.glb` to be there: his coat is cut from the suit in it. needs also: fast-simplification.
 Below the waist the coat hangs on the strings in `src/world/coat.js`: CUT_A and CUT_B here and `CUT.runner` there are the same numbers.
+
+## The Runner v2 (branch runner-v2)
+`python3 body.py`, `python3 runner2_body.py` (body, head, drawn face), `python3 runner2_kit.py` (clothes, fur, hair), then `node tools/pack_textures.mjs pics` if the face changed, then build.
