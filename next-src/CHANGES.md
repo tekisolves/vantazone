@@ -1,5 +1,24 @@
 # VANTA ZONE NEXT: changes
 
+## 0.100.0 (23 Dec 2026): CAMPAIGN, the story's own island, as grey boxes
+Open `next/?campaign`. Chapter 1, scenes 1, 4 and 5: the broken wall, over the roofs to Oru's house, the letter, the tower, the long glide home to the yard.
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the shape of the island, a roof, a gap, a height | `src/campaign/island.js` (the only file with places in it) |
+| what happens, in what order, and every word on screen | `STEPS` in `src/campaign/route.js` |
+| how the land, cliffs, water and cloud are drawn | `src/campaign/build.js` |
+| which powers are locked | `LOCKED` in `src/campaign/campaign.js` |
+
+- **Explore is not touched.** Nothing in `src/explore` or `src/game` changed. Campaign shares the Runner, controls, light and sound, and has its own map. It loads only when asked for (one new line in `main.js`).
+- **The island floats:** two pieces of land with a chasm between them, cliffs that go down into cloud, water pouring off the rim. Only cloud underneath.
+- **Falling costs nothing:** the screen goes white and he is back where he last stood safely.
+- **Locked for Chapter 1:** guns, Rush, flight, spells, push, charged jump. Running up walls and the glide stay. The glow of his powers is hidden.
+- **The day follows the story:** morning at the wall, orange light by the yard.
+- **Cost on the phone tier:** 15 to 18 draw calls, about 90,000 triangles (Explore: 227 and 248,000 from its start).
+- **Skip ahead:** `?campaign&step=chasm` (or `tower`, `home`...). Test: `tests/run.sh campaign`, a robot plays the whole route with the real buttons (about 70 s, no falls).
+- **Not in yet:** Number Six (the glider), Skree, the post office, the shop, Zeku, dinner, real art, saving. Not measured on the real Motorola.
+
 ## 0.99.0 (23 Dec 2026): THE RUNNER, dressed as on the approved design sheet
 **Want to change something? Start here**
 | I want to change... | File |
