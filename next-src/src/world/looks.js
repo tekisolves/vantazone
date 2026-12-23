@@ -1,3 +1,4 @@
+import { HEROES, HERO } from './heroes.js';
 // LOOKS: everything anyone can wear, and who wears what. Plain data on purpose: a future "change your outfit" screen
 // only has to read ITEMS and write a look like the ones below.
 //
@@ -36,30 +37,29 @@ export const ITEMS = {
   r_mane:     { slot: 'collar',    layer: 6, name: 'Fur mane', zones: ['base', 'second'], solid: true, loose: true },
   r_cowl:     { slot: 'neck',      layer: 6.5, name: 'Scarf', zones: ['base'], solid: true, loose: true },
   r_ring:     { slot: 'ear',       layer: 8, name: 'Earring', zones: ['base'], solid: true, loose: true },
+  // THE RUNNER v2 (tools/cloth/runner2_kit.py): the broad build, short boxy jacket worn open. layer = the order he got dressed in
+  r2_dreads:  { slot: 'hair',      layer: 8, name: 'Crown dreads', loose: true },
+  r2_tee:     { slot: 'top',       layer: 1, name: 'Black tee', zones: ['base', 'second', 'third'], solid: true },
+  r2_trousers:{ slot: 'legs',      layer: 2, name: 'Work trousers', zones: ['base', 'second', 'third'], solid: true },
+  r2_jacket:  { slot: 'outer',     layer: 4, name: 'Boxy suede jacket', zones: ['base', 'second', 'third'], solid: true },          // second = lining and hem band, third = the ink
+  r2_gear:    { slot: 'waist',     layer: 5, name: 'Belt, chest strap, pouch', zones: ['base', 'second', 'third'], solid: true, gear: { carry: 2 } },
+  r2_holster: { slot: 'thighR',    layer: 5, name: 'Drop-leg holster', zones: ['base', 'second', 'third'], gear: { holds: 'sidearm' } },
+  r2_gloves:  { slot: 'hands',     layer: 3, name: 'Fingerless gloves', zones: ['base'] },
+  r2_boots:   { slot: 'feet',      layer: 3, name: 'Laced boots and wraps', zones: ['base', 'second', 'third'], solid: true },
+  r2_mane:    { slot: 'collar',    layer: 7, name: 'Deep fur mane', zones: ['base', 'second', 'third'], solid: true, loose: true },
+  r2_cowl:    { slot: 'neck',      layer: 6, name: 'Folded scarf', zones: ['base'], solid: true, loose: true },
+  r2_ring:    { slot: 'ear',       layer: 8, name: 'Earring', zones: ['base'], solid: true, loose: true },
+  // the start of the story (tools/cloth/runner2_start.py)
+  r2s_tee:    { slot: 'top',       layer: 3, name: 'Whole black tee', zones: ['base', 'second', 'third'], solid: true },
+  r2s_satchel:{ slot: 'bag',       layer: 5, name: "Courier's satchel", zones: ['base', 'second', 'third'], solid: true },
   focus:      { slot: 'wristL',    layer: 4, name: 'Focus cuff', zones: ['base', 'third', 'trim'], gear: { focus: true } },   // the casting hand (game/magic.js)
   gloves:     { slot: 'hands',     layer: 3, name: 'Folded gloves', zones: ['base'] },                                // 0.44: the cuffs. The hands themselves take `gloves` (a colour) on the look
 };
 
 // colours are what you see in full light
 export const LOOKS = {
-  // THE HERO (0.44): a second skin with thin lines of Signal light, and over it a long coat the colour of the night sky that opens on
-  // a crimson lining when he moves. Dark gloves pushed down in folds, slim joggers, bone-white runners. Gold only where the eye should stop.
-  // 0.51: the coat is off for now so his animation reads. Suit sleeves rolled up to mid-forearm (roll: where the sleeve stops, m from the
-  // middle in the made-in T pose), gloves cut down to short wrist cuffs (short: keep only beyond this), duty belt, drop-leg holster on the right thigh.
-  // 0.99 THE RUNNER as approved (Drive: 'The Runner - APPROVED design sheet'): black suede coat, pale fur, crimson scarf and cape, brown leather,
-  // grey trousers, bandage wraps, black boots. cape = the moving cloth (world/cape.js runnerCape). face = the painted beard (style/toon.js FADE)
-  hero: { gloves: '#26262b', fingerless: true, cape: { outer: '#84464a', inner: '#572b2f' }, wears: {
-    hair: { item: 'r_locs' },
-    top: { item: 'r_coat', base: '#393638', second: '#232123', third: '#8d8a86' },
-    cuffs: { item: 'r_cuffs', base: '#70393d' },
-    hands: { item: 'gloves', base: '#26262b', short: .655 },
-    waist: { item: 'r_leather', base: '#5e4536', second: '#a08259', third: '#8f9092' },
-    legs: { item: 'r_slacks', base: '#54524f' },
-    feet: { item: 'r_boots', base: '#363436', second: '#232224', third: '#b5ad99' },
-    collar: { item: 'r_mane', base: '#a09f97', second: '#7d7c75' },
-    neck: { item: 'r_cowl', base: '#743f42' },
-    ear: { item: 'r_ring', base: '#26262b' },
-  } },
+  // THE HERO: every version of him is kept in heroes.js, and this is the one being worn now
+  hero: HEROES[HERO],
   // HALCYON: sealed, matte, identical. Black plates on a black suit, one bone-white face, amber where it's awake.
   halcyon: { gloves: '#25262a', skin: '#25262a', wears: {
     head: { item: 'helmet', base: '#1f2026', second: '#bdb9ac', third: '#ff5a36', trim: '#b8452e', glow: ['third'] },
@@ -70,19 +70,6 @@ export const LOOKS = {
     thighR: { item: 'drop', base: '#26272b', second: '#202127', third: '#8a6a34' },
     arms: { item: 'forearms', base: '#26272d', second: '#2c2d31' },
     feet: { item: 'shoes', base: '#202127', second: '#26272c', third: '#26272d', trim: '#ff5a36', glow: ['trim'] },
-  } },
-};
-// what he wore from 0.51 to 0.97: suit, belt, thigh holster, joggers, bone runners (kept: a look is only data)
-export const OLD_LOOKS = {
-  hero: { gloves: '#2a2a31', fingerless: true, scarf: false, wears: {
-    hair: { item: 'dreads' },
-    top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'], roll: .545 },
-    hands: { item: 'gloves', base: '#2a2a31', short: .655 },
-    waist: { item: 'belt', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
-    thighR: { item: 'drop', base: '#2a2a31', second: '#3a3636', third: '#c79a45' },
-    legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },
-    feet: { item: 'shoes', base: '#c9c1b2', second: '#d8d0c2', third: '#a12c3a', trim: '#8ff5e4', glow: ['trim'] },
-    wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },
   } },
 };
 // 0.73 THE HOLLOW CHOIR: a bone mask with no mouth, a long coat the colour of a bruise with a violet lining, gold where it is sewn, violet light

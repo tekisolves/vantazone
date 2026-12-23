@@ -1,5 +1,36 @@
 # VANTA ZONE NEXT: changes
 
+## 0.101.0 (23 Dec 2026): EVERY HERO KEPT, one line to switch; the campaign starts him with only a satchel
+**Want to change something? Start here**
+| I want to... | Where |
+|---|---|
+| choose who the hero is in Campaign or Explore | `WEARS` in `src/world/heroes.js` |
+| give him a piece he has earned | `HAS` in `src/world/heroes.js` (jacket, scarf, holster) |
+| just look, changing nothing | add `&hero=start`, `v2`, `coat` or `signal` to the address; in Campaign also `&has=jacket,scarf,holster` |
+| change the tee or the satchel | `tools/cloth/runner2_start.py` |
+
+- **Four looks kept:** `start` (v2 before he has earned anything), `v2` (the whole new outfit), `coat` (0.99), `signal` (0.51 to 0.98, with his old face, skin and round glasses). A new version is a new entry; nothing is overwritten.
+- **Campaign wears `start`:** black tee, work trousers, boots, gloves, shades, satchel. No scarf or cape, no jacket or fur, no holsters, no pen, no gun.
+- **Explore still wears `coat`, unchanged.** Everything v2 needed in shared code only runs for the v2 body.
+- **New pieces:** a whole tee (v2's was only a front panel under the jacket) and a courier's satchel behind his left hip.
+- **The pen:** v2 has none of its own yet. The 0.99 one is kept in `coat` (`r_leather`).
+- **Phones** download only the hero being worn. `start` is about 18,100 triangles of outfit (v2: 27,600).
+- Tests: `tests/run.sh heroes campaign`; `VZ_HERO=v2` (or `coat`) before `runner`, `holster` and the `_studio` tests picks the hero. Not tried on the real Motorola.
+
+### The Runner v2 (built on branch runner-v2), from Khaya's two new sheets
+| I want to change... | File |
+|---|---|
+| any colour he wears, the shades' size | `HEROES.v2` in `src/world/heroes.js` |
+| his build, his face drawing, the razor lines | `tools/cloth/runner2_body.py` (`BUILD`, `front`, `side`) |
+| any piece of clothing, the fur, the dreads | `tools/cloth/runner2_kit.py` |
+
+- New body: broader all over, not cut. New head with the face DRAWN on it (`face_paint`), Spider-Verse style: brows, moustache, chin beard, razor lines, fade.
+- New clothes, each layer with its own thickness: tee, trousers, belt, open boxy jacket, scarf, chest strap (it presses the jacket in), fur (about 520 locks), thigh holster back on show.
+- Aiming, the shoulders draw in round the gun (`squeeze` in `world/chars.js`).
+- Fixed for v2 only (the 0.99 hero is kept exactly as he was): in first person the left hand stopped 4 to 6 cm short of the rifle. The arm was solved with last frame's elbow (`world/style.js`).
+- Cost: outfit 27.6k triangles, still one draw. Whole game 141 draws, 310k triangles at worst. Face picture is packed, half size on phones.
+- Tests now expect this outfit (`runner.py`: under 30k triangles, pistol on show; `holster.py`). Not tried on a real phone.
+
 ## 0.100.0 (23 Dec 2026): CAMPAIGN, the story's own island, as grey boxes
 Open `next/?campaign`. Chapter 1, scenes 1, 4 and 5: the broken wall, over the roofs to Oru's house, the letter, the tower, the long glide home to the yard.
 **Want to change something? Start here**

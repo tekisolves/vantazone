@@ -1,11 +1,12 @@
 # HOLSTER test (0.51): coat off, rolled sleeves, short gloves, thigh holster.
-#   LOOK    0.99: the Runner's belt, short gloves, no holster on show (the pistol sits on his thigh under the coat)
+#   LOOK    the Runner's belt, short gloves, thigh holster on show (v2) or none (coat)
 #   PUT     H puts the gun away: the hand reaches the gun in the holster (within 3 cm) and the gun ends up on the right thigh, muzzle down
 #   BARE    holstered and walking, the right arm swings like an empty hand (it moves, and the gun stays on the thigh)
 #   FIRE    fire with the gun holstered: it draws first (no shot while in the holster), then shoots once it's out, in under 0.5 s
 #   AIM     aim with the gun holstered: draws, and only aims once it's out
-#   FOLD    left alone, he holsters it himself and it goes out of sight under the coat (0.99)
-import re
+#   FOLD    left alone, he holsters it himself and it sits in the thigh holster (v2) or out of sight under the coat (coat)
+import re, os
+HERO = os.environ.get('VZ_HERO', 'coat'); V2 = HERO == 'v2'   # (which hero: v2 or coat, see world/heroes.js)
 from playwright.sync_api import sync_playwright
 HARNESS = re.search(r'HARNESS = """(.*?)"""', open(__file__.replace('holster.py', 'aim.py')).read(), re.S).group(1); ok = True
 def check(name, good, text):
@@ -13,11 +14,11 @@ def check(name, good, text):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']); errs = []
     pg = b.new_page(viewport={'width': 200, 'height': 200}); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day&hero=' + HERO); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false;window.SH=0;const g=VZN.scene.player.ch.gear,f=g.fire.bind(g);g.fire=()=>{SH++;f()}")
     E("VZN.scene.onBeforeRenderObservable.add(()=>{const P=VZN.scene.player;P.glance=0;P.glanceT=1e9},-1,true)")
     L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short,c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
-    check('LOOK', L[1] == 'r_leather' and not L[2] and L[4], f'0.99 the Runner: waist {L[1]}, no holster on show (thigh {L[2]}), short gloves {L[4]}')
+    check('LOOK', (L[1] == 'r2_gear' and L[2] == 'r2_holster' if V2 else L[1] == 'r_leather' and not L[2]) and L[4], f'{HERO}: waist {L[1]}, holster on show (thigh {L[2]}), short gloves {L[4]}')
     # (keep him from folding his arms on his own until FOLD)
     E("VZN.scene.onBeforeRenderObservable.add(()=>{if(!window.letFold)VZN.scene.player.stillT=0},-1,true)")
     POS = """(()=>{const c=VZN.scene.player.ch,g=c.gear.gun,m=c.gear.muzzle;g.computeWorldMatrix(true);m.computeWorldMatrix(true);const t=c.nodes['thigh_r_'+c.tag].getAbsolutePosition(),k=c.nodes['calf_r_'+c.tag].getAbsolutePosition(),gp=g.getAbsolutePosition(),mp=m.getAbsolutePosition();
@@ -32,6 +33,6 @@ with sync_playwright() as p:
     a = E("""(()=>{const H0=VZN.scene.player.ch.holster,P=VZN.scene.player;H.step(120);H0.snap(true);H.step(5);H.inp.aim=true;let early=0,on=-1;for(let i=0;i<40;i++){H.step(1);if(P.aiming&&!H0.ready)early=1;if(P.aiming&&on<0)on=i}H.inp.aim=false;H.step(20);return [on,early]})()""")
     check('AIM', a[0] >= 0 and a[0] < 30 and not a[1], f'aiming {a[0] / 60:.2f} s after the press, aimed before drawn: {bool(a[1])}')
     fo = E("""(()=>{const c=VZN.scene.player.ch,H0=c.holster;H0.snap(false);H0.auto=true;window.letFold=true;H.home();for(let i=0;i<300;i++)H.step(1);return [H0.state,c.gear.gun.isEnabled(false),c.style.foldW]})()""")
-    check('FOLD', fo[0] == 'in' and not fo[1] and fo[2] > .5, f'after 5 s alone: gun {fo[0]}, visible {fo[1]}, arms folded {fo[2]:.2f}')
+    check('FOLD', fo[0] == 'in' and bool(fo[1]) == V2 and fo[2] > .5, f'after 5 s alone: gun {fo[0]}, visible {fo[1]}, arms folded {fo[2]:.2f}')
     check('ERRORS', not errs, str(errs[:2])); b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')

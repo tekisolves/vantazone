@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = re.search(r'HARNESS = """(.*?)"""', open(os.path.join(HERE, 'aim.py')).read(), re.S).group(1)
 BTN = ['jump', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'magic', 'magicHeld', 'magicNext', 'crouchHeld']
 @contextlib.contextmanager
-def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&tod=day'):
+def studio(w=320, h=320, world=False, q='mid', url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&tod=day' + ('&hero=' + os.environ['VZ_HERO'] if os.environ.get('VZ_HERO') else '')):   # (VZ_HERO=v2, coat or signal: which hero to test, world/heroes.js)
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
         pg = b.new_page(viewport={'width': w, 'height': h}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate

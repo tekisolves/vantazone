@@ -30,7 +30,7 @@ export class Holster {
   constructor(ch) {
     this.ch = ch; this.scene = ch.scene; this.state = 'hand'; this.t = 0; this.auto = true;   // (auto: he holsters it himself when he folds his arms; tests of the gun hold turn it off)
     this.reach = 0; this.bare = 0; this.seat = null;
-    this.low = !!ch.look?.cape; this.hides = ch.gearOf?.('hides').length > 0; this.seats = {}; this.homes = {}; this.then = null; this.fast = 1; this.bind(ch.gear.name);
+    this.low = !!ch.look?.cape; this.hides = ch.gearOf?.('hides').length > 0 || !!ch.look?.stow && !ch.gearOf?.('holds').length; this.seats = {}; this.homes = {}; this.then = null; this.fast = 1; this.bind(ch.gear.name);
     this._p = new Vector3(); this._d = new Vector3(); this._f = new Vector3();
   }
   get inHand() { return this.gun.parent !== this.seat || !this.seat; }
@@ -52,11 +52,11 @@ export class Holster {
     if (this.seat) return true;
     if (this.name === 'rifle') return this.buildBack();
     const ch = this.ch, sk = ch.meshes.find(m => m.skeleton)?.skeleton, thigh = sk?.bones.find(b => b.name.startsWith('thigh_r')), calf = sk?.bones.find(b => b.name.startsWith('calf_r'));
-    const P = ch.kit?.wear?.items?.drop?.position, node = thigh?._linkedTransformNode;
+    const P = ch.kit?.wear?.items?.[ch.look?.wears?.thighR?.item || 'drop']?.position, node = thigh?._linkedTransformNode;
     if (!P || !node || !calf) return false;
     // the holster's outer pocket: its points out past the thigh's middle (x < -.2), their top and their middle front-to-back
-    let top = -9, x = 0, z = 0, n = 0;
-    for (let v = 0; v < P.length / 3; v++) if (P[v * 3] < -.2) { top = Math.max(top, P[v * 3 + 1]); x += P[v * 3]; z += P[v * 3 + 2]; n++; }
+    let top = -9, x = 0, z = 0, n = 0, side = 0; for (let v = 0; v < (P?.length || 0); v += 3) side = Math.min(side, P[v]);   // (side: how far out the holster reaches; the pocket is its outer 5 cm)
+    for (let v = 0; v < P.length / 3; v++) if (P[v * 3] < (ch.look?.body === 'runner' ? side + .05 : -.2)) { top = Math.max(top, P[v * 3 + 1]); x += P[v * 3]; z += P[v * 3 + 2]; n++; }
     if (!n) return false;
     const T = new Vector3(x / n - TOP.out, top + TOP.up, z / n + TOP.fwd);               // the wrist point, made-in space
     const at = b => Vector3.TransformCoordinates(Vector3.Zero(), b.getAbsoluteInverseBindMatrix().clone().invert());
@@ -84,7 +84,7 @@ export class Holster {
     const ch = this.ch, sp = ch.nodes['spine_03_' + ch.tag], ne = ch.nodes['neck_01_' + ch.tag], ar = ch.nodes['upperarm_r_' + ch.tag]; if (!sp || !ne || !ar) return false;
     for (const n of [ch.root, sp, ne, ar]) n.computeWorldMatrix(true); const m = ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), U = ne.getAbsolutePosition().subtract(sp.getAbsolutePosition()).normalize(), R = Vector3.Cross(U, F).normalize();
     if (Vector3.Dot(R, ar.getAbsolutePosition().subtract(ne.getAbsolutePosition())) < 0) R.scaleInPlace(-1); F.subtractInPlace(U.scale(Vector3.Dot(U, F))).normalize();
-    const D = U.scale(-.80).subtractInPlace(R.scale(.60)).normalize(), B = F.scale(-1), at = sp.getAbsolutePosition().add(F.scale(this.low ? -.212 : -.205)).addInPlace(U.scale(this.low ? -.13 : .10)).addInPlace(R.scale(this.low ? .03 : .06));   // (barrel; the gun's flat side lies on the back)
+    const D = U.scale(-.80).subtractInPlace(R.scale(.60)).normalize(), B = F.scale(-1), at = sp.getAbsolutePosition().add(F.scale(this.ch.look?.body === 'runner' ? -.247 : this.low ? -.212 : -.205)).addInPlace(U.scale(this.low ? -.13 : .10)).addInPlace(R.scale(this.low ? .03 : .06));   // (barrel; the gun's flat side lies on the back)
     this.gun.computeWorldMatrix(true); const det = W => { const a = Vector3.TransformNormal(Vector3.Right(), W), b = Vector3.TransformNormal(Vector3.Up(), W), c = Vector3.TransformNormal(Vector3.Forward(), W); return Math.sign(Vector3.Dot(a, Vector3.Cross(b, c))) || 1; }, want = det(this.gun.getWorldMatrix());
     const Z0 = Vector3.Cross(B, D).normalize(), Zz = Vector3.Dot(Z0, R) < 0 ? Z0.scale(-1) : Z0, hand = Math.sign(Vector3.Dot(B, Vector3.Cross(D, Zz))), X = hand === want ? B : B.scale(-1), k = ch.root.scaling.x || 1, mid = X.scale(.032 * k);   // (the model's middle plane is 3.2 cm to one side of the hand)
     const M = Matrix.FromValues(X.x * k, X.y * k, X.z * k, 0, D.x * k, D.y * k, D.z * k, 0, Zz.x * k, Zz.y * k, Zz.z * k, 0, at.x + mid.x, at.y + mid.y, at.z + mid.z, 1), s = new Vector3(), q = new Quaternion(), p = new Vector3(), par = Matrix.Invert(sp.getWorldMatrix());

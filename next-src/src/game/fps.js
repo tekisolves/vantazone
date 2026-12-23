@@ -118,8 +118,8 @@ export function makeFps(scene, cam, P, ch) {
   };
 
   // where his shoulders go for the eyes (side +1 right, -1 left): fixed to the view, so looking up or down never changes the hold
-  const sh = new Vector3();
-  S.shoulder = (side, gun) => sh.copyFrom(cam.position).addInPlace(R.scale(side * .175)).addInPlace(U.scale(gun ? -.27 : -.09)).addInPlace(F.scale(gun ? .02 : .05));
+  const sh = new Vector3(), big = ch.look?.body === 'runner';
+  S.shoulder = (side, gun) => sh.copyFrom(cam.position).addInPlace(R.scale(side * (big && gun && side < 0 ? .115 : .175))).addInPlace(U.scale(gun ? -.27 : -.09)).addInPlace(F.scale(gun ? (big && side < 0 ? .075 : .02) : .05));   // (v2: the support shoulder reaches forward round the gun, or the hand stops 5 cm short of it)
 
   // last thing before drawing: the arms (added on the first frame, so it runs after everything that poses or moves him)
   let hooked = false;

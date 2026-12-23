@@ -44,10 +44,10 @@ export class Character {
 
 export class Hero extends Character {
   constructor(kit, { skin = 'dark', glasses = true } = {}) {
-    super(kit, { ...LOOKS.hero, skin: SKINS[skin], hair: HAIR[skin] }, { hero: true });
+    super(kit, { skin: SKINS[skin], hair: HAIR[skin], ...LOOKS.hero }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
   }
-  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.cape) this.capes = runnerCape(this); else if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm')) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
+  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.cape) this.capes = runnerCape(this); else if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm') || this.look?.stow) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
 }
 
 export class Enemy extends Character {

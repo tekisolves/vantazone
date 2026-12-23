@@ -14,8 +14,9 @@ CAPE = """(()=>{const S=VZN.scene,P=S.player,ch=P.ch,m=ch.capes[0],p=m.getVertic
   for(const [a,b] of L){const ab=b.subtract(a),t=Math.max(0,Math.min(1,V.Dot(q.subtract(a),ab)/ab.lengthSquared()));if(V.Distance(q,a.add(ab.scale(t)))<.06)leg++}}return {top,front,far,leg,fin}})()"""
 with studio(200, 150, q='low') as (E, pg, errs):
     t = E(f"(()=>{{const c={P}.ch;return [c.outfit.getTotalIndices()/3,c.meshes.reduce((a,m)=>a+m.getTotalIndices()/3,0),c.outfit.subMeshes.length,c.capes.length,Object.values(c.look.wears).map(w=>w.item).join(' ')]}})()")
-    chk(t[0] < 24000, f"outfit {t[0]:.0f} triangles (0.97: 23245; limit 30000), all of him {t[1]:.0f}, one draw for the outfit, one for the cape")
-    chk(all(('r_' + k) in t[4] for k in ('locs', 'coat', 'cuffs', 'leather', 'slacks', 'boots', 'mane', 'cowl', 'ring')), 'every piece of the approved sheet is on')
+    V2 = E(f"{P}.ch.look.body==='runner'")   # (which hero: VZ_HERO=v2 or coat, see world/heroes.js)
+    chk(t[0] < (30000 if V2 else 24000), f"outfit {t[0]:.0f} triangles (0.97: 23245; limit 30000), all of him {t[1]:.0f}, one draw for the outfit, one for the cape")
+    chk(all(k in t[4] for k in (['r2_' + k for k in ('dreads', 'tee', 'trousers', 'jacket', 'gear', 'holster', 'gloves', 'boots', 'mane', 'cowl', 'ring')] if V2 else ['r_' + k for k in ('locs', 'coat', 'cuffs', 'leather', 'slacks', 'boots', 'mane', 'cowl', 'ring')])), 'every piece of the approved sheet is on')
     E("H.step(60)"); seen = {}
     def run(name, js, n=60, every=4):
         E(js); w = {'top': 0, 'front': -9, 'far': 0, 'leg': 0, 'fin': True}
@@ -29,7 +30,7 @@ with studio(200, 150, q='low') as (E, pg, errs):
     chk(all(w['fin'] for w in seen.values()), 'no bad numbers in the cape'); chk(max(w['top'] for w in seen.values()) < .42, 'the cape never leaves his shoulders, whatever the speed'); chk(max(w['far'] for w in seen.values()) < 1.75, 'and never stretches like rubber')
     chk(max(w['front'] for n, w in seen.items() if n not in ('flight', 'boost', 'Rush')) < .30, 'it stays behind him'); chk(max(w['leg'] for w in seen.values()) <= 6, 'and out of his legs')
     E("H.home();for(const k in H.inp)H.inp[k]=0;H.step(200)")
-    g = E(f"(()=>{{const h={P}.ch.holster,g={P}.ch.gear.guns;return [g.pistol.root.parent===h.seats.pistol,g.pistol.root.isEnabled(false)]}})()"); chk(g == [True, False], 'holstered, the pistol is out of sight under the coat')
+    g = E(f"(()=>{{const h={P}.ch.holster,g={P}.ch.gear.guns;return [g.pistol.root.parent===h.seats.pistol,g.pistol.root.isEnabled(false)]}})()"); chk(g == [True, V2], 'holstered, the pistol ' + ('shows in his thigh holster (v2: the jacket is short)' if V2 else 'is out of sight under the coat'))
     E(f"{P}.ch.holster.draw();H.step(40)"); chk(E(f"{P}.ch.gear.guns.pistol.root.isEnabled()"), 'drawn, it is in his hand')
     E(f"{P}.fps.toggle(true);H.step(90)"); chk(not E(f"{P}.ch.capes[0].isVisible"), 'first person: the cape is not in the way'); E(f"{P}.fps.toggle(false);H.step(90)"); chk(E(f"{P}.ch.capes[0].isVisible"), 'and it is back in third person')
     chk(not errs, f'no errors {errs[:3]}')
