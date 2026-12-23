@@ -1,5 +1,11 @@
 # VANTA ZONE NEXT: changes
 
+## Skree gallops on the air, and no longer glitches (23 Dec 2026, branch `skree`)
+- **Whole body:** he stretches (forelegs reaching, hind legs kicked out behind) on the downbeat of the wings and curls up (all four legs under him) on the upbeat, as a cheetah does. Back, hips, shoulders, neck and tail take part. How much, per move: `gallop` in `POSES`, `src/world/skreeBody.js` (1 = fly, climb, speed; .22 = a lazy version in the soar).
+- **What the glitching was, measured with an uneven frame rate:** the camera trailed him unevenly (he jumped up to 22 px in one frame, now about 1); folding wings could flip to the other side for a frame; every new pose started with a snap (now a soft spring, `glide()`); he snapped level when he touched down; two parts of the code pulled his tail two ways; shadows crawled.
+- **One-file page:** the picture no longer keeps changing size, and the fire, trails and speed lines are prepared before the start.
+- **New test:** `tests/run.sh skree_smooth` fails if he jumps on the screen or a bone snaps, in any move.
+
 ## Skree's showcase (23 Dec 2026, branch `skree`, not on main yet)
 Open `next/?skree` and press **Play the show**, or any button. One-file version: `tools/beast/card/`.
 **Want to change something? Start here**

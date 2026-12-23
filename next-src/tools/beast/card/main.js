@@ -19,6 +19,8 @@ async function go() {
   CAPS.lowp = !engine.getCaps().highPrecisionShaderSupported; let sharp = Math.min(devicePixelRatio || 1, phone ? 1.4 : 1.5); engine.setHardwareScalingLevel(1 / sharp);
   const scene = await skreeShow(engine, tier, { assets: './', glb: 'skree.glb', sfx: Object.fromEntries(['skree_roar.mp3', 'boom.mp3', 'rushgo.mp3', 'land.mp3'].map(n => [n, bytes(n)])) });
   engine.runRenderLoop(() => scene.render()); addEventListener('resize', () => engine.resize()); document.getElementById('wait').remove(); window.READY = scene.show;
-  setInterval(() => { const f = engine.getFps(); if (document.hidden) return; if (f < 40 && sharp > .6) sharp *= .88; else if (f > 57 && sharp < 1.4) sharp *= 1.05; else return; engine.setHardwareScalingLevel(1 / sharp); }, 1500);   // slower machine: fewer pixels, same detail
+  // slower machine: fewer pixels, same detail. It looks at a whole 3 seconds before deciding, only ever steps DOWN after the start, and stops after a few steps:
+  // a picture that keeps changing size looks like a glitch
+  let steps = 0; const look = setInterval(() => { if (document.hidden) return; const f = engine.getFps(); if (f < 42 && sharp > .6 && steps < 5) { sharp *= f < 28 ? .75 : .86; steps++; engine.setHardwareScalingLevel(1 / sharp); } else if (f >= 42 || steps >= 5) { if (++steps > 6) clearInterval(look); } }, 3000);
 }
 setTimeout(() => go().catch(e => { console.error(e); document.getElementById('wait').textContent = 'Skree could not load: ' + e.message; }), 60);
