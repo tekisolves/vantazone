@@ -160,7 +160,9 @@ export async function loadCharKit(scene, assets, tier) {
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
     // the Runner's shoulders are broader than the skeleton's: each arm hangs 2.3 cm further out (nothing in the clips moves these joints, they only turn)
-    if (look.body === 'runner') for (const s of ['l', 'r']) nodes['upperarm_' + s + '_' + tag].position.scaleInPlace(1.11);
+    // Behind a gun, real shoulders roll in round it, and the arms are only just long enough for the grip: `squeeze` (0..1, game/player.js) draws them back in
+    const broad = look.body === 'runner' ? ['l', 'r'].map(s => { const n = nodes['upperarm_' + s + '_' + tag]; return { n, at: n.position.clone() }; }) : null;
+    const squeeze = k => { if (broad) for (const b of broad) b.at.scaleToRef(1.11 - .11 * k, b.n.position); }; squeeze(0);
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
@@ -216,7 +218,7 @@ export async function loadCharKit(scene, assets, tier) {
     const jumpTo0 = (c, frac) => { c.poseAt = frac; c.g.speedRatio = 1; c.g.goToFrame(c.g.from + (c.g.to - c.g.from) * frac, true); c.t = frac * c.dur; };
     const restart = (c, from, sp) => keep(() => restart0(c, from, sp));
     const restart0 = (c, from = 0, sp = 1) => { c.poseAt = null; c.g.stop(); c.g.start(true, sp, c.f0, c.f1); c.g.weight = c.w < .002 ? 0 : c.w; if (from > 0) c.g.goToFrame(c.f0 + (c.f1 - c.f0) * from, true); c.t = from * c.dur; };   // (0.28: from = where in the clip to start, 0..1; a fresh stop/start: a clip held frozen for a long time otherwise jumped on by the time it was held (one-shots started part-way through), and reset() left its rotations stuck)   // (0.12: useWeight=true. Without it Babylon writes the frame straight onto the bones, bypassing the blend: the body flashed to the rest pose for a frame on every shot, reload and roll)
-    const ch = { root, meshes, tag, state, nodes, runner: null, regions, heroMat,   // (regions: the body part of every vertex: 13 = hair; hair.js uses it)
+    const ch = { root, meshes, tag, state, nodes, squeeze, runner: null, regions, heroMat,   // (regions: the body part of every vertex: 13 = hair; hair.js uses it)
       // lower body: a locomotion clip; speed < 0 plays it backwards (backpedal)
       lower(name, speed = 1, from = 0) { const c = layers.L[name]; if (!c) return; if (state.L !== name && ONCE.test(name)) restart(c, from, speed); else c.g.speedRatio = speed; state.L = name; },   // (0.28: speed set BEFORE the jump to the start frame; changing it after moved the clip on: it started mid-way)
       // upper body: 'aim' (aim pose blend by pitch) or a clip; one-shot clips (shoot, reload) fall back to aim afterwards

@@ -60,16 +60,16 @@ export const LOOKS = {
   // middle in the made-in T pose), gloves cut down to short wrist cuffs (short: keep only beyond this), duty belt, drop-leg holster on the right thigh.
   // THE RUNNER v2 (Khaya's sheets of 23 Dec, 03:15): broad and solid, crown dreads over a razor-lined fade, short black suede jacket worn open, plain sleeves,
   // deep fur mane, crimson scarf and cape, thigh holster and back rack. shades.eyes = how high the drawn eyes sit from the glasses' first guess (m)
-  hero: { body: 'runner', gloves: '#2a292b', fingerless: true, cape: { outer: '#84464a', inner: '#572b2f' }, shades: { w: .050, h: .025, square: 5, bridge: .015, rim: .0042, eyes: .0065 }, wears: {
+  hero: { body: 'runner', gloves: '#2a292b', fingerless: true, cape: { outer: '#84464a', inner: '#572b2f' }, shades: { w: .053, h: .028, square: 5, bridge: .015, rim: .0042, eyes: .0065 }, wears: {
     hair: { item: 'r2_dreads' },
-    top: { item: 'r2_tee', base: '#474a52', second: '#33353b', third: '#25262b' },
-    legs: { item: 'r2_trousers', base: '#5c5b58', second: '#403f3d', third: '#2b2a29' },
-    outer: { item: 'r2_jacket', base: '#383537', second: '#262426', third: '#141214' },
-    waist: { item: 'r2_gear', base: '#5e4536', second: '#74523a', third: '#8f9092' },
+    top: { item: 'r2_tee', base: '#37373b', second: '#2a2a2d', third: '#1d1d20' },
+    legs: { item: 'r2_trousers', base: '#4d4d4c', second: '#383837', third: '#242424' },
+    outer: { item: 'r2_jacket', base: '#363637', second: '#262627', third: '#131314' },
+    waist: { item: 'r2_gear', base: '#46302a', second: '#533930', third: '#7c7c7d' },
     thighR: { item: 'r2_holster', base: '#2d2c2f', second: '#3a3638', third: '#8f7a4a' },
     hands: { item: 'r2_gloves', base: '#2a292b', short: .655 },
     feet: { item: 'r2_boots', base: '#363436', second: '#1f1e20', third: '#b5ad99' },
-    collar: { item: 'r2_mane', base: '#9b9a92', second: '#73726b', third: '#bdbbb1' },
+    collar: { item: 'r2_mane', base: '#aaa596', second: '#989384', third: '#b9b5a7' },
     neck: { item: 'r2_cowl', base: '#7c4044' },
     ear: { item: 'r2_ring', base: '#8f9092' },
   } },

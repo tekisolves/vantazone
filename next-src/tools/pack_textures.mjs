@@ -13,7 +13,7 @@ import { prune } from '@gltf-transform/functions';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { read, write } from 'ktx-parse';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), kb = n => Math.round(n / 1024) + ' KB', only = process.argv[2];
-const decode = async (b, size) => { let s = sharp(b).ensureAlpha(); const m = await s.metadata(); const r4 = v => Math.ceil(v / 4) * 4, w = size || r4(m.width), h = size || r4(m.height); if (w !== m.width || h !== m.height) s = s.resize(w, h, { fit: 'fill', kernel: 'lanczos3' });
+const decode = async (b, size) => { let s = sharp(b).ensureAlpha(); const m = await s.metadata(); const r4 = v => Math.ceil(v / 4) * 4, w = size || r4(m.width), h = size || r4(m.height); if (w !== m.width || h !== m.height) s = s.resize(size < 0 ? r4(m.width / -size) : w, size < 0 ? r4(m.height / -size) : h, { fit: 'fill', kernel: 'lanczos3' });
   const { data, info } = await s.raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), width: info.width, height: info.height }; };
 // always UASTC, the nearly lossless kind. (The tiny kind, ETC1S, turned grey walls slightly mauve.) lambda = how hard the FILE is squeezed; memory is the same
 // Every smaller copy (mipmap) is made here, in full precision and in light (not gamma), and packed on its own: the paint style takes a surface's average
@@ -36,5 +36,5 @@ for (const [src, out, lambda] of [['city.glb', 'city', 1.6], ['city_lo.glb', 'ci
   await io.write(`public/${out}_k.glb`, doc); console.log(out, 'was', kb(readFileSync(from).length), '| colour only', kb(readFileSync(`public/${out}_c.glb`).length), '| packed', kb(readFileSync(`public/${out}_k.glb`).length));
 }
 // single pictures: [file, out, is it data (not colour)?, size (0 = as it is)]
-if (!only || only === 'pics') for (const [f, out, data, size] of [['rifle', 'rifle', false, 0], ['rifle', 'rifle_s', false, 1024], ['pistol', 'pistol', false, 0], ['cloth_paint', 'cloth_paint', false, 0], ['cloth_paint_s', 'cloth_paint_s', false, 0], ['cloth_normal', 'cloth_normal', true, 0], ['cloth_normal_s', 'cloth_normal_s', true, 0], ['cloth_pattern', 'cloth_pattern', true, 0]]) {
+if (!only || only === 'pics') for (const [f, out, data, size] of [['rifle', 'rifle', false, 0], ['rifle', 'rifle_s', false, 1024], ['pistol', 'pistol', false, 0], ['cloth_paint', 'cloth_paint', false, 0], ['cloth_paint_s', 'cloth_paint_s', false, 0], ['cloth_normal', 'cloth_normal', true, 0], ['cloth_normal_s', 'cloth_normal_s', true, 0], ['cloth_pattern', 'cloth_pattern', true, 0], ['face_paint', 'face_paint', false, 0], ['face_paint', 'face_paint_s', false, -2]]) {   // (size -2 = half, keeping its shape)
   const a = readFileSync(`public/${f}.webp`), k = await pack(a, { data, size }); writeFileSync(`public/${out}.ktx2`, k); console.log(out, kb(a.length), '->', kb(k.length)); }
