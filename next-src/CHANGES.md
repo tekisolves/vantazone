@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## 0.98.0 (23 Dec 2026): body flow, step 5: one real body, ready for other players
+- **First person keeps the real body.** What is done for his own eyes (head hidden, shoulders carried to the view) is now strictly the last step and touches nothing else. Before, the moved shoulders leaked into the next frame's pose.
+- `player.fps.outside = true` shows him as another player must see him: whole, every move the same. Ready for a kill camera, a replay or a mirror.
+- He takes his power stance with the gun up and in first person too.
+- There is no online play yet. When it comes, send: position, speed, where he faces and looks, and what he is doing. The body is made from those.
+
+Test: `python3 tests/others.py` plays the same buttons in both views and compares the bodies.
+
 ## 0.97.0 (23 Dec 2026): body flow, step 3: jumps, landings and dashes that flow
 **Want to change something? Start here**
 | I want to change... | File |

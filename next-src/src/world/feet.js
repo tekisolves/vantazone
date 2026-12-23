@@ -147,7 +147,7 @@ export function makeFeet(scene, ch) {
     const u = st.u || 0, s = u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1;
     f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
     const P = pelvis.getAbsolutePosition(), pivot = P.x * fwd.x + P.z * fwd.z;   // (pivot under the hips, like Unreal's stride warping)
-    const standing = f.v < .8, resting = standing && f.rest > .5 && !f.turning;
+    const standing = f.v < .8, resting = standing && (f.rest > .5 || wt?.stance > .1) && !f.turning;   // (0.98: a power takes its stance with the gun up and in first person too)
     f.liftE += ((f.lift || 0) - f.liftE) * (1 - Math.exp(-dt / .15));
     // 0.26 LIGHTER STEPS: the stock jog drops and lifts the hips ~24 cm every step (a real jog: ~6-10 cm), which is the
     // heavy, stompy, choppy look. Track the hips' average height and pull each dip and peak toward it: only bobKeep of

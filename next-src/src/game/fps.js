@@ -40,6 +40,10 @@ export function makeFps(scene, cam, P, ch) {
   const cuts = [];                                              // { m, geo, body, all }: how many indices are body, how many in all
   const S = { POSES, k: on ? 1 : 0, get on() { return on; }, eye, F, R, U,
     swX: 0, swY: 0, swVx: 0, swVy: 0, sprintW: 0, wallW: 0, lowW: 0, land: 0, landV: 0, bob: 0, breath: 0, prevY: P.yaw, prevP: P.pitch, wasGround: true };
+  // 0.98 AS OTHERS SEE HIM. What is done for his own eyes (head and chest not drawn, shoulders carried to the view, the gun held from the camera) is the last
+  // step and touches nothing else. outside = true leaves it all out: the whole real body, as every other player must see it. Another player's copy of
+  // him never gets a makeFps at all, so it is always the real one; this switch is for a kill camera, a mirror or a replay on his own screen.
+  S.outside = false;
   let shadow = false;
 
   // the triangles of the head and neck go to the back of the index list, once per mesh (again if he changes clothes)
@@ -78,7 +82,7 @@ export function makeFps(scene, cam, P, ch) {
   // once a frame, before the third-person camera is worked out: eases the switch
   S.begin = dt => { S.hook(); const was = S.k; S.k += ((on && !P.photo ? 1 : 0) - S.k) * (1 - Math.exp(-dt / .07)); if (S.k > .995) S.k = 1; if (S.k < .005) S.k = 0; VIEW.k = S.k; if (S.hidden) wornOn(false); backOff();
     // (0.77 the head also goes whenever the camera, on its way in, gets near his face)
-    const hd = ch.nodes['Head_' + ch.tag], hide = S.k > .6 || (S.k > .02 && !!hd && Vector3.Distance(cam.position, hd.getAbsolutePosition()) < .45); if (hide !== !!S.hidden) setHead(hide); else if (hide && (S.chk = (S.chk ?? 0) + dt) > 1) { S.chk = 0; setHead(true); } return was; };
+    const hd = ch.nodes['Head_' + ch.tag], hide = !S.outside && (S.k > .6 || (S.k > .02 && !!hd && Vector3.Distance(cam.position, hd.getAbsolutePosition()) < .45)); if (hide !== !!S.hidden) setHead(hide); else if (hide && (S.chk = (S.chk ?? 0) + dt) > 1) { S.chk = 0; setHead(true); } return was; };
 
   // THE FRAME: which way is up for the view. Upright it does nothing; on a wall it is turned so that up = out from the wall
   const Q = Quaternion.Identity(), dq = new Quaternion(), std = new Quaternion(), cq = new Quaternion(), u = new Vector3(), d = new Vector3(), UPV = new Vector3(0, 1, 0); let wallN = null;

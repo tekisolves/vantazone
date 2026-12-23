@@ -191,6 +191,7 @@ export function makeStyle(scene, ch) {
   // (SIGN: +a about the body's RIGHT axis tips the bone FORWARD in this rig; measured by tests/pose.py)
   scene.onAfterAnimationsObservable.add(() => {
     if (!p.enabled || ch.beat?.skip || ch.state.F === 'Death01') return;
+    if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; }   // 0.98 the real body is posed with its real shoulders; only the last step below, for his own eyes, carries them
     if (TPS.moved && !(p.fps?.k > .5)) { armL.position.copyFrom(TPS.base); TPS.moved = false; }
     // ease each pose toward its target: an exponential snap (fast at first, gentle at the end: sharp but never a pop)
     const dt = beatDt(ch, scene);   // (0.44: the game's own clock, so slow motion and tests agree)
@@ -490,7 +491,7 @@ export function makeStyle(scene, ch) {
   p.recal = () => { GH.cal = false; };
   p.fpsArms = dt => {
     const fp = p.fps; if (!fp || !armR || !armL) return;
-    if (fp.k < .5 || !p.enabled || ch.state.F === 'Death01') { if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; } FP.gun = FP.left = 0; return; }
+    if (fp.k < .5 || fp.outside || !p.enabled || ch.state.F === 'Death01') { if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; } FP.gun = FP.left = 0; return; }
     const hR = ARM.r[2], hL = ARM.l[2], gunIn = !!ch.gear?.gun && (!ch.holster || ch.holster.inHand); if (gunIn && !GH.cal) calibrateGun(ch.gear.hold, hR);
     const g = fp.gun(dt, p.ads, p.recoil, p.v, ch.state.phase || 0), ez2 = (k, w, up, down) => { FP[k] += (w - FP[k]) * (1 - Math.exp(-dt / (w > FP[k] ? up : down))); };
     ez2('gun', gunIn && fp.gunOK ? 1 : 0, .06, .05); ez2('left', gunIn && fp.gunOK && fp.leftOK ? 1 : 0, .07, .05); ez2('act', fp.acting ? 1 : 0, .05, .2);
