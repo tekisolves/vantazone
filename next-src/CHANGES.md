@@ -8,6 +8,7 @@ How it's built and how to reuse it: `src/world/mount/README.md`. (`skreeBody.js`
 - **The Runner:** steers with reins (inside hand back and out, outside hand gives), eyes and shoulders first; shifts his weight; stands in the pegs in the gallop; goes low at speed. Gestures: nudge, brace, look back, and a pat on the neck.
 - **Take-off and landing** start and end on bent legs.
 - **Rider view:** a new button, a camera behind the Runner's shoulder.
+- Cost, phone tier, everything on screen and his power up: about 145,000 triangles and 31 draw calls (budget 150,000 and 60). His body and the rider together: 0.18 ms a frame on the test machine.
 - Known: his hindquarters still sink a little in the sit. Not tested on the real Motorola.
 
 ## Skree gallops on the air, and no longer glitches (23 Dec 2026, branch `skree`)

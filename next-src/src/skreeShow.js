@@ -1,6 +1,6 @@
 // SKREE'S SHOWCASE (next/?skree): every move on a button, and one button that plays the whole show over the story's island.
 // It only shows him. Explore and the campaign never load this file. It borrows the campaign's island, the real Runner, and the game's light.
-//   MOVES     each button: where he flies (a list of points), how he holds himself (POSES in world/skreeBody.js), where the camera sits
+//   MOVES     each button: where he flies (a list of points), how he holds himself (POSES in world/mount/SkreeBody.js), where the camera sits
 // The foundation is in src/world/mount and knows nothing about this page:
 //   FlightPath  points -> one smooth flight, and how it feels (Motion)        Mind   what he notices and wants to look at
 //   BeastBody -> SkreeBody  how he moves                                      Rider, Reins   anyone who can ride, on anything with a saddle
