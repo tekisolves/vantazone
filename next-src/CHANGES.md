@@ -1,5 +1,30 @@
 # VANTA ZONE NEXT: changes
 
+## 0.99.0 (23 Dec 2026): THE RUNNER, dressed as on the approved design sheet
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| any colour he wears | `LOOKS.hero` in `src/world/looks.js` |
+| the shape or length of a piece | `tools/cloth/runner_kit.py`, then run it and build |
+| how the cape moves, its length, its folds | `runnerCape`, `FABRIC.runner` in `src/world/cape.js` |
+| how the coat's skirt moves | `runner` in `WEAVE` and `CUT`, `src/world/coat.js` |
+| moustache, beard, hairline | `FADE` in `src/style/toon.js` (painted, no triangles) |
+| the shades | `SHADES` in `src/world/shades.js` (`square` = how boxy) |
+
+- **Hair:** 65 long locs combed back over the skull, past the ears, falling over the fur. The ends rest on his collar, so they don't swing with every turn of the head.
+- **Face:** light moustache, chin beard, earring, squarer black shades. Skin a little lighter and warmer, to match the sheet.
+- **Coat:** black, double-breasted, to mid-thigh, split in front and behind, crimson cuffs. Its skirt moves.
+- **Fur mane:** 184 flat pointed tufts in four layers. **Scarf:** two thick turns round the neck.
+- **Cape:** real moving cloth with a frayed edge, short on his left and longest on his right. It streams behind him, billows on a fall, and never crosses in front of him.
+- **Leather:** belt, chest strap, hanging strap, pouch, wrist and thigh straps, and the pen tucked in the back of the belt.
+- **Fitted grey trousers, bandage wraps, black boots.**
+- **Weapons:** the rifle rides lower, under the cape. The pistol sits on his thigh under the coat, out of sight until he draws it.
+- **Not heavier:** the outfit is about 23,100 triangles (23,245 before) in one draw. The cape is one more draw, 600 triangles.
+- **Bugs fixed on the way:** capes were placed before he moved each frame, so at Rush speed they hung behind his shoulders (the Warden's too). Plain cloth without a picture came out black (the folded edge of his gloves).
+- His old clothes are kept in `OLD_LOOKS`.
+
+Tests: `python3 tests/runner.py`; pictures: `tests/_sheet.py` (the three views of the sheet), `tests/_moves.py` (every move).
+
 ## 0.98.0 (23 Dec 2026): body flow, step 5: one real body, ready for other players
 - **First person keeps the real body.** What is done for his own eyes (head hidden, shoulders carried to the view) is now strictly the last step and touches nothing else. Before, the moved shoulders leaked into the next frame's pose.
 - `player.fps.outside = true` shows him as another player must see him: whole, every move the same. Ready for a kill camera, a replay or a mirror.

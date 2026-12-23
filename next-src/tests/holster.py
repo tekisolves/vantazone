@@ -1,10 +1,10 @@
 # HOLSTER test (0.51): coat off, rolled sleeves, short gloves, thigh holster.
-#   LOOK    no coat, no coat belt, no red sash; sleeves rolled, gloves short, drop-leg holster worn
+#   LOOK    0.99: the Runner's belt, short gloves, no holster on show (the pistol sits on his thigh under the coat)
 #   PUT     H puts the gun away: the hand reaches the gun in the holster (within 3 cm) and the gun ends up on the right thigh, muzzle down
 #   BARE    holstered and walking, the right arm swings like an empty hand (it moves, and the gun stays on the thigh)
 #   FIRE    fire with the gun holstered: it draws first (no shot while in the holster), then shoots once it's out, in under 0.5 s
 #   AIM     aim with the gun holstered: draws, and only aims once it's out
-#   FOLD    left alone, he holsters it himself (instead of hiding it) and the gun stays visible
+#   FOLD    left alone, he holsters it himself and it goes out of sight under the coat (0.99)
 import re
 from playwright.sync_api import sync_playwright
 HARNESS = re.search(r'HARNESS = """(.*?)"""', open(__file__.replace('holster.py', 'aim.py')).read(), re.S).group(1); ok = True
@@ -17,7 +17,7 @@ with sync_playwright() as p:
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false;window.SH=0;const g=VZN.scene.player.ch.gear,f=g.fire.bind(g);g.fire=()=>{SH++;f()}")
     E("VZN.scene.onBeforeRenderObservable.add(()=>{const P=VZN.scene.player;P.glance=0;P.glanceT=1e9},-1,true)")
     L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short,c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
-    check('LOOK', L[0] and L[1] == 'belt' and L[2] == 'drop' and L[3] and L[4] and L[6] == 0, f'no coat {L[0]}, waist {L[1]}, thigh {L[2]}, rolled {L[3]}, short gloves {L[4]}, sash meshes {L[6]}')
+    check('LOOK', L[1] == 'r_leather' and not L[2] and L[4], f'0.99 the Runner: waist {L[1]}, no holster on show (thigh {L[2]}), short gloves {L[4]}')
     # (keep him from folding his arms on his own until FOLD)
     E("VZN.scene.onBeforeRenderObservable.add(()=>{if(!window.letFold)VZN.scene.player.stillT=0},-1,true)")
     POS = """(()=>{const c=VZN.scene.player.ch,g=c.gear.gun,m=c.gear.muzzle;g.computeWorldMatrix(true);m.computeWorldMatrix(true);const t=c.nodes['thigh_r_'+c.tag].getAbsolutePosition(),k=c.nodes['calf_r_'+c.tag].getAbsolutePosition(),gp=g.getAbsolutePosition(),mp=m.getAbsolutePosition();
@@ -32,6 +32,6 @@ with sync_playwright() as p:
     a = E("""(()=>{const H0=VZN.scene.player.ch.holster,P=VZN.scene.player;H.step(120);H0.snap(true);H.step(5);H.inp.aim=true;let early=0,on=-1;for(let i=0;i<40;i++){H.step(1);if(P.aiming&&!H0.ready)early=1;if(P.aiming&&on<0)on=i}H.inp.aim=false;H.step(20);return [on,early]})()""")
     check('AIM', a[0] >= 0 and a[0] < 30 and not a[1], f'aiming {a[0] / 60:.2f} s after the press, aimed before drawn: {bool(a[1])}')
     fo = E("""(()=>{const c=VZN.scene.player.ch,H0=c.holster;H0.snap(false);H0.auto=true;window.letFold=true;H.home();for(let i=0;i<300;i++)H.step(1);return [H0.state,c.gear.gun.isEnabled(false),c.style.foldW]})()""")
-    check('FOLD', fo[0] == 'in' and fo[1] and fo[2] > .5, f'after 5 s alone: gun {fo[0]}, visible {fo[1]}, arms folded {fo[2]:.2f}')
+    check('FOLD', fo[0] == 'in' and not fo[1] and fo[2] > .5, f'after 5 s alone: gun {fo[0]}, visible {fo[1]}, arms folded {fo[2]:.2f}')
     check('ERRORS', not errs, str(errs[:2])); b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')

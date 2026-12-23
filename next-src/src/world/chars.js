@@ -34,8 +34,8 @@ const hex = h => Color3.FromHexString(h);
 // Regions 13-16 (hero only): hair / brows, eye white, iris, pupil.
 // 0.41: the hero's colours are now the colours you SEE in full light (they used to come out much brighter and more orange
 // than written). A deep, neutral brown; the light does the warming.
-export const SKINS = { light: '#d9ad8c', dark: '#6f4b3f' };
-export const HAIR = { light: '#2b2626', dark: '#2b2626' };   // 0.38.1: black hair and brows for both skins (Khaya)
+export const SKINS = { light: '#d9ad8c', dark: '#7d5547' };   // (0.99 a little lighter and warmer: the medium brown of the approved sheet)
+export const HAIR = { light: '#211f20', dark: '#211f20' };   // 0.38.1: black hair and brows for both skins (Khaya)
 const FACE = ['#141011', '#d8d0c6', '#4a3020', '#15110f'];   // 13 hair (replaced per skin), 14 eye white, 15 iris, 16 pupil
 // ANIMATION LAYERS (the way shooters do it): the LOWER body (legs, hips) runs the locomotion, the UPPER body (spine up,
 // arms, head) aims / shoots / reloads, independently. FULL-body clips (death, hit, roll) take over both for a moment.

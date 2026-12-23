@@ -10,7 +10,7 @@ def chk(c, m):
 with studio(300, 200, world=True, q='low') as (E, pg, errs):
     E("H.view.off=true;VZN.scene.player.photo=null;VZN.engine.setHardwareScalingLevel(6);(()=>{const I=VZN.scene.input,o=I.poll;I.poll=function(d){o.call(this,d);I.view=!!H.inp.view;H.inp.view=0;I.jump=!!H.inp.jump}})()")
     err = lambda: E(f"{P}.ch.style.holdDbg.sightErr")
-    idx = lambda: E(f"{P}.ch.meshes.map(m=>m.subMeshes[0].indexCount)")
+    idx = lambda: E(f"{P}.ch.meshes.map(m=>m.isVisible?m.subMeshes[0].indexCount:0)")
     E(f"H.home();{P}.ch.holster.snap(false);{P}.fps.toggle(false);H.step(30)"); full = idx()
     E("H.inp.view=1;H.step(40)"); chk(E(f"{P}.fps.k") == 1, 'one press: first person'); less = idx(); chk(all(a < b for a, b in zip(less, full)), f'the head is not drawn {less} < {full}')
     for n, js in (('hip', ''), ('looking down', f'{P}.pitch=1;'), ('looking up', f'{P}.pitch=-1;'), ('aiming', f'{P}.pitch=0;H.inp.aim=true;')):

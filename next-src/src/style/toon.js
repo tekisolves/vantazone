@@ -61,12 +61,13 @@ const CLOTH = `
 `;
 // THE FADE (0.43), painted straight onto his skin, so it has no edge to lift, tear or poke through and costs no triangles.
 // vHead = the point on his head in his resting pose (metres: x across, y up, z forward). 0 = skin, 1 = full hair.
+// (0.99: the taper is gone under the long locs: full hair down to just above the ear and to the nape.)
 // A LOW TAPER: full all round, thinning out only over the last two fingers above the ear, at the sideburn and down the nape, with
 // a sharp line-up at the front. Close up it breaks into stubble. (Same shape as amount() in tools/cloth/hair.py.)
 const FADE = `
  if(vLit.w>1.05&&vLit.w<1.5&&vHead.y>1.56){
   float hx=abs(vHead.x),hy=vHead.y,hz=vHead.z,hb=smoothstep(-.050,-.098,hz);
-  float hf=mix(smoothstep(1.664,1.722,hy),smoothstep(1.590,1.652,hy),hb);
+  float hf=mix(smoothstep(1.688,1.714,hy),smoothstep(1.606,1.634,hy),hb);
   float he=smoothstep(.026,.062,length(vec2(hy-1.694,(hz+.030)*.9)));hf*=max(he,smoothstep(1.712,1.742,hy));
   float ha=max(fwidth(hy),.0006);
   if(hz>.02)hf*=smoothstep(-ha,ha,hy-1.764+.35*max(hz-.080,0.))*(hy<1.764?smoothstep(ha,-ha,hz-.050+.9*max(hx-.062,0.)):1.);
@@ -74,7 +75,14 @@ const FADE = `
   if(hz>.02&&hy<1.764)hf=max(hf,smoothstep(1.672,1.726,hy)*smoothstep(ha,-ha,hz-.050+.9*max(hx-.062,0.))*he);
   vec2 sv=floor(vec2(atan(vHead.x,-hz)*95.,hy*900.));float st=fract(sin(dot(sv,vec2(12.9898,78.233)))*43758.5453);
   float nearK=1.-smoothstep(.5,1.4,fwidth(hy)*900.);hf=clamp(hf+(st-.5)*.34*nearK*hf*(1.-hf)*4.,0.,1.);
-  alb=mix(alb,vec3(.0135,.0105,.0105),hf*.96);}
+  alb=mix(alb,vec3(.0135,.0105,.0105),hf*.96);
+  // 0.99 THE BEARD (approved sheet): a light moustache, a chin beard and the small patch under the lip. Painted like the hairline: no triangles
+  if(hz>.035&&hy<1.66){
+   float bm=(1.-smoothstep(.0022,.0052,abs(hy-1.6415+hx*.16)))*(1.-smoothstep(.024,.033,hx))*smoothstep(.0008,.0045,hx+.001);
+   float bc=1.-smoothstep(.62,1.12,length(vec2(hx/.0225,(hy-1.5915)/.0165)));
+   float bp=.8*(1.-smoothstep(.5,1.1,length(vec2(hx/.0070,(hy-1.6135)/.0060))));
+   float bd=max(max(bm*.80,bc*.88),bp);bd=clamp(bd+(st-.5)*.5*nearK*bd*(1.-bd)*4.,0.,1.);
+   alb=mix(alb,vec3(.0160,.0115,.0105),bd*.86);}}
 `;
 // 0.49 SHADE ends with the comic ink (style/ink.js COMIC): inner lines everywhere; hatching deep in shade (only a whisper on skin, none
 // on hair); creases on clothes and hands but not on skin (on a face they read as scars)

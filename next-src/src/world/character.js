@@ -8,7 +8,7 @@ import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { makeGear } from './fx.js';
 import { armour } from './armour.js';
-import { heroScarf } from './cape.js';
+import { heroScarf, runnerCape } from './cape.js';
 import { Holster } from './holster.js';
 import { makeShades } from './shades.js';
 import { SKINS, HAIR } from './chars.js';
@@ -47,7 +47,7 @@ export class Hero extends Character {
     super(kit, { ...LOOKS.hero, skin: SKINS[skin], hair: HAIR[skin] }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
   }
-  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm')) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
+  async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.cape) this.capes = runnerCape(this); else if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm')) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
 }
 
 export class Enemy extends Character {

@@ -62,7 +62,7 @@ export function makeFps(scene, cam, P, ch) {
   function setHead(hide) {
     // 0.77 EYEWEAR NEVER IN THE WAY: the shades follow the head without being its child (world/shades.js), so they are named here
     // directly, with anything else hung on the head; and they are kept hidden every frame while the view is his (S.begin)
-    if (hide && !S.hidden) worn = [...new Set([...(ch.nodes['Head_' + ch.tag]?.getChildMeshes(false) || []), ...(ch.shades?.node?.getChildMeshes(false) || [])])].filter(m => m.isVisible); wornOn(!hide);
+    if (hide && !S.hidden) worn = [...new Set([...(ch.nodes['Head_' + ch.tag]?.getChildMeshes(false) || []), ...(ch.shades?.node?.getChildMeshes(false) || []), ...(ch.capes || [])])].filter(m => m.isVisible); wornOn(!hide);
     if (hide) { const ms = scene.meshes.filter(m => { if (!m.skeleton || !m.isVisible) return false; let x = m; while (x) { if (x === ch.root) return true; x = x.parent; } return false; });
       for (let i = cuts.length - 1; i >= 0; i--) if (cuts[i].m.isDisposed() || cuts[i].geo !== cuts[i].m.geometry) cuts.splice(i, 1);
       for (const m of ms) if (!cuts.some(c => c.m === m)) { const c = cut(m); if (c) cuts.push(c); } }

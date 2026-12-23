@@ -25,6 +25,17 @@ export const ITEMS = {
   greaves:    { slot: 'shins',     layer: 3, name: 'Knee and shin plates', zones: ['base', 'second'], gear: { armour: 15 } },
   shoes:      { slot: 'feet',      layer: 2, name: 'Signal runners', zones: ['base', 'second', 'third', 'trim'] },       // 0.44 the runners: knit, sole + strap, carved panels, light line
   forearms:   { slot: 'arms',      layer: 3, name: 'Forearm plates', zones: ['base', 'second'], gear: { armour: 10 } },
+  // 0.99 THE RUNNER, from the approved design sheet (made by tools/cloth/runner_kit.py). loose = soft stuff lying on top: it doesn't press the
+  // cloth under it into its own bends. solid = its edges are closed already. hangs = its skirt moves on the strings of world/coat.js; partly = only some of it
+  r_locs:     { slot: 'hair',      layer: 7, name: 'Long locs', loose: true },
+  r_coat:     { slot: 'top',       layer: 2, name: 'Suede coat', zones: ['base', 'second', 'third'], lined: true, solid: true, hangs: 'runner', gear: { holds: 'sidearm', hides: true } },   // hides: the pistol sits on his thigh under the skirt
+  r_cuffs:    { slot: 'cuffs',     layer: 4, name: 'Turned-back cuffs', zones: ['base'], solid: true },
+  r_leather:  { slot: 'waist',     layer: 5, name: 'Belt, straps and pouch', zones: ['base', 'second', 'third'], solid: true, hangs: 'runner', partly: true, gear: { carry: 2 } },
+  r_slacks:   { slot: 'legs',      layer: 1, name: 'Fitted trousers', zones: ['base'], solid: true },
+  r_boots:    { slot: 'feet',      layer: 2, name: 'Ankle boots and wraps', zones: ['base', 'second', 'third'], solid: true },
+  r_mane:     { slot: 'collar',    layer: 6, name: 'Fur mane', zones: ['base', 'second'], solid: true, loose: true },
+  r_cowl:     { slot: 'neck',      layer: 6.5, name: 'Scarf', zones: ['base'], solid: true, loose: true },
+  r_ring:     { slot: 'ear',       layer: 8, name: 'Earring', zones: ['base'], solid: true, loose: true },
   focus:      { slot: 'wristL',    layer: 4, name: 'Focus cuff', zones: ['base', 'third', 'trim'], gear: { focus: true } },   // the casting hand (game/magic.js)
   gloves:     { slot: 'hands',     layer: 3, name: 'Folded gloves', zones: ['base'] },                                // 0.44: the cuffs. The hands themselves take `gloves` (a colour) on the look
 };
@@ -35,15 +46,19 @@ export const LOOKS = {
   // a crimson lining when he moves. Dark gloves pushed down in folds, slim joggers, bone-white runners. Gold only where the eye should stop.
   // 0.51: the coat is off for now so his animation reads. Suit sleeves rolled up to mid-forearm (roll: where the sleeve stops, m from the
   // middle in the made-in T pose), gloves cut down to short wrist cuffs (short: keep only beyond this), duty belt, drop-leg holster on the right thigh.
-  hero: { gloves: '#2a2a31', fingerless: true, scarf: false, wears: {
-    hair: { item: 'dreads' },
-    top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'], roll: .545 },
-    hands: { item: 'gloves', base: '#2a2a31', short: .655 },
-    waist: { item: 'belt', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
-    thighR: { item: 'drop', base: '#2a2a31', second: '#3a3636', third: '#c79a45' },
-    legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },
-    feet: { item: 'shoes', base: '#c9c1b2', second: '#d8d0c2', third: '#a12c3a', trim: '#8ff5e4', glow: ['trim'] },
-    wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },
+  // 0.99 THE RUNNER as approved (Drive: 'The Runner - APPROVED design sheet'): black suede coat, pale fur, crimson scarf and cape, brown leather,
+  // grey trousers, bandage wraps, black boots. cape = the moving cloth (world/cape.js runnerCape). face = the painted beard (style/toon.js FADE)
+  hero: { gloves: '#26262b', fingerless: true, cape: { outer: '#84464a', inner: '#572b2f' }, wears: {
+    hair: { item: 'r_locs' },
+    top: { item: 'r_coat', base: '#393638', second: '#232123', third: '#8d8a86' },
+    cuffs: { item: 'r_cuffs', base: '#70393d' },
+    hands: { item: 'gloves', base: '#26262b', short: .655 },
+    waist: { item: 'r_leather', base: '#5e4536', second: '#a08259', third: '#8f9092' },
+    legs: { item: 'r_slacks', base: '#54524f' },
+    feet: { item: 'r_boots', base: '#363436', second: '#232224', third: '#b5ad99' },
+    collar: { item: 'r_mane', base: '#a09f97', second: '#7d7c75' },
+    neck: { item: 'r_cowl', base: '#743f42' },
+    ear: { item: 'r_ring', base: '#26262b' },
   } },
   // HALCYON: sealed, matte, identical. Black plates on a black suit, one bone-white face, amber where it's awake.
   halcyon: { gloves: '#25262a', skin: '#25262a', wears: {
@@ -55,6 +70,19 @@ export const LOOKS = {
     thighR: { item: 'drop', base: '#26272b', second: '#202127', third: '#8a6a34' },
     arms: { item: 'forearms', base: '#26272d', second: '#2c2d31' },
     feet: { item: 'shoes', base: '#202127', second: '#26272c', third: '#26272d', trim: '#ff5a36', glow: ['trim'] },
+  } },
+};
+// what he wore from 0.51 to 0.97: suit, belt, thigh holster, joggers, bone runners (kept: a look is only data)
+export const OLD_LOOKS = {
+  hero: { gloves: '#2a2a31', fingerless: true, scarf: false, wears: {
+    hair: { item: 'dreads' },
+    top: { item: 'suit', base: '#3d3a3a', trim: '#8ff5e4', glow: ['trim'], roll: .545 },
+    hands: { item: 'gloves', base: '#2a2a31', short: .655 },
+    waist: { item: 'belt', base: '#2c2a2c', second: '#3a3636', third: '#c79a45' },
+    thighR: { item: 'drop', base: '#2a2a31', second: '#3a3636', third: '#c79a45' },
+    legs: { item: 'trousers', base: '#4a4745', trim: '#97928a' },
+    feet: { item: 'shoes', base: '#c9c1b2', second: '#d8d0c2', third: '#a12c3a', trim: '#8ff5e4', glow: ['trim'] },
+    wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },
   } },
 };
 // 0.73 THE HOLLOW CHOIR: a bone mask with no mouth, a long coat the colour of a bruise with a violet lining, gold where it is sewn, violet light

@@ -30,7 +30,7 @@ export class Holster {
   constructor(ch) {
     this.ch = ch; this.scene = ch.scene; this.state = 'hand'; this.t = 0; this.auto = true;   // (auto: he holsters it himself when he folds his arms; tests of the gun hold turn it off)
     this.reach = 0; this.bare = 0; this.seat = null;
-    this.seats = {}; this.homes = {}; this.then = null; this.fast = 1; this.bind(ch.gear.name);
+    this.low = !!ch.look?.cape; this.hides = ch.gearOf?.('hides').length > 0; this.seats = {}; this.homes = {}; this.then = null; this.fast = 1; this.bind(ch.gear.name);
     this._p = new Vector3(); this._d = new Vector3(); this._f = new Vector3();
   }
   get inHand() { return this.gun.parent !== this.seat || !this.seat; }
@@ -79,11 +79,12 @@ export class Holster {
   }
   // the rifle's place: flat against his back, muzzle down to his left hip, stock over the right shoulder (measured from the spine bone, in the
   // pose he is in when it is first asked for: the chest is upright then)
+  // 0.99 low: with the fur mane, the locs and the cape on, it rides lower, across the small of his back and UNDER the cape (world/cape.js lies over it)
   buildBack() {
     const ch = this.ch, sp = ch.nodes['spine_03_' + ch.tag], ne = ch.nodes['neck_01_' + ch.tag], ar = ch.nodes['upperarm_r_' + ch.tag]; if (!sp || !ne || !ar) return false;
     for (const n of [ch.root, sp, ne, ar]) n.computeWorldMatrix(true); const m = ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), U = ne.getAbsolutePosition().subtract(sp.getAbsolutePosition()).normalize(), R = Vector3.Cross(U, F).normalize();
     if (Vector3.Dot(R, ar.getAbsolutePosition().subtract(ne.getAbsolutePosition())) < 0) R.scaleInPlace(-1); F.subtractInPlace(U.scale(Vector3.Dot(U, F))).normalize();
-    const D = U.scale(-.80).subtractInPlace(R.scale(.60)).normalize(), B = F.scale(-1), at = sp.getAbsolutePosition().add(F.scale(-.205)).addInPlace(U.scale(.10)).addInPlace(R.scale(.06));   // (barrel; the gun's flat side lies on the back)
+    const D = U.scale(-.80).subtractInPlace(R.scale(.60)).normalize(), B = F.scale(-1), at = sp.getAbsolutePosition().add(F.scale(this.low ? -.212 : -.205)).addInPlace(U.scale(this.low ? -.13 : .10)).addInPlace(R.scale(this.low ? .03 : .06));   // (barrel; the gun's flat side lies on the back)
     this.gun.computeWorldMatrix(true); const det = W => { const a = Vector3.TransformNormal(Vector3.Right(), W), b = Vector3.TransformNormal(Vector3.Up(), W), c = Vector3.TransformNormal(Vector3.Forward(), W); return Math.sign(Vector3.Dot(a, Vector3.Cross(b, c))) || 1; }, want = det(this.gun.getWorldMatrix());
     const Z0 = Vector3.Cross(B, D).normalize(), Zz = Vector3.Dot(Z0, R) < 0 ? Z0.scale(-1) : Z0, hand = Math.sign(Vector3.Dot(B, Vector3.Cross(D, Zz))), X = hand === want ? B : B.scale(-1), k = ch.root.scaling.x || 1, mid = X.scale(.032 * k);   // (the model's middle plane is 3.2 cm to one side of the hand)
     const M = Matrix.FromValues(X.x * k, X.y * k, X.z * k, 0, D.x * k, D.y * k, D.z * k, 0, Zz.x * k, Zz.y * k, Zz.z * k, 0, at.x + mid.x, at.y + mid.y, at.z + mid.z, 1), s = new Vector3(), q = new Quaternion(), p = new Vector3(), par = Matrix.Invert(sp.getWorldMatrix());
@@ -138,6 +139,7 @@ export class Holster {
     this.t += dt * this.fast;
     if (!this.rack && this.ch.gear.guns.rifle && !this.seats.rifle) { const cur = this.name; this.bind('rifle'); this.build(); this.bind(cur); }   // (the rack is on his back from the start, gun in it or not)
     this.rackUpdate(dt);
+    if (this.hides) { const p = this.ch.gear.guns.pistol?.root; if (p) p.setEnabled(p.parent !== this.seats.pistol); }   // (0.99 the pistol goes under the skirt of his coat: out of sight until he draws it)
     if (this.state === 'out') {
       if (this.t >= OUT_SWAP && this.inHand) this.give(this.seat);
       this.reach = this.t < OUT_SWAP ? smooth(this.t / OUT_SWAP) : 1 - smooth((this.t - OUT_SWAP) / (OUT - OUT_SWAP));

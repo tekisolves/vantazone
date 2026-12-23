@@ -33,9 +33,10 @@ import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 // arms leaving about 1/4 of the way down from the top of the rim.
 export const SHADES = {
   up: .095, fwd: .11,   // first guess of the point between the eyes, from the head bone (the fit corrects it)
-  w: .039, h: .037,     // lens (the glass inside the rim)
-  rim: .0058,           // rim thickness (round acetate)
-  bridge: .018,         // gap between the two rims at the nose (real frames: about 16-22 mm)
+  w: .047, h: .034,     // lens (the glass inside the rim). 0.99: squarer, as on the approved sheet (was near-round, .039 x .037)
+  square: 3.4,          // 2 = an oval .. 6 = nearly a box with rounded corners
+  rim: .0050,           // rim thickness (round acetate)
+  bridge: .015,         // gap between the two rims at the nose (real frames: about 16-22 mm)
   armR: .0024,          // arm radius
   clear: .0015,         // the smallest gap we allow between any part and the skin
   faceGap: .004,        // lens glass in front of the brow / cheeks
@@ -101,7 +102,7 @@ function fitShades(head) {
   // 3. FRONT: the highest face point behind each lens + rim (9 x 9 grid), then the rim plane a few mm in front of it
   let face = -1;
   for (const L of plan.lens) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
-    if ((i / 4) ** 2 + (j / 4) ** 2 > 1.05) continue;
+    if (Math.abs(i / 4) ** S.square + Math.abs(j / 4) ** S.square > 1.05) continue;
     const z = head.frontZ(L.x + i / 4 * (S.w / 2 + S.rim), L.y + j / 4 * (S.h / 2 + S.rim)); if (z !== null && z > face) face = z; }
   plan.z = face + S.faceGap + S.rim / 2;
   // the keyhole bridge rests on the nose
@@ -143,7 +144,7 @@ export function makeShades(scene, ch) {
   const S = SHADES;
   // 0.41 MATTE, in the same light as the rest of him (style/toon.js). Champagne acetate; smoked lenses, the soft gradient is
   // painted on (dark at the top, a little lighter at the bottom, like tinted sunglasses) instead of a mirror flash.
-  const FRAME = Color3.FromHexString('#cdb98c').toLinearSpace(), TOP = Color3.FromHexString('#161317').toLinearSpace(), LOW = Color3.FromHexString('#3a3034').toLinearSpace();
+  const FRAME = Color3.FromHexString('#222024').toLinearSpace(), TOP = Color3.FromHexString('#161317').toLinearSpace(), LOW = Color3.FromHexString('#3a3034').toLinearSpace();
   const g = new TransformNode('shades', scene); g.rotationQuaternion = new Quaternion(); g.setEnabled(false);
   const self = { node: g, parts: [], fit: null };
   let off = null; const tmp = new Matrix(), sc = new Vector3(), q = new Quaternion(), tr = new Vector3();
@@ -155,9 +156,11 @@ export function makeShades(scene, ch) {
       m.position.set((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2);
       m.rotationQuaternion = new Quaternion(); Quaternion.FromUnitVectorsToRef(Vector3.Up(), new Vector3(dx / L, dy / L, dz / L), m.rotationQuaternion); fr.push(m); };
     for (const L of plan.lens) {
-      const glass = CreateCylinder('lens', { diameter: 1, height: .0025, tessellation: 24 }, scene);
+      // the same cylinder and ring as before, their points moved from the circle onto a rounded square (a "superellipse")
+      const sq = (m, grow) => { const p = m.getVerticesData('position'); for (let i = 0; i < p.length; i += 3) { const x = p[i], z = p[i + 2], d = Math.hypot(x, z); if (d < 1e-5) continue; const c = x / d, s = z / d, k = Math.pow(Math.abs(c) ** S.square + Math.abs(s) ** S.square, -1 / S.square); p[i] = x + c * grow * (k - 1); p[i + 2] = z + s * grow * (k - 1); } m.setVerticesData('position', p, true); };
+      const glass = CreateCylinder('lens', { diameter: 1, height: .0025, tessellation: 28 }, scene); sq(glass, .5);
       glass.rotation.x = Math.PI / 2; glass.scaling.set(S.w + S.rim * .5, 1, S.h + S.rim * .5); glass.position.set(L.x, L.y, plan.z - .001); ln.push(glass);
-      const r = CreateTorus('rim', { diameter: 1, thickness: S.rim / (S.w + S.rim), tessellation: 24 }, scene);
+      const r = CreateTorus('rim', { diameter: 1, thickness: S.rim / (S.w + S.rim), tessellation: 28 }, scene); sq(r, .5);
       r.rotation.x = Math.PI / 2; r.scaling.set(S.w + S.rim, S.w + S.rim, S.h + S.rim); r.position.set(L.x, L.y, plan.z); fr.push(r);
     }
     // keyhole bridge: from the top inner rim of each lens up and in, a short arch resting on the nose
@@ -185,8 +188,8 @@ export function makeShades(scene, ch) {
     // 6. CHECK: sample the rims, the lenses and the arms, measure the gap to the head (negative = it pierces him)
     let minGap = 1e9, worst = '';
     const probe = (p, r, what) => { const dd = hm.gap(p) - r; if (dd < minGap) { minGap = dd; worst = what; } };
-    for (const L of plan.lens) for (let a = 0; a < 6.283; a += .12) probe([L.x + Math.cos(a) * (S.w + S.rim) / 2, L.y + Math.sin(a) * (S.h + S.rim) / 2, plan.z], S.rim / 2, 'rim');
-    for (const L of plan.lens) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i * i + j * j <= 9) probe([L.x + i / 3 * S.w / 2, L.y + j / 3 * S.h / 2, plan.z - .001], .00125, 'lens');
+    for (const L of plan.lens) for (let a = 0; a < 6.283; a += .12) probe([L.x + Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** (2 / S.square) * (S.w + S.rim) / 2, L.y + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** (2 / S.square) * (S.h + S.rim) / 2, plan.z], S.rim / 2, 'rim');
+    for (const L of plan.lens) for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (Math.abs(i / 3) ** S.square + Math.abs(j / 3) ** S.square <= 1.02) probe([L.x + i / 3 * S.w / 2, L.y + j / 3 * S.h / 2, plan.z - .001], .00125, 'lens');
     for (const A of plan.arms) for (let i = 1; i < A.chain.length; i++) { const a = A.chain[i - 1], cc = A.chain[i]; for (let t = 0; t < 1; t += .4) probe([a[0] + (cc[0] - a[0]) * t, a[1] + (cc[1] - a[1]) * t, a[2] + (cc[2] - a[2]) * t], S.armR * 1.35, 'arm'); }
     self.fit = { minGap: +minGap.toFixed(4), worst, z: +plan.z.toFixed(4), lens: plan.lens.map(l => [+l.x.toFixed(4), +l.y.toFixed(4)]),
       ears: plan.arms.map(a => ({ sd: a.sd, top: +a.ear.top.toFixed(4), front: +a.ear.front.toFixed(4), back: +a.ear.back.toFixed(4), guessed: !!a.ear.guessed })) };

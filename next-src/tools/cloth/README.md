@@ -35,3 +35,8 @@ Shadows between layers, hiding what is covered and tucking under are worked out 
 - Skin weights: Abdrashitov et al., "Robust Skin Weights Transfer via Weight Inpainting" (Epic Games, SIGGRAPH Asia 2023)
 - Merging a whole outfit into one mesh: Epic's docs, "Working with Modular Characters"
 - Pattern that stands still behind the cloth: Gankutsuou. `public/cloth_pattern.webp` is our own tile (chevrons and diamonds)
+
+## The Runner's own clothes (0.99)
+`python3 body.py` then `python3 runner_kit.py` (3 seconds) -> `public/runner_kit.glb`. Everything from the approved design sheet except the cape, which is
+simulated cloth (`src/world/cape.js`). It needs `public/wardrobe.glb` to be there: his coat is cut from the suit in it. needs also: fast-simplification.
+Below the waist the coat hangs on the strings in `src/world/coat.js`: CUT_A and CUT_B here and `CUT.runner` there are the same numbers.

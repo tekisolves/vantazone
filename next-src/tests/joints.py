@@ -18,12 +18,13 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 240, 'height': 240}); pg.on('pageerror', lambda e: errs.append(str(e)[:300])); E = pg.evaluate
     pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false")
+    # (0.99: his WHOLE body is compared, covered or not; soft things that lie loose on top, the fur, the scarf and the locs, are left out)
     # ---- RAMP: child share per 2 cm bin across each joint, body vs outfit
     r = E("""(()=>{const ch=VZN.scene.player.ch,body=ch.meshes.find(m=>m.skeleton&&!m.name.startsWith('outfit')),out={};
       const share=(m,pa,cn,nx)=>{const B=m.skeleton.bones,jp=n=>{const M=B.find(x=>x.name==n).getAbsoluteInverseBindMatrix().clone().invert();return [M.m[12],M.m[13],M.m[14]]};
         const P=m.getVerticesData('position'),J=m.getVerticesData('matricesIndices'),W=m.getVerticesData('matricesWeights'),pi=B.findIndex(x=>x.name==pa),ci=B.findIndex(x=>x.name==cn),J0=jp(cn),J1=nx?jp(nx):null;
         let d=J1?[J1[0]-J0[0],J1[1]-J0[1],J1[2]-J0[2]]:(()=>{const a=jp(pa);return [J0[0]-a[0],J0[1]-a[1],J0[2]-a[2]]})();const L=Math.hypot(...d);d=d.map(x=>x/L);const bins={};
-        const idx=m.getIndices(),used=new Set(idx);for(let v=0;v<P.length/3;v++){if(!used.has(v))continue;let wp=0,wc=0;for(let k=0;k<4;k++){if(J[v*4+k]==pi)wp+=W[v*4+k];if(J[v*4+k]==ci)wc+=W[v*4+k]}if(wp+wc<.3)continue;
+        const idx=m===body?ch.bare.idx:m.getIndices(),used=new Set(idx);for(let v=0;v<P.length/3;v++){if(!used.has(v)||(m===ch.outfit&&m.built.loose[v]))continue;let wp=0,wc=0;for(let k=0;k<4;k++){if(J[v*4+k]==pi)wp+=W[v*4+k];if(J[v*4+k]==ci)wc+=W[v*4+k]}if(wp+wc<.3)continue;
           const t=(P[v*3]-J0[0])*d[0]+(P[v*3+1]-J0[1])*d[1]+(P[v*3+2]-J0[2])*d[2],k=Math.round(t*50);if(Math.abs(k)>3)continue;(bins[k]=bins[k]||[]).push(wc/(wp+wc))}
         const o={};for(const k in bins)if(bins[k].length>=3)o[k]=bins[k].reduce((a,b)=>a+b)/bins[k].length;return o};
       for(const [pa,cn,nx] of [['clavicle_l','upperarm_l','lowerarm_l'],['upperarm_l','lowerarm_l','hand_l'],['lowerarm_l','hand_l',null],['thigh_l','calf_l','foot_l'],['calf_l','foot_l','ball_l'],['upperarm_r','lowerarm_r','hand_r'],['thigh_r','calf_r','foot_r']]){
