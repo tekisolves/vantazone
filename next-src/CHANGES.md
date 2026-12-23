@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## 0.102.0 (23 Dec 2026): NATURAL HANDS
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| the shape of the hand in any moment | `SHAPES` in `src/world/hands.js` |
+| how alive a loose hand is | `HAND_LIFE` in `src/world/hands.js` |
+
+- **Why they looked flat:** a sprint, a glide and a jump used nearly straight fingers, and in Campaign he is almost always doing one of those.
+- **New shapes** from measured resting angles (Lee & Jung 2014) and from how animators pose hands (AnimSchool, Animation Mentor): the curve lives in the first two joints, the index floats a little straighter, middle and ring stay together, the little finger goes its own way. A full sprint has its own loose, cupped hand.
+- **The palm decides:** palm up, the fingers curl in; palm down, they open. Each finger drifts slowly on its own (before: a fast tremble), trails when the hand whips round, and his two hands are never the same.
+- Every hero and every trooper has these hands. Holding a gun, a fist and a hand pressed to the ground are as before.
+- Skin no longer pokes through the glove cuffs in the Campaign outfit.
+- Look: `python3 next-src/tests/_hands_film.py`. Not tried on the real Motorola.
+
 ## 0.101.0 (23 Dec 2026): EVERY HERO KEPT, one line to switch; the campaign starts him with only a satchel
 **Want to change something? Start here**
 | I want to... | Where |

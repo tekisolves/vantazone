@@ -484,14 +484,16 @@ export class Limbs {
     if (!dead) { const air = s.ground === false; if (this.wasAir && !air) this.w.land = Math.min(1, .35 + Math.abs(this.lastVy || 0) / 12); this.wasAir = air; this.lastVy = s.vy ?? 0;
       this.w.land = Math.max(0, (this.w.land || 0) - dt / .3);
       if (this.w.land > .02) { H.l.want('spread', this.w.land * 2.5); if (!gunOn) H.r.want('spread', this.w.land * 2.5); }
-      H.l.flutter = Math.max(H.l.flutter, .2); if (!gunOn) H.r.flutter = Math.max(H.r.flutter, .2); }
+      // 0.102 loose = nothing in the hand and nothing being done with it: it hangs by its own weight and drifts slowly (world/hands.js HAND_LIFE)
+      const F = ch.state.F && clipHands(ch.state.F) ? 1 : 0, busy = Math.max(F, this.w.coil || 0, this.w.strike || 0, this.w.guard || 0, this.w.hook || 0, this.w.ward || 0, this.w.plant || 0, this.w.clench || 0, this.force ? 1 : 0);
+      const sup = st ? clamp((st.supportW || 0) * 1.25) : 0; H.l.loose = clamp(1 - Math.max(busy, sup)); H.r.loose = gunOn ? 0 : clamp(1 - busy); } else H.l.loose = H.r.loose = .5;
     H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
     H.l.update(dt); H.r.update(dt);
   }
-  // a hand with nothing in it: relaxed standing and walking, a loose sprinter's hand at a run, long and flat at a full sprint
+  // a hand with nothing in it: relaxed standing and walking, a loose sprinter's hand at a run, the same hand opened by the speed at a full sprint (0.102: it was flat)
   freeHand(h, v, run, sprint, w) {
     if (w <= .001) return;
-    h.want('relaxed', w * (1 - run)); h.want('run', w * run * (1 - sprint)); h.want('blade', w * sprint * .8); h.want('run', w * sprint * .2);
+    h.want('relaxed', w * (1 - run)); h.want('run', w * run * (1 - sprint)); h.want('sprint', w * sprint * .75); h.want('run', w * sprint * .25);
   }
 
   // ---- THE GRIP: close each finger of the gun hand until it touches the gun (GraspIt!-style auto-grasp), once. The index

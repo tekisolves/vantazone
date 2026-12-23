@@ -78,7 +78,7 @@ OUT['satchel'] = bag; COVER['satchel'] = np.zeros(len(V2), bool)
 # the strap presses the shirt down, and shades it along both sides
 d_, _ = cKDTree(mid).query(sv); press = np.clip(1 - d_ / .034, 0, 1) * ~sl; ao_ = np.clip(.95 - .5 * sl, 0, 1) * (1 - .40 * np.clip(1 - np.abs(d_ - .024) / .012, 0, 1) * ~sl); tcv = ((sv * np.c_[np.sign(sv[:, 0] + 1e-9), np.ones((len(sv), 2))]) - SH_) @ AD_
 hemz = (sv[:, 1] < HEM + .024) & (np.abs(sv[:, 0]) < .25) | (tcv > .150) & (np.abs(sv[:, 0]) > .245) | (np.hypot(sv[:, 0], sv[:, 2] + .036) < .096) & (sv[:, 1] > 1.44); pv, pn = unpose(sv - sn * (press ** .5 * .0035)[:, None], sn, ws, A50); tee_.add(pv, sf, ws, zone=np.where(sl | hemz, 1, 0), n=pn, ao=ao_)
-OUT['tee'] = tee_; COVER['tee'] = (yb > .97) & (xb < .365) & (np.hypot(xb, V2[:, 2] + .036) > .098) & (yb < 1.56) | (yb > .97) & (yb < 1.44) & (xb < .365)          # (his skin under the shirt isn't drawn, so it can never show through)
+OUT['tee'] = tee_; COVER['tee'] = (yb > .97) & (xb < .365) & (np.hypot(xb, V2[:, 2] + .036) > .098) & (yb < 1.56) | (yb > .97) & (yb < 1.44) & (xb < .365) | (xb > .670) & (armb > .5)          # (his skin under the shirt, and under the glove cuffs the jacket's sleeves used to hide, isn't drawn, so it can never show through)
 for k_, it_ in OUT.items():
     a_ = it_.arrays(); bad = [q for q in 'vnuwc' if not np.isfinite(a_[q]).all()]; bad and print('BAD', k_, bad)
 if __name__ == '__main__': save(PUB + 'runner2_start.glb', 'r2s_', OUT, COVER)

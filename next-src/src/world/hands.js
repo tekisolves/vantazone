@@ -213,20 +213,35 @@ const chunk = a => { const o = []; for (let i = 0; i < a.length; i += 4) o.push(
 // animators pose hands: the little finger always curls a little more than the index (the "cascade"), a relaxed hand is
 // never flat, a fist tucks the thumb over the middle finger's second joint.
 // ---------------------------------------------------------------------------------------------------------------------------
+// 0.102 NATURAL HANDS. His fingers were nearly straight in a sprint, a glide and a jump, which is most of what he does ("too flat"). The new shapes follow:
+//   - measured resting angles, knuckle / middle / tip in degrees: index 27/26/10, middle 32/27/10, ring 24/32/8, little 29/34/12 (Lee & Jung 2014,
+//     Int. J. Occup. Safety Ergon. 20:1), opened up about a third more so they read on a phone
+//   - how animators pose hands (AnimSchool, Animation Mentor): the curve lives in the first TWO joints and the tip only follows; the index floats a little
+//     straighter than the rest; middle and ring stay close as a pair; the little finger goes its own way; never evenly spaced, never a "spatula"
 export const SHAPES = {
   //               thumb                  index                  middle                 ring                   pinky
-  relaxed: { thumb: [.15, .25, .3, .25],   index: [.32, .45, .25, 0],  middle: [.38, .55, .3, 0],  ring: [.45, .62, .34, 0],  pinky: [.52, .7, .38, 0] },
-  open:    { thumb: [-.1, -.35, .1, .05], index: [.06, .1, .06, .1],  middle: [.08, .12, .07, .03], ring: [.1, .14, .08, -.04], pinky: [.13, .18, .1, -.12] },
-  spread:  { thumb: [-.2, -.7, 0, 0],index: [-.08, .04, .04, .28],middle: [-.06, .05, .04, .05], ring: [-.04, .06, .05, -.18], pinky: [0, .08, .06, -.42] },
+  relaxed: { thumb: [.24, .42, .34, .2],   index: [.46, .53, .19, .0],  middle: [.64, .66, .20, .0],  ring: [.68, .78, .21, .05],  pinky: [.60, .82, .27, .05] },
+  open:    { thumb: [-.02, -.2, .18, .1], index: [.12, .22, .09, .10],  middle: [.24, .32, .11, .02], ring: [.30, .38, .12, -.03], pinky: [.24, .36, .14, -.16] },
+  // arms out for balance: the hand is open, but every finger still has its curve
+  spread:  { thumb: [-.12, -.5, .14, .1], index: [.04, .22, .08, .22], middle: [.18, .34, .11, .03], ring: [.24, .38, .12, -.11], pinky: [.10, .28, .12, -.34] },
   fist:    { thumb: [.5, .7, .7, .5],  index: [1.45, 1.6, .9, 0],  middle: [1.5, 1.65, .95, 0], ring: [1.52, 1.68, .98, 0], pinky: [1.55, 1.7, 1.0, 0] },
-  // a sprinter's hand: loose, slightly cupped, thumb resting on the index (a tense fist slows you down, coaches say)
-  run:     { thumb: [.3, .5, .4, .3],    index: [.45, .7, .4, 0],   middle: [.55, .8, .45, 0],  ring: [.62, .88, .5, 0],  pinky: [.7, .95, .55, 0] },
-  // the "knife hand" of a fast sprint and the Rush: long, flat, fingers together
-  blade:   { thumb: [.1, .25, .15, .1],   index: [.06, .08, .05, -.03], middle: [.06, .08, .05, 0], ring: [.07, .09, .05, .03], pinky: [.09, .1, .06, .06] },
+  // a runner's hand: loose, cupped, as if holding something he mustn't crush, thumb resting on the index (a tense fist slows you down, coaches say)
+  run:     { thumb: [.34, .58, .45, .3],    index: [.56, .82, .30, -.02],   middle: [.76, .98, .34, 0],  ring: [.84, 1.06, .36, .05],  pinky: [.80, 1.04, .40, .07] },
+  // flat out: the same hand, opened by the speed, never straight
+  sprint:  { thumb: [.26, .47, .36, .2],   index: [.30, .48, .18, -.02],   middle: [.48, .64, .21, 0],  ring: [.58, .74, .23, .05],  pinky: [.54, .78, .28, .05] },
+  // the "knife hand" of the Rush and flight: long and together, with the soft step from index to little finger a real one has
+  blade:   { thumb: [.24, .44, .28, .15],   index: [.10, .16, .07, -.03], middle: [.20, .24, .09, 0], ring: [.27, .30, .10, .03], pinky: [.30, .34, .12, .03] },
   // brushing the tall grass: open, soft, fingertips trailing (the stalks run through them)
-  brush:   { thumb: [0, -.1, .2, .15],     index: [.12, .25, .2, .12], middle: [.14, .28, .22, .04], ring: [.16, .3, .24, -.05], pinky: [.2, .34, .26, -.14] },
-  // reaching for the ground in a slide: open and pressed flat, fingers spread to take the weight
+  brush:   { thumb: [.05, .0, .22, .15],     index: [.16, .30, .14, .12], middle: [.24, .38, .16, .04], ring: [.28, .42, .16, -.04], pinky: [.24, .42, .2, -.14] },
+  // reaching for the ground in a slide: pressed flat, fingers spread to take the weight (this one IS flat: the ground makes it so)
   plant:   { thumb: [-.2, -.6, 0, 0],    index: [-.1, .05, .1, .22], middle: [-.1, .05, .1, .06], ring: [-.08, .06, .1, -.12], pinky: [-.05, .08, .1, -.3] },
+};
+// what keeps a loose hand alive (0 = off). Only for shapes that are not holding or hitting anything: Hand.loose, set by world/limbs.js
+export const HAND_LIFE = {
+  turnUp: .30,      // palm turned up, the fingers curl in (their middle joint about 17 degrees more: Lee & Jung); palm down, they open a touch
+  drift: .055,      // each finger's own slow wander (rad), over 3 to 6 s. Replaces a fast tremble he had even standing still
+  swing: .030,      // how much the fingers trail when the hand whips round (was .018)
+  own: .06,         // his two hands are never the same: how different (rad)
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -264,7 +279,9 @@ export class Hand {
     this.cur = {}; this.vel = {}; this.tgt = {};
     for (const f of FINGER_NAMES) { this.cur[f] = SHAPES.relaxed[f].slice(); this.vel[f] = [0, 0, 0, 0]; this.tgt[f] = SHAPES.relaxed[f].slice(); }
     this.mix = []; this.drag = new Vector3(); this.prevQ = new Quaternion(); this.hasPrev = false; this.flutter = 0; this.T = Math.random() * 10;
-    this.speed = 1; this.squeeze = 0;
+    this.speed = 1; this.squeeze = 0; this.loose = 0; this.loose0 = 0; this.turn = 0;
+    // his own hand: a small fixed difference per finger, not the same left and right
+    this.own = {}; FINGER_NAMES.forEach((f, i) => { this.own[f] = Math.sin(i * 2.4 + (side === 'r' ? 1.1 : 4.0)) * HAND_LIFE.own; });
   }
   // does a small turn about `axis` move `dir` toward `to`?
   moves(axis, dir, to) { const q = Quaternion.RotationAxis(axis, .1), m = new Matrix(); Matrix.FromQuaternionToRef(q, m); const d2 = Vector3.TransformNormal(dir, m); return Vector3.Dot(d2, to) > Vector3.Dot(dir, to); }
@@ -286,7 +303,11 @@ export class Hand {
       if (ang > 1e-4 && Number.isFinite(ang)) { TV1.set(TQ2.x, TQ2.y, TQ2.z).normalize().scaleInPlace(Math.sign(TQ2.w) || 1);
         this.node.getWorldMatrix().invertToRef(TM1); Vector3.TransformNormalToRef(TV1, TM1, TV2); TV2.normalize(); wb = TV2.z * ang / dt * -this.pn; } }
     this.prevQ.copyFrom(q); this.hasPrev = true;
-    const dragB = Math.max(-.35, Math.min(.35, wb * .018));
+    const dragB = Math.max(-.35, Math.min(.35, wb * HAND_LIFE.swing));
+    // LOOSE (0..1, eased): how free this hand is to hang by its own weight. The palm's own direction decides how it hangs
+    this.loose0 += (this.loose - this.loose0) * (1 - Math.exp(-dt / .15)); const K = this.loose0;
+    const wm = this.node.getWorldMatrix().m, up = this.pn * wm[1] / (Math.hypot(wm[0], wm[1], wm[2]) || 1);   // (+1 = palm to the sky)
+    this.turn += (Math.max(-.3, up) - this.turn) * (1 - Math.exp(-dt / .12));
     // each finger lags the one before it a touch (index first, little finger last): the closing hand ROLLS
     const lag = { thumb: .0, index: .0, middle: .012, ring: .024, pinky: .036 };
     for (const f of FINGER_NAMES) {
@@ -295,6 +316,8 @@ export class Hand {
         let target = this.tgt[f][i] + (i < 3 && f !== 'thumb' ? dragB * (i === 0 ? .6 : 1) : 0);
         // flutter: small, quick, out-of-step finger movement while brushing grass or in the Rush (life, not noise)
         if (this.flutter > 0 && i < 3) target += this.flutter * .12 * Math.sin(this.T * 13 + FINGER_NAMES.indexOf(f) * 1.7 + i);
+        if (K > .01 && i < 3) { const n = FINGER_NAMES.indexOf(f), w = f === 'thumb' ? .4 : 1;
+          target += K * w * (this.own[f] * (i === 2 ? .4 : 1) + (i === 1 ? HAND_LIFE.turnUp * this.turn : 0) + HAND_LIFE.drift * (i === 2 ? .3 : 1) * (Math.sin(this.T * (1.05 + .17 * n) + n * 1.9) * .6 + Math.sin(this.T * (.43 + .07 * n) + n * 2.7) * .4)); }
         if (this.squeeze > 0 && f === 'index' && i > 0) target += this.squeeze * .32;   // the trigger finger presses on a shot
         // critically damped spring (exact): no overshoot, no jitter, same feel at any frame rate
         const j0 = this.cur[f][i] - target, j1 = this.vel[f][i] + j0 * y;
