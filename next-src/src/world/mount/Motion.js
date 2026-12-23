@@ -9,5 +9,6 @@ export class Motion {
     this.rollRate = 0;               // how fast he is leaning over (radians a second)
     this.load = 1;                   // how heavy everyone feels: 1 = normal, 3 = pulling out of a dive, 0 = floating
     this.surge = 0;                  // speeding up (+) or braking (-), in g
-    this.stride = 0; this.gallop = 0; this.effort = 0; }   // written by the body: where the stride is, how strongly it runs, how hard he works
+    this.stride = 0; this.gallop = 0; this.effort = 0;
+    this.coil = 0; this.slip = 0; }  // winding up for a burst; wings shut tight, 0..1   // written by the body: where the stride is, how strongly it runs, how hard he works
 }

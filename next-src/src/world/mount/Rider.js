@@ -5,6 +5,7 @@
 //   - he steers with the inside rein back and out, and gives with the outside hand, so the head is never pulled two ways
 //   - he shifts his weight to the inside and presses the inside foot down
 //   - in a gallop he stands in the pegs and lets the beast move under him: knees and hips take the shocks, head and hands stay quiet
+//   - he feels a burst coming and folds down onto the neck; it still throws him back; when the wings shut he makes himself as small as he can
 //   - he goes low when it's fast, sits back to slow down, sinks when a dive pulls out and floats when it drops away
 // GESTURES are small things on top (nudge, pat, brace...). Add your own to GESTURES: a length in seconds and what it changes.
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -36,7 +37,7 @@ export class Rider {
   tick(dt, k = 1) { const { q, motion: m, seat, pegs, pat } = this.mount, V = this.v, root = this.hero.root; this.t += dt;
     glide(this, V, 'steer', m.ahead, 7, dt); glide(this, V, 'weight', m.turn * .65 + m.ahead * .35, 5, dt); glide(this, V, 'fast', clamp((m.speed - 26) / 40) * m.air, 3.6, dt); glide(this, V, 'sink', clamp(m.load - 1, -.8, 1.6), 9, dt); glide(this, V, 'climb', m.climb * m.air, 4, dt); glide(this, V, 'sit', m.gallop, 5, dt);
     // the numbers of this frame. Gestures may add to them. (left is +)
-    const r = { rise: this.sit * (RIDING.stand + .045 * Math.sin(m.stride - 1.1)) + this.fast * .07 - this.sink * .06, fold: .30 + this.fast * RIDING.low + this.climb * .35 + clamp(m.surge, -1, 1) * -.22 + this.sit * .12, hands: 0, reach: 0, heels: 0, pat: 0, beat: 0, glance: 0 };
+    const r = { rise: this.sit * (RIDING.stand + .045 * Math.sin(m.stride - 1.1)) + this.fast * .07 * (1 - m.slip) - this.sink * .06 - m.coil * .03, fold: .30 + m.coil * .55 + m.slip * .22 + this.fast * RIDING.low + this.climb * .35 + clamp(m.surge, -1, 1.6) * -.30 * (1 - m.slip * .5) + this.sit * .12, hands: 0, reach: 0, heels: 0, pat: 0, beat: 0, glance: 0 };
     if (this.gesture) { const g = this.gesture; g.u += dt / g.time; if (g.u >= 1) this.gesture = null; else g.on(r, g.u); } else if ((this.nextIdle -= dt) < 0) { this.nextIdle = 7 + Math.random() * 8; if (Math.abs(this.steer) < .15 && this.fast < .3 && m.air) this.do('look'); }
     const s = this.steer, w = this.weight, dir = (f, u, l) => new Vector3(-l, u, f).applyRotationQuaternion(q), at = (o, f, u, l) => o.add(dir(f, u, l)), S = seat.getAbsolutePosition();
     // HIPS: into the turn, up off the seat in a gallop, back when braking

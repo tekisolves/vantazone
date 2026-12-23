@@ -5,6 +5,8 @@
 //   - GALLOP (horses, cheetahs): four separate beats, never two legs together: hind, other hind, then the forelegs, the LEADING one last. He leads with the leg on the inside
 //     of the turn and changes lead when the turn changes, as a horse does. Back stretched and back curled take turns (Hildebrand 1959; Kamimura 2021, Scientific Reports)
 //   - EFFORT (birds again): he runs and beats hard when he climbs or speeds up, then rests on open wings for a while. Nobody runs like a machine
+//   - SPEED (birds that 'bound'): the faster they go, the more they alternate a few hard beats with the wings shut tight, to slip through the air (Tobalske 1999, J. Exp. Biology).
+//     And before any burst he winds up, as a cat does before it springs: slower, curled, wings high. Then everything goes at once
 //   - TAIL (cheetahs): it swings first, against the lean, to start and to catch a turn (Patel 2016, Biology Open: the fur works on the air like a brake), then settles behind him
 //   - HIND LEGS (birds of prey): the inside one drops out into the wind to brake that side, the other tucks away. Both swing forward to stop
 // Want to change a pose? POSES is the only place with numbers. Angles in degrees.
@@ -15,8 +17,8 @@ import { rot, mul, wander, clamp, smooth, glide, X, Y, Z } from './spring.js';
 // air: 0 standing (clips move the legs), 1 flying.   fold: 0 open wing, 1 closed on his back.   beat: size of the wing beat, rate: beats per second
 // up: how high the wings are held.   sweep: wings back.   elbow: how bent (the M).   tip: wingtips up (+) or down (-).   aoa: wing tilted to brake
 // legs: tuck | claws | reach (landing), 0..1 each.   rear: up on his hind legs.   neck: head down (-) up (+).   tail: up (+)   arch: back bent
-// gallop: how much of his whole body runs on the air, 0..1.   crouch: down on bent legs
-const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0 };
+// gallop: how much of his whole body runs on the air, 0..1.   crouch: down on bent legs.   coil: winding up in the air before a burst, 0..1.   slip: wings shut tight at speed, 0..1
+const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0, coil: 0, slip: 0 };
 export const POSES = {
   stand:  { fold: 1 },
   crouch: { fold: .55, up: 30, crouch: 1, neck: -8 },                                                 // the breath before a jump: down on his legs, wings loosening                                                                              // wings closed, recorded clips do the rest
@@ -28,12 +30,17 @@ export const POSES = {
   bank:   { air: 1, gallop: 0.45, beat: 3, rate: .4, up: 7, tip: 18, sweep: 6, elbow: 10, tuck: 1, tail: 8 },
   dive:   { air: 1, gallop: 0.1, beat: 0, up: 12, sweep: 26, elbow: 58, tip: -6, tuck: 1, neck: 2, tail: 0 },      // the stoop
   speed:  { air: 1, gallop: 1, beat: 20, rate: 1.9, up: 4, sweep: 20, elbow: 32, tip: 2, tuck: 1, neck: -2 },    // short fast beats, wings swept
+  gather: { air: 1, coil: 1, beat: 6, rate: .8, up: 16, tip: 14, elbow: 10, tuck: .6, neck: -6, tail: 10 },   // the breath before the burst
+  burst:  { air: 1, beat: 60, rate: 1.35, up: 4, sweep: 4, elbow: 6, tip: 4, tuck: 1, neck: 4, gallop: .5 },   // one enormous beat, all of him behind it
+  bullet: { air: 1, beat: 0, slip: 1, up: -14, sweep: 74, elbow: 14, tip: -5, tuck: 1, neck: 6, tail: -4 },              // wings shut tight along his sides: an arrow
   strike: { air: 1, beat: 6, rate: 1.4, up: 44, sweep: -6, elbow: 14, tip: 16, aoa: 34, claws: 1, neck: -14, tail: -26, jaw: 1 },   // wings thrown up and back, claws first
   brake:  { air: 1, gallop: 0.25, beat: 30, rate: 1.6, up: 26, tip: 10, aoa: 26, reach: 1, tail: -18, neck: -6 },   // landing
   rear:   { fold: 0, rear: 1, beat: 14, rate: 1.1, up: 40, tip: 14, elbow: 16, sweep: 8, neck: -10, jaw: .8 },
 };
 // how quickly each number gets there (higher = quicker)
-const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9 };
+const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9, coil: 6.5, slip: 7 };
+// AT SPEED: how long he beats, then how long he slips through the air with his wings shut (seconds, a little different every time)
+const BOUND = { beat: 1.25, slip: 1.5 };
 // WHEN each leg does its part, as a share of one stride. Leading with the right: left hind, right hind, left fore, right fore. Leading left is the mirror
 const BEATS = { Hind: [0, .16], Front: [.05, .23] };                     // [the trailing leg, the leading leg]
 
@@ -55,43 +62,51 @@ export class SkreeBody extends BeastBody {
   }
   foldTo(open, k) { return k < .0005 ? open : Quaternion.Slerp(Quaternion.Slerp(this.like(open, this.half), this.half, k), Quaternion.Slerp(this.half, this.shut, k), k); }
 
+  go(name, more) { super.go(name, more); this.since = 0; this.shutFor = 0; if (name === 'burst') this.phase = (Math.ceil(this.phase / (Math.PI * 2) - .25) + .25) * Math.PI * 2; }                        // (a burst always starts with the wings at the top)
+  // fast flying is a rhythm, not a pose: the big beat -> shut; then a few beats -> shut -> a few beats ...
+  bound(dt) { this.since += dt; const n = this.name; if (n !== 'burst' && n !== 'speed') return; const shut = n === 'burst' ? this.since > .50 : this.shutFor > 0;
+    if (n === 'burst') { if (shut && !this.arrow) this.hold('bullet'); }
+    else if (shut) { if ((this.shutFor -= dt) <= 0) { this.since = 0; this.hold('speed'); } } else if (this.since > BOUND.beat * (1 + .25 * wander(this.t, 7)) && Math.abs(this.motion.ahead) < .55) { this.shutFor = BOUND.slip * (1 + .3 * wander(this.t, 8)); this.hold('bullet'); }     // (not in a hard turn: there he needs his wings)
+    this.arrow = n === 'burst' ? shut : this.shutFor > 0; }
+  hold(pose) { Object.assign(this.want, this.zero, this.poses[pose]); }
+
   // ---- called by BeastBody once a frame, after the clips
-  shape(dt) { this.decide(dt); this.wings(); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); this.crest(); }
+  shape(dt) { this.bound(dt); this.decide(dt); this.wings(); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); this.crest(); }
 
   // how hard he works, which leg leads, where the stride is
   decide(dt) { const n = this.now, m = this.motion, want = this.want;
     // a few strides of work, then a rest on open wings. Climbing, speeding up or being asked for more ends the rest at once
     const need = clamp(m.climb * 2.2 + Math.max(0, m.surge) * 1.6 + (this.name === 'speed' || this.name === 'climb' ? 1 : 0)), mood = smooth(.5 + wander(this.t * .62, 3) * 1.5); glide(this, this.vel, 'effort', this.name === 'fly' ? clamp(.30 + .70 * mood + need) : 1, 2.6, dt); m.effort = this.effort * n.gallop;
     if (Math.abs(m.ahead) > .2) this.side = Math.sign(m.ahead); glide(this, this.vel, 'lead', this.side || 1, 3, dt);                                                     // the inside leg leads
-    this.phase += dt * n.rate * Math.PI * 2 * (.86 + .14 * this.effort + .05 * wander(this.t, 9)); m.stride = this.phase; m.gallop = n.gallop * this.effort; }
+    this.phase += dt * n.rate * Math.PI * 2 * (.86 + .14 * this.effort + .05 * wander(this.t, 9)); m.stride = this.phase; m.gallop = n.gallop * this.effort * (1 - n.coil); m.coil = n.coil; m.slip = n.slip; }
 
   // ---- WINGS. s = the arm's place in the beat, the hand follows a quarter of a beat later
-  wings() { const n = this.now, m = this.motion, p = this.phase, beat = n.beat * (.35 + .65 * this.effort), s = Math.sin(p), c = Math.cos(p), rising = Math.max(0, c) ** 2, big = Math.min(1, beat / 30), hand = Math.sin(p - 1.15), heavy = clamp(m.load - 1, -.8, 2.2) * n.air;
+  wings() { const n = this.now, m = this.motion, p = this.phase, beat = n.beat * (.35 + .65 * this.effort) * (1 - .85 * n.coil), s = Math.sin(p), c = Math.cos(p), rising = Math.max(0, c) ** 2, big = Math.min(1, beat / 30), hand = Math.sin(p - 1.15), heavy = clamp(m.load - 1, -.8, 2.2) * n.air;
     for (const o of [1, -1]) { const S = o > 0 ? 'L' : 'R', T = m.turn * o, trim = wander(this.t * 1.5, 20 + o) * 1.6 * n.air - m.rollRate * o * 5 * n.air;                                 // each wing trims itself all the time, and works against the lean to catch it
-      const spread = mul(rot(Z, n.up + s * beat - T * 7 + trim + heavy * 5), rot(Y, n.sweep + rising * big * 9 + T * 5), rot(X, -n.aoa - c * beat * .28 + trim), this.flat);
-      const fore = mul(this.bend(-n.elbow - rising * big * 26 - Math.max(0, T) * 7), this.lift(n.tip * .5 + hand * beat * .34 + heavy * 4)), tip = mul(this.bend(n.elbow * 1.15 + rising * big * 34 + Math.max(0, T) * 9), this.lift(n.tip + hand * beat * .55 + heavy * 8 + wander(this.t * 4.4, 30 + o) * 1.4 * n.air));                       // pulling out of a dive bends the tips up
+      const spread = mul(rot(Z, n.up + n.coil * 34 + s * beat - T * 7 + trim + heavy * 5), rot(Y, n.sweep + rising * big * 9 + T * 5), rot(X, -n.aoa - c * beat * .28 + trim), this.flat);
+      const fore = mul(this.bend(-n.elbow - n.coil * 16 - rising * big * 26 - Math.max(0, T) * 7), this.lift(n.tip * .5 + hand * beat * .34 + heavy * 4)), tip = mul(this.bend(n.elbow * 1.15 + rising * big * 34 + Math.max(0, T) * 9), this.lift(n.tip + hand * beat * .55 + heavy * 8 + wander(this.t * 4.4, 30 + o) * 1.4 * n.air));                       // pulling out of a dive bends the tips up
       const q = [this.foldTo(spread, n.fold), Quaternion.Slerp(fore, mul(this.bend(68), this.lift(2)), n.fold), Quaternion.Slerp(tip, mul(this.bend(10), this.lift(-4)), n.fold)];
       ['Wing_Arm_', 'Wing_Fore_', 'Wing_Hand_'].forEach((b, i) => this.bone(b + S).rotationQuaternion.copyFrom(o > 0 ? q[i] : mirror(q[i])));
       this.bone('Wing_Arm_' + S).scaling.setAll(1 - .40 * n.fold); this.bone('Wing_Hand_' + S).scaling.setAll(1 - .16 * n.fold); } }                                             // closed wings get smaller: his real feathers would slide under each other
 
   // ---- THE BODY IN THE AIR
-  fly(dt) { const n = this.now, m = this.motion, a = n.air, G = m.gallop, p = this.phase, T = m.turn, beat = n.beat * (.35 + .65 * this.effort), at = o => Math.cos(p - 3.9 - o), back = G * at(0), dip = -Math.cos(p) * beat * .10, yaw = d => rot(Y, T * d), heavy = clamp(m.load - 1, -.8, 2.2);
+  fly(dt) { const n = this.now, m = this.motion, a = n.air, G = m.gallop, p = this.phase, T = m.turn, beat = n.beat * (.35 + .65 * this.effort), at = o => Math.cos(p - 3.9 - o), back = G * at(0) - n.coil * 1.15, dip = -Math.cos(p) * beat * .10, yaw = d => rot(Y, T * d), heavy = clamp(m.load - 1, -.8, 2.2);
     this.rock = G * 3.2 * at(.9);
     // the back curls and stretches; the wave runs from the hips to the shoulders. In a turn the hips swing out a little and he bends round the inside leg, like a horse
     this.put('Hips', mul(yaw(-6), rot(Z, m.rollRate * -3), rot(X, dip * .3 + n.arch * 2 + back * 15 - G * 2 + heavy * 2)), a); this.put('Spine', mul(yaw(6), rot(Z, m.rollRate * 2), rot(X, -dip * .3 - back * 18 + G * 2)), a); this.put('Chest', mul(yaw(9), rot(X, -dip * .3 - G * 12 * at(.35))), a);
     // neck: pumps with the stride, but the head stays level (BeastBody.gaze puts the looking on top)
-    const nod = -n.neck + m.climb * 14 + dip * .8 + G * 14 * at(.6); this.put('Neck1', rot(X, 10 + nod * .4), a); this.put('Neck2', rot(X, 8 + nod * .3), a); this.put('Head', rot(X, -10 + nod * .4), a);
+    const nod = -n.neck - n.coil * 14 + m.climb * 14 + dip * .8 + G * 14 * at(.6); this.put('Neck1', rot(X, 10 + nod * .4), a); this.put('Neck2', rot(X, 8 + nod * .3), a); this.put('Head', rot(X, -10 + nod * .4), a);
     this.legs(a, G, p, m); this.tailFly(dt, a, G, p, beat, m); }
 
-  legs(a, G, p, m) { const n = this.now, k = n.claws, l = n.reach, w = Math.max(0, 1 - k - l), mix = (tuck, claw, reach) => tuck * w + claw * k + reach * l, R = G * w, slow = smooth(-m.surge * 1.1) * w, pull = smooth((m.load - 1.1) * .8) * w, tight = clamp((m.speed - 40) / 40) * w * (1 - R);
+  legs(a, G, p, m) { const n = this.now, k = n.claws, l = n.reach, w = Math.max(0, 1 - k - l), mix = (tuck, claw, reach) => tuck * w + claw * k + reach * l, c = n.coil * w, R = Math.max(G * w, c), slow = smooth(-m.surge * 1.1) * w, pull = smooth((m.load - 1.1) * .8) * w, tight = clamp((m.speed - 40) / 40) * w * (1 - R);
     for (const o of [1, -1]) { const S = o > 0 ? 'L' : 'R', x = Math.max(0, m.turn * o), inside = x * x / (x + .22) * 1.2 * w, idle = seed => wander(this.t * .8, seed + o) * 6 * (1 - R * .6), leads = .5 + .5 * this.lead * o;
       const when = ([trail, lead], seed) => (trail + (lead - trail) * leads) * Math.PI * 2 + wander(this.t * .9, seed + o * 1.7) * .16, stretch = seed => 1 + wander(this.t * .7, seed + o) * .13;       // no two strides are quite the same
       // FORELEGS: f = reaching (+1) or pulled back (-1), fs = how fast it swings forward (it folds while it does)
-      const wf = when(BEATS.Front, 41), at = x => Math.cos(p - 3.9 - x), f = at(wf) * stretch(43), fs = Math.max(0, at(wf + 1.57)) ** 2, fl = at(wf + .62), run = (still, go) => still + (go - still) * R;
+      const wf = when(BEATS.Front, 41), at = x => Math.cos(p - 3.9 - x), f = (at(wf) * stretch(43)) * (1 - c) - .95 * c, fs = Math.max(0, at(wf + 1.57)) ** 2, fl = at(wf + .62), run = (still, go) => still + (go - still) * R;
       this.put('Front_Upper_' + S, mul(rot(Z, o * mix(2, 10, 4) + o * inside * 5), rot(X, run(mix(-38, -44, -44) + idle(50), -26 - f * 48) + pull * 10)), a); this.put('Front_Lower_' + S, rot(X, run(mix(96, -8, 8) + idle(52), 34 - fl * 26 + fs * 50)), a); this.put('Front_Pastern_' + S, rot(X, run(mix(38, -34, -10), 16 - fl * 24 + fs * 32)), a); this.put('Front_Paw_' + S, rot(X, run(mix(20, -38, -8) + idle(54), 14 - fl * 28)), a);
       // HIND LEGS: h = gathered under him (+1) or kicked out behind (-1). On top of that they steer: the inside one hangs out in the wind, both swing forward to brake,
       // both drop when he pulls up, both press together and point back at speed, and they swing against every lean
-      const wh = when(BEATS.Hind, 61), hx = -at(wh) * stretch(63), hs = Math.max(0, at(wh + 1.57 + Math.PI)) ** 2, hl = -at(wh + .55), out = o * (mix(3, 9, 4) + inside * 17 - tight * 3) - m.rollRate * 11, fwd = inside * 34 + slow * 40 + pull * 20;
+      const wh = when(BEATS.Hind, 61), hx = (-at(wh) * stretch(63)) * (1 - c) + .95 * c, hs = Math.max(0, at(wh + 1.57 + Math.PI)) ** 2, hl = -at(wh + .55), out = o * (mix(3, 9, 4) + inside * 17 - tight * 3) - m.rollRate * 11, fwd = inside * 34 + slow * 40 + pull * 20;
       this.put('Hind_Upper_' + S, mul(rot(Z, out), rot(X, run(mix(46, -30, -14) + idle(70) + tight * 8, 14 - hx * 50) - fwd)), a); this.put('Hind_Lower_' + S, rot(X, run(mix(-4, 22, 4) + idle(72), 14 + hl * 20 + hs * 32) + fwd * .45), a);
       this.put('Hind_Pastern_' + S, rot(X, run(mix(26, -34, -6), 6 - hl * 26 - hs * 16) - fwd * .5), a); this.put('Hind_Paw_' + S, rot(X, run(mix(44, -30, 4) + idle(74), 22 - hl * 32) - fwd * .8), a); } }                                           // (toes open where he brakes)
 
