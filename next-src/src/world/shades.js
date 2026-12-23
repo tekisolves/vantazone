@@ -86,15 +86,15 @@ function headModel(mesh, toGlasses) {
 }
 
 // the fit: every position the frame needs, in the glasses' frame
-function fitShades(head) {
-  const S = SHADES, plan = { lens: [], arms: [], bridge: null };
+function fitShades(head, S, eyes) {
+  const plan = { lens: [], arms: [], bridge: null };
   // 2. EYES: centroid of the dense vertex cluster in front of each eye
   for (const sd of [-1, 1]) {
     const c = head.pts.filter(p => p[0] * sd > .012 && p[0] * sd < .075 && p[1] > -.03 && p[1] < .045 && p[2] > -.07), n = c.length || 1;
     plan.lens.push({ sd, x: c.length ? c.reduce((a, p) => a + p[0], 0) / n : sd * .036, y: c.length ? c.reduce((a, p) => a + p[1], 0) / n : 0 });
   }
-  const cy = (plan.lens[0].y + plan.lens[1].y) / 2 - .0095;   // 0.43: that cluster includes his brows, so the lenses sat on the BROWS, not the eyes. Now the pupils are behind the middle of the glass and the bridge lands on the nose, not the forehead
-  for (const L of plan.lens) L.y = cy;   // keep the frame level
+  const cy = eyes ?? (plan.lens[0].y + plan.lens[1].y) / 2 - .0095;   // 0.43: that cluster includes his brows, so the lenses sat on the BROWS, not the eyes. Now the pupils are behind the middle of the glass and the bridge lands on the nose, not the forehead
+  for (const L of plan.lens) L.y = eyes ?? cy;   // keep the frame level. (eyes: a head whose eyes are DRAWN has no eye meshes to find, so its look says how high they are)
   // 0.37.1 the eye centres of this stylised head are wide apart, which left a 3 cm gap at the nose: the lenses now sit
   // a fixed bridge gap apart (symmetric about the middle of the eyes), like a real frame
   const mid = (plan.lens[0].x + plan.lens[1].x) / 2, half = S.bridge / 2 + S.rim + S.w / 2;
@@ -141,7 +141,7 @@ function fitShades(head) {
 
 export function makeShades(scene, ch) {
   const head = ch.nodes['Head_' + ch.tag]; if (!head) return null;
-  const S = SHADES;
+  const S = { ...SHADES, ...(ch.look?.shades || {}) };
   // 0.41 MATTE, in the same light as the rest of him (style/toon.js). Champagne acetate; smoked lenses, the soft gradient is
   // painted on (dark at the top, a little lighter at the bottom, like tinted sunglasses) instead of a mirror flash.
   const FRAME = Color3.FromHexString('#222024').toLinearSpace(), TOP = Color3.FromHexString('#161317').toLinearSpace(), LOW = Color3.FromHexString('#3a3034').toLinearSpace();
@@ -203,7 +203,7 @@ export function makeShades(scene, ch) {
     // (FromLookDirectionLH builds a VIEW rotation, the inverse of what we want: hence -F. 0.36.1 bug: glasses on backwards)
     const want = Matrix.Compose(Vector3.One(), Quaternion.FromLookDirectionLH(F.negate(), U), P);
     const skinned = ch.meshes.find(x => x.skeleton && x.getTotalVertices && x.getTotalVertices());
-    if (skinned) { const hm = headModel(skinned, Matrix.Invert(want)); build(fitShades(hm), hm); }
+    if (skinned) { const hm = headModel(skinned, Matrix.Invert(want)); build(fitShades(hm, S, ch.look?.shades?.eyes), hm); }
     off = want.multiply(Matrix.Invert(head.getWorldMatrix()));        // glasses = off x head bone, every frame
     g.setEnabled(true);
   });

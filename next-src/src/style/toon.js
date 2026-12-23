@@ -84,6 +84,17 @@ const FADE = `
    float bd=max(max(bm*.80,bc*.88),bp);bd=clamp(bd+(st-.5)*.5*nearK*bd*(1.-bd)*4.,0.,1.);
    alb=mix(alb,vec3(.0160,.0115,.0105),bd*.86);}}
 `;
+// THE DRAWN FACE (tools/cloth/runner2_body.py paints it): one picture, his face from the front in its left half, his head from the side in its right half. It is laid
+// on the head by position, in its resting pose, so it never slides. Colour comes with how solid it is, so the skin tone stays free to change.
+const FACE = `
+ if(vLit.w>1.05&&vLit.w<1.5&&vHead.y>1.50){
+  vec3 hp=(vHead-vec3(0.,1.600,-.017))/1.045+vec3(0.,1.600,-.017);
+  vec2 uF=vec2((hp.x+.13)/.52,(1.825-hp.y)/.26),uS=vec2(.5+(hp.z+.14)/.52,uF.y);
+  float side=max(smoothstep(.0575,.0625,abs(hp.x)+.10*max(0.,.055-hp.z)),1.-smoothstep(.036,.044,hp.z));
+  vec4 fF=texture2D(facePaint,clamp(uF,vec2(.002),vec2(.498,.998))),fS=texture2D(facePaint,clamp(uS,vec2(.502,.002),vec2(.998)));
+  vec4 fp=mix(fF,fS,side);if(hp.y<1.566)fp.a=0.;
+  alb=mix(alb,pow(fp.rgb,vec3(2.2)),fp.a);}
+`;
 // 0.49 SHADE ends with the comic ink (style/ink.js COMIC): inner lines everywhere; hatching deep in shade (only a whisper on skin, none
 // on hair); creases on clothes and hands but not on skin (on a face they read as scars)
 const SHADE = `
@@ -153,6 +164,7 @@ export function toon(scene, name, opts = {}) {
   for (const [n, v] of [['cSun', L.sun], ['cKey', L.key], ['cSunCol', L.sunCol], ['cSky', L.sky], ['cGround', L.ground]]) m.AddUniform(n, 'vec3', v);
   m.AddAttribute('lightN');
   m.Vertex_Definitions(LIGHT_VERT + (C ? CLOTH_VERT : '')); m.Vertex_MainEnd(VERT + 'vHead=position;' + (C ? 'vClothUV=uv;vCloth=cloth;vTrim=trimC;vClothT=vec4(mat3(finalWorld)*clothT.xyz,clothT.w*sign(determinant(mat3(finalWorld))));if(abs(cloth.y-.25)<.1){vec3 tw=cross(cRight,cUp)*.055;vec4 a=viewProjection*vec4(worldPos.xyz+tw,1.),b=viewProjection*vec4(worldPos.xyz-tw,1.);vec4 n=a.w<b.w?a:b;gl_Position.z=n.z/max(n.w,.05)*gl_Position.w;}'   /* (0.44: the outside of a coat tail is drawn as if it were 5 cm nearer to you, so a knee pressing into it never shows through: a classic trick for game coats) */ : ''));
+  if (opts.face) { const t = new Texture('./' + opts.face + '.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 8; t.wrapU = t.wrapV = 0; m.AddUniform('facePaint', 'sampler2D', t); }
   if (C) {
     const tex = (f, wrap) => { const t = new Texture(f, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 4; if (!wrap) t.wrapU = t.wrapV = 0; return t; }, s = C.small ? '_s' : '';
     m.AddUniform('clothP', 'sampler2D', tex(pic('cloth_paint' + s))); m.AddUniform('clothN', 'sampler2D', tex(pic('cloth_normal' + s))); m.AddUniform('clothG', 'sampler2D', tex(pic('cloth_pattern'), true));
@@ -167,7 +179,7 @@ export function toon(scene, name, opts = {}) {
   }
   m.AddUniform('cView', 'float', 0); m.onBindObservable.add(() => m.getEffect()?.setFloat('cView', VIEW.k));
   m.AddUniform('cInk', 'float', 1); m.AddUniform('cHatch', 'float', CAPS.lowp ? 0 : 1);   // (0.50 cHatch: no hatching on low-precision chips: style/caps.js)
-  m.Fragment_Definitions(COMIC + 'varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
+  m.Fragment_Definitions(COMIC + 'varying vec4 vLit; varying vec3 vHead;' + (C ? 'varying vec2 vClothUV; varying vec3 vCloth; varying vec4 vClothT; varying vec3 vTrim;' : '')); m.Fragment_Before_Fog(SHADE.replace('/*CLOTH*/', C ? CLOTH : '').replace('/*FADE*/', C ? '' : opts.face ? FACE : FADE).replace('/*CHARGE*/', C ? CHARGE : ''));
   m.Fragment_Before_FragColor('color.a=1.;');   // (the AO data in the vertex alpha must never reach the screen)
   m.transparencyMode = 0;                       // OPAQUE. Vertex alpha used to make Babylon draw characters as see-through (alpha-blended)
   if (!seen.has(scene)) { seen.add(scene); scene.onBeforeCameraRenderObservable.add(() => updateCharacterLight(scene)); }

@@ -78,9 +78,11 @@ const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned)$/;   
 export async function loadCharKit(scene, assets, tier) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
   const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // 0.42: THE body, for hero and enemies alike (before, enemies had their own). Base body with a face (0.24; each new look gets a new file name so browsers can't show a cached old one)
+  // THE RUNNER'S OWN BODY AND HEAD (tools/cloth/runner2_body.py): same skeleton, broader build, a new head. The troopers keep the old one
+  const runnerBody = await LoadAssetContainerAsync('./hero_r.glb', scene);
   // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
   // on the loaded model, so every character made from it (hero and troopers) has hands that move
-  { const body = heroBody.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
+  for (const box of [heroBody, runnerBody]) { const body = box.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
     loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 : 8).build();    // (phones: lighter hands, 5-sided fingers)
     // 0.52 ONE BEND CURVE: the skin hands over from bone to bone on the same smooth ramp the clothes use (world/skinfix.js), so a
     // bent arm or knee keeps its sleeve and trouser leg glued on. Once, at load: nothing to pay while playing
@@ -99,13 +101,13 @@ export async function loadCharKit(scene, assets, tier) {
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups, ...animsF.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
-  const heroMat = toon(scene, 'hero');
+  const heroMat = toon(scene, 'hero'), faceMat = toon(scene, 'heroFace', { face: 'face_paint' });
   const smooth = new Map();   // light normals per body model (worked out once, shared by every trooper)
   let n = 0;
   // look: { skin, gloves, ... } (world/character.js LOOKS). opts.npc: an enemy (fewer clips, no style / feet layers)
   function make(look, opts = {}) {
     const tag = 'c' + (n++);
-    const src = heroBody;
+    const src = look.body === 'runner' ? runnerBody : heroBody;
     const inst = src.instantiateModelsToScene(x => x + '_' + tag, false, { doNotInstantiate: true });
     // glTF -> Babylon flips the model with its root node (a turn + a mirror): keep that intact and move/turn a holder above it
     const gl = inst.rootNodes[0], root = new TransformNode('char_' + tag, scene); gl.parent = root;
@@ -126,7 +128,7 @@ export async function loadCharKit(scene, assets, tier) {
       // width (lighting re-normalises, so shading doesn't change). Eyes 0 (no rings), face thin, hair and hands medium.
       const N = m.getVerticesData(VertexBuffer.NormalKind), P0 = m.getVerticesData(VertexBuffer.PositionKind); regions = regions || Array.from({ length: C.length / 4 }, (_, i) => Math.round(C[i * 4] * 255));
       // 0.41 LIGHT NORMALS: clothes and limbs smooth over ~3.5 cm, the face ~1 cm, the hands ~6 mm (so fingers stay fingers)
-      const rg = v => Math.round(C[v * 4] * 255), key = m.name.replace(/_c\d+$/, '');
+      const rg = v => Math.round(C[v * 4] * 255), key = (look.body || '') + m.name.replace(/_c\d+$/, '');
       if (!smooth.has(key)) { const Ps = m.getVerticesData(VertexBuffer.PositionKind), S = lightNormals(Ps, N, m.getIndices(), v => { const r = rg(v); return r === 4 ? .006 : Ps[v * 3 + 1] > 1.58 ? .012 : .035; }, v => rg(v) === 4 ? .35 : .15);
         const L = new Float32Array(C.length); for (let v = 0; v < C.length / 4; v++) { L[v * 4] = S[v * 3]; L[v * 4 + 1] = S[v * 3 + 1]; L[v * 4 + 2] = S[v * 3 + 2]; const r = rg(v); L[v * 4 + 3] = r < 13 ? 1 : r === 13 || r === 17 ? 2 : r > 13 ? 3 : 0; }
         smooth.set(key, L); }
@@ -151,12 +153,14 @@ export async function loadCharKit(scene, assets, tier) {
       }
       m.setVerticesData(VertexBuffer.ColorKind, out, false, 4); if (N) m.setVerticesData(VertexBuffer.NormalKind, N, false, 3);
       m.hasVertexAlpha = true;                                    // (the shader needs the alpha; the material is forced OPAQUE, so no see-through)
-      m.material = heroMat; m.renderOutline = true; m.outlineWidth = 1.5; m.outlineColor = ink(scene);
+      m.material = look.body === 'runner' ? faceMat : heroMat; m.renderOutline = true; m.outlineWidth = 1.5; m.outlineColor = ink(scene);
       m.isPickable = false; m.receiveShadows = true;
       roomy(m, opts.npc ? .55 : 1.15); if (!opts.npc) m.alwaysSelectAsActiveMesh = true;   // 0.50 never judged off-screen by a T-pose box (world/guard.js); the hero is always drawn. Troopers: a 1.1 m deep box (was 0.28), not
       // the hero's 2.3 m, which made phones draw troopers standing just off the edge of the screen (+116k triangles at the river)
     }
     const nodes = {}; for (const x of gl.getChildTransformNodes(false)) nodes[x.name] = x;
+    // the Runner's shoulders are broader than the skeleton's: each arm hangs 2.3 cm further out (nothing in the clips moves these joints, they only turn)
+    if (look.body === 'runner') for (const s of ['l', 'r']) nodes['upperarm_' + s + '_' + tag].position.scaleInPlace(1.11);
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
