@@ -27,7 +27,6 @@ for (const [name, G] of [['skree_hide', S.hide], ['skree_glow', S.glow]]) {
   mesh.addPrimitive(p);
 }
 node.setMesh(mesh); node.setName('skree');
-joints.find(j => j.getName() === S.seat.bone).addChild(d.createNode('Seat').setTranslation(S.seat.at));   // an empty point on his back: the rider is put here
-for (const [n, at, on] of [['Tip_L', [.59, .33, -.33], 'Wing_Hand_L'], ['Tip_R', [-.59, .33, -.33], 'Wing_Hand_R']]) joints.find(j => j.getName() === on).addChild(d.createNode(n).setTranslation(at));   // wing tips, for the trails
+for (const [n, bone, at] of S.marks) joints.find(j => j.getName() === bone).addChild(d.createNode(n).setTranslation(at));   // empty points: where the rider sits, his pegs, the rein rings, the wing tips
  r.getAsset().copyright = '"Griffin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Changed for VANTA ZONE: reshaped body, new head, wings, ruff, harness and colours.';
 await d.transform(resample(), dedup(), prune({ keepAttributes: true, keepLeaves: true })); await io.write(out, d); console.log(out, (fs.statSync(out).size / 1024 | 0) + ' KB');

@@ -1,8 +1,9 @@
 // SKREE'S SHOWCASE (next/?skree): every move on a button, and one button that plays the whole show over the story's island.
 // It only shows him. Explore and the campaign never load this file. It borrows the campaign's island, the real Runner, and the game's light.
 //   MOVES     each button: where he flies (a list of points), how he holds himself (POSES in world/skreeBody.js), where the camera sits
-//   PILOT     turns those points into one smooth flight. He leans into a turn by exactly as much as the turn is hard, like a real aircraft
-//   RIDER     the Runner in the saddle: he crouches into speed, sits up in a glide
+// The foundation is in src/world/mount and knows nothing about this page:
+//   FlightPath  points -> one smooth flight, and how it feels (Motion)        Mind   what he notices and wants to look at
+//   BeastBody -> SkreeBody  how he moves                                      Rider, Reins   anyone who can ride, on anything with a saddle
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -26,10 +27,15 @@ import { runnerCape } from './world/cape.js';
 import { buildIsland } from './campaign/build.js';
 import { groundAt } from './campaign/island.js';
 import { loadSkree, SKREE } from './world/skree.js';
-import { makeBody, glide } from './world/skreeBody.js';
+import { SkreeBody } from './world/mount/SkreeBody.js';
+import { FlightPath } from './world/mount/FlightPath.js';
+import { Mind } from './world/mount/Mind.js';
+import { Rider } from './world/mount/Rider.js';
+import { Reins } from './world/mount/Reins.js';
+import { glide, clamp, smooth, near } from './world/mount/spring.js';
 import { makeAura, makeTrails, makeSpeedLines } from './world/skreeAura.js';
 
-const V = (x, y, z) => new Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); }, near = (dt, k) => 1 - Math.exp(-dt * k);
+const V = (x, y, z) => new Vector3(x, y, z);
 const MEADOW = { x: -24, z: 111, r: 13 }, MAST = V(40, 0, -3), LEDGE = V(-80, 0, 9);            // where he walks, what he strikes, where the Runner calls him from
 const HIGH = 4.6;                                                                               // his middle is this far above his feet: he turns round it in the air
 
@@ -53,13 +59,13 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
   const sun = new DirectionalLight('sun', new Vector3(.55, -.62, .42), scene); sun.diffuse = new Color3(1, .88, .72); sun.intensity = 2.7; sun.autoUpdateExtends = false; sun.shadowFrustumSize = 60; sun.shadowMinZ = 1; sun.shadowMaxZ = 260;
   const sg = tier.shadows ? new ShadowGenerator(tier.name === 'HIGH' ? 2048 : 1024, sun) : null; if (sg) { sg.usePercentageCloserFiltering = true; sg.bias = .003; sg.normalBias = .02; }
   const cast = m => sg?.addShadowCaster(m, false), island = buildIsland(scene, { cols: [], cast }), dome = makeSky(scene, sun, tier); scene.fogColor = Color3.FromArray(dome.haze());
-  const cam = new ArcRotateCamera('cam', 1, 1.3, 26, Vector3.Zero(), scene); cam.attachControl(engine.getRenderingCanvas(), true); cam.lowerRadiusLimit = 7; cam.upperRadiusLimit = 70; cam.minZ = .15; cam.maxZ = 1400; cam.fov = .85; cam.panningSensibility = 0; cam.wheelDeltaPercentage = cam.pinchDeltaPercentage = .01; cam.lowerBetaLimit = .15; cam.upperBetaLimit = 2.5;
+  const cam = new ArcRotateCamera('cam', 1, 1.3, 26, Vector3.Zero(), scene); cam.attachControl(engine.getRenderingCanvas(), true); cam.lowerRadiusLimit = 3; cam.upperRadiusLimit = 70; cam.minZ = .15; cam.maxZ = 1400; cam.fov = .85; cam.panningSensibility = 0; cam.wheelDeltaPercentage = cam.pinchDeltaPercentage = .01; cam.lowerBetaLimit = .15; cam.upperBetaLimit = 2.5;
 
   // ---- WHO'S IN IT
-  const skree = await loadSkree(scene, tier, glb), body = makeBody(skree), carry = new TransformNode('skreeCarry', scene), aura = makeAura(scene, skree, tier), trails = makeTrails(scene, skree.tips), lines = makeSpeedLines(scene, tier.phone ? 40 : 80);
-  skree.root.parent = carry; carry.rotationQuaternion = Quaternion.Identity(); cast(skree.hide);
-  const kit = await loadCharKit(scene, assets, tier), hero = new Hero(kit, { skin: 'dark' }); hero.capes = runnerCape(hero); for (const m of hero.meshes) cast(m); hero.root.rotationQuaternion = Quaternion.Identity(); hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop');
-  const bone = n => hero.nodes[n + '_' + hero.tag] || Object.values(hero.nodes).find(x => x.name.startsWith(n + '_'));
+  const skree = await loadSkree(scene, tier, glb), fly = new FlightPath(), mind = new Mind(fly.motion), body = new SkreeBody(skree, fly.motion, mind), carry = new TransformNode('skreeCarry', scene), aura = makeAura(scene, skree, tier), trails = makeTrails(scene, skree.tips), lines = makeSpeedLines(scene, tier.phone ? 40 : 80);
+  skree.root.parent = carry; carry.rotationQuaternion = fly.q; cast(skree.hide);
+  const kit = await loadCharKit(scene, assets, tier), hero = new Hero(kit, { skin: 'dark' }); hero.capes = runnerCape(hero); for (const m of hero.meshes) cast(m); hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop');
+  const mount = { q: fly.q, motion: fly.motion, ...skree.marks }, rider = new Rider(hero).ride(mount), reins = new Reins(scene, rider, mount);
 
   // THE MAST he strikes: a Watch training post, iron with a lit ring. It breaks, and builds itself again for next time
   const iron = painterly(scene, 'mast', Color3.FromHexString('#4a4648')), lit = new StandardMaterial('mastLit', scene); lit.disableLighting = true; lit.emissiveColor = new Color3(1, .16, .16);
@@ -78,64 +84,50 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
   const play = (k, vol = 1, rate = 1) => { if (!snd[k]) return; const s = snd.ctx.createBufferSource(), g = snd.ctx.createGain(); s.buffer = snd[k]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(snd.out); s.start(); };
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { once: true });
 
-  // ---- THE PILOT
-  const fly = { on: false, p: V(-10, 46, -84), v: V(20, 0, 0), q: [], seg: null, a: V(0, 0, 0), roll: 0, tilt: 0, turn: 0, climb: 0, face: V(1, 0, 0), up: 0 };
-  const leg = pt => { const d = V(pt[3], pt[4], pt[5]).normalize().scale(pt[6]), p1 = V(pt[0], pt[1], pt[2]), v0 = Math.max(6, fly.v.length()), T = Math.max(.35, Vector3.Distance(fly.p, p1) * 1.06 / ((v0 + pt[6]) / 2)); return { p0: fly.p.clone(), v0: fly.v.scale(T), p1, v1: d.scale(T), T, t: 0, pose: pt[7], end: d }; };
-  const send = path => { fly.q = path.slice(); fly.seg = null; fly.on = true; };
-  const pilot = dt => {
-    if (!fly.seg) { if (!fly.q.length) return true; fly.seg = leg(fly.q.shift()); if (body.pose !== fly.seg.pose) body.go(fly.seg.pose); }
-    const g = fly.seg; g.t += dt; const u = Math.min(1, g.t / g.T), u2 = u * u, u3 = u2 * u, v0 = fly.v.clone();
-    for (const k of ['x', 'y', 'z']) { fly.p[k] = (2 * u3 - 3 * u2 + 1) * g.p0[k] + (u3 - 2 * u2 + u) * g.v0[k] + (3 * u2 - 2 * u3) * g.p1[k] + (u3 - u2) * g.v1[k]; fly.v[k] = ((6 * u2 - 6 * u) * g.p0[k] + (3 * u2 - 4 * u + 1) * g.v0[k] + (6 * u - 6 * u2) * g.p1[k] + (3 * u2 - 2 * u) * g.v1[k]) / g.T; }
-    fly.a.x += ((fly.v.x - v0.x) / dt - fly.a.x) * near(dt, 5); fly.a.y += ((fly.v.y - v0.y) / dt - fly.a.y) * near(dt, 5); fly.a.z += ((fly.v.z - v0.z) / dt - fly.a.z) * near(dt, 5);
-    if (u >= 1) { fly.v.copyFrom(g.end); fly.seg = null; } return false; };
-  const look = new Quaternion(); const TILT = { strike: 62, brake: 30, climb: 6 };                      // how far he leans back from the way he is moving, so claws or feet arrive first
-  const right = new Vector3(), sp = {}, side = new Vector3(), upv = new Vector3();
-  const attitude = dt => {                                              // which way he points and how far he leans
-    const s = fly.v.length() || 1, d = fly.v.scale(1 / s); Vector3.LerpToRef(fly.face, d, near(dt, 7), fly.face); fly.face.normalize(); const steep = Math.abs(fly.face.y);
-    Vector3.CrossToRef(Vector3.Up(), fly.face, side); const level = side.length(), hold = right.subtract(fly.face.scale(Vector3.Dot(right, fly.face))).normalize(); if (level > .001) side.scaleInPlace(1 / level); if (camSnap || right.lengthSquared() < .5) hold.copyFrom(side); Vector3.LerpToRef(hold, side, camSnap ? 1 : near(dt, 7 * smooth((level - .12) / .45)), side); side.normalize(); right.copyFrom(side);
-    const pull = Vector3.Dot(fly.a, side), lean = clamp(Math.atan2(pull, 9.8 * 1.15), -1.25, 1.25) * (1 - .8 * smooth((steep - .6) / .35)); glide(fly, sp, 'roll', lean, 4.6, dt); glide(fly, sp, 'turn', clamp(-pull / 16, -1, 1), 5, dt); glide(fly, sp, 'climb', fly.face.y, 6, dt);
-    glide(fly, sp, 'tilt', (TILT[body.pose] || 0) * Math.PI / 180, 6.5, dt); const tilt = fly.tilt + body.rock * Math.PI / 180; Vector3.CrossToRef(fly.face, side, upv); const nose = fly.face.scale(Math.cos(tilt)).addInPlace(upv.scale(Math.sin(tilt))); Vector3.CrossToRef(nose, side, upv); const u = upv.scale(Math.cos(fly.roll)).add(side.scale(Math.sin(fly.roll))); u.normalize(); Quaternion.RotationQuaternionFromAxisToRef(Vector3.Cross(u, nose).normalize(), u, nose, look); Quaternion.SlerpToRef(carry.rotationQuaternion, look, near(dt, 12), carry.rotationQuaternion);
-    const off = new Vector3(0, HIGH, 0).applyRotationQuaternion(carry.rotationQuaternion); const bob = -Math.cos(body.phase) * body.now.beat * .012; carry.position.set(fly.p.x - off.x, fly.p.y - off.y + bob, fly.p.z - off.z); };
+  // ---- FLYING. How far he leans back from the way he moves, so claws or feet arrive first (degrees)
+  const TILT = { strike: 62, brake: 30, climb: 6 }; fly.onPose = pose => { if (body.name !== pose) body.go(pose); }; const send = path => fly.go(path);
+  const sit = () => { const off = new Vector3(0, HIGH, 0).applyRotationQuaternion(fly.q); carry.position.set(fly.p.x - off.x, fly.p.y - off.y - Math.cos(body.phase) * body.now.beat * .012 * body.effort, fly.p.z - off.z); };   // (he turns round his middle, and rides up and down on his own wing beat)
+
+  // WHAT HE CAN NOTICE: how much it pulls at him, and how long before it's interesting again
+  const place = (name, x, y, z, pull, every) => mind.world.push({ name, at: () => V(x, y, z), pull, every }); place('mast', MAST.x, 5, MAST.z, 1.1, 9); place('tower', 112, 50, 32, .8, 14); place('falls', 65, -6, 22, .7, 16); place('canal', 8, 0, 60, .5, 20); place('yard', -81, 4, 26, 1, 12); place('hill', 14, 46, 168, .6, 18);
+  mind.world.push({ name: 'rider', at: () => hero.root.getAbsolutePosition().add(V(0, 1.5, 0)), pull: .95, every: 13, behind: true });
 
   // ---- ON THE GROUND: he goes round a circle in the meadow, or stands on it
-  const walk = { a: -Math.PI / 2, v: 0 }; const meadow = dt => { const w = GROUND[S.move]?.[2] ?? 0; walk.v += (w - walk.v) * near(dt, 3); walk.a += walk.v / MEADOW.r * dt; const x = MEADOW.x + Math.cos(walk.a) * MEADOW.r, z = MEADOW.z + Math.sin(walk.a) * MEADOW.r; carry.position.set(x, groundAt(x, z), z);
-    fly.face.set(-Math.sin(walk.a), 0, Math.cos(walk.a)); Quaternion.RotationQuaternionFromAxisToRef(Vector3.Cross(Vector3.Up(), fly.face), Vector3.Up(), fly.face, look); Quaternion.SlerpToRef(carry.rotationQuaternion, look, camSnap ? 1 : near(dt, 7), carry.rotationQuaternion); fly.p.set(x, carry.position.y + HIGH, z); fly.v.copyFrom(fly.face).scaleInPlace(Math.max(2, walk.v)); fly.a.setAll(0); fly.roll = fly.turn = fly.climb = 0; };
+  const walk = { a: -Math.PI / 2, v: 0 }, look = new Quaternion(); const meadow = dt => { const w = GROUND[S.move]?.[2] ?? 0, m = fly.motion; walk.v += (w - walk.v) * near(dt, 3); walk.a += walk.v / MEADOW.r * dt; const x = MEADOW.x + Math.cos(walk.a) * MEADOW.r, z = MEADOW.z + Math.sin(walk.a) * MEADOW.r; carry.position.set(x, groundAt(x, z), z);
+    fly.face.set(-Math.sin(walk.a), 0, Math.cos(walk.a)); Quaternion.RotationQuaternionFromAxisToRef(Vector3.Cross(Vector3.Up(), fly.face), Vector3.Up(), fly.face, look); Quaternion.SlerpToRef(fly.q, look, camSnap ? 1 : near(dt, 7), fly.q); fly.p.set(x, carry.position.y + HIGH, z); fly.v.copyFrom(fly.face).scaleInPlace(Math.max(2, walk.v)); fly.a.setAll(0); fly.roll = fly.tilt = 0;
+    const e = near(dt, 5); m.air = 0; m.speed = walk.v; for (const [k, to] of [['turn', walk.v > .5 ? .25 : 0], ['ahead', walk.v > .5 ? .22 : 0], ['climb', 0], ['rollRate', 0], ['load', 1], ['surge', 0]]) m[k] += (to - m[k]) * e; m.stride = S.t * (S.move === 'run' ? 12 : 5); };
 
-  // ---- THE RIDER
-  const ride = { state: 'ride', t: 0, from: V(0, 0, 0), low: 0, show: true }, tmp = new Matrix(), dirL = new Vector3(), cur = new Vector3(), rq = new Quaternion();
-  const point = (n, c, f, u, r, k = 1) => { const b = bone(n), ch = bone(c); if (!b || !ch) return;                  // turn a bone so its child lies that way (f = Skree's forward, u = his up, r = his right)
-    const q = carry.rotationQuaternion, w = new Vector3(r, u, f).applyRotationQuaternion(q); b.parent.computeWorldMatrix(true).invertToRef(tmp); Vector3.TransformNormalToRef(w, tmp, dirL); dirL.normalize(); ch.position.applyRotationQuaternionToRef(b.rotationQuaternion, cur); cur.normalize(); Quaternion.FromUnitVectorsToRef(cur, dirL, rq); if (k < 1) Quaternion.SlerpToRef(Quaternion.Identity(), rq, k, rq); rq.multiplyToRef(b.rotationQuaternion, b.rotationQuaternion); };
-  const sit = k => { const L = ride.low; point('spine_01', 'spine_02', .30 + .75 * L, 1 - .5 * L, 0, k); point('spine_02', 'spine_03', .30 + .75 * L, 1 - .5 * L, 0, k); point('neck_01', 'Head', .30 + .3 * L, 1, 0, k);
-    for (const [s, o] of [['l', -1], ['r', 1]]) { point('thigh_' + s, 'calf_' + s, .86, -.34, .40 * o, k); point('calf_' + s, 'foot_' + s, -.62 - .2 * L, -.80, .02 * o, k); point('upperarm_' + s, 'lowerarm_' + s, .62 + .2 * L, -.66 + .2 * L, .30 * o, k); point('lowerarm_' + s, 'hand_' + s, .92, -.12 - .1 * L, -.10 * o, k); } };
-  const seatAt = new Vector3(), HIP = .93; const seat = () => { skree.seat.computeWorldMatrix(true); return seatAt.copyFrom(skree.seat.getAbsolutePosition()); };
-  const rider = dt => {
-    hero.root.setEnabled(ride.show); if (!ride.show) return; ride.t += dt; hero.update(dt);
-    const fast = clamp((fly.v.length() - 26) / 40) * (fly.on ? 1 : 0); ride.low += (Math.max(fast, body.pose === 'dive' ? .9 : 0) - ride.low) * near(dt, 3);
-    if (ride.state === 'ride') { const k = smooth(ride.t / .35); const s = seat(), o = new Vector3(0, -HIP, 0).applyRotationQuaternion(carry.rotationQuaternion); hero.root.position.set(s.x + o.x, s.y + o.y, s.z + o.z); Quaternion.SlerpToRef(hero.root.rotationQuaternion, carry.rotationQuaternion, k >= 1 ? 1 : near(dt, 14), hero.root.rotationQuaternion); hero.root.computeWorldMatrix(true); sit(k); }
-    else if (ride.state === 'leap') { const T = RES.leap, u = clamp(ride.t / T), s = seat(), o = new Vector3(0, -HIP, 0).applyRotationQuaternion(carry.rotationQuaternion), g = V(ride.from.x, ride.from.y + 5.4 * ride.t - 4.9 * ride.t * ride.t, ride.from.z - 7.6 * ride.t), k = smooth((u - .35) / .65); hero.root.position.set(g.x + (s.x + o.x - g.x) * k, g.y + (s.y + o.y - g.y) * k, g.z + (s.z + o.z - g.z) * k); Quaternion.SlerpToRef(hero.root.rotationQuaternion, carry.rotationQuaternion, near(dt, 3 + 9 * k), hero.root.rotationQuaternion); hero.root.computeWorldMatrix(true); sit(k * k); if (u >= 1) { ride.state = 'ride'; ride.t = .36; play('land', .7); shake = .35; say('Got you.'); } } };
+  // ---- WHERE THE RUNNER IS: in the saddle, or on his own feet, or in between (the leap)
+  const ride = { state: 'ride', t: 0, from: V(0, 0, 0), show: true };
+  const people = dt => { hero.root.setEnabled(ride.show); reins.tick(false); if (!ride.show) return; ride.t += dt; hero.update(dt);
+    if (ride.state === 'ride') { rider.tick(dt, 1); reins.tick(true); }
+    else if (ride.state === 'leap') { const u = clamp(ride.t / RES.leap), k = smooth((u - .35) / .65), s = skree.seat.getAbsolutePosition(), o = new Vector3(0, -.93, 0).applyRotationQuaternion(fly.q), g = V(ride.from.x, ride.from.y + 5.4 * ride.t - 4.9 * ride.t * ride.t, ride.from.z - 7.6 * ride.t);
+      hero.root.position.set(g.x + (s.x + o.x - g.x) * k, g.y + (s.y + o.y - g.y) * k, g.z + (s.z + o.z - g.z) * k); Quaternion.SlerpToRef(hero.root.rotationQuaternion, fly.q, near(dt, 3 + 9 * k), hero.root.rotationQuaternion); rider.tick(dt, k * k);
+      if (u >= 1) { ride.state = 'ride'; ride.t = .36; play('land', .7); shake = .35; say('Got you.'); after(1.1, () => rider.do('pat')); after(1.5, () => mind.watch('rider', 1.6)); } } };
+  // small things that happen a moment later
+  const later = []; const after = (s, f) => later.push([s, f]);
 
   // ---- THE RESCUE, second by second. He calls, runs, and jumps off the edge of the island before he can see whether anyone is coming
   const RES = { call: .5, run: 1.15, edge: 2.55, leap: 1.05 }; let res = null;
-  const rescue = () => { res = { t: 0 }; ride.show = true; ride.state = 'ground'; ride.t = 0; hero.root.position.copyFrom(LEDGE); hero.root.rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), Math.PI); hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); hero.root.computeWorldMatrix(true);
-    const T = RES.edge + RES.leap, c = V(-80, -5.3, -11.4); fly.p.set(-232, 70, -84); fly.v.set(40, -10, 14); fly.face.copyFrom(fly.v).normalize(); fly.a.setAll(0); trails.clear(); body.go('dive'); body.snap(); fly.on = true;
-    const mid = V(-138, 6, -34), t1 = T * .60, t2 = T - t1; fly.q = []; const s1 = { p0: fly.p.clone(), v0: fly.v.scale(t1 * 1.1), p1: mid, v1: V(46, -22, 16).scale(t1), T: t1, t: 0, pose: 'dive', end: V(46, -22, 16) }, s2 = { p0: mid, v0: V(46, -22, 16).scale(t2), p1: c, v1: V(27, 2, 0).scale(t2), T: t2, t: 0, pose: 'soar', end: V(27, 2, 0) }; fly.seg = s1; res.next = s2; };
-  const rescueTick = dt => { const r = res; r.t += dt; if (!fly.seg && r.next) { fly.seg = r.next; r.next = null; body.go('soar', { sweep: 22, elbow: 26, up: 24 }); }
-    if (r.t > RES.call && !r.called) { r.called = 1; hero.upper('Spell_Simple_Enter'); say('“Skree!”'); play('roar', .5, 1.12); } if (ride.state === 'ground') { if (r.t > RES.run) { if (!r.ran) { r.ran = 1; hero.lower('Sprint_Loop', 1.05); hero.upper('Sprint_Loop'); } hero.root.position.z = LEDGE.z - (LEDGE.z + 0) * Math.pow(clamp((r.t - RES.run) / (RES.edge - RES.run)), 1.25); }
-      if (r.t > RES.edge) { ride.state = 'leap'; ride.t = 0; ride.from.copyFrom(hero.root.position); hero.lower('Jump_Loop', 1); hero.upper('Jump_Loop'); } }
-    if (!fly.seg && !r.next && !r.away) { r.away = 1; hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); fly.q = [[-34, -4, -34, .8, .35, -.45, 27, 'fly'], [14, 22, -62, .9, .42, -.1, 27, 'climb'], [84, 48, -60, .9, .2, .3, 25, 'fly']]; } };
+  const rescue = () => { res = { t: 0 }; ride.show = true; ride.state = 'ground'; ride.t = 0; hero.limbs.force = null; hero.root.position.copyFrom(LEDGE); hero.root.rotationQuaternion.copyFrom(Quaternion.RotationAxis(Vector3.Up(), Math.PI)); hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); hero.root.computeWorldMatrix(true);
+    const T = RES.edge + RES.leap; trails.clear(); fly.place(V(-232, 70, -84), V(40, -10, 14)); fly.go([[-138, 6, -34, 46, -22, 16, 55, 'dive', T * .6], [-80, -5.3, -11.4, 27, 2, 0, 27, 'catch', T * .4], [-34, -4, -34, .8, .35, -.45, 27, 'fly'], [14, 22, -62, .9, .42, -.1, 27, 'climb'], [84, 48, -60, .9, .2, .3, 25, 'fly']]); body.snap(); mind.watch('rider', T); };
+  const rescueTick = dt => { const r = res; r.t += dt; if (r.t > RES.call && !r.called) { r.called = 1; hero.upper('Spell_Simple_Enter'); say('“Skree!”'); play('roar', .5, 1.12); }
+    if (ride.state === 'ground') { if (r.t > RES.run) { if (!r.ran) { r.ran = 1; hero.lower('Sprint_Loop', 1.05); hero.upper('Sprint_Loop'); } hero.root.position.z = LEDGE.z * (1 - Math.pow(clamp((r.t - RES.run) / (RES.edge - RES.run)), 1.25)); } if (r.t > RES.edge) { ride.state = 'leap'; ride.t = 0; ride.from.copyFrom(hero.root.position); hero.lower('Jump_Loop', 1); hero.upper('Jump_Loop'); } }
+    if (ride.state === 'ride' && !r.away) { r.away = 1; hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); } };
 
   // ---- WHAT'S PLAYING
-  const S = { move: 'stand', power: false, rider: true, show: null, t: 0, hold: 0 }; let shake = 0, power = 0, hush = 0, holdCam = null, captionT = 0; const ui = makeUi();
+  const S = { move: 'stand', power: false, rider: true, close: false, show: null, t: 0, hold: 0 }; let shake = 0, power = 0, hush = 0, holdCam = null, captionT = 0; const ui = makeUi();
   const say = (text, long = 1.8) => { ui.caption.textContent = text; captionT = long; };
   const cut = () => { ui.white.style.transition = 'none'; ui.white.style.opacity = 1; requestAnimationFrame(() => { ui.white.style.transition = 'opacity .5s'; ui.white.style.opacity = 0; }); };
   const toGround = () => { if (!fly.on) return; cut(); fly.on = false; res = null; trails.clear(); body.go('stand'); body.snap(); walk.v = 0; camSnap = true; };
-  const toAir = () => { if (fly.on) return; cut(); fly.on = true; fly.p.set(-60, 40, -50); fly.v.set(20, 1, -3); fly.face.copyFrom(fly.v).normalize(); fly.a.setAll(0); trails.clear(); body.go('soar'); body.snap(); camSnap = true; };
-  let camSnap = true;
-  function start(m) { S.move = m; S.t = 0; userT = 0; if (!res || m !== 'rescue') { res = null; } if (ride.state !== 'ride') { ride.state = 'ride'; ride.t = 1; } hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); ride.show = S.rider; ui.mark(m);
-    if (m === 'takeoff') { if (!fly.on) { fly.on = true; body.go('climb'); fly.v.copyFrom(fly.face).scaleInPlace(9).addInPlaceFromFloats(0, 9, 0); const f = fly.face, p = fly.p; send([[p.x + f.x * 24, p.y + 16, p.z + f.z * 24, f.x, .75, f.z, 17, 'climb'], [p.x + f.x * 60 - 10, p.y + 40, p.z + f.z * 40 - 30, f.x * .6, .3, -.8, 23, 'fly'], [40, 60, 20, -.7, 0, -.8, 24, 'soar']]); shake = .4; play('land', .6, .7); } return; }
+  const toAir = () => { if (fly.on) return; cut(); fly.on = true; fly.place(V(-60, 40, -50), V(20, 1, -3)); trails.clear(); body.go('soar'); body.snap(); camSnap = true; };
+  let camSnap = true; const toStand = () => { skree.now = null; skree.play('Idle'); };
+  const jump = () => { fly.p.y -= 1.2; fly.v.copyFrom(fly.face).scaleInPlace(8).addInPlaceFromFloats(0, 11, 0); fly.fresh = false; fly.spring = {}; const f = fly.face, p = fly.p; send([[p.x + f.x * 24, p.y + 17, p.z + f.z * 24, f.x, .75, f.z, 17, 'climb'], [p.x + f.x * 60 - 10, p.y + 41, p.z + f.z * 40 - 30, f.x * .6, .3, -.8, 23, 'fly'], [40, 60, 20, -.7, 0, -.8, 24, 'soar']]); shake = .4; play('land', .6, .7); };
+  function start(m) { S.move = m; S.t = 0; later.length = 0; S.jump = 0; userT = 0; if (!res || m !== 'rescue') { res = null; } if (ride.state !== 'ride') { ride.state = 'ride'; ride.t = 1; } hero.lower('Idle_Loop', 1); hero.upper('Idle_Loop'); ride.show = S.rider; ui.mark(m);
+    if (m === 'takeoff') { if (!fly.on) { toStand(); body.go('crouch'); S.jump = .55; after(.12, () => rider.do('nudge')); } return; }                                        // down first, then up (the jump is in frame())
     if (m === 'land') { if (fly.on) { walk.a = -Math.PI / 2; const y = groundAt(MEADOW.x, MEADOW.z - MEADOW.r) + HIGH; send([[-118, 46, 78, .8, -.1, .4, 24, 'soar'], [-72, 26, 94, 1, -.3, .06, 18, 'soar'], [-42, y + 5, 98, 1, -.32, 0, 11, 'brake'], [MEADOW.x, y, MEADOW.z - MEADOW.r, 1, -.10, 0, 3.4, 'brake']]); } return; }
-    if (GROUND[m]) { toGround(); const g = GROUND[m]; body.go(m === 'rear' ? 'rear' : m === 'roar' ? 'open' : 'stand'); skree.now = null; skree.play(g[1], m !== 'roar', m === 'run' ? .82 : 1); if (m === 'rear') play('roar', .9, 1.05); if (m === 'roar') { play('roar', 1); shake = 1.1; hush = 1.6; } return; }
-    const M = MOVES[m]; if (m === 'rescue') { cut(); rescue(); camSnap = true; return; } toAir(); send(M.path()); if (m === 'strike') { mend(); S.hit = false; } }
+    if (GROUND[m]) { toGround(); const g = GROUND[m]; body.go(m === 'rear' ? 'rear' : m === 'roar' ? 'open' : 'stand'); skree.now = null; skree.play(g[1], m !== 'roar', m === 'run' ? .82 : 1); if (m === 'rear') play('roar', .9, 1.05); if (m === 'rear') { mind.startle(.8); rider.do('brace'); } if (m === 'roar') { rider.do('brace'); play('roar', 1); shake = 1.1; hush = 1.6; } return; }
+    const M = MOVES[m]; if (m === 'rescue') { cut(); rescue(); camSnap = true; return; } toAir(); send(M.path()); if (m === 'strike') { mend(); S.hit = false; after(1.6, () => mind.watch('mast', 9)); after(3.4, () => rider.do('brace')); } if (m === 'speed' || m === 'fly') after(.5, () => rider.do('nudge')); }
   const press = m => { S.show = null; start(m); say(MOVES[m]?.say || GROUND[m]?.[0] || '', 1.2); };
   const nextInShow = () => { const n = SHOW[S.show]; if (!n) { S.show = null; ui.mark(S.move); return; } if (n[0] === 'rescue') S.rider = true; if (n[0] === 'rear') { S.rider = false; toAir(); } else if (n[0] !== 'takeoff' || S.show > 1) S.rider = n[0] !== 'takeoff' && n[0] !== 'rescue' ? true : S.rider; ui.mark(); start(n[0]); S.hold = n[1] || 0; say(MOVES[n[0]]?.say || GROUND[n[0]]?.[0] || 'Take off', 1.4); };
 
@@ -144,6 +136,8 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
   const camera = dt => {
     if (dragging) userT = 5; else userT = Math.max(0, userT - dt); const flat = Math.hypot(fly.face.x, fly.face.z), tall = innerHeight > innerWidth ? 1.65 : 1; if (flat > .25) { const y = Math.atan2(-fly.face.z, -fly.face.x); let d = y - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (camSnap) { c.yaw = y; cv.yaw = 0; } else glide(c, cv, 'yaw', c.yaw + d, 3.4, dt); }
     if (camSnap) c.up = S.move === 'rear' ? 2.4 : .6; glide(c, cv, 'up', S.move === 'rear' ? 2.4 : .6, 4, dt); let w = !fly.on ? (S.move === 'rear' ? [122, 88, 21] : S.move === 'roar' ? [148, 90, 17] : [128, 80, 20]) : S.move === 'takeoff' ? [140, 88, 24] : S.move === 'land' ? [150, 84, 24] : MOVES[S.move]?.cam || [118, 82, 27], at = V(fly.p.x, fly.p.y + c.up, fly.p.z);
+    // the rider's camera: close behind his shoulder, a little above, so you see his hands, the reins and Skree's head answering
+    if (S.close && ride.state === 'ride' && ride.show && !(res && res.t < RES.edge + RES.leap + .6)) { const h = skree.seat.getAbsolutePosition(), u = V(0, .75, 0).applyRotationQuaternion(fly.q); at = h.add(u); w = [26, 57, 5.6 / tall * (tall > 1 ? 1.25 : 1)]; }
     // the rescue is filmed from the east, out over the drop: he runs and jumps from right to left, and Skree comes straight at you
     if (res) { const T = RES.edge + RES.leap, h = hero.root.position, k = smooth((res.t - .7) / 2), after = smooth((res.t - T + .25) / 1.1); w = after > .3 ? [118, 80, 23] : null; at = Vector3.Lerp(V(h.x - 2.5 * k, h.y + 1.2 + .6 * k, h.z - 3 * k), at, after); if (!w && userT <= 0) { cam.alpha = .50 - .72 * k; cam.beta = 1.42 - .10 * k; cam.radius = (6.5 + 8 * k) * tall; } }
     c.at.copyFrom(at); cam.target.copyFrom(at);
@@ -153,18 +147,18 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
 
   // ---- EVERY FRAME
   const frame = dt => {
-    S.t += dt; island.update(dt); skree.grounded = !fly.on; const wantPower = S.power || (fly.on && MOVES[S.move]?.burn) || (S.show !== null && S.move === 'dive' && body.pose !== 'climb' && S.t > 3) || hush > 0 ? 1 : 0; if (wantPower && power < .02 && !waveLock) { play('burn', .6, .8); burst(fly.p, false, 13); waveLock = true; } if (!wantPower && power < .05) waveLock = false; hush = Math.max(0, hush - dt); power += (wantPower - power) * near(dt, wantPower ? 3.2 : 1.8); skree.power = power;
+    S.t += dt; island.update(dt); for (let i = later.length; i--;) if ((later[i][0] -= dt) <= 0) later.splice(i, 1)[0][1](); if (S.jump > 0 && (S.jump -= dt) <= 0) jump(); skree.grounded = !fly.on; const wantPower = S.power || (fly.on && MOVES[S.move]?.burn) || (S.show !== null && S.move === 'dive' && body.name !== 'climb' && S.t > 3) || hush > 0 ? 1 : 0; if (wantPower && power < .02 && !waveLock) { play('burn', .6, .8); burst(fly.p, false, 13); waveLock = true; } if (!wantPower && power < .05) waveLock = false; hush = Math.max(0, hush - dt); power += (wantPower - power) * near(dt, wantPower ? 3.2 : 1.8); skree.power = power;
     if (res) rescueTick(dt);
-    if (fly.on) { const boost = S.power && !res && S.move !== 'land' && S.move !== 'strike' ? 1.45 : S.show !== null && !res && S.move !== 'takeoff' ? 1.3 : 1; if (pilot(dt * boost)) { if (S.move === 'land') { fly.on = false; walk.v = 0; S.move = 'stand'; body.go('stand'); skree.now = null; skree.play('Idle'); shake = .5; play('land', .8, .7); ui.mark('stand'); } else if (S.show !== null && !MOVES[S.move]?.loop) { S.show++; nextInShow(); } else if (MOVES[S.move]?.loop) send(MOVES[S.move].path()); else { S.move = 'soar'; res = null; ui.mark('soar'); send(MOVES.soar.path()); } } if (fly.on) attitude(dt); } else meadow(dt);
+    if (fly.on) { const boost = S.power && !res && S.move !== 'land' && S.move !== 'strike' ? 1.45 : S.show !== null && !res && S.move !== 'takeoff' ? 1.3 : 1; if (fly.move(dt * boost)) { if (S.move === 'land') { fly.on = false; walk.v = 0; S.move = 'stand'; body.go('crouch', { fold: 0 }); after(.38, () => { if (!fly.on) body.go('stand'); }); toStand(); shake = .5; play('land', .8, .7); after(1.4, () => rider.do('pat')); after(1.7, () => mind.watch('rider', 1.8)); ui.mark('stand'); } else if (S.show !== null && !MOVES[S.move]?.loop) { S.show++; nextInShow(); } else if (MOVES[S.move]?.loop) send(MOVES[S.move].path()); else { S.move = 'soar'; res = null; ui.mark('soar'); send(MOVES.soar.path()); } } if (fly.on) { fly.aim(dt, TILT[body.name] || 0, body.rock); sit(); } } else meadow(dt);
     if (S.show !== null && S.hold && S.t > S.hold) { S.show++; S.hold = 0; nextInShow(); }
     if (S.move === 'roar' && S.t > 2.4 && S.show === null) { S.move = 'stand'; body.go('stand'); skree.play('Idle'); ui.mark('stand'); }
-    skree.rest(dt); body.tick(dt, { turn: fly.turn, climb: fly.climb }); skree.tick(dt); carry.computeWorldMatrix(true); for (const n of [skree.seat, ...skree.tips]) n.computeWorldMatrix(true); rider(dt);
+    mind.think(dt, skree.head.getAbsolutePosition(), fly.q); skree.rest(dt); body.tick(dt); skree.crouch = body.now.crouch; skree.tick(dt); carry.computeWorldMatrix(true); for (const n of [...skree.root.getDescendants(false)]) if (n.getTotalVertices === undefined) n.computeWorldMatrix(true); people(dt);
     // the strike lands: the mast breaks, the ground answers
     if (S.move === 'strike' && !S.hit && fly.on && fly.p.x > MAST.x - 3.6 && fly.p.y < 16) { S.hit = true; broken = .01; shake = 1.6; play('hit', 1); burst(V(MAST.x, .15, MAST.z), true, 15); for (const b of bits) { b.v.set(14 + Math.random() * 12, 2 + Math.random() * 9, (Math.random() - .5) * 16); b.s.set(Math.random() * 9 - 4, Math.random() * 9 - 4, Math.random() * 9 - 4); } }
     if (broken) { broken += dt; for (const b of bits) { b.v.y -= 20 * dt; b.m.position.addInPlace(b.v.scale(dt)); const g = groundAt(b.m.position.x, b.m.position.z) + .25; if (b.m.position.y < g && g > -100) { b.m.position.y = g; b.v.y *= -.32; b.v.x *= .7; b.v.z *= .7; b.s.scaleInPlace(.6); } b.m.rotation.addInPlace(b.s.scale(dt)); } if (broken > 9) mend(); }
     if (waveT < .8) { waveT += dt; const k = waveT / .8; wave.setEnabled(k < 1); wave.scaling.setAll(.5 + waveBig * (1 - Math.pow(1 - k, 3))); wm.alpha = .7 * (1 - k) ** 1.6; }
     const v = fly.on ? fly.v.length() : 0; camera(dt); const vel = fly.on ? fly.v : fly.face.scale(walk.v); aura.tick(dt, power, vel); trails.tick(dt, fly.on ? clamp((v - 24) / 26) * (body.now.beat < 20 ? 1 : .3) : 0, power); lines.tick(dt, clamp((v - 42) / 45), vel, power); sun.position.set(Math.round(fly.p.x / 2) * 2, Math.round(fly.p.y / 2) * 2, Math.round(fly.p.z / 2) * 2).subtractInPlace(sun.direction.scale(110));
-    if (snd.wind) { const now = snd.ctx.currentTime; snd.wind.gain.setTargetAtTime(fly.on ? .03 + clamp(v / 100) * .32 : .012, now, .15); snd.f.frequency.setTargetAtTime(300 + v * 16, now, .15); snd.beat.gain.setTargetAtTime(Math.max(0, -Math.cos(body.phase)) * clamp(body.now.beat / 36) * .9, now, .04); }
+    if (snd.wind) { const now = snd.ctx.currentTime; snd.wind.gain.setTargetAtTime(fly.on ? .03 + clamp(v / 100) * .32 : .012, now, .15); snd.f.frequency.setTargetAtTime(300 + v * 16, now, .15); snd.beat.gain.setTargetAtTime(Math.max(0, -Math.cos(body.phase)) * clamp(body.now.beat * body.effort / 36) * .9, now, .04); }
     if ((captionT -= dt) < 0) ui.caption.style.opacity = 0; else ui.caption.style.opacity = 1; };
   let waveLock = false; scene.onBeforeRenderObservable.add(() => { if (!scene.manual) frame(clamp(engine.getDeltaTime() / 1000, .001, .05)); });
 
@@ -173,13 +167,13 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
 #sk button{flex:none;min-height:42px;padding:0 13px;border:0;border-radius:3px;background:#1d1a1dd9;color:inherit;font:inherit;cursor:pointer}#sk button[aria-pressed=true]{background:#ece7df;color:#1d1a1d}#sk .hot[aria-pressed=true],#sk .play{background:#c3142b;color:#fff}#sk button:focus-visible{outline:3px solid #ff5a4a;outline-offset:-3px}
 #skcap{text-align:center;font-size:clamp(20px,4vw,30px);color:#fff;text-shadow:0 1px 10px #000a,0 0 2px #000;padding-bottom:12px;opacity:0;transition:opacity .3s}#skwhite{position:fixed;inset:0;background:#f3ece4;opacity:0;pointer-events:none;z-index:8}`; document.head.appendChild(css);
     const box = document.createElement('div'), white = document.createElement('div'); box.id = 'sk'; white.id = 'skwhite'; const btn = (id, text, cls = '') => `<button id="sk-${id}" class="${cls}" aria-pressed="false">${text}</button>`;
-    box.innerHTML = `<div id="skcap" role="status"></div><div class="row">${btn('play', 'Play the show', 'play')}${btn('power', 'Power', 'hot')}${btn('rider', 'Rider', '')}${btn('sound', 'Sound', '')}</div><div class="row">${Object.entries(MOVES).map(([k, m]) => btn(k, m.say)).join('')}${btn('land', 'Land')}</div><div class="row">${Object.entries(GROUND).map(([k, g]) => btn(k, g[0])).join('')}${btn('takeoff', 'Take off')}</div>`; document.body.append(white, box);
+    box.innerHTML = `<div id="skcap" role="status"></div><div class="row">${btn('play', 'Play the show', 'play')}${btn('power', 'Power', 'hot')}${btn('rider', 'Rider', '')}${btn('close', 'Rider view', '')}${btn('sound', 'Sound', '')}</div><div class="row">${Object.entries(MOVES).map(([k, m]) => btn(k, m.say)).join('')}${btn('land', 'Land')}</div><div class="row">${Object.entries(GROUND).map(([k, g]) => btn(k, g[0])).join('')}${btn('takeoff', 'Take off')}</div>`; document.body.append(white, box);
     const on = (id, v) => box.querySelector('#sk-' + id).setAttribute('aria-pressed', v), list = [...Object.keys(MOVES), ...Object.keys(GROUND), 'land', 'takeoff'];
     for (const id of list) box.querySelector('#sk-' + id).onclick = () => press(id);
-    box.querySelector('#sk-play').onclick = () => { S.show = 0; S.power = false; on('power', false); nextInShow(); }; box.querySelector('#sk-power').onclick = () => { S.power = !S.power; on('power', S.power); }; box.querySelector('#sk-rider').onclick = () => { S.rider = !S.rider; ride.show = S.rider; on('rider', S.rider); }; box.querySelector('#sk-sound').onclick = () => { snd.on = !snd.on; if (snd.out) snd.out.gain.value = snd.on ? .8 : 0; on('sound', snd.on); }; on('rider', true); on('sound', true);
+    box.querySelector('#sk-play').onclick = () => { S.show = 0; S.power = false; on('power', false); nextInShow(); }; box.querySelector('#sk-power').onclick = () => { S.power = !S.power; on('power', S.power); }; box.querySelector('#sk-rider').onclick = () => { S.rider = !S.rider; ride.show = S.rider; on('rider', S.rider); }; box.querySelector('#sk-close').onclick = () => { S.close = !S.close; if (S.close && !S.rider) { S.rider = ride.show = true; on('rider', true); } on('close', S.close); userT = 0; camSnap = true; }; box.querySelector('#sk-sound').onclick = () => { snd.on = !snd.on; if (snd.out) snd.out.gain.value = snd.on ? .8 : 0; on('sound', snd.on); }; on('rider', true); on('sound', true);
     return { caption: box.querySelector('#skcap'), white, mark(m) { for (const id of list) on(id, id === m); on('rider', S.rider); } }; }
 
-  setupPost(scene, cam, tier); scene.show = { S, start, press, frame, body, skree, fly, ride, hero, carry, cam, MOVES, credit: SKREE.credit, get power() { return power; } };
+  setupPost(scene, cam, tier); scene.show = { S, start, press, frame, body, skree, fly, ride, rider, mind, reins, hero, carry, cam, MOVES, credit: SKREE.credit, get power() { return power; } };
   // everything he may need is prepared while the loading words are still up, so nothing stutters the first time he burns or dives
   await Promise.race([Promise.all([aura.mesh, trails.mesh, lines.mesh, wave].map(m => m.material.forceCompilationAsync(m).catch(() => {}))), new Promise(r => setTimeout(r, 6000))]);
   fly.on = false; meadow(.001); toAir(); start('soar'); return scene;

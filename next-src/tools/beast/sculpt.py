@@ -384,5 +384,8 @@ C = np.clip(C * (1 + rnd.normal(0, .02, (len(C), 1))), 0, 1)
 g = finish([o for o in OUT if o['glow']])
 tri = {}; [tri.__setitem__(o['tag'], tri.get(o['tag'], 0) + len(o['F'])) for o in OUT]; print('triangles', len(F) + len(g[1]), tri, 'points', len(P) + len(g[0]))
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
-json.dump(dict(seat=dict(bone=SEAT, at=(SEAT_AT - B1[ID[SEAT]]).round(4).tolist()), bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
+# MARKS: empty points other things hold on to (world/mount/Rider.js, Reins.js). name, the bone it moves with, where it is
+MARKS = [('Seat', SEAT, SEAT_AT), ('Pat', 'Neck1', HEAD + A(-.11, -.10, -.40))]
+for s2, k in ((1, 'L'), (-1, 'R')): MARKS += [(f'Peg_{k}', SEAT, A(s2 * .088, top + .040, Z + .016)), (f'Rein_{k}', 'Head', HEAD + A(s2 * .172, .030, .110)), (f'Guide_{k}', 'Neck1', HEAD + A(s2 * .235, .02, -.30)), (f'Tip_{k}', f'Wing_Hand_{k}', B1[ID[f'Wing_Hand_{k}']] + A(s2 * .59, .33, -.33))]
+json.dump(dict(marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
     hide=dict(P=R5(P), N=R5(N), L=R5(np.c_[L, K]), C=R5(np.c_[C, ao]), UV=R5(UV), J=J.ravel().tolist(), W=R5(W), I=F.ravel().tolist()), glow=dict(P=R5(g[0]), N=R5(g[7]), C=R5(np.c_[g[4], np.concatenate([o['E'] for o in OUT if o['glow']])]), J=g[2].ravel().tolist(), W=R5(g[3]), I=g[1].ravel().tolist())), open(sys.argv[2], 'w'))

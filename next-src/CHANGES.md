@@ -1,5 +1,15 @@
 # VANTA ZONE NEXT: changes
 
+## A beast with a mind, a rider who rides (23 Dec 2026, branch `skree`, sandbox only)
+How it's built and how to reuse it: `src/world/mount/README.md`. (`skreeBody.js` became `mount/BeastBody.js` + `mount/SkreeBody.js`; the pilot and the rider moved out of `skreeShow.js`.)
+- **Gallop like a horse:** four separate beats, the inside leg leads and the lead changes with the turn, no two strides the same. He works for a few strides, then rests on open wings; climbing or speeding up ends the rest.
+- **Hind legs:** the inside one hangs out into the wind to brake that side of a turn, both swing forward to stop, press back at speed, and work against every lean. **Tail:** swings first, against the lean, then settles.
+- **A mind:** he notices the mast, the tower, the falls, the yard, his rider. He looks (a quick flick, then dead still), loses interest, looks where he is about to go. His crest shows it.
+- **The Runner:** steers with reins (inside hand back and out, outside hand gives), eyes and shoulders first; shifts his weight; stands in the pegs in the gallop; goes low at speed. Gestures: nudge, brace, look back, and a pat on the neck.
+- **Take-off and landing** start and end on bent legs.
+- **Rider view:** a new button, a camera behind the Runner's shoulder.
+- Known: his hindquarters still sink a little in the sit. Not tested on the real Motorola.
+
 ## Skree gallops on the air, and no longer glitches (23 Dec 2026, branch `skree`)
 - **Whole body:** he stretches (forelegs reaching, hind legs kicked out behind) on the downbeat of the wings and curls up (all four legs under him) on the upbeat, as a cheetah does. Back, hips, shoulders, neck and tail take part. How much, per move: `gallop` in `POSES`, `src/world/skreeBody.js` (1 = fly, climb, speed; .22 = a lazy version in the soar).
 - **What the glitching was, measured with an uneven frame rate:** the camera trailed him unevenly (he jumped up to 22 px in one frame, now about 1); folding wings could flip to the other side for a frame; every new pose started with a snap (now a soft spring, `glide()`); he snapped level when he touched down; two parts of the code pulled his tail two ways; shadows crawled.
@@ -11,7 +21,7 @@ Open `next/?skree` and press **Play the show**, or any button. One-file version:
 **Want to change something? Start here**
 | I want to change... | File |
 |---|---|
-| how he holds himself in any move (wing height, sweep, beat, legs, lean) | `POSES` in `src/world/skreeBody.js` (plain numbers, in degrees) |
+| how he holds himself in any move (wing height, sweep, beat, legs, lean) | `POSES` in `src/world/mount/SkreeBody.js` (plain numbers, in degrees) |
 | where he flies, how fast, where the camera sits | `MOVES` in `src/skreeShow.js` |
 | the order of the show | `SHOW` in `src/skreeShow.js` |
 | the rescue's timing | `RES` in `src/skreeShow.js` (seconds) |
