@@ -22,3 +22,9 @@ Skree is the first beast and the Runner the first rider. Everything they share l
 **Order every frame:** `fly.move, fly.aim -> mind.think -> body.tick -> skree.tick -> rider.tick -> reins.tick`
 
 Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move in pairs), `skree_smooth` (no jerks), `skree` (the whole show).
+
+## Folding armour
+`new Armour(plates, meshes)`, then `armour.wear('mask', true)` and `armour.tick(dt)`. A plate only needs: its group, when it moves, where it hides and how it folds. Works on a person too.
+
+## Rescues
+`new Rescue(plan, world)`, then `rescue.tick(dt)` until it is done. A plan says where the person is while nobody has him (`free`), how the beast flies (`fly`), who holds him and when (`holds`: claws, saddle), what happens on the way (`beats`) and where the camera is (`cam`). See `src/skreeRescues.js`.

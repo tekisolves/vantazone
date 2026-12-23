@@ -13,6 +13,7 @@ import '@babylonjs/core/Animations/animatable';
 import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Armour } from './mount/Armour.js';
 import { CAPS } from '../style/caps.js';
 import { toon, ink } from '../style/toon.js';
 
@@ -37,13 +38,15 @@ const INKED = `
 export async function loadSkree(scene, tier, url = 'skree.glb') {
   const box = await LoadAssetContainerAsync(url, scene, typeof url === 'string' ? undefined : { pluginExtension: '.glb' }); box.addAllToScene();
   const root = box.rootNodes[0], meshes = box.meshes.filter(m => m.getTotalVertices() > 0), hide = meshes.find(m => m.material?.name === 'skree_hide'), glow = meshes.find(m => m.material?.name === 'skree_glow');
+  const plate = meshes.find(m => m.material?.name === 'skree_armour'), plateGlow = meshes.find(m => m.material?.name === 'skree_armourglow');
   root.scaling.scaleInPlace(SKREE.scale); for (const m of meshes) { m.isPickable = false; m.alwaysSelectAsActiveMesh = false; }
 
   // unpack: the light normal and the drawing guide travelled in the file as "tangent" and "uv"
-  const T = hide.getVerticesData('tangent'), U = hide.getVerticesData('uv'), n = T.length / 4, L = new Float32Array(n * 4), B = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { L[i * 4] = T[i * 4]; L[i * 4 + 1] = T[i * 4 + 1]; L[i * 4 + 2] = T[i * 4 + 2]; L[i * 4 + 3] = 0; B[i * 3] = U[i * 2]; B[i * 3 + 1] = U[i * 2 + 1]; B[i * 3 + 2] = T[i * 4 + 3]; }
+  const unpack = (hide, uvs = true) => { const T = hide.getVerticesData('tangent'), U = hide.getVerticesData('uv'), n = T.length / 4, L = new Float32Array(n * 4), B = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { L[i * 4] = T[i * 4]; L[i * 4 + 1] = T[i * 4 + 1]; L[i * 4 + 2] = T[i * 4 + 2]; L[i * 4 + 3] = 0; B[i * 3] = uvs ? U[i * 2] : 0; B[i * 3 + 1] = uvs ? U[i * 2 + 1] : 0; B[i * 3 + 2] = T[i * 4 + 3]; }
   hide.removeVerticesData('tangent'); hide.setVerticesData('lightN', L, false, 4); hide.setVerticesData('beast', B, false, 3);
-  const C = hide.getVerticesData('color'); for (let i = 3; i < C.length; i += 4) C[i] *= .45; hide.setVerticesData('color', C, false, 4);   // folds, packed the way toon.js expects them (not skin)
+  const C = hide.getVerticesData('color'); for (let i = 3; i < C.length; i += 4) C[i] *= .45; hide.setVerticesData('color', C, false, 4); return U; };
+  unpack(hide); const plateOf = unpack(plate, false), glowOf = plateGlow.getVerticesData('uv'); plateGlow.removeVerticesData('tangent');   // folds, packed the way toon.js expects them (not skin)
 
   // the same light, hatching and outline as the Runner, plus the feathers
   const mat = toon(scene, 'skree'), part = mat.CustomParts; mat.AddAttribute('beast');
@@ -64,7 +67,8 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
  vec3 fire=mix(vec3(1.6,.75,.45),vec3(1.5,.05,.05),smoothstep(.05,.42,r));fire=mix(fire,vec3(.35,.0,.01),smoothstep(.72,1.,r));gc=mix(calm,fire,hot);}
  color.rgb=pow(max(gc,vec3(0.)),vec3(.4545));color.a=1.;`); g.transparencyMode = 0; g.backFaceCulling = false;
   const me = { root, hide, glow, meshes, power: 0, t: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1 };
-  g.onBindObservable.add(() => { const e = g.getEffect(); e?.setFloat('burn', me.burn); e?.setFloat('hot', Math.min(1, me.power * 1.4)); }); glow.material = g;
+  g.onBindObservable.add(() => { const e = g.getEffect(); e?.setFloat('burn', me.burn); e?.setFloat('hot', Math.min(1, me.power * 1.4)); }); glow.material = g; plate.material = mat; plateGlow.material = g; plate.receiveShadows = true; plate.renderOutline = !tier?.phone; plate.outlineWidth = 1.2; plate.outlineColor = hide.outlineColor;
+  me.armour = new Armour(hide.parent.metadata?.gltf?.extras?.plates || [], [[plate, plateOf], [plateGlow, glowOf]]);
 
   // change clip with a short cross-fade, so he never snaps from one pose to the next
   for (const a of box.animationGroups) { a.stop(); a.enableBlending = true; a.blendingSpeed = .06; }
@@ -79,6 +83,6 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   me.tick = dt => { t += dt; me.t = t; const low = me.grounded ? -settle() : 0, want = me.grounded ? Math.max(0, low) + Math.min(0, low) * me.crouch : 0;   // (crouch: he comes DOWN to his bent legs)
     lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
   const mark = n => root.getDescendants().find(x => x.name === n), pair = n => [mark(n + '_L'), mark(n + '_R')];   // the points things hold on to (tools/beast/sculpt.py MARKS)
-  me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head');
+  me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.claws = pair('Front_Paw');
   me.play('Idle'); return me;
 }

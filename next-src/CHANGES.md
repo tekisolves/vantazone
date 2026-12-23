@@ -1,5 +1,11 @@
 # VANTA ZONE NEXT: changes
 
+## Skree: armour, mask and five rescues (branch `skree`, sandbox only)
+- **Speed**: he winds up (slower, curled, wings high), bursts with one huge beat, then flies with his wings shut and beats again now and then.
+- **Folding armour** (`src/world/mount/Armour.js`): 20 plates that fold out one after another. The mask closes from his ear-pieces, the body plates come out at the shoulders and haunches. Ruff, crest, flames and forehead seals stay in view. Shapes are in `tools/beast/sculpt.py` 7b.
+- **Rescues** (`src/world/mount/Rescue.js`, told as data in `src/skreeRescues.js`): ledge, land, water, fall, flight. A new one is a new entry, not new code.
+- New test: `tests/skree_rescue.py`.
+
 ## A beast with a mind, a rider who rides (23 Dec 2026, branch `skree`, sandbox only)
 How it's built and how to reuse it: `src/world/mount/README.md`. (`skreeBody.js` became `mount/BeastBody.js` + `mount/SkreeBody.js`; the pilot and the rider moved out of `skreeShow.js`.)
 - **Gallop like a horse:** four separate beats, the inside leg leads and the lead changes with the turn, no two strides the same. He works for a few strides, then rests on open wings; climbing or speeding up ends the rest.

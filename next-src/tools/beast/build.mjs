@@ -19,14 +19,14 @@ for (const clip of r.listAnimations()) {
 }
 const node = r.listNodes().find(n => n.getMesh()), acc = (t, a) => d.createAccessor().setType(t).setArray(a).setBuffer(buf), q = (a, C, k) => { const o = new C(a.length); a.forEach((v, i) => o[i] = Math.round(Math.max(0, Math.min(1, v)) * k)); return o; };
 const mesh = d.createMesh('skree');
-for (const [name, G] of [['skree_hide', S.hide], ['skree_glow', S.glow]]) {
+for (const [name, G] of [['skree_hide', S.hide], ['skree_glow', S.glow], ['skree_armour', S.armour], ['skree_armourglow', S.armourGlow]]) {
   const W = q(G.W, Uint8Array, 255); for (let i = 0; i < W.length; i += 4) W[i] += 255 - W[i] - W[i + 1] - W[i + 2] - W[i + 3];   // weights must add up to exactly 1
-  const p = d.createPrimitive().setIndices(acc('SCALAR', new Uint16Array(G.I))).setMaterial(d.createMaterial(name).setRoughnessFactor(name === 'skree_glow' ? .4 : .9)).setAttribute('POSITION', acc('VEC3', new Float32Array(G.P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(G.N)))
+  const p = d.createPrimitive().setIndices(acc('SCALAR', new Uint16Array(G.I))).setMaterial(d.createMaterial(name).setRoughnessFactor({ skree_hide: .9, skree_glow: .4, skree_armour: .8, skree_armourglow: .3 }[name])).setAttribute('POSITION', acc('VEC3', new Float32Array(G.P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(G.N)))
     .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(G.J))).setAttribute('WEIGHTS_0', acc('VEC4', W).setNormalized(true)).setAttribute('COLOR_0', acc('VEC4', q(G.C, Uint16Array, 65535)).setNormalized(true));
   if (G.L) p.setAttribute('TANGENT', acc('VEC4', new Float32Array(G.L))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(G.UV)));   // TANGENT carries the light normal and what the surface is (world/skree.js unpacks it)
   mesh.addPrimitive(p);
 }
-node.setMesh(mesh); node.setName('skree');
+node.setMesh(mesh); node.setName('skree'); node.setExtras({ plates: S.plates });   // how each armour plate folds (world/mount/Armour.js)
 for (const [n, bone, at] of S.marks) joints.find(j => j.getName() === bone).addChild(d.createNode(n).setTranslation(at));   // empty points: where the rider sits, his pegs, the rein rings, the wing tips
  r.getAsset().copyright = '"Griffin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Changed for VANTA ZONE: reshaped body, new head, wings, ruff, harness and colours.';
 await d.transform(resample(), dedup(), prune({ keepAttributes: true, keepLeaves: true })); await io.write(out, d); console.log(out, (fs.statSync(out).size / 1024 | 0) + ' KB');

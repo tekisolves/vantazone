@@ -17,6 +17,7 @@ export const GESTURES = {
   nudge: { time: .55, on: (r, u) => { const k = bell(u, .3, .45); r.hands -= .12 * k; r.reach += .12 * k; r.heels += k; r.rise += .05 * k; } },                                   // both heels and a flick of the reins: faster
   pat:   { time: 2.0, on: (r, u) => { const k = bell(u, .22, .78); r.pat = k; r.beat = Math.max(0, Math.sin(u * Math.PI * 7)) * k; r.fold += .35 * k; } },                          // a hand on his neck: well done
   brace: { time: 1.1, on: (r, u) => { const k = bell(u, .2, .5); r.rise += .08 * k; r.fold -= .30 * k; r.hands += .10 * k; r.reach += .10 * k; } },                               // stands and leans back: hold on
+  tap:   { time: .7, on: (r, u) => { r.tap = bell(u, .3, .6); r.fold += .15 * r.tap; } },                                                                                         // a hand on the console
   look:  { time: 1.8, on: (r, u) => { r.glance = bell(u, .2, .75); } },                                                                                                       // a look over the shoulder
 };
 
@@ -37,7 +38,7 @@ export class Rider {
   tick(dt, k = 1) { const { q, motion: m, seat, pegs, pat } = this.mount, V = this.v, root = this.hero.root; this.t += dt;
     glide(this, V, 'steer', m.ahead, 7, dt); glide(this, V, 'weight', m.turn * .65 + m.ahead * .35, 5, dt); glide(this, V, 'fast', clamp((m.speed - 26) / 40) * m.air, 3.6, dt); glide(this, V, 'sink', clamp(m.load - 1, -.8, 1.6), 9, dt); glide(this, V, 'climb', m.climb * m.air, 4, dt); glide(this, V, 'sit', m.gallop, 5, dt);
     // the numbers of this frame. Gestures may add to them. (left is +)
-    const r = { rise: this.sit * (RIDING.stand + .045 * Math.sin(m.stride - 1.1)) + this.fast * .07 * (1 - m.slip) - this.sink * .06 - m.coil * .03, fold: .30 + m.coil * .55 + m.slip * .22 + this.fast * RIDING.low + this.climb * .35 + clamp(m.surge, -1, 1.6) * -.30 * (1 - m.slip * .5) + this.sit * .12, hands: 0, reach: 0, heels: 0, pat: 0, beat: 0, glance: 0 };
+    const r = { rise: this.sit * (RIDING.stand + .045 * Math.sin(m.stride - 1.1)) + this.fast * .07 * (1 - m.slip) - this.sink * .06 - m.coil * .03, fold: .30 + m.coil * .55 + m.slip * .22 + this.fast * RIDING.low + this.climb * .35 + clamp(m.surge, -1, 1.6) * -.30 * (1 - m.slip * .5) + this.sit * .12, hands: 0, reach: 0, heels: 0, tap: 0, pat: 0, beat: 0, glance: 0 };
     if (this.gesture) { const g = this.gesture; g.u += dt / g.time; if (g.u >= 1) this.gesture = null; else g.on(r, g.u); } else if ((this.nextIdle -= dt) < 0) { this.nextIdle = 7 + Math.random() * 8; if (Math.abs(this.steer) < .15 && this.fast < .3 && m.air) this.do('look'); }
     const s = this.steer, w = this.weight, dir = (f, u, l) => new Vector3(-l, u, f).applyRotationQuaternion(q), at = (o, f, u, l) => o.add(dir(f, u, l)), S = seat.getAbsolutePosition();
     // HIPS: into the turn, up off the seat in a gallop, back when braking
@@ -51,6 +52,7 @@ export class Rider {
     for (const [i, x, o] of [[0, 'l', 1], [1, 'r', -1]]) { const foot = at(pegs[i].getAbsolutePosition(), -.03 - r.heels * .08, .09, o * (.03 - r.heels * .05)); this.reach('thigh_' + x, 'calf_' + x, 'foot_' + x, foot, dir(1, .25, o * (.55 + Math.max(0, w * o) * .35)), k); this.point(this.bone('foot_' + x), this.bone('ball_' + x), dir(1, -.10 + r.heels * .2, o * .22), k); }
     // HANDS on the reins
     for (const [i, x, o] of [[0, 'l', 1], [1, 'r', -1]]) { const pull = Math.max(0, s * o), give = Math.max(0, -s * o); let h = at(S, .50 + .12 * this.fast + r.reach - pull * RIDING.pull + give * RIDING.give + clamp(m.surge, -1, 0) * .14, .33 + r.rise * .75 - .05 * this.fast + r.hands + pull * .05 - give * .03, o * (.13 + pull * .13));
+      if (i === 1 && r.tap > 0) h = Vector3.Lerp(h, at(S, .70, .16, 0), r.tap);
       if (i === 1 && r.pat > 0) h = Vector3.Lerp(h, pat.getAbsolutePosition().add(dir(0, .06 + r.beat * .10, 0)), r.pat); this.reach('upperarm_' + x, 'lowerarm_' + x, 'hand_' + x, h, dir(-.35, -.9, o * .75), k); const hb = this.bone('hand_' + x); if (hb) { hb.computeWorldMatrix(true); this.hand[i].copyFrom(hb.getAbsolutePosition()); } this.tension[i] = clamp(.30 + pull * .9 + this.fast * .2 + clamp(-m.surge) * .5 - give * .35 - (i === 1 ? r.pat * .5 : 0)); }
     if (this.hero.limbs) this.hero.limbs.force = k > .6 ? { l: 'fist', r: r.pat > .4 ? 'open' : 'fist' } : null; }
   // turn a bone round the mount's up until the line between two points faces `yaw` (0 = square to the front, + = to the left)

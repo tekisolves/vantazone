@@ -367,6 +367,46 @@ seal([(0, -.03), (0, .10), (0, .21)], .020)                            # the ste
 for r, (y0, w, d) in enumerate(((.02, .045, .06), (.075, .070, .075), (.135, .088, .085))):
     for s in (1, -1): seal([(s * .014, y0), (s * w * .7, y0 + d * .35), (s * w, y0 + d)], .015)
 
+# ---------- 7b. THE WATCH'S FOLDING ARMOUR: plates that come out of the harness and the ear-pieces, and go back in (world/mount/Armour.js moves them).
+# Few and well placed: the ruff, the crest, the flames and the forehead seals stay in sight. Each plate is cut to the skin under it, so it always fits
+PLATES = []; BASE = OUT; OUT = []
+def cast(tags): h = trimesh.util.concatenate([trimesh.Trimesh(o['P'], o['F'], process=False) for o in BASE if o['tag'] in tags]); return trimesh.ray.ray_pyembree.RayMeshIntersector(h) if hasattr(trimesh.ray, 'ray_pyembree') else h.ray
+def armour(group, order, ray, mid, z0, z1, a0, a1, side, bone, stow, hinge, swing, off=.022, nz=4, na=4, col=None, line=None, lame=False):
+    # a patch of the skin seen from the line `mid`: from z0 to z1 along him, from angle a0 to a1 round him (0 = straight up, 90 = out to the side).
+    # order = when it comes out (0 first, 1 last). stow = where it hides, hinge = the axis it folds round, swing = how far (degrees)
+    col = lin('#8d8680') if col is None else col; P, up = [], []; Z = np.linspace(0, 1, nz); An = np.linspace(0, 1, na)
+    for i, u in enumerate(Z):
+        for j, v in enumerate(An):
+            z = z0 + (z1 - z0) * u; a = np.radians((a0(u) if callable(a0) else a0) * (1 - v) + (a1(u) if callable(a1) else a1) * v); d = A(side * np.sin(a), np.cos(a), 0); c = mid(z); loc, _, _ = ray.intersects_location([c], [d], multiple_hits=True)
+            p = loc[np.argmax(np.linalg.norm(loc - c, axis=1))] if len(loc) else (P[-1] if P else c + d * .1); P.append(p); up.append(d)
+    P, up = np.array(P), np.array(up)
+    if lame:                                                                # a clean curve that clears every feather under it, not a copy of the lumps
+        c0 = np.array([mid(z0 + (z1 - z0) * u) for u in Z for _ in An]); r = np.linalg.norm(P - c0, axis=1); g = np.array([[1, u, v, u * v, v * v] for u in Z for v in An]); fit = g @ np.linalg.lstsq(g, r, rcond=None)[0]; r = fit + max(0, np.percentile(r - fit, 85)); P = c0 + up * r[:, None]
+    edge = np.array([i in (0, nz - 1) or j in (0, na - 1) for i in range(nz) for j in range(na)]); top = P + up * off; rim = P + up * .002; mid_p = top.mean(0); top = np.where(edge[:, None], mid_p + (top - mid_p) * .93, top)     # a raised plate with a bevelled edge
+    F = [q for i in range(nz - 1) for j in range(na - 1) for q in ((i * na + j, i * na + j + 1, i * na + j + na + 1), (i * na + j, i * na + j + na + 1, i * na + j + na))]; loop = [j for j in range(na)] + [i * na + na - 1 for i in range(1, nz)] + [(nz - 1) * na + j for j in range(na - 2, -1, -1)] + [i * na for i in range(nz - 2, 0, -1)]; n0 = len(top)
+    V = np.concatenate([top, top[loop], rim[loop]]); m = len(loop); F += [q for k in range(m) for q in ((n0 + k, n0 + (k + 1) % m, n0 + m + (k + 1) % m), (n0 + k, n0 + m + (k + 1) % m, n0 + m + k))]; F = np.array(F)
+    tri = V[F]; fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); out = np.concatenate([np.tile(up.mean(0), (2 * (nz - 1) * (na - 1), 1)), tri[2 * (nz - 1) * (na - 1):].mean(1) - mid_p]); bad = (fn * out).sum(1) < 0; F[bad] = F[bad][:, ::-1]
+    C = np.concatenate([np.tile(col, (n0, 1)), np.tile(STEEL * 1.15, (m, 1)), np.tile(IRON, (m, 1))]); add(V, F, *on((bone, 1)), C, HARD, tag='plate'); OUT[-1]['plate'] = np.full(len(V), len(PLATES))
+    if line: j0, i0, i1 = line; q = [top[i * na + j0] + up[i * na + j0] * .004 for i in range(i0, i1 + 1)]; w = .0065; sd = unit(top[i0 * na + min(na - 1, j0 + 1)] - top[i0 * na + max(0, j0 - 1)]); G = np.array([p + sd * e for p in q for e in (-w, w)]); GF = np.array([t for k in range(len(q) - 1) for t in ((2 * k, 2 * k + 1, 2 * k + 3), (2 * k, 2 * k + 3, 2 * k + 2))]); add(G, GF, *on((bone, 1)), RED, HARD, glow=True, tag='plate'); OUT[-1]['plate'] = np.full(len(G), len(PLATES))
+    PLATES.append(dict(group=group, order=order, stow=A(*stow).tolist(), axis=unit(A(*hinge)).tolist(), swing=swing))
+face, torso2 = cast(('head', 'beak')), cast(('body', 'head', 'legs')); over = cast(('body', 'head', 'ruff', 'legs')); hm = lambda z: HEAD + A(0, .035, z)
+for s2 in (1, -1):
+    ear = HEAD + A(s2 * .17, .065, .06)
+    # THE MASK. From the ear-piece: temple, then cheek under the eye, then brow over it; the beak guard closes last. His eye looks out between brow and cheek
+    armour('mask', .00, face, hm, -.06, .155, 58, 104, s2, 'Head', ear, (0, 0, 1), -110 * s2, nz=4, na=4, line=(1, 0, 3))
+    armour('mask', .26, face, hm, .10, .335, 106, 146, s2, 'Head', ear + A(0, -.04, .02), (0, 1, 0), -95 * s2, nz=5, na=4, line=(1, 0, 4))
+    armour('mask', .34, face, hm, .12, .350, lambda u: 34 + 10 * u, lambda u: 62 + 8 * u, s2, 'Head', ear + A(0, .04, .02), (0, 1, 0), -95 * s2, off=.030, nz=5, na=3)
+    armour('mask', .62, face, hm, .345, .470, 6, 88, s2, 'Head', ear + A(-s2 * .02, .02, .20), (0, 1, 0), -80 * s2, off=.016, nz=4, na=5, col=lin('#a59d95'))
+    # THE SHOULDERS: three curved lames down the upper foreleg, the same shape as the ones on his wings (never over the ruff). THE HAUNCH: three, back from the strap
+    tm = lambda z: A(0, 1.10, z); dark = lin('#6f6762'); k = 'L' if s2 > 0 else 'R'; ax = A(0, -1, 0); face_ = unit(A(s2 * .72, 0, .70)); sd_ = np.cross(ax, face_)
+    for i, y in enumerate((1.185, 1.06, .945)):
+        c = A(s2 * .19, y, .46); hit = [np.linalg.norm(torso2.intersects_location([c], [unit(face_ + sd_ * e)], multiple_hits=True)[0] - c, axis=1).max(initial=.10) for e in (-.4, 0, .4)]; n0 = len(OUT)
+        shell(c, ax, face_, min(.40, float(np.max(hit))) + .012, .135, dark, f'Front_Upper_{k}', arc=(.62, .56, .46)[i], line=i == 0)
+        for o in OUT[n0:]: o['tag'] = 'plate'; o['plate'] = np.full(len(o['P']), len(PLATES))
+        PLATES.append(dict(group='body', order=.16 * i, stow=(A(s2 * .19, .90, .46) + face_ * .30).tolist(), axis=sd_.tolist(), swing=60.))
+    for i in range(3): armour('body', .40 + .12 * i, torso2, tm, -.72 - .135 * i, -.60 - .135 * i, lambda u, i=i: 36 + 4 * i + 7 * (1 - u), lambda u, i=i: 80 - 6 * i - 12 * (1 - u), s2, 'Hips', (s2 * .34, 1.22, -.56 - .10 * i), (0, 1, 0), -95 * s2, off=.040 - .008 * i, nz=3, na=6, col=dark, line=(2, 0, 2) if i == 0 else None, lame=True)
+ARM = OUT; OUT = BASE
+
 # ---------- 8. LIGHT: soft normals for the shading, and how much sky each point sees ----------
 def finish(parts):
     off = 0; P, F, J, W, C, K, UV, N, TG = [], [], [], [], [], [], [], [], []
@@ -382,10 +422,13 @@ for d in D: f = L @ d > .05; hit = np.zeros(len(P), bool); loc, ri, _ = rr.inter
 ao = np.clip(ao / np.maximum(cnt, 1e-3), 0, 1); ao = .25 + .75 * ao ** .8
 C = np.clip(C * (1 + rnd.normal(0, .02, (len(C), 1))), 0, 1)
 g = finish([o for o in OUT if o['glow']])
-tri = {}; [tri.__setitem__(o['tag'], tri.get(o['tag'], 0) + len(o['F'])) for o in OUT]; print('triangles', len(F) + len(g[1]), tri, 'points', len(P) + len(g[0]))
+def pack(parts):                                                        # the armour as its own small mesh (and its own light lines)
+    q = finish(parts); return dict(P=R5(q[0]), N=R5(q[7]), L=R5(np.c_[q[7], q[5]]), C=R5(np.c_[q[4], np.full(len(q[0]), 1.)]), UV=R5(np.stack([np.concatenate([o['plate'] for o in parts]), np.zeros(len(q[0]))], 1)), J=q[2].ravel().tolist(), W=R5(q[3]), I=q[1].ravel().tolist())
+tri = {}; [tri.__setitem__(o['tag'], tri.get(o['tag'], 0) + len(o['F'])) for o in OUT]; _b = np.concatenate([o['P'] for o in BASE if o['tag'] == 'body']); print('body z', [(round(z, 1), np.round(_b[abs(_b[:, 2] - z) < .06].max(0)[:2], 2).tolist()) for z in np.arange(-1.4, .8, .2) if (abs(_b[:, 2] - z) < .06).any()]); print('armour', sum(len(o['F']) for o in ARM), 'plates', len(PLATES)); print('triangles', len(F) + len(g[1]), tri, 'points', len(P) + len(g[0]))
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
 # MARKS: empty points other things hold on to (world/mount/Rider.js, Reins.js). name, the bone it moves with, where it is
 MARKS = [('Seat', SEAT, SEAT_AT), ('Pat', 'Neck1', HEAD + A(-.11, -.10, -.40))]
 for s2, k in ((1, 'L'), (-1, 'R')): MARKS += [(f'Peg_{k}', SEAT, A(s2 * .088, top + .040, Z + .016)), (f'Rein_{k}', 'Head', HEAD + A(s2 * .172, .030, .110)), (f'Guide_{k}', 'Neck1', HEAD + A(s2 * .235, .02, -.30)), (f'Tip_{k}', f'Wing_Hand_{k}', B1[ID[f'Wing_Hand_{k}']] + A(s2 * .59, .33, -.33))]
-json.dump(dict(marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
+R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
+json.dump(dict(plates=PLATES, armour=pack([o for o in ARM if not o['glow']]), armourGlow=pack([o for o in ARM if o['glow']]), marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
     hide=dict(P=R5(P), N=R5(N), L=R5(np.c_[L, K]), C=R5(np.c_[C, ao]), UV=R5(UV), J=J.ravel().tolist(), W=R5(W), I=F.ravel().tolist()), glow=dict(P=R5(g[0]), N=R5(g[7]), C=R5(np.c_[g[4], np.concatenate([o['E'] for o in OUT if o['glow']])]), J=g[2].ravel().tolist(), W=R5(g[3]), I=g[1].ravel().tolist())), open(sys.argv[2], 'w'))

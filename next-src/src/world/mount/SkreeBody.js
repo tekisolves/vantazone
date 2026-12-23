@@ -34,6 +34,8 @@ export const POSES = {
   burst:  { air: 1, beat: 60, rate: 1.35, up: 4, sweep: 4, elbow: 6, tip: 4, tuck: 1, neck: 4, gallop: .5 },   // one enormous beat, all of him behind it
   bullet: { air: 1, beat: 0, slip: 1, up: -14, sweep: 74, elbow: 14, tip: -5, tuck: 1, neck: 6, tail: -4 },              // wings shut tight along his sides: an arrow
   strike: { air: 1, beat: 6, rate: 1.4, up: 44, sweep: -6, elbow: 14, tip: 16, aoa: 34, claws: 1, neck: -14, tail: -26, jaw: 1 },   // wings thrown up and back, claws first
+  snatch: { air: 1, beat: 8, rate: 1.2, up: 38, elbow: 12, tip: 14, aoa: 14, claws: .3, reach: .7, neck: -12, tail: -12 },         // skimming low, claws down, to pick something up like a fish eagle
+  low:    { air: 1, gallop: .5, beat: 10, rate: 1.7, up: 40, tip: 10, elbow: 14, aoa: 14, reach: .55, tail: -6 },     // slow, just over the ground, wings held up so someone can run beside him
   brake:  { air: 1, gallop: 0.25, beat: 30, rate: 1.6, up: 26, tip: 10, aoa: 26, reach: 1, tail: -18, neck: -6 },   // landing
   rear:   { fold: 0, rear: 1, beat: 14, rate: 1.1, up: 40, tip: 14, elbow: 16, sweep: 8, neck: -10, jaw: .8 },
 };
