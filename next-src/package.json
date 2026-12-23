@@ -1,6 +1,7 @@
 {
   "name": "vanta-zone-next",
   "private": true,
+  "license": "SEE LICENSE IN ../LICENSE.md",
   "version": "0.1.0",
   "description": "VANTA ZONE rebuilt on Babylon.js. Source lives here; `npm run build` writes the playable site to ../next (served by GitHub Pages at /vantazone/next/).",
   "type": "module",
