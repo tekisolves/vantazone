@@ -7,3 +7,5 @@ Mono 96 kbps MP3. The powers (0.68) are mixes built by `tools/make_power_sfx.py`
 - punch0-6: Kenney, Impact Sounds (kenney.nl), CC0
 - body0-1: Independent.nu, "37 hits/punches" (opengameart.org/content/37-hitspunches), CC0
 - swing0-5: artisticdude, "Swishes Sound Pack" (opengameart.org/content/swishes-sound-pack), CC0
+- hena_song, hena_cry, hena_laugh: made from elk and humpback whale recordings, National Park Service (nps.gov). Credit line: "Elk and humpback whale recordings: National Park Service"
+- hena_theme: made for VANTA ZONE

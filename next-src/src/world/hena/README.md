@@ -1,0 +1,33 @@
+# HENA, the Voice's dragon
+
+Sandbox only: `next/?hena`. Nothing in Explore, the campaign or Skree's page loads her until Khaya says yes.
+
+| File | What it does |
+|---|---|
+| `Hena.js` | Builds her: how long, how thick, how many feathers (SIZE, PROFILE, PLUMES) |
+| `skin.js` | How scales, gold, eyes and feathers are painted, the ink line, the aura |
+| `moods.js` | **Start here to change her look.** One row per mood: colours, face, orb, fire, weather |
+| `Face.js` | Lids first, brows second, mouth last. She never moves her lips to speak |
+| `HenaBody.js` | How she holds herself: SHAPES are drawn with a few points, POSES say how she moves |
+| `Limbs.js` | Legs, the paw that holds the orb, whiskers |
+| `power.js` | The orb, the Great Cleanse, the loom (her work) |
+| `weather.js` | Sky, cloud sea, clouds that open, rain, lightning |
+| `estate.js` | Rough draft of the five islands and her den |
+| `../mount/Serpent.js` | Any long body. It knows nothing about dragons, so her mother can use it |
+| `../../henaShow.js` | The showcase: moves, camera, buttons, her lines |
+| `tools/beast/hena/sculpt.py` | Her head and paw, sculpted in code. Makes `public/hena.bin` |
+
+## Rules she lives by
+- The body goes where the head has been. The head never wobbles. No joint bends more than 24 degrees (`BEND`).
+- A mood runs down her from the nose to the tail. Furious is black and gold, and only the slit of the eye is gold.
+- No wings, no walking. She is always a little in motion, even asleep.
+- The den is a workshop. Vanta is not a religion: no altar, no candles, nobody prays.
+- Only the Voice understands her work. The writing on the rings is random on purpose and rewrites itself.
+
+## Cost (phone version, measured by `tests/hena.py`)
+86k to 140k triangles and 17 to 22 draws a frame. Limits: 150k and 60. The 140k is Speak, because the Runner is there too.
+
+## Build and test
+- `python3 tools/beast/hena/sculpt.py public/hena.bin`
+- `sh next-src/tests/run.sh hena`
+- One file to share: `npx vite build && npx vite build --config tools/beast/hena/card/vite.config.js`

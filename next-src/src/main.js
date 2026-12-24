@@ -23,8 +23,8 @@ const Q0 = new URLSearchParams(location.search), pace = makePace(engine, tier), 
 CAPS.lowp = Q0.has('lowp') || !engine.getCaps().highPrecisionShaderSupported;   // (?lowp forces it, for tests)
 // step 3: the playable slice. ?look = step 2's look test, ?test = step 1's plain scene
 const Q = new URLSearchParams(location.search);
-const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('skree') ? await (await import('./skreeShow.js')).skreeShow(engine, tier) : Q.has('campaign') ? await (await import('./campaign/campaign.js')).campaign(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
-if (!Q.has('test') && !Q.has('look') && !Q.has('skree')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
+const scene = Q.has('test') ? testScene(engine, tier) : Q.has('look') ? await lookScene(engine, tier) : Q.has('skree') ? await (await import('./skreeShow.js')).skreeShow(engine, tier) : Q.has('hena') ? await (await import('./henaShow.js')).henaShow(engine, tier) : Q.has('campaign') ? await (await import('./campaign/campaign.js')).campaign(engine, tier) : Q.has('explore') ? await explore(engine, tier) : await slice(engine, tier);
+if (!Q.has('test') && !Q.has('look') && !Q.has('skree') && !Q.has('hena')) document.getElementById('hud2').style.display = 'block'; else document.getElementById('hud2').style.display = 'none';
 const hud = document.getElementById('hud');
 const meter = makePerfMeter(engine, scene, tier, res);   // 0.80 ?perf: the on-screen meter (perfmeter.js)
 window.VZN = { engine, scene, tier, VERSION, SAFE, CAPS, QV, res, meter, pace };                        // handle for tests and debugging

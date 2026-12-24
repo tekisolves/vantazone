@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## Hena, the Voice's dragon: her foundation (branch `hena`, sandbox only)
+- New showcase `next/?hena`: Patrol, Hover, Speak, Her work, Great Cleanse, With Skree, Rest, five moods, and one button that plays it all. Nothing in the game loads her yet.
+- **Body**: 46 m long, no wings. One spine drives everything (`src/world/mount/Serpent.js`), and no joint can bend more than 24 degrees. Her mother can use the same file.
+- **Moods** are one table (`src/world/hena/moods.js`): colours, face, orb, fire and weather change together, from the nose to the tail.
+- **Estate**: rough draft of five islands in the clouds, with her den.
+- Her head and paws are sculpted in code (`tools/beast/hena/sculpt.py`). No outside model.
+- Phone cost: at most 140k triangles and 22 draws. New test: `tests/hena.py`.
+
 ## Skree: supple wings, armour that rides, sleep (branch `skree`, sandbox only)
 - Skree is a **she**. Older comments still say "he".
 - **Wings**: every long feather has its own bone and spring (`src/world/mount/Quills.js`, 30 quills, made in `tools/beast/sculpt.py`). The beat runs from shoulder to tip, the wrist folds on the way up, feathers bend, twist and spread. Gliding, she holds a gull curve.

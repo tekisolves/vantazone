@@ -36,3 +36,6 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 
 ## Soft wings
 `new Quills(bones, list)` and `quills.tick(dt, wing)`. The list comes from the model file (see `quill(...)` in `tools/beast/sculpt.py`). `FEEL` at the top says how far feathers bend and how springy they are.
+
+## Long bodies
+`new Serpent(joints, metres, radius)`, then `step(dt, head, pose)`. Give it a head and the body follows. `BEND` is the most a joint may turn. See `src/world/hena/HenaBody.js`.
