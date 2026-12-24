@@ -28,7 +28,7 @@ void main(){
  p+=N*.05+flow*(age*tongue.w*(1.3+2.6*fast)-tongue.w*.35);vec3 side=cross(flow,normalize(eye-p));side/=max(length(side),.05);
  p+=side*tongue.x*wide+flow*(tongue.y*len-.15*len);u=vec2(tongue.x,tongue.y);k=vec4(age,seed,power,1.-smoothstep(.45,.92,dot(N,normalize(eye-p))));gl_Position=viewProjection*vec4(p,1.);}`;
 S.skreeAuraFragmentShader = `precision highp float;varying vec2 u;varying vec4 k;varying float em;uniform float t;${NOISE}
-void main(){if(em>.5){float d=abs(u.x)+abs(u.y);if(d>1.)discard;float q=(1.-k.x)*(.65+.35*sin(t*9.+k.y*50.))*smoothstep(0.,.3,k.z);vec3 e=mix(vec3(.55,.006,.004),vec3(1.,.30,.06),smoothstep(.75,.1,d+k.x*.6));gl_FragColor=vec4(pow(e,vec3(.4545))*q,q*.4);return;}
+void main(){if(em>.5){float d=abs(u.x)+abs(u.y);if(d>1.)discard;float q=(1.-k.x)*(.65+.35*sin(t*9.+k.y*50.))*smoothstep(0.,.3,k.z);vec3 e=mix(vec3(.42,.001,.010),vec3(1.,.060,.055),smoothstep(.75,.1,d+k.x*.6));gl_FragColor=vec4(pow(e,vec3(.4545))*q,q*.4);return;}
  float y=u.y,s=k.y*37.;float a=n(vec2(u.x*1.9+s,y*2.6-t*2.3+s)),b=n(vec2(u.x*4.4-s,y*5.6-t*4.2)),w=a*.58+b*.42;
  float body=(1.-y)*sqrt(max(y,0.)+.06)*1.75;float x=abs(u.x+(a-.5)*.9*y);float f=body-x-(w-.42)*(.55+1.1*y);                    // a teardrop, eaten away by the noise, more towards the tip
  if(f<0.)discard;float age=k.x,heat=clamp(f*1.25-age*1.15-y*.55+.42,0.,1.);float fw=max(fwidth(f),.01),edge=smoothstep(0.,fw*1.5+.03,f);

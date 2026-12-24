@@ -57,7 +57,7 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   mat.AddUniform('burnK', 'float', 0); mat.AddUniform('burnT', 'float', 0);
   part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ` if(burnK>.01){if(vBeast.z>.5&&vBeast.z<1.5){float hd=length((vHead-vec3(0.,1.12,.28))*vec3(1.,1.,.8)),fr=burnK*4.3-.2,on=smoothstep(0.,.35,fr-hd),line=exp(-pow((hd-fr)*7.,2.))*step(burnK,.985),y=vBeast.y,x=abs(vBeast.x);
    float vein=(1.-smoothstep(.05,.05+max(fwidth(vBeast.x),.02)*2.,x))*smoothstep(.05,.3,y),tip=smoothstep(.58,1.,y+.10*sin(burnT*1.6+hd*7.)),rim=smoothstep(.62,.95,x)*smoothstep(.3,.8,y),br=.80+.20*sin(burnT*2.1-hd*5.);
-   c=mix(c,c*vec3(.30,.05,.05),on*clamp(tip*1.1+rim*.6,0.,1.));c+=(vec3(.60,.016,.006)*(tip*tip*.95+rim*.34)+vec3(.95,.16,.02)*vein*.45)*on*br+vec3(1.,.24,.04)*line*.8;}
+   c=mix(c,c*vec3(.30,.05,.05),on*clamp(tip*1.1+rim*.6,0.,1.));c+=(vec3(.56,.0025,.015)*(tip*tip*.95+rim*.34)+vec3(1.,.045,.045)*vein*.45)*on*br+vec3(1.,.10,.09)*line*.8;}
   float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}
  color.rgb=pow(max(c`);
   mat.onBindObservable.add(() => { const e = mat.getEffect(); e?.setFloat('burnK', me.power); e?.setFloat('burnT', me.t); });
@@ -88,10 +88,10 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   let idle = [];
   me.play = (name, loop = true, speed = 1) => { const a = me.clips[name]; if (!a || (a === me.now && loop)) return; me.now?.stop(); me.now = a; a.start(loop, speed, a.from, a.to); const used = new Set(a.targetedAnimations.map(x => x.target)); idle = [...bones].filter(([b]) => !used.has(b)); };
   // FEET ON THE GROUND: some of the borrowed moves were made for smaller paws, so the lowest toe or heel sets his height. me.grounded = false in the air
-  const paws = ['Front_Paw_L', 'Front_Paw_R', 'Hind_Paw_L', 'Hind_Paw_R'].map(n => root.getDescendants().find(x => x.name === n)), SOLE = [new Vector3(0, -.088, .38), new Vector3(0, -.095, .12), new Vector3(0, -.09, -.09)], at = new Vector3(); let lift = 0; me.grounded = true; me.crouch = 0;
+  const paws = ['Front_Paw_L', 'Front_Paw_R', 'Hind_Paw_L', 'Hind_Paw_R'].map(n => root.getDescendants().find(x => x.name === n)), SOLE = [new Vector3(0, -.088, .38), new Vector3(0, -.095, .12), new Vector3(0, -.09, -.09)], at = new Vector3(); let lift = 0; me.grounded = 1; me.crouch = 0;
   const settle = () => { let low = 1e9; for (const p of paws) { const m = p.computeWorldMatrix(true); for (const s of SOLE) low = Math.min(low, Vector3.TransformCoordinatesToRef(s, m, at).y); } return low - root.getAbsolutePosition().y; };
   let t = 0; me.rest = dt => { for (const [b, rest] of idle) Quaternion.SlerpToRef(b.rotationQuaternion, rest, 1 - Math.exp(-dt * 6), b.rotationQuaternion); };   // (call it BEFORE the body's tick, or the two pull the tail two ways)
-  me.tick = dt => { t += dt; me.t = t; const low = me.grounded ? -settle() : 0, want = me.grounded ? Math.max(0, low) + Math.min(0, low) * me.crouch : 0;   // (crouch: he comes DOWN to his bent legs)
+  me.tick = dt => { t += dt; me.t = t; const low = me.grounded ? -settle() : 0, want = (Math.max(0, low) + Math.min(0, low) * me.crouch) * me.grounded;   // (crouch: he comes DOWN to his bent legs)
     lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); me.burn *= me.dim; };
   const mark = n => root.getDescendants().find(x => x.name === n), pair = n => [mark(n + '_L'), mark(n + '_R')];   // the points things hold on to (tools/beast/sculpt.py MARKS)
   me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.beak = mark('Beak'); me.claws = pair('Front_Paw');

@@ -1,5 +1,12 @@
 # VANTA ZONE NEXT: changes
 
+## Skree: from her base without a cut, a real wind, crimson and black (branch `skree`, sandbox only)
+- **No more cuts between moves.** From standing she crouches, jumps from where she is and flies straight into the move. From the air she flies home, lands, then does what was asked. The Runner climbs down for Bond, Follow, Stay and Sleep and leaps back on afterwards. Only a rescue is still a new scene.
+- **Legs** (`src/world/mount/Gait.js`): knees and elbows can no longer flip round, a leg never locks straight, a joint has a top speed, and a step that gets interrupted finishes from where it is. Sit now uses planted paws instead of the old clip.
+- **Wind** (`src/world/mount/Wind.js`): one wind for the scene, with gusts that travel. She feels the wind less her own speed; feathers, tail tuft and flames answer to it. No wind: the feathers lie still. New **Wind** button: breeze, strong, calm.
+- **Crimson** (`src/world/skreeFire.js`): all orange is gone from her fire. New `MANTLE`: a few big slow flames, black inside with a crimson edge, from her shoulders, back and haunches. Her tie to the dark path.
+- New test: `tests/skree_base.py` (every change of move, and still air).
+
 ## Skree: phoenix fire, and feathers with a mood (branch `skree`, sandbox only)
 - **The rule**: Hena is blue, weather and slow water. Skree is crimson, ember and plumage. Never mix them.
 - **Fire** (`src/world/skreeFire.js`): grows out of her feathers instead of sitting round her. A flame shaped like a feather on each long feather, three streamers behind her tail, feathers that glow from inside. It starts at her heart and runs outward, and goes out the other way round. The old skin flames are gone, only embers are left.

@@ -38,4 +38,7 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 `new Quills(bones, list)` and `quills.tick(dt, wing)`. The list comes from the model file (see `quill(...)` in `tools/beast/sculpt.py`). `FEEL` at the top says how far feathers bend and how springy they are.
 
 ## Feathers (or fur) with a mood
-`new Hackles(bones, list)` and `hackles.tick(dt, { raise, puff, sleek, wind, shiver })`, all 0 to 1. `ZONE` says how far each part of the body goes. The rows follow each other from the head down.
+`new Hackles(bones, list)` and `hackles.tick(dt, { raise, puff, sleek, shiver, air })`, all 0 to 1, except `air`: the wind as the beast feels it, in its own directions, metres a second. `ZONE` says how far each part of the body goes. The rows follow each other from the head down.
+
+## Wind
+`const wind = new Wind('breeze')`, `wind.tick(dt)`, `wind.at(point)` gives metres a second. What a beast feels is that, less its own speed, turned into its own directions (see `body.air` in `src/skreeShow.js`). One wind for the whole scene: grass, cloth or another beast can ask the same object.

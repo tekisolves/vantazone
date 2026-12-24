@@ -14,6 +14,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 // long: length as a share of its feather, wide: width as a share of its length, from: where on the feather it starts, late: how far from the heart (0 first .. 1 last), angry: how much of it shows when she's only cross
 export const PLUMES = { finger: { long: 1.15, wide: .135, from: .50, late: u => .42 + .30 * u, angry: 0 }, broad: { long: .95, wide: .20, from: .62, late: u => .14 + .30 * u, angry: 0 }, crown: { long: 2.7, wide: .15, from: .5, late: u => .18 + .06 * u, angry: .30 }, nape: { long: 1.7, wide: .17, from: .6, late: u => .16 - .10 * u, angry: .42 }, ridge: { long: 2.3, wide: .17, from: .6, late: u => .12 + .24 * u, angry: .36 }, tuft: { long: 1.7, wide: .17, from: .6, late: () => .50, angry: .25 } };
+// THE MANTLE: her tie to the dark path. A few big, slow flames behind the others: a heart as black as ink, and a crimson edge. They rise from her shoulders, back and haunches, never round the saddle and never across her face.
+// many: how many on a phone and on a laptop, long: metres (shortest, longest), wide: as a share of the length, on: the muscles they grow from
+export const MANTLE = { many: { phone: 9, laptop: 16 }, long: [4.2, 7.4], wide: .17, on: /^(Chest|Hips|Spine|Tail1|Tail2|Hind_Upper_[LR]|Front_Upper_[LR])$/ };
 export const STREAMERS = { long: [1.0, .74, .74], points: 14, link: .92, wide: .80 };                   // the middle one longest. metres between points, and half a width
 const S = Effect.ShadersStore, SEG = 7;
 // the shape and the colours, shared by plumes and streamers. x: across -1..1, y: along 0..1
@@ -21,35 +24,49 @@ const LEAF = `
 float licks(float x,float y,float seed,float t){float v=y*4.6-abs(x)*1.1-t*.55+seed*9.;float f=fract(v);return (1.-f)*(1.-f)*(.65+.35*sin(floor(v)*7.3+seed*20.));}      // hooked cuts along the edge, sliding outwards
 vec4 flame(float x,float y,float h,float seed,float t,float lit){float cut=licks(x+step(0.,x)*.37,y,seed,t)*.42*smoothstep(.10,.45,y);float f=h*(1.-cut)-abs(x),aw=max(fwidth(f),.004);if(f<0.)discard;
  float e=f/max(h,.05),heat=clamp(e*.72+.42-y*.92+.10*sin(y*9.-t*2.2+seed*30.),0.,1.);
- vec3 c=mix(vec3(.050,.001,.001),vec3(.19,.001,.001),smoothstep(.02,.16,heat));c=mix(c,vec3(.50,.0022,.0028),smoothstep(.26,.44,heat));c=mix(c,vec3(.90,.055,.010),smoothstep(.78,.94,heat));      // RAMP: smoke, deep crimson, crimson, ember
- float quill=(1.-smoothstep(.030,.030+fwidth(x)*1.6,abs(x)))*(1.-smoothstep(.35,.86,y));c=mix(c,vec3(1.,.40,.10),quill*.62);
- float al=smoothstep(0.,aw*1.6,f)*(1.-smoothstep(.70,1.,y)*.85)*smoothstep(.0,.10,y+.02)*lit;return vec4(pow(c,vec3(.4545))*al,al*mix(.96,.88,smoothstep(.25,.75,heat)));}`;
-S.skreePlumeVertexShader = `precision highp float;attribute vec3 position,normal;attribute vec4 plume,plume2;       // position: where it grows, normal: along the feather. plume: across, along, seed, length. plume2: how late, width, how much shows when angry, side
+ vec3 c=mix(vec3(.016,.0004,.0008),vec3(.085,.0005,.0012),smoothstep(.02,.16,heat));c=mix(c,vec3(.27,.0008,.0024),smoothstep(.26,.44,heat));c=mix(c,vec3(.62,.0040,.0060),smoothstep(.72,.94,heat));      // RAMP: ink, blood, crimson, bright crimson. (No orange: orange is anybody's fire)
+ float quill=(1.-smoothstep(.030,.030+fwidth(x)*1.6,abs(x)))*(1.-smoothstep(.35,.86,y));c=mix(c,vec3(.90,.030,.022),quill*.55);
+ float al=smoothstep(0.,aw*1.6,f)*(1.-smoothstep(.70,1.,y)*.85)*smoothstep(.0,.10,y+.02)*lit;return vec4(pow(c,vec3(.4545))*al,al*mix(.96,.88,smoothstep(.25,.75,heat)));}
+// the mantle's flame: black inside, crimson where it ends
+vec4 mantle(float x,float y,float h,float seed,float t,float lit){float cut=licks(x+step(0.,x)*.37,y*.8,seed,t*.6)*.50*smoothstep(.12,.5,y),f=h*(1.-cut)-abs(x),aw=max(fwidth(f),.004);if(f<0.)discard;
+ float rim=1.-smoothstep(.035,.15,f),in2=1.-smoothstep(.02,.05,abs(f-.24-.05*sin(y*7.-t+seed*20.)));vec3 c=mix(vec3(.0012,.0001,.0001),vec3(.42,.0012,.0034),rim);c=mix(c,vec3(.10,.0003,.0006),in2*(1.-rim)*.7*(1.-y));
+ float al=smoothstep(0.,aw*1.6,f)*(1.-smoothstep(.80,1.,y))*smoothstep(0.,.14,y)*min(1.,lit*1.4);return vec4(pow(c,vec3(.4545))*al,al);}`;
+S.skreePlumeVertexShader = `precision highp float;attribute vec3 position,normal;attribute vec4 plume,plume2;       // position: where it grows, normal: along the feather. plume: across, along, seed, length. plume2: how late, width, how much shows when angry, 1 = a flame of the mantle
 #include<bonesDeclaration>
 #include<instancesDeclaration>
-uniform mat4 viewProjection;uniform vec3 eye,wind;uniform float t,power,anger;varying vec2 u;varying vec3 k;
+uniform mat4 viewProjection;uniform vec3 eye,wind;uniform float t,power,anger;varying vec2 u;varying vec4 k;
 void main(){
 #include<instancesVertex>
 #include<bonesVertex>
  vec3 p=(finalWorld*vec4(position,1.)).xyz,D=normalize(mat3(finalWorld)*normal);float seed=plume.z,s=plume.y,fast=min(1.,length(wind)*.018);
  float lit=smoothstep(plume2.x,plume2.x+.30,power*1.12);lit=max(lit,plume2.z*smoothstep(plume2.x*.8,plume2.x*.8+.35,anger));
- float L=plume.w*(.35+.65*lit)*(.92+.08*sin(t*1.7+seed*40.))*(1.+.35*fast);vec3 up=vec3(0.,1.,0.),F=normalize(up*(1.-.8*fast)*.9+D*.35-wind*.055);
+ float dark=plume2.w;float L=plume.w*(.35+.65*lit)*(.92+.08*sin(t*1.7+seed*40.)+dark*.16*sin(t*.8+seed*17.))*(1.+.35*fast);vec3 up=vec3(0.,1.,0.),F=normalize(up*(1.-.8*fast)*.9+D*(.35-.15*dark)-wind*.055);
  float b=mix(.50,.72,fast);p+=L*(D*(s-.5*b*s*s)+F*(.62*b*s*s));vec3 T=normalize(D*(1.-b*s)+F*(1.24*b*s)),V=normalize(eye-p);
- vec3 A=cross(T,V);A/=max(length(A),.12);vec3 W=normalize(cross(T,up+D*.01));p+=(W*.7+up*.5)*sin(s*4.4-t*2.7+seed*6.28)*s*s*L*.085;       // one slow wave, bigger towards the tip
- p+=A*plume.x*L*plume2.y;u=vec2(plume.x,s);k=vec3(seed,smoothstep(.02,.35,lit)*(1.-smoothstep(.86,.985,abs(dot(T,V)))),lit);gl_Position=viewProjection*vec4(p,1.);}`;
-S.skreePlumeFragmentShader = `precision highp float;varying vec2 u;varying vec3 k;uniform float t;${LEAF}
-void main(){if(k.y<.01)discard;float y=u.y,h=pow(y+.03,.42)*pow(max(1.-y,0.),.80)*1.42;gl_FragColor=flame(u.x,y,h,k.x,t,k.y);}`;
+ vec3 A=cross(T,V);A/=max(length(A),.12);vec3 W=normalize(cross(T,up+D*.01));p+=(W*.7+up*.5)*sin(s*4.4-t*(2.7-1.3*dark)+seed*6.28)*s*s*L*(.085+.03*dark);       // one slow wave, bigger towards the tip
+ p+=A*plume.x*L*plume2.y;u=vec2(plume.x,s);k=vec4(seed,smoothstep(.02,.35,lit)*(1.-smoothstep(.86,.985,abs(dot(T,V)))),lit,dark);gl_Position=viewProjection*vec4(p,1.);}`;
+S.skreePlumeFragmentShader = `precision highp float;varying vec2 u;varying vec4 k;uniform float t;${LEAF}
+void main(){if(k.y<.01)discard;float y=u.y,h=pow(y+.03,.42)*pow(max(1.-y,0.),.80)*1.42;gl_FragColor=k.w>.5?mantle(u.x,y,h,k.x,t,k.y):flame(u.x,y,h,k.x,t,k.y);}`;
 S.skreeStreamVertexShader = 'precision highp float;attribute vec3 position;attribute vec4 plume;uniform mat4 viewProjection;varying vec4 u;void main(){u=plume;gl_Position=viewProjection*vec4(position,1.);}';
 // a streamer: a thin stem with small licks, opening into a teardrop with an eye in it
 S.skreeStreamFragmentShader = `precision highp float;varying vec4 u;uniform float t,lit;${LEAF}
 void main(){float y=u.y,x=u.x,e=(y-.74)/.24,drop=e>0.&&e<1.?sqrt(e)*(1.-e)*2.45:0.,h=max(.52*smoothstep(0.,.05,y)*(1.-smoothstep(.70,.95,y))*(1.-.35*y),drop*.88);vec4 c=flame(x,y*.62,h,u.z,t,lit);
- if(e>0.){float r=length(vec2(x*1.25,(e-.36)*2.3)),ring=smoothstep(.50,.44,r)-smoothstep(.34,.28,r),core=smoothstep(.20,.12,r);c.rgb=mix(c.rgb,vec3(1.,.55,.32)*c.a,ring*.8);c.rgb=mix(c.rgb,vec3(1.,.86,.66)*c.a,core);}gl_FragColor=c;}`;
+ if(e>0.){float r=length(vec2(x*1.25,(e-.36)*2.3)),ring=smoothstep(.50,.44,r)-smoothstep(.34,.28,r),core=smoothstep(.20,.12,r);c.rgb=mix(c.rgb,vec3(1.,.13,.13)*c.a,ring*.8);c.rgb=mix(c.rgb,vec3(1.,.74,.70)*c.a,core);}gl_FragColor=c;}`;
 const paint = (scene, name, shader, attributes, uniforms) => { const m = new ShaderMaterial(name, scene, { vertex: shader, fragment: shader }, { attributes, uniforms, needAlphaBlending: true }); m.backFaceCulling = false; m.disableDepthWrite = true; m.alphaMode = Constants.ALPHA_PREMULTIPLIED; return m; };
+
+// where the mantle grows: points on her skin, as far from each other as they can be. (Same places every time)
+function mantle(src, bones, d, many) {
+  const P = src.getVerticesData('position'), N = src.getVerticesData('normal'), J = src.getVerticesData('matricesIndices'), W = src.getVerticesData('matricesWeights'), all = [], far = [];
+  for (let v = 0; v < P.length / 3; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (W[v * 4] < .55 || !MANTLE.on.test(bones[J[v * 4]]) || N[v * 3 + 1] < .05 || N[v * 3 + 2] > .45) continue;                    // (upwards and backwards only: nothing burns in front of her face)
+    if (Math.abs(x) < .46 && y > 1.2 && z > -.50 && z < .55) continue; all.push(v); far.push(1e9); }                     // (none round the saddle: you must always see the rider)
+  for (let c = 0, v = 0; c < many && all.length; c++) { const at = [P[all[v] * 3], P[all[v] * 3 + 1], P[all[v] * 3 + 2]], n = [N[all[v] * 3], N[all[v] * 3 + 1], N[all[v] * 3 + 2]], o = d.p.length / 3, seed = (c * 7919 % 97) / 97, long = MANTLE.long[0] + (MANTLE.long[1] - MANTLE.long[0]) * seed, late = .10 + .45 * Math.min(1, Math.abs(at[2] - .5) / 2);
+    for (let k = 0; k <= SEG; k++) for (const x of [-1, 1]) { d.p.push(at[0] - n[0] * .03, at[1] - n[1] * .03, at[2] - n[2] * .03); d.n.push(...n); for (let q = 0; q < 4; q++) { d.j.push(J[all[v] * 4 + q]); d.w.push(W[all[v] * 4 + q]); } d.a.push(x, k / SEG, seed, long); d.b.push(late, MANTLE.wide, 0, 1); if (x > 0 && k < SEG) { const i = o + k * 2; d.i.push(i, i + 1, i + 3, i, i + 3, i + 2); } }
+    let best = 0; all.forEach((w, i) => { far[i] = Math.min(far[i], Math.hypot(P[w * 3] - at[0], P[w * 3 + 1] - at[1], P[w * 3 + 2] - at[2])); if (far[i] > far[best]) best = i; }); v = best; } }
 
 export function makeFire(scene, skree, tier) {
   const src = skree.hide, bones = src.skeleton.bones.map(b => b.name), low = tier.phone || tier.name === 'LOW', d = { p: [], n: [], j: [], w: [], a: [], b: [], i: [] }; let c = 0;
+  mantle(src, bones, d, MANTLE.many[low ? 'phone' : 'laptop']);                                             // (first in the list = drawn first = behind)
   for (const q of skree.quills) { const P = PLUMES[q.kind], bone = bones.indexOf(q.name); if (!P || bone < 0 || (low && q.kind === 'finger' && Math.round(q.u * 9) % 2 && q.u < .95)) continue; const o = d.p.length / 3, seed = (c * 7919 % 101) / 101, long = q.long * P.long * 5 * (.86 + .28 * seed), late = P.late(q.u), at = q.at.map((v, m) => v + q.shaft[m] * q.long * P.from); c++;
-    for (let k = 0; k <= SEG; k++) for (const x of [-1, 1]) { d.p.push(...at); d.n.push(...q.shaft); d.j.push(bone, 0, 0, 0); d.w.push(1, 0, 0, 0); d.a.push(x, k / SEG, seed, long); d.b.push(late, P.wide, P.angry, x); if (x > 0 && k < SEG) { const v = o + k * 2; d.i.push(v, v + 1, v + 3, v, v + 3, v + 2); } } }
+    for (let k = 0; k <= SEG; k++) for (const x of [-1, 1]) { d.p.push(...at); d.n.push(...q.shaft); d.j.push(bone, 0, 0, 0); d.w.push(1, 0, 0, 0); d.a.push(x, k / SEG, seed, long); d.b.push(late, P.wide, P.angry, 0); if (x > 0 && k < SEG) { const v = o + k * 2; d.i.push(v, v + 1, v + 3, v, v + 3, v + 2); } } }
   const m = new Mesh('skreePlumes', scene), vd = new VertexData(); vd.positions = d.p; vd.normals = d.n; vd.indices = d.i; vd.matricesIndices = d.j; vd.matricesWeights = d.w; vd.applyToMesh(m); m.setVerticesData('plume', new Float32Array(d.a), false, 4); m.setVerticesData('plume2', new Float32Array(d.b), false, 4);
   m.parent = src.parent; m.skeleton = src.skeleton; m.numBoneInfluencers = 4; m.alwaysSelectAsActiveMesh = true; m.isPickable = false; m.setEnabled(false); const mat = m.material = paint(scene, 'skreePlume', 'skreePlume', ['position', 'normal', 'plume', 'plume2'], ['world', 'viewProjection', 'eye', 'wind', 't', 'power', 'anger']);
 
