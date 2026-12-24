@@ -427,7 +427,8 @@ def pack(parts):                                                        # the ar
 tri = {}; [tri.__setitem__(o['tag'], tri.get(o['tag'], 0) + len(o['F'])) for o in OUT]; _b = np.concatenate([o['P'] for o in BASE if o['tag'] == 'body']); print('body z', [(round(z, 1), np.round(_b[abs(_b[:, 2] - z) < .06].max(0)[:2], 2).tolist()) for z in np.arange(-1.4, .8, .2) if (abs(_b[:, 2] - z) < .06).any()]); print('armour', sum(len(o['F']) for o in ARM), 'plates', len(PLATES)); print('triangles', len(F) + len(g[1]), tri, 'points', len(P) + len(g[0]))
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
 # MARKS: empty points other things hold on to (world/mount/Rider.js, Reins.js). name, the bone it moves with, where it is
-MARKS = [('Seat', SEAT, SEAT_AT), ('Pat', 'Neck1', HEAD + A(-.11, -.10, -.40))]
+_bk = np.concatenate([o['P'] for o in BASE if o['tag'] == 'beak']); _bk = _bk[_bk[:, 2] > _bk[:, 2].max() - .05].mean(0); _bk[0] = 0; print('beak tip', _bk.round(3))
+MARKS = [('Seat', SEAT, SEAT_AT), ('Beak', 'Head', _bk), ('Pat', 'Neck1', HEAD + A(-.11, -.10, -.40))]
 for s2, k in ((1, 'L'), (-1, 'R')): MARKS += [(f'Peg_{k}', SEAT, A(s2 * .088, top + .040, Z + .016)), (f'Rein_{k}', 'Head', HEAD + A(s2 * .172, .030, .110)), (f'Guide_{k}', 'Neck1', HEAD + A(s2 * .235, .02, -.30)), (f'Tip_{k}', f'Wing_Hand_{k}', B1[ID[f'Wing_Hand_{k}']] + A(s2 * .59, .33, -.33))]
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
 json.dump(dict(plates=PLATES, armour=pack([o for o in ARM if not o['glow']]), armourGlow=pack([o for o in ARM if o['glow']]), marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],

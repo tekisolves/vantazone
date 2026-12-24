@@ -83,6 +83,8 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   me.tick = dt => { t += dt; me.t = t; const low = me.grounded ? -settle() : 0, want = me.grounded ? Math.max(0, low) + Math.min(0, low) * me.crouch : 0;   // (crouch: he comes DOWN to his bent legs)
     lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
   const mark = n => root.getDescendants().find(x => x.name === n), pair = n => [mark(n + '_L'), mark(n + '_R')];   // the points things hold on to (tools/beast/sculpt.py MARKS)
-  me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.claws = pair('Front_Paw');
+  me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.beak = mark('Beak'); me.claws = pair('Front_Paw');
+  // his four legs, for world/mount/Gait.js: where each paw stands when he's still [sideways, forwards], and how high the ankle joint sits (metres)
+  me.legs = ['Front', 'Hind'].flatMap(e => ['L', 'R'].map(s => ({ bones: ['Upper', 'Lower', 'Pastern', 'Paw'].map(b => mark(`${e}_${b}_${s}`)), home: e === 'Front' ? [.92, 2.38] : [1.0, -4.40], tall: .46, side: s === 'L' ? 1 : -1, hind: e === 'Hind' })));
   me.play('Idle'); return me;
 }

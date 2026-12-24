@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## Skree: a bond, and a life of his own on the ground (branch `skree`, sandbox only)
+- **Bond**: the Runner walks up, Skree brings his head down to him, hand on the beak, foreheads together, then a push.
+- **Follow**: tap the ground and the Runner goes there. Skree keeps behind his right shoulder at the same pace. Stand still and he comes to stand over you, left wing out, and faces every sound.
+- **Stay**: he hunts plume hares (stare, creep, freeze when it looks up, wiggle, run, pounce), sometimes misses, brings the catch to the Runner. He plays with letter moths: paper folded out of letters never sent.
+- **Real footfalls** (`src/world/mount/Gait.js`): walk, trot and gallop. A paw that is down stays where it is. The old clips slid: they covered 0.5 m/s (walk) and 3.8 m/s (run) while he moved at 3.4 and 13.
+- New, reusable: `Gait.js`, `Walker.js` (getting about), `Will.js` (behaviours as stories), `src/world/critters.js`. The stories are in `src/skreeLife.js`.
+- New test: `tests/skree_life.py`.
+
 ## Skree: armour, mask and five rescues (branch `skree`, sandbox only)
 - **Speed**: he winds up (slower, curled, wings high), bursts with one huge beat, then flies with his wings shut and beats again now and then.
 - **Folding armour** (`src/world/mount/Armour.js`): 20 plates that fold out one after another. The mask closes from his ear-pieces, the body plates come out at the shoulders and haunches. Ruff, crest, flames and forehead seals stay in view. Shapes are in `tools/beast/sculpt.py` 7b.

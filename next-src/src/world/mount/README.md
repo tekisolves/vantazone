@@ -28,3 +28,8 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 
 ## Rescues
 `new Rescue(plan, world)`, then `rescue.tick(dt)` until it is done. A plan says where the person is while nobody has him (`free`), how the beast flies (`fly`), who holds him and when (`holds`: claws, saddle), what happens on the way (`beats`) and where the camera is (`cam`). See `src/skreeRescues.js`.
+
+## Life on the ground
+- `Gait.js`: give it any four legs and it plants the paws. The beast only needs `legs` (see the end of `src/world/skree.js`).
+- `Walker.js`: where someone is, which way they face, how fast they go. For beasts, people and hares.
+- `Will.js`: a behaviour is a generator you read from top to bottom. See `src/skreeLife.js` for bond, follow, guard, hunt and play. A new beast can use the same ones.

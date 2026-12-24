@@ -18,7 +18,8 @@ import { rot, mul, wander, clamp, smooth, glide, X, Y, Z } from './spring.js';
 // up: how high the wings are held.   sweep: wings back.   elbow: how bent (the M).   tip: wingtips up (+) or down (-).   aoa: wing tilted to brake
 // legs: tuck | claws | reach (landing), 0..1 each.   rear: up on his hind legs.   neck: head down (-) up (+).   tail: up (+)   arch: back bent
 // gallop: how much of his whole body runs on the air, 0..1.   crouch: down on bent legs.   coil: winding up in the air before a burst, 0..1.   slip: wings shut tight at speed, 0..1
-const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0, coil: 0, slip: 0 };
+// ON THE GROUND.  bow: head right down to someone small.   prowl: belly low, shoulders up.   wiggle: the hips, just before a pounce.   shelter: left wing held out over someone.   tilt: head on one side (what was that?)
+const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0, coil: 0, slip: 0, bow: 0, prowl: 0, wiggle: 0, shelter: 0, tilt: 0 };
 export const POSES = {
   stand:  { fold: 1 },
   crouch: { fold: .55, up: 30, crouch: 1, neck: -8 },                                                 // the breath before a jump: down on his legs, wings loosening                                                                              // wings closed, recorded clips do the rest
@@ -37,10 +38,16 @@ export const POSES = {
   snatch: { air: 1, beat: 8, rate: 1.2, up: 38, elbow: 12, tip: 14, aoa: 14, claws: .3, reach: .7, neck: -12, tail: -12 },         // skimming low, claws down, to pick something up like a fish eagle
   low:    { air: 1, gallop: .5, beat: 10, rate: 1.7, up: 40, tip: 10, elbow: 14, aoa: 14, reach: .55, tail: -6 },     // slow, just over the ground, wings held up so someone can run beside him
   brake:  { air: 1, gallop: 0.25, beat: 30, rate: 1.6, up: 26, tip: 10, aoa: 26, reach: 1, tail: -18, neck: -6 },   // landing
+  bow:    { fold: 1, bow: 1 },
+  prowl:  { fold: 1, prowl: 1 },
+  wiggle: { fold: .9, up: 20, prowl: 1.12, wiggle: 1 },
+  shelter: { fold: 1, up: 20, tip: -14, elbow: 26, shelter: 1 },
+  warn:   { fold: .45, up: 44, tip: 12, elbow: 16, prowl: .35, jaw: .5 },                              // wings half up, big as he can make himself: come no closer
+  pounce: { air: 1, claws: .45, reach: .55, fold: .30, up: 52, tip: 12, elbow: 18, tail: 14, neck: -6 },
   rear:   { fold: 0, rear: 1, beat: 14, rate: 1.1, up: 40, tip: 14, elbow: 16, sweep: 8, neck: -10, jaw: .8 },
 };
 // how quickly each number gets there (higher = quicker)
-const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9, coil: 6.5, slip: 7 };
+const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9, coil: 6.5, slip: 7, bow: 3.4, prowl: 4.5, wiggle: 9, shelter: 3, tilt: 6 };
 // AT SPEED: how long he beats, then how long he slips through the air with his wings shut (seconds, a little different every time)
 const BOUND = { beat: 1.25, slip: 1.5 };
 // WHEN each leg does its part, as a share of one stride. Leading with the right: left hind, right hind, left fore, right fore. Leading left is the mirror
@@ -73,7 +80,7 @@ export class SkreeBody extends BeastBody {
   hold(pose) { Object.assign(this.want, this.zero, this.poses[pose]); }
 
   // ---- called by BeastBody once a frame, after the clips
-  shape(dt) { this.bound(dt); this.decide(dt); this.wings(); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); this.crest(); }
+  shape(dt) { this.bound(dt); this.decide(dt); this.wings(); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); if (this.now.air < .999) this.onFoot(); this.crest(); }
 
   // how hard he works, which leg leads, where the stride is
   decide(dt) { const n = this.now, m = this.motion, want = this.want;
@@ -84,12 +91,12 @@ export class SkreeBody extends BeastBody {
 
   // ---- WINGS. s = the arm's place in the beat, the hand follows a quarter of a beat later
   wings() { const n = this.now, m = this.motion, p = this.phase, beat = n.beat * (.35 + .65 * this.effort) * (1 - .85 * n.coil), s = Math.sin(p), c = Math.cos(p), rising = Math.max(0, c) ** 2, big = Math.min(1, beat / 30), hand = Math.sin(p - 1.15), heavy = clamp(m.load - 1, -.8, 2.2) * n.air;
-    for (const o of [1, -1]) { const S = o > 0 ? 'L' : 'R', T = m.turn * o, trim = wander(this.t * 1.5, 20 + o) * 1.6 * n.air - m.rollRate * o * 5 * n.air;                                 // each wing trims itself all the time, and works against the lean to catch it
+    for (const o of [1, -1]) { const S = o > 0 ? 'L' : 'R', shut = clamp(n.fold - (o > 0 ? n.shelter * .62 : 0) - (this.gait?.gallop || 0) * .10 * (1 - n.air)), T = m.turn * o, trim = wander(this.t * 1.5, 20 + o) * 1.6 * n.air - m.rollRate * o * 5 * n.air;                                 // each wing trims itself all the time, and works against the lean to catch it
       const spread = mul(rot(Z, n.up + n.coil * 34 + s * beat - T * 7 + trim + heavy * 5), rot(Y, n.sweep + rising * big * 9 + T * 5), rot(X, -n.aoa - c * beat * .28 + trim), this.flat);
       const fore = mul(this.bend(-n.elbow - n.coil * 16 - rising * big * 26 - Math.max(0, T) * 7), this.lift(n.tip * .5 + hand * beat * .34 + heavy * 4)), tip = mul(this.bend(n.elbow * 1.15 + rising * big * 34 + Math.max(0, T) * 9), this.lift(n.tip + hand * beat * .55 + heavy * 8 + wander(this.t * 4.4, 30 + o) * 1.4 * n.air));                       // pulling out of a dive bends the tips up
-      const q = [this.foldTo(spread, n.fold), Quaternion.Slerp(fore, mul(this.bend(68), this.lift(2)), n.fold), Quaternion.Slerp(tip, mul(this.bend(10), this.lift(-4)), n.fold)];
+      const q = [this.foldTo(spread, shut), Quaternion.Slerp(fore, mul(this.bend(68), this.lift(2)), shut), Quaternion.Slerp(tip, mul(this.bend(10), this.lift(-4)), shut)];
       ['Wing_Arm_', 'Wing_Fore_', 'Wing_Hand_'].forEach((b, i) => this.bone(b + S).rotationQuaternion.copyFrom(o > 0 ? q[i] : mirror(q[i])));
-      this.bone('Wing_Arm_' + S).scaling.setAll(1 - .40 * n.fold); this.bone('Wing_Hand_' + S).scaling.setAll(1 - .16 * n.fold); } }                                             // closed wings get smaller: his real feathers would slide under each other
+      this.bone('Wing_Arm_' + S).scaling.setAll(1 - .40 * shut); this.bone('Wing_Hand_' + S).scaling.setAll(1 - .16 * shut); } }                                             // closed wings get smaller: his real feathers would slide under each other
 
   // ---- THE BODY IN THE AIR
   fly(dt) { const n = this.now, m = this.motion, a = n.air, G = m.gallop, p = this.phase, T = m.turn, beat = n.beat * (.35 + .65 * this.effort), at = o => Math.cos(p - 3.9 - o), back = G * at(0) - n.coil * 1.15, dip = -Math.cos(p) * beat * .10, yaw = d => rot(Y, T * d), heavy = clamp(m.load - 1, -.8, 2.2);
@@ -124,6 +131,15 @@ export class SkreeBody extends BeastBody {
     for (let i = 1; i < 7; i++) this.put('Tail' + i, mul(rot(Y, Math.sin(t * 3.3 - i * .7) * 7), rot(X, i === 1 ? 74 : i < 4 ? 6 : -10 + Math.sin(t * 5 - i) * 5)), r); }
   // ---- DOWN on bent legs: before a jump, and to soak up a landing (skree.js lowers him to meet the ground)
   crouchDown() { const k = this.now.crouch; for (const S of 'LR') { this.add('Front_Upper_' + S, rot(X, 24), k); this.add('Front_Lower_' + S, rot(X, -46), k); this.add('Front_Pastern_' + S, rot(X, 24), k); this.add('Hind_Upper_' + S, rot(X, -26), k); this.add('Hind_Lower_' + S, rot(X, 44), k); this.add('Hind_Pastern_' + S, rot(X, -20), k); } this.add('Neck1', rot(X, 10), k); }
+  // ---- ON FOOT. The paws belong to Gait.js; this is everything above them: the back works with the stride, and he can go low, bow, wiggle and tilt his head
+  get drop() { const n = this.now, g = this.gait; return (n.prowl * 1.35 + n.bow * 1.0 + (g ? g.gallop * (.62 + .26 * Math.sin(g.cycle * Math.PI * 2 - 1.2)) + (this.way || 0) * .34 : 0)) * (1 - n.air); }                      // how far his body comes down (metres)
+  onFoot() { const n = this.now, g = this.gait, k = 1 - n.air, c = (g?.cycle || 0) * Math.PI * 2, go = (g?.moving || 0) * (g?.k || 0), run = (g?.gallop || 0) * go, walk = go - run, t = this.t, B = n.bow, P = n.prowl;
+    this.way = (this.way || 0) + (go - (this.way || 0)) * .12; const w = this.way * (1 - run);
+    const own = k * (g?.k || 0);                      // (hips and spine: no clip moves them on foot, so they are set, not added to)
+    this.put('Hips', mul(rot(Y, w * 3.2 * Math.sin(c) + n.wiggle * Math.sin(t * 19) * 5), rot(Z, w * 2.4 * Math.sin(c + .6)), rot(X, run * 9 * Math.cos(c + .5) + B * 9 - P * 3)), own); this.put('Spine', mul(rot(Y, w * -4 * Math.sin(c)), rot(X, run * -11 * Math.cos(c + .9) + B * 5)), own); this.add('Chest', mul(rot(Y, w * -2 * Math.sin(c)), rot(X, run * -4 * Math.cos(c + 1.6) + B * 6 + P * 5)), k);
+    const nod = w * 3.5 * Math.sin(c * 2) + run * 7 * Math.cos(c + 1.3); this.add('Neck1', rot(X, B * 44 + P * 34 + nod + run * 16), k); this.add('Neck2', rot(X, B * 34 + P * 14 + nod * .4 + run * 6), k); this.add('Head', mul(rot(Z, n.tilt * 26), rot(X, -B * 40 - P * 44 - nod * .8 - run * 16)), k);
+    // the tail: low and quiet when he creeps, only the tip can't keep still
+    if (P + n.wiggle > .01) this.tailBones.forEach((b, i) => this.add(b, mul(rot(Y, Math.sin(t * (n.wiggle > .3 ? 11 : 5) - i * .8) * i * i * (.35 + n.wiggle * .5) * P), rot(X, i === 0 ? 10 * P : 0)), k)); }
   // ---- THE CREST shows his mind: flat in the wind, up when something has his attention
   crest() { const n = this.now, m = this.motion, up = -10 - 16 * clamp(m.speed / 60) * n.air + 20 * (this.mind?.alert ?? 0) + 8 * n.rear; for (const o of [1, -1]) this.put('Ear_' + (o > 0 ? 'L' : 'R'), mul(rot(Z, o * (up * -.35)), rot(X, up * .8 + wander(this.t * 2.2, 100 + o) * 3)), 1);
     if (n.jaw > .01) this.put('Jaw', rot(X, 26), Math.min(1, n.jaw * Math.max(n.air, n.rear))); }
