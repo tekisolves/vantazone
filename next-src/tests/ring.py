@@ -6,7 +6,7 @@ ok = True
 def check(n, good, t):
     global ok; ok &= bool(good); print(('ok   ' if good else 'FAIL ') + n.ljust(9), t, flush=True)
 FILM = 'film' in sys.argv; OUT = os.environ.get('VZ_SHOTS', '/tmp') + '/ring_'; t0 = time.time()
-with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?ring&tod=day&gun=pistol') as (E, pg, errs):
+with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?ring=duel&tod=day&gun=pistol') as (E, pg, errs):
     print(f'     started in {time.time() - t0:.1f} s')
     E("""(()=>{const S=VZN.scene,P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];f.lancer=false;f.form='M_Stance_Loop';D.form(0);window.F=f;window.P=P;window.D=D;f.think0=f.brain.think;f.brain.think=()=>true;
       H.set=(d=1.5,o={})=>{f.passive='still';H.home(0);P.vitals.reset();P.fighter.stop();P.dodgeT=0;D.lock.drop();D.perfect.tick(9);f.strung=0;f.wake=0;D.broken=0;D.away=9;S.combat.stop(0.001);H.step(2);f.habit?.forget();f.blockT=0;f.hitT=0;f.stagger=0;f.shove=null;H.place([[d,0]]);Object.assign(f,{punchCd:99},o);f.fighter?.stop();H.step(70);D.log.length=0;f.hp=900};

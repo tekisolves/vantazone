@@ -14,7 +14,7 @@ with sync_playwright() as p:
     def page(q, **k):
         c = b.new_context(**k); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.goto(U + q); pg.wait_for_function('window.VZN&&VZN.ready', timeout=100000); pg.wait_for_timeout(500); pg.evaluate(PAD if 'pad' in q else '0'); pg.evaluate(CLOCK); return pg
     # ---- a phone
-    pg = page('ring&q=low&phone&tod=day', viewport={'width': 800, 'height': 360}, has_touch=True, is_mobile=True); E = pg.evaluate
+    pg = page('ring=duel&q=low&phone&tod=day', viewport={'width': 800, 'height': 360}, has_touch=True, is_mobile=True); E = pg.evaluate
     def finger(kind, sel, dy=0): E("([k,s,dy])=>{const e=document.querySelector(s),r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent(k,{pointerId:7,pointerType:'touch',bubbles:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2+dy}))}", [kind, sel, dy])
     pg.wait_for_timeout(300); E("st(5)")
     vis = E("[...document.querySelectorAll('.vbtn')].filter(e=>getComputedStyle(e).display!=='none').map(e=>{const r=e.getBoundingClientRect();return [e.className.replace(/vbtn|on| /g,''),r.x,r.y,r.width]})")
@@ -30,12 +30,12 @@ with sync_playwright() as p:
     E("S.combat.foes[0].passive=null;st(5)"); E("DRAW=true;st(2)"); pg.wait_for_timeout(700); pg.screenshot(path=os.environ.get('VZ_SHOTS', '/tmp') + '/ring_phone.png')
     pg.context.close()
     # ---- a controller
-    pg = page('ring&pad&tod=day', viewport={'width': 400, 'height': 240}); E = pg.evaluate; press = lambda i, n=3: E(f"pad({i},true);st({n});pad({i},false);st(2)")
+    pg = page('ring=duel&pad&tod=day', viewport={'width': 400, 'height': 240}); E = pg.evaluate; press = lambda i, n=3: E(f"pad({i},true);st({n});pad({i},false);st(2)")
     press(11); a = E("P.fighter.name"); E("st(90);pad(1,true);st(4)"); press(11); c = E("P.fighter.name"); E("pad(1,false);st(90)"); up = E("S.input.crouch")
     E("pad(2,true);st(90)"); g = E("[P.blocking,P.ch.holster.inHand]"); E("pad(1,true);st(10)"); g2 = E("P.guardLow"); E("pad(1,false);pad(2,false);st(5)")
     check('PAD', a == 'jab' and c == 'shin' and not up and g == ['guard', False] and g2, f'R3 {a}, B + R3 {c} (stands again after: {not up}), X held 1.5 s {g}, with B low {g2}'); pg.context.close()
     # ---- keys
-    pg = page('ring&tod=day', viewport={'width': 400, 'height': 240}); E = pg.evaluate
+    pg = page('ring=duel&tod=day', viewport={'width': 400, 'height': 240}); E = pg.evaluate
     pg.keyboard.press('v', delay=20); E("st(3)"); a = E("P.fighter.name"); E("st(90)"); pg.keyboard.down('c'); E("st(3)"); pg.keyboard.press('v'); E("st(3)"); c = E("P.fighter.name"); pg.keyboard.up('c'); E("st(90)"); up = E("S.input.crouch")
     pg.keyboard.down('c'); pg.keyboard.down('r'); E("st(10)"); g = E("[P.blocking,P.guardLow]"); pg.keyboard.up('c'); pg.keyboard.up('r'); check('KEYS', a in ('jab', None) and c == 'shin' and not up and g == ['guard', True], f'V {a}, C + V {c}, C + R {g}'); pg.context.close()
     # ---- Explore: the controller guard no longer pulls a gun; with a gun out, holding X still changes guns

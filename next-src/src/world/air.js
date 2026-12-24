@@ -19,7 +19,8 @@ export const AIR = {
   run: { stretch: { hip: [84, -36], knee: [92, 12], toe: [6, 50], chest: 2 }, gather: { hip: [80, -30], knee: [84, 88], toe: [10, 42], chest: 16 },
     open: { hip: [50, -16], knee: [34, 74], toe: [8, 34], chest: 3 }, reach: { hip: [36, -6], knee: [14, 62], toe: [-6, 26], chest: 12 } },
   // THE FLASH STEP: one long lunge, the back leg left behind by the speed (his legs used to jog on under a folded body)
-  dash: { hip: [78, -52], knee: [74, 10], toe: [4, 52], chest: 50 },
+  // (0.110 gathered, not split: the front knee up under the chest, the back leg just leaving)
+  dash: { hip: [82, -14], knee: [104, 62], toe: [10, 46], chest: 40 },
   // nothing is ever held: added while he rises, taken away while he sinks (at 4 m/s up or down), so the legs scissor and the chest rolls over the top
   drift: { stand: { hip: [10, 16], knee: [-14, 8], toe: [0, 6], chest: -12 }, run: { hip: [14, -10], knee: [10, -24], toe: [0, 6], chest: -12 } },
   half: [.036, .055],        // (s) how quickly the front and the back leg answer

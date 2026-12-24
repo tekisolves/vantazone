@@ -8,7 +8,7 @@ def check(n, good, t):
 URL = os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html'
 LOG = """(()=>{const S=VZN.scene;window.S=S;window.LOG=[];window.fr=0;S.audio.log=(n,v,at)=>LOG.push([n,fr,+v.toFixed(2)]);window.run=(n,f)=>{for(let i=0;i<n;i++){fr++;H.step(1);f&&f(fr)}};window.at=n=>{const l=LOG.filter(x=>x[0]===n);return l.length?l[0][1]:null};window.names=()=>LOG.map(x=>x[0]);window.cnt=n=>LOG.filter(x=>x[0]===n).length})()"""
 wake = lambda pg: (pg.mouse.click(230, 240), pg.wait_for_function("VZN.scene.audio.state==='running'", timeout=15000), pg.wait_for_function('VZN.scene.audio.loaded>=56', timeout=20000))
-with studio(260, 260, url=URL + '?ring&tod=day&gun=pistol') as (E, pg, errs):
+with studio(260, 260, url=URL + '?ring=duel&tod=day&gun=pistol') as (E, pg, errs):
     wake(pg); check('LOADED', True, f"{E('VZN.scene.audio.loaded')} kinds of sound are in")
     E(LOG); E("""(()=>{const P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];f.lancer=false;D.form(0);Object.assign(window,{F:f,P,D,A:D.art});f.brain.think=()=>true;D.dice=()=>.99;
       H.set=(d=1.5)=>{f.passive='still';H.home(0);P.vitals.reset();P.fighter.stop();A.cancel();P.dodgeT=0;D.lock.drop();D.perfect.tick(9);f.strung=0;f.wake=0;D.broken=0;D.away=9;S.combat.stop(0.001);H.step(2);f.blockT=0;f.hitT=0;f.stagger=0;f.shove=null;H.place([[d,0]]);f.punchCd=99;f.fighter?.stop();H.step(30);LOG.length=0;P.rushE=1};

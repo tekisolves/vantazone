@@ -336,6 +336,19 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const readCombo = fo => { if (fo.readCombo === false) return; fo.combo = (fo.combo || 0) + 1; if (fo.combo >= 2 && !(fo.blockT > 0) && Math.random() < .35) { fo.blockT = .9; fo.play?.('M_Block', .3, 1.2); fo.combo = 0; } };
   player.onBlocked = (from, n) => { sound(byHand ? 'guard' : 'reflect', byHand ? 1 : .6); player.shake = Math.max(player.shake ?? 0, .1); guardT = .2; player.flow?.('hand_l', .7); };
   player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
+  // 0.110 THE VANISH: when a tap of the dash is more than a step (game/player.js FLASH). Two moments, both in a fight:
+  //   a blow is on its way and lands within VANISH.save seconds: he is gone, and stands BEHIND the man who threw it
+  //   the man you are locked to is further off than your fists reach, and you push toward him: he is suddenly in front of him
+  // -> where he comes out, or null (then it is the ordinary driving step). Never through a wall, never onto another floor
+  const VANISH = { save: .34, reach: 3.2, gap: 3.5, far: 9, behind: 1.25, front: 1.3 };
+  const openWay = (x, z) => { const p = player.pos, n = Math.ceil(Math.hypot(x - p.x, z - p.z) / .8); if (Math.abs(onRoof(x, z) - p.y) > .9) return false; if (brain.free) for (let i = 1; i <= n; i++) if (!brain.free(p.x + (x - p.x) * i / n, p.z + (z - p.z) * i / n, p.y)) return false; return true; };
+  player.vanishTo = (dx, dz, move) => { const p = player.pos; if (!duel || !player.ground || player.ch.holster?.inHand) return null;
+    const come = (fo, side) => { const q = fo.ch.root.position, l = Math.hypot(q.x - p.x, q.z - p.z) || 1, ux = side > 0 ? -Math.sin(fo.yaw) * VANISH.behind : (p.x - q.x) / l * VANISH.front, uz = side > 0 ? -Math.cos(fo.yaw) * VANISH.behind : (p.z - q.z) / l * VANISH.front, x = q.x + ux, z = q.z + uz;
+      return openWay(x, z) ? { x, z, foe: fo, done() { player.yaw = player.bodyYaw = Math.atan2(q.x - player.pos.x, q.z - player.pos.z); duel.lock.take(fo, true); if (side > 0) { fo.punchCd = Math.max(fo.punchCd || 0, 1.1); player.onDodged?.(); } } } : null; };
+    let who = null, soon = VANISH.save; for (const fo of foes) { if (fo.dead || fo.parked || fo.boss) continue; const F = fo.fighter, q = fo.ch.root.position; if (F?.busy && F.toHit >= 0 && F.toHit < soon && Math.hypot(q.x - p.x, q.z - p.z) < VANISH.reach) { soon = F.toHit; who = fo; } }
+    if (who) return come(who, 1);
+    const fo = player.lockOn; if (fo && move.y > .4) { const q = fo.ch.root.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d > VANISH.gap && d < VANISH.far) return come(fo, -1); }
+    return null; };
   // 0.104 squared up to somebody he stays in his fighting stance: every move starts from it and comes back to it. A sprint, a jump or a dash leaves it
   const isStance = F => /^M_Stance/.test(F || ''); let form = 0; try { form = (+localStorage.getItem('vz_form') || 0) % FORMS.length; } catch (e) {}   // (his way of standing is remembered on this device)
   if (duel) duel.form = n => { if (n !== undefined) { form = (n + FORMS.length) % FORMS.length; try { localStorage.setItem('vz_form', form); } catch (e) {} hud.feed?.(FORMS[form][0]); } return form; };

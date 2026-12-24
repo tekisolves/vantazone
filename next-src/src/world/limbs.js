@@ -157,7 +157,7 @@ export class Limbs {
       legs: ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(n), arms: ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(n) }));
     const act = (ch.clipHold || 0) > .02 || ch.state.F === 'fly', gun = (st?.ads || 0) > .05 || (st?.supportW || 0) > .05 || (st?.push ?? -1) >= 0 || s.wardK >= 0 || s.coilK >= 0 || s.strikeT > 0 || (ch.holster && ch.holster.reach > .01), eyes = (this.fpK || 0) > .02;
     this.quickT = s.dash ? .3 : Math.max(0, (this.quickT || 0) - dt); if (ch.feet) ch.feet.quick = this.quickT > 0 || s.ground === false;   // the flash step: his legs really are that fast there, and holding them back put both in front of him, as if he sat. In the air: a foot that kept its place in the world trailed under him on a straight leg
-    const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0), { body: !act && !gun && !eyes, legs: !act && !(this.quickT > 0), arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
+    const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0) * (1 + .9 * (ch.stride?.k || 0) * pace), { body: !act && !gun && !eyes, legs: !act && !(this.quickT > 0), arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
   }
 
   // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over

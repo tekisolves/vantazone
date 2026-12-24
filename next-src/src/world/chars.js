@@ -1,6 +1,7 @@
 // CHARACTERS: loads the body + animation library once, then makes as many characters as needed.
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
+import { makeGait, strideRate } from './gait.js';
 import { LOOKS } from './looks.js';
 import { SmoothHips } from './smooth.js';
 import { addBeat, beatDt } from './beat.js';
@@ -63,6 +64,7 @@ const GAIT = { Walk_Loop: { v: 1.6, c: .275, k: 1.39 }, Jog_Fwd_Loop: { v: 4.4, 
 // stretch or shorten the stride to the REAL speed (stride warping).
 // cycles per second (1 cycle = 2 steps) for a speed in m/s; straight lines between measured points, gentle above sprint
 function cadence(v, crouch) {
+  if (!crouch && v > .5) return strideRate(v);   // 0.110 one clock for the new legs (world/gait.js), the arms and what is left of the clips
   const P = crouch ? [[0, .55], [2, .8], [3, .95]] : [[0, .82], [1.6, 1.0], [4.4, 1.42], [6.8, 1.62], [10, 1.8], [16, 2.05]];   // (0.52: sprint is 16 m/s now: a superhuman turnover, the stride warping (up to 1.5x) does the rest)
   if (v <= P[0][0]) return P[0][1];
   for (let i = 1; i < P.length; i++) if (v <= P[i][0]) { const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (v - a) / (b - a); }
@@ -189,6 +191,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // blend-space weights for the current speed, and the phase lock (a soft PLL: each clip's speed is nudged so its
     // stride phase matches the shared clock; never a jump to a frame, which would freeze the pose)
     let phase = 0;
+    let kick = -1;                                  // 0.110 the dash step: which point of the stride clock it starts from
     const frameOf = c => { const a = c.g.animatables[0]; return a ? ((a.masterFrame - c.g.from) / (c.g.to - c.g.from)) : 0; };
     const upOn = () => !opts.npc && state.L === 'loco' && !state.lcrouch && state.U === 'Idle_Loop';   // 0.63 walking or running with the arms free
     function locoWeights(dt) {
@@ -204,7 +207,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       // The clips' own rates gave long, floaty strides ("his steps are too wide"): the jog took ~2 m per step.
       // Walking ~1.8 steps/s, jogging ~2.8, sprinting ~3.3 (two steps per cycle). Faster pace = shorter, quicker steps.
       const R = cadence(v, state.lcrouch);
-      phase = (phase + R * dt * state.ldir + 10) % 1; state.phase = phase;
+      if (kick >= 0) { phase = kick; kick = -1; } phase = (phase + R * dt * state.ldir + 10) % 1; state.phase = phase;
       const c0 = Object.values(G)[0].c;
       for (const n in G) for (const c of upOn() ? [layers.L[n], layers.U[n]] : [layers.L[n]]) { if (!c) continue;   // (0.63 the upper body's own copies run on the same clock)
         let err = ((phase + G[n].c - c0) % 1 + 1) % 1 - frameOf(c); err -= Math.round(err);      // wrapped phase error
@@ -244,6 +247,8 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       restF: null, clearFull() { state.F = null; state.posed = false; if (this.restF) this.full(this.restF); },
       recorded() { let r = 0; for (const n in GAIT) r += layers.U[n]?.w || 0; return r; },   // (0.63 for tests: the captured share of the upper body)
       busy(name) { return state.U === name || state.F === name; },
+      // 0.110 the dash pushes off NOW, whatever his legs were doing: the clock jumps to the foot that is furthest back, still on the ground and about to push
+      setStride() { const S = this.stride; if (!S) return; const lead = S.k > .3 ? (S.ph[1] < .5 ? 1 : 0) : Math.random() < .5 ? 1 : 0, D = S.row.D || .2; if (S.k > .3 && S.row.v > 7) return; kick = ((lead ? 0 : .5) + D * .7 - .38 + 2) % 1; },
       sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
       // (0.52: wrapped in keep(): changing a clip's weight or speed here can make Babylon write that clip's frame onto the bones at once,
       //  after this frame's layers had run: a raw-clip flash for one frame, e.g. the arm swinging 85 deg on landing a charged jump)
@@ -349,6 +354,10 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     ch.inertia = inertia;                              // (0.50 world/guard.js resets it if a pose ever goes bad)
     if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
     if (!opts.npc) ch.air = makeAir(scene, ch);       // 0.97 the body in a jump or a fall: legs and chest
+    // 0.110 a trooper's stride clock, for the same legs: where his walk or run clip is, and how many strides a second it makes
+    if (opts.npc) ch.clock = () => { const G = GAIT[state.L], c = G && layers.L[state.L]; if (!c || state.F) return null; clk.phase = frameOf(c) - G.c + GAIT.Walk_Loop.c; clk.rate = c.g.speedRatio / c.dur; return clk; };
+    const clk = { phase: 0, rate: 1 }; ch.stepRate = (clip, v) => strideRate(Math.abs(v)) * (layers.L[clip]?.dur || 1);
+    ch.stride = makeGait(scene, ch);                    // 0.110 the legs that walk and run (world/gait.js), hero and troopers. The feet below then hold them to the real ground
     if (!opts.npc || extra.duel) ch.feet = makeFeet(scene, ch);   // (0.104 in a duel the man in front of him stands on his own feet too)     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;
   }

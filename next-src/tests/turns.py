@@ -21,7 +21,8 @@ with studio(160, 160) as (E, pg, errs):
     for name, x, y in (('45', .7, .7), ('90', 1, 0), ('180', 0, -1)):
         E("H.home();H.inp.y=1;H.step(90)"); E(f"H.inp.x={x};H.inp.y={y}"); M, hips = film(46); times[name] = done(hips, .9)
         if name == '90':
-            h, c, p = done(yaw(M, 2)), done(yaw(M, 1)), done(hips); check('ORDER', h <= c <= p and h < p, f'half way round at frame: head {h}, chest {c}, hips {p}')
+            E("H.inp.x=0;H.inp.y=0;H.home();H.inp.y=1;H.step(111);H.inp.x=1;H.inp.y=0"); M2, _ = film(46); two = lambda i: (yaw(M, i) + yaw(M2, i)) / 2   # (0.110 half a stride later as well: his chest swings with his arms, and one run alone measures that)
+            h, c, p = done(two(2)), done(two(1)), done(hips); check('ORDER', h <= c <= p and h < p, f'half way round at frame: head {h}, chest {c}, hips {p}')
             v = np.abs(np.diff(hips)); k = int(v.argmax()); check('CURVE', k >= 2 and v[0] < v[k] * .6 and v[-1] < v[k] * .1, 'hips, deg a frame: ' + ' '.join(f'{a:.1f}' for a in v[:18]))
         s = step(M); check('SMOOTH', s.max() < 42, f'{name} deg turn on the run: most in a frame {s.max():.0f} deg ({B[int(s.max(0).argmax())]})')
     check('SAME', max(times.values()) - min(times.values()) <= 10 and max(times.values()) < 34, f'frames to get round: {times}')

@@ -1,6 +1,6 @@
 # AIR (0.97, world/air.js): jumps, landings and the flash step on the drawn skeleton. Flat ground, 60 FPS.
 #   STRETCH  he leaves the ground long         CURL    the knees come up at the top (standing), a long stride (running)      REACH  legs long again for the ground
-#   ALIVE    no leg stands still in the air    LUNGE   the flash step is one long stride                                    CATCH  landing on the run his hips sink
+#   ALIVE    no leg stands still in the air    LUNGE   the dash is one driving step                                         CATCH  landing on the run his hips sink
 #   SMOOTH   no leg bone turns more than 45 deg in a frame       SAME   how high and how long he jumps is untouched
 import sys, numpy as np
 from _studio import studio
@@ -27,6 +27,6 @@ with studio(160, 160) as (E, pg, errs):
         check('SAME', (1.55 < max(h) < 1.75 if nm == 'standing' else 1.8 < max(h) < 2.0), f'{nm}: {max(h):.2f} m high, {z - a + 1} frames in the air')
         if nm == 'running':
             hp = [r[0][0][1] for r in R]; g = [r[0][0][1] - 0 for r in R]; lo = min(g[z + 1:z + 9]); st = np.mean(g[-24:]); check('CATCH', st - lo > .05, f'the hips sink {100 * (st - lo):.0f} cm below his run as he lands')
-    R = run('H.inp.y=1;H.step(60)', 'H.inp.roll=1;H.step(1);H.inp.roll=0', 30); L = legs(R); sp = np.abs(L[:, 0] - L[:, 2]); check('LUNGE', (sp[1:11] > 80).sum() >= 4, f'flash step: thighs up to {sp[1:11].max():.0f} deg apart, wide for {(sp[1:11] > 80).sum()} of its 8 or so frames: {sp[:12].round()}'); d = wrap(np.diff(L, axis=0)); check('SMOOTH', d.max() < 60, f'flash step: most in a frame {d.max():.0f} deg')
+    R = run('H.inp.y=1;H.step(60)', 'H.inp.roll=1;H.step(1);H.inp.roll=0', 30); L = legs(R); sp = np.abs(L[:, 0] - L[:, 2]); check('LUNGE', 60 < sp[1:14].max() < 108, f'the dash is one hard driving step, not the splits it was (0.109: 137): thighs {sp[1:14].max():.0f} deg apart at most: {sp[:14].round()}'); d = wrap(np.diff(L, axis=0)); check('SMOOTH', d.max() < 60, f'flash step: most in a frame {d.max():.0f} deg')
     check('ERRORS', not errs, errs[:3])
 print('ALL PASS' if ok else 'FAILED'); sys.exit(0 if ok else 1)

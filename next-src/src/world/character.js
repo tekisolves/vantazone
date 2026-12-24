@@ -76,7 +76,7 @@ export class Enemy extends Character {
   arm(makeGun) { return makeGun(this.scene, this.nodes['hand_r_' + this.tag]).then(g => { this.gear = g; hookTrigger(this); for (const m of g.root.getChildMeshes()) { m.isPickable = false; if (m.getTotalIndices?.() > 150) m.addLODLevel?.(/frame/.test(m.name) ? 26 : 9, null); } return this; }); }
   // speed in m/s: 0 = hold, up to ~2.2 a walk, above that a run; negative = backing away
   gait(v) {
-    const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * a / (clip === 'Walk_Loop' ? 1.6 : 4.4);
+    const a = Math.abs(v), clip = a < .1 ? 'Idle_Loop' : a < 2.8 ? 'Walk_Loop' : 'Jog_Fwd_Loop', rate = a < .1 ? 1 : (v < 0 ? -1 : 1) * this.stepRate(clip, a);   // (0.110 as many steps as a man takes at that speed, not the clip wound faster or slower)
     if (this.state.L !== clip || Math.abs(rate - (this.rateL || 1)) > .08) { this.lower(clip, rate); this.rateL = rate; }
     const up = a < 2.8 && !this.noGun ? 'aim' : clip; if (this.state.U !== up && this.state.U !== 'Pistol_Shoot') this.upper(up); this.state.fallU = up; this.state.pitch = 0;
   }

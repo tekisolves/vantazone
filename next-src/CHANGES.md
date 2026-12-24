@@ -1,5 +1,25 @@
 # VANTA ZONE NEXT: changes
 
+## 0.110.0 (24 Dec 2026): HE RUNS WITH HIS BODY
+Walking, running, sprinting and the dash rebuilt round the knees and the hips. The old legs were three stock clips stretched to fit every speed: at a sprint that gave near splits under a straight back.
+
+| I want to change... | File |
+|---|---|
+| step length, step rate, knee drive, heel, bounce, at any speed | the `GAIT` table in `src/world/gait.js` (one line per speed, every column explained) |
+| how quickly his legs start and stop with him | `SOFT` in `src/world/gait.js` |
+| how far he leans in | `leanFwd` in `src/game/player.js` |
+| the dash: the step, the build-up, the speed kept | `FLASH` and `RUSH` at the top of `src/game/player.js` |
+| the vanish: when, how far | `VANISH` in `src/game/combat.js` |
+
+- **One rule:** a foot holds the ground for about a metre, never more. Going faster means shorter contact and quicker legs, not longer strides. The knee leads, the heel folds up to his seat, the foot lands under him.
+- **He leans into his speed:** 7 degrees at a jog, 17 at a run, 22 at a sprint, 32 flat out. His arms swing on the same clock as his legs.
+- **The dash, three ways on one button.** TAP: one hard driving step of about 3.5 m (it was 8 m and the splits). HOLD: he runs, and keeps building from 11 to 45 m/s in about two and a half seconds. LET GO while still pushing: he keeps the speed he has, for a third of the Signal; ease the stick back to slow down.
+- **The vanish** is the old near-teleport, kept for the moments that earn it: tap just before a blow lands and you come out behind the man; or push toward the man you are locked to when he is out of reach. It costs 16 Signal, and never goes through a wall.
+- **Everyone walks this way**, troopers too.
+- **Smoother, measured** (biggest change in a joint's speed in one frame, live version in brackets): stop from a jog 10 deg (21), full turn on the run 24 (30), set off at a sprint 26. Stop from a sprint is a little harder than before: 42 (36).
+- **Old bugs found on the way:** a foot landing on a hillside took its height from a spot 20 cm off and sank in; a nearly straight knee could flip for one frame.
+- **Tests:** new `tests/dash3.py`, `tests/gait_film.py` (films every pace). `air.py` no longer asks for the splits.
+
 ## 0.109.0 (24 Dec 2026): THE FIGHT, HEARD
 65 new sounds made from real recordings, for the ring, the island and the campaign.
 
