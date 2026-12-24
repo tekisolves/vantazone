@@ -68,7 +68,7 @@ export const STEP = {
   apart: .13,                                // m the feet stay apart, side to side, whatever happens
   low: .022, ease: .055,                     // m lower at full speed; s the hips take to answer
 };
-const FIGHTING = /^M_(Stance_Loop|Block|Low_Block|Load)$/;
+const FIGHTING = /^M_(Stance_Loop|Block|Low_Block)$/, SLIDES = /^M_Art/;   // (0.105 SLIDES: the feet never leave the floor, they are drawn over it into a longer stance)
 export function makeFeet(scene, ch) {
   const nd = n => ch.nodes[n + '_' + ch.tag];
   const pelvis = nd('pelvis');
@@ -144,7 +144,8 @@ export function makeFeet(scene, ch) {
     for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = f.groundAt(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0, turn: 0 });
       if (Math.hypot(C.x - B.x, C.z - B.z) > 1.6) { C.x = B.x; C.z = B.z; C.step = -1; }
       if (f.fighting) { C.step = -1; C.turn = C.yaw - yaw; C.turn = Math.atan2(Math.sin(C.turn), Math.cos(C.turn)); }   // (footwork() has already put it where it belongs)
-      else { C.turn *= Math.exp(-dt / .06); C.sx = -1; if (C.step >= 0) { C.step += dt / .09; const u = Math.min(1, C.step), e = u * u * (3 - 2 * u); C.x = B.x + C.ox * (1 - e); C.z = B.z + C.oz * (1 - e); C.up = Math.sin(Math.PI * u) * .1; if (u >= 1) { C.step = -1; C.up = 0; } }
+      else { C.turn *= Math.exp(-dt / .06); C.sx = -1; if (SLIDES.test(ch.state.F || '')) { const e = Math.exp(-dt / .07); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; C.step = -1; }
+      else if (C.step >= 0) { C.step += dt / .09; const u = Math.min(1, C.step), e = u * u * (3 - 2 * u); C.x = B.x + C.ox * (1 - e); C.z = B.z + C.oz * (1 - e); C.up = Math.sin(Math.PI * u) * .1; if (u >= 1) { C.step = -1; C.up = 0; } }
       else if (!down) { const e = Math.exp(-dt / .04); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; }
       else if (Math.hypot(C.x - B.x, C.z - B.z) > .17) { C.ox = C.x - B.x; C.oz = C.z - B.z; C.step = 0; C.up = 0; } }
       C.k += (1 - C.k) * (1 - Math.exp(-dt / .03)); const k = C.k * w, near = Math.max(0, 1 - lift / .35);

@@ -74,7 +74,7 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 const HOLD = 1e-3;
 const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat|Fly_Land/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|Fly_Land|^M_(?!.*_Loop$)/;
-const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg|Stance_Loop)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
+const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg|Stance_Loop|Art_\w+)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)

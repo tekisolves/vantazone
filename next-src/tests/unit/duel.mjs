@@ -14,4 +14,8 @@ p = makePerfect(); p.begin(); assert.equal(p.land(), false); p.tick(.08); assert
 p = makePerfect(); p.begin(); p.land(); p.tick(DUEL.late + .02); assert.equal(p.press(-1), null);
 p = makePerfect(); p.begin(); p.press(.3); p.press(.04); assert.equal(p.land(), false); p.tick(.03); assert.equal(p.press(-1), null);
 p = makePerfect(); p.begin(); p.press(.05); p.land(); p.begin(); p.tick(1); p.press(.05); assert.equal(p.land(), false, 'too soon after the last'); p.tick(DUEL.rest); p.begin(); p.press(.05); assert.equal(p.land(), true);
+// two beams that meet: left alone you lose; tapping four or five times a second you win; it always ends
+import { LANCE, makeClash } from '../../src/game/art.js';
+const meet = (rate, r = .5) => { const c = makeClash(() => r); let next = 0; for (let t = 0; t < 8; t += 1 / 60) { if (rate && t >= next) { c.tap(); next += 1 / rate; } const o = c.step(1 / 60); if (o) return [o, t]; } return ['never', 8]; };
+assert.equal(meet(0)[0], 'lost'); assert.equal(meet(2)[0], 'lost'); assert.equal(meet(6)[0], 'won'); assert.equal(meet(6, 1)[0], 'won'); assert.ok(meet(4)[1] <= LANCE.clash.max + .1);
 console.log('ok   DUEL RULES  guard rate: same height', same[0].toFixed(2), ' mixed', mixed[0].toFixed(2));

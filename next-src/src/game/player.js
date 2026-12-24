@@ -203,6 +203,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.stance) { const ml0 = Math.hypot(input.move.x, input.move.y) || 1, f0 = input.move.y / ml0, sx = Math.sign(input.move.x) * (Math.abs(input.move.x) / ml0 > .6 && mag > .4 ? 1 : 0);
       if (sx && sx !== P.sideWas) P.sideT = .30; P.sideWas = sx; P.sideT = Math.max(0, (P.sideT ?? 0) - dt);   // THE SIDESTEP: the first step to a side is a quick one (it is how you get off the line of a punch), then he walks round
       sp = Math.min(sp, f0 > 0 ? 1.6 + .8 * f0 * f0 : 1.6 + (sx && P.sideT > 0 ? 1.2 : 0)); if (f0 > 0 && sx && P.sideT > 0) sp = Math.min(2.8, sp + 1.2); }   // 0.104 squared up he steps, he doesn't run: as fast as feet that never cross can go (sprint or dash to cover ground)
+    if (P.artOn) sp = 0;   // 0.105 the Lance: rooted from the first moment to the last
     if (P.actT > 0) sp = 0;   // 0.57 a melee move carries him itself (its lunge); the stick waits
     if (P.blocking) sp = Math.min(sp, JOG * .35);   // 0.57 guarding / charging: a slow step
     if (P.charging && P.chargeT > CHARGE.min && !P.rush) sp *= .25;               // (0.52 gathering a charged jump: rooted, a slow shuffle at most)                                         // (hero landing: hold the pose)
@@ -676,7 +677,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // hair are one thing: you read the power, not the move.
     P.signalBurst = Math.max(0, (P.signalBurst ?? 0) - dt * 1.6);
     const pushK = ch.style && ch.style.push >= 0 && ch.style.push < .7 ? 1 - ch.style.push / .7 : 0;
-    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .34 + .08 * Math.sin((P.sigT = (P.sigT ?? 0) + dt) * 2.3) + .56 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
+    const sigWant = P.artOn ? 0 : Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .34 + .08 * Math.sin((P.sigT = (P.sigT ?? 0) + dt) * 2.3) + .56 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
     P.signal = (P.signal ?? 0) + (sigWant - (P.signal ?? 0)) * (1 - Math.exp(-dt / (sigWant > (P.signal ?? 0) ? .08 : .35)));
     // 0.54 CRACKS: the longer the Rush is held the harder each footfall breaks the ground (hairlines at first, wide glowing breaks after ~4 s);
     // a charging jump splits the ground under him as it builds, and a charged jump leaves a burst where he took off
@@ -721,7 +722,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast + .35 * dk;   // (0.52 up to 2.6 m further back at full Rush)
+    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast + .35 * dk + (P.artCam = (P.artCam ?? 0) + ((P.artWant ?? 0) - (P.artCam ?? 0)) * (1 - Math.exp(-dt / (P.artWant > 0 ? .10 : .22))));   // (0.105 the camera creeps in while the Lance fills and is thrown back as it goes)
+      // (0.52 up to 2.6 m further back at full Rush)
     let arm = armLen; for (let k = 1; k <= 12; k++) { const t = armLen * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, armLen * (k - 1) / 12); break; } }
     P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * (P.aiming ? 14 : 4));
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm));

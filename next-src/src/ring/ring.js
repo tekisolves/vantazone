@@ -33,9 +33,9 @@ const R = 13, FOE_HP = 900;
 // only his body here: guns, spells and the big powers stay out of the ring
 const LOCKED = ['fire', 'pending', 'aim', 'pulse', 'pulseHeld', 'reload', 'magic', 'magicHeld', 'magicNext', 'holster', 'gun', 'bookTap'];
 const HOW = {
-  kbm: [['V', 'high blow'], ['C + V', 'low blow'], ['hold V', 'heavy, breaks a guard'], ['hold R', 'guard high'], ['C + R', 'guard low'], ['R at the last moment', 'parry'], ['V as your blow lands', 'perfect strike'], ['A D', 'walk round him'], ['Q', 'dash']],
-  pad: [['R3', 'high blow'], ['B + R3', 'low blow'], ['hold R3', 'heavy, breaks a guard'], ['hold X / Square', 'guard high'], ['B + X', 'guard low'], ['X at the last moment', 'parry'], ['R3 as your blow lands', 'perfect strike'], ['left stick', 'walk round him'], ['RB', 'dash']],
-  touch: [['MELEE', 'high blow'], ['MELEE, slide down', 'low blow'], ['hold MELEE', 'heavy, breaks a guard'], ['hold GUARD', 'guard high'], ['GUARD, slide down', 'guard low'], ['GUARD at the last moment', 'parry'], ['MELEE as your blow lands', 'perfect strike'], ['left thumb', 'walk round him'], ['SLIDE', 'dash']],
+  kbm: [['V', 'high blow'], ['C + V', 'low blow'], ['hold V', 'draw the Lance'], ['let go of V', 'let it fly'], ['V again, held', 'keep the beam going'], ['hold R', 'guard high'], ['C + R', 'guard low'], ['R at the last moment', 'parry'], ['V as your blow lands', 'perfect strike'], ['A D', 'walk round him'], ['Q', 'dash']],
+  pad: [['R3', 'high blow'], ['B + R3', 'low blow'], ['hold R3', 'draw the Lance'], ['let go of R3', 'let it fly'], ['R3 again, held', 'keep the beam going'], ['hold X / Square', 'guard high'], ['B + X', 'guard low'], ['X at the last moment', 'parry'], ['R3 as your blow lands', 'perfect strike'], ['left stick', 'walk round him'], ['RB', 'dash']],
+  touch: [['MELEE', 'high blow'], ['MELEE, slide down', 'low blow'], ['hold MELEE', 'draw the Lance'], ['let go', 'let it fly'], ['MELEE again, held', 'keep the beam going'], ['hold GUARD', 'guard high'], ['GUARD, slide down', 'guard low'], ['GUARD at the last moment', 'parry'], ['MELEE as your blow lands', 'perfect strike'], ['left thumb', 'walk round him'], ['SLIDE', 'dash']],
 };
 
 export async function ring(engine, tier) {
@@ -72,7 +72,7 @@ export async function ring(engine, tier) {
     if ((sideT -= dt) <= 0) { sideT = 1 + Math.random() * 1.8; side = Math.random() < .3 ? 0 : -side || 1; }
     const close = d > 1.95 ? Math.min(2.6, (d - 1.95) * 2.4) : d < 1.35 ? -1.4 : 0, s = d < 3 ? side * .75 : 0; const e = 1 - Math.exp(-dt / .11); f.wx = (f.wx || 0) + ((dx * close + dz * s) / d - (f.wx || 0)) * e; f.wz = (f.wz || 0) + ((dz * close - dx * s) / d - (f.wz || 0)) * e;   // (he gathers speed and loses it: nobody changes direction in a frame)
     f.moveBy(f.wx * dt, f.wz * dt); f.gait(Math.abs(close) > .3 ? close : Math.abs(s)); return true; } });
-  fresh();
+  fresh(); foe.lancer = !mood || mood === 'lance';
 
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes); setupPost(scene, player.cam, tier);
   const day = makeDayCycle(scene, { sun, fill, sky, env, tier });
@@ -91,7 +91,7 @@ export async function ring(engine, tier) {
     const dev = input.touch ? 'touch' : input.device === 'pad' ? 'pad' : 'kbm';
     if (dev !== shown) { shown = dev; how.innerHTML = '<div><b>THE RING</b><span>tap to hide</span></div>' + HOW[dev].map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join(''); if (dev === 'touch') input.ringLayout?.(); }
     if (foe.hp !== hpWas) { hpWas = foe.hp; bar.style.transform = `scaleX(${Math.max(0, foe.hp / FOE_HP)})`; }
-    const m = foe.fighter?.move, now = m && foe.told ? (m.heavy ? 'HEAVY' : m.height === 'low' ? 'LOW' : 'HIGH') : ''; if (now !== told) { told = now; if (now) { tell.textContent = now; tell.style.color = now === 'HEAVY' ? '#ff5a4a' : now === 'LOW' ? '#ffc46b' : INK.bone; } tell.classList.toggle('on', !!now); }
+    const m = foe.fighter?.move, now = combat.duel.clash ? 'TAP ' + (dev === 'touch' ? 'MELEE' : dev === 'pad' ? 'R3' : 'V') + '!' : foe.lance?.loading ? 'LANCE' : m && foe.told ? (m.heavy ? 'HEAVY' : m.height === 'low' ? 'LOW' : 'HIGH') : ''; if (now !== told) { told = now; if (now) { tell.textContent = now; tell.style.color = now === 'HEAVY' || now === 'LANCE' || now.startsWith('TAP') ? '#ff5a4a' : now === 'LOW' ? '#ffc46b' : INK.bone; } tell.classList.toggle('on', !!now); }
   }
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); let downT = 0; player.vitals.onDown = () => { downT = 1.6; hud.feed?.('HE GOT YOU. AGAIN.', true); };
 
@@ -104,7 +104,7 @@ export async function ring(engine, tier) {
     if (foe.gear?.root?.isEnabled()) foe.gear.root.setEnabled(false);                                     // (fists only)
     if (foe.dead && foe.dead < 2.2) fresh(); if (downT > 0 && (downT -= dt) <= 0) { player.vitals.reset(); player.pos.set(0, 0, -2.4); fresh(); }
     guard('heroSane', () => player.sane?.()); guard('day', () => day.update(0));
-    guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw }, powers: { still: false, charge: Math.max(0, player.coilK ?? 0) }, rush: player.rush, speed: Math.hypot(player.vx, player.vz), air: false, ground: player.ground, night: false, fight: true }));
+    guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw }, powers: { still: false, charge: Math.max(0, player.artK ?? 0) }, rush: player.rush, speed: Math.hypot(player.vx, player.vz), air: false, ground: player.ground, night: false, fight: true }));
   });
   return Object.assign(scene, { audio, day, player, hero, input, combat, gameHud: hud, worldCols: world.cols, worldGround: groundAt, mission: { update() {} }, fresh });
 }

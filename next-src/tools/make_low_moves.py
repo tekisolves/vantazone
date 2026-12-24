@@ -7,6 +7,8 @@
 #   bend (forward, left, turn) shared by the three spine bones          L, R  where each ankle is (left, up, forward)
 #   Lt, Rt  (toes turned to his left, heel lifted)     Lf, Rf  0 = the shoe is set by Lt / Rt, 1 = it follows the shin (a kicking foot)
 #   lh, rh  where each hand is, measured from the hips and turning with them (left, up, forward)
+#   le, re  (optional) which way each elbow points      lf, rf  (optional) which way the fingers point      lp, rp  (optional) which way the palm faces
+#   hands with world=True are measured from the hips but do NOT turn with them: the target stays the target while the body winds up and lets go
 # Anything a key leaves out is filled in smoothly from the keys round it.
 import json, struct, os
 import numpy as np
@@ -58,11 +60,47 @@ def stance(T=2.4, n=48):
             R=(-.13, .125 + .012 * bob, -.37), Rt=(0, 9 + 7 * bob), lh=(.15 + .010 * s(t, 2, .2), .55 - .016 * s(t, 4, .15) * .5, .41 + .016 * s(t, 2, .3)), rh=(-.28 + .008 * s(t, 2, .3), .53 - .014 * s(t, 4, .22) * .5, .19 + .012 * s(t, 2, .4))))
     return K
 CLIPS['M_Stance_Loop'] = stance()
-# the held power strike, in the same stance: weight on the back leg, fist at the hip, the front hand measuring him. Half way in = loaded, the end = full
-CLIPS['M_Load'] = [dict(t=0, **STANCE),
-    dict(t=.5, hip=(-.01, .75, -.10), yaw=-14, pitch=4, bend=(6, 0, -14), R=(-.14, .12, -.42), Rt=(-6, 6), lh=(.02, .42, .50), rh=(-.30, .10, -.02)),
-    dict(t=1.0, hip=(-.02, .70, -.13), yaw=-22, pitch=6, bend=(10, 0, -20), L=(.22, .12, .22), Lt=(0, 8), R=(-.15, .12, -.44), Rt=(-10, 4), lh=(-.02, .42, .50), rh=(-.31, .06, -.10))]
-
+# ---- 0.105 THE LANCE (game/art.js), from karate's reverse thrust. Studied: a front stance is about two shoulder widths long with 60 percent of the weight on
+# the front foot; the power runs hip, back, shoulder, forearm, hand, one after the other (Hariri et al. 2023; Stull and Barham). So the hips are always a few
+# hundredths of a second ahead of the hand, and his middle never leaves the space between his feet.
+# LEAD: the open hand held out like a sight. REAR: the knife hand drawn back beside his ear.
+WL, WR = (.20, .11, .40), (-.19, .11, -.53)                       # the long stance: 93 cm from foot to foot
+A = dict(world=True)
+AIMING = dict(A, L=WL, R=WR, Lt=(4, 0), Rt=(-12, 4), lh=(-.02, .50, .60), le=(.5, -1, .1), lf=(0, .82, .57), lp=(-.75, -.2, .55), rh=(-.27, .60, -.27), re=(-.75, .25, -1), rf=(.18, .02, 1), rp=(.95, -.25, -.1))
+CLIPS['M_Art_Draw'] = [dict(t=0, **STANCE, **A, le=(.4, -1, 0), re=(-.5, -1, 0), lf=(0, .8, .6), lp=(-.9, 0, .2), rf=(.2, .8, .5), rp=(.9, 0, .2)),
+    # both hands sweep down and out and gather low, the weight sinking, the feet starting to slide
+    dict(t=.13, hip=(.01, .74, -.05), yaw=8, pitch=4, bend=(10, 0, 8), L=(.21, .11, .24), R=(-.15, .11, -.42), lh=(.34, .14, .30), le=(1, -.3, -.2), lf=(.5, -.5, .7), lp=(-.3, .9, .3), rh=(-.34, .12, .22), re=(-1, -.3, -.3), rf=(-.4, -.5, .7), rp=(.3, .9, .3)),
+    # they rise and cross before his heart, one circle, the back opening
+    dict(t=.27, hip=(.00, .68, -.08), yaw=-6, pitch=3, bend=(6, 0, -6), L=(.205, .11, .33), R=(-.17, .11, -.48), lh=(-.08, .36, .36), le=(.8, -.7, .1), lf=(-.5, .8, .2), lp=(-.2, 0, 1), rh=(-.02, .46, .26), re=(-1, -.4, 0), rf=(.4, .9, .1), rp=(.3, 0, 1)),
+    # and part: one goes out to the target, the other is drawn back past the ear like a bowstring
+    dict(t=.42, hip=(-.01, .635, -.115), yaw=-20, pitch=3, bend=(3, 0, -20), **{**AIMING, 'lh': (-.02, .47, .57), 'rh': (-.24, .60, -.20)}),
+    dict(t=.55, hip=(-.01, .625, -.12), yaw=-22, pitch=3, bend=(3, 0, -22), **AIMING)]
+def hold(T=1.0, n=30, tremble=.006):                              # loaded: he sinks and winds a little further, and the strain shakes him
+    K = []; r = np.random.RandomState(4)
+    for i in range(n + 1):
+        t = i * T / n; b = (1 - np.cos(2 * np.pi * t / T)) / 2; j = r.uniform(-1, 1, 6) * tremble * (0 if i in (0, n) else 1)
+        K.append(dict(AIMING, t=t, hip=(-.01, .622 - .018 * b, -.12 - .012 * b), yaw=-22 - 3 * b, pitch=3 + b, roll=j[5] * 90, bend=(3 + 2 * b, 0, -22 - 4 * b), lh=(-.02 + j[0] * .6, .50 + j[1] * .6, .60 + .01 * b), rh=(-.27 + j[2], .60 + j[3], -.27 - .025 * b + j[4])))
+    return K
+CLIPS['M_Art_Hold_Loop'] = hold()
+# the release: hips, back, shoulder, hand. The front hand snaps home in front of his face, upright, one hand of a prayer: it holds the word shut
+PRAY = dict(lh=(.03, .53, .27), le=(.7, -1, .1), lf=(-.12, 1, .08), lp=(-1, -.05, 0))
+THRUST = dict(rh=(.01, .50, .66), re=(-.6, -1, .1), rf=(0, .02, 1), rp=(.75, -.65, 0))
+CLIPS['M_Art_Strike'] = [dict(t=0, hip=(-.01, .61, -.13), yaw=-26, pitch=4, bend=(5, 0, -26), **AIMING),
+    dict(t=.045, hip=(.01, .60, -.02), yaw=14, bend=(4, 0, -24), rh=(-.26, .54, -.12), re=(-.8, -.4, -.8), lh=(.00, .52, .50)),
+    dict(t=.10, hip=(.03, .60, .06), yaw=52, pitch=5, bend=(7, 0, 14), Lt=(6, 0), Rt=(10, 16), **PRAY, **THRUST),
+    dict(t=.15, hip=(.03, .59, .085), yaw=60, pitch=7, bend=(10, 0, 22), Rt=(14, 20), rh=(.02, .49, .69), lh=(.03, .54, .25)),   # a little past it
+    dict(t=.26, hip=(.03, .605, .055), yaw=53, pitch=4, bend=(6, 0, 15), Rt=(10, 14), **PRAY, **THRUST),                       # and it settles, once
+    dict(t=.46, hip=(.03, .605, .05), yaw=52, pitch=4, bend=(6, 0, 14), Rt=(10, 14), L=WL, R=WR, **PRAY, **THRUST),
+    dict(t=.66, hip=(.02, .70, .0), yaw=22, pitch=2, bend=(4, 0, 4), L=(.21, .12, .30), R=(-.16, .12, -.45), rh=(-.20, .52, .34), lh=(.10, .54, .36)),
+    dict(t=.90, **STANCE, world=True, le=(.4, -1, 0), re=(-.5, -1, 0), lf=(0, .8, .6), lp=(-.9, 0, .2), rf=(.2, .8, .5), rp=(.9, 0, .2))]
+def anchor(T=.6, n=18):                                            # the beam runs: it pushes back, he leans into it and the whole of him shivers
+    K = []; r = np.random.RandomState(9)
+    for i in range(n + 1):
+        t = i * T / n; b = np.sin(2 * np.pi * t / T); j = r.uniform(-1, 1, 5) * (0 if i in (0, n) else 1)
+        K.append(dict(A, t=t, hip=(.03, .600 + .004 * b, .05 + .006 * j[0]), yaw=52 + 1.2 * j[1], pitch=4.5 + .8 * b, roll=.8 * j[2], bend=(7 + b, 0, 14 + 1.5 * j[1]), L=WL, R=WR, Lt=(4, 0), Rt=(10, 14), Lf=0, Rf=0,
+            **{**PRAY, 'lh': (.03 + .003 * j[3], .53, .27)}, **{**THRUST, 'rh': (.01 + .005 * j[4], .50 + .005 * j[3], .66 - .010 * abs(j[0]))}))
+    return K
+CLIPS['M_Art_Beam_Loop'] = anchor()
 # ---- the skeleton, from the captured clips
 b = open(SRC, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); BIN = b[28 + n:]; N = J['nodes']; name = [x['name'] for x in N]
 def acc(i): a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(BIN, '<f4', a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c).astype(float)
@@ -91,11 +129,15 @@ def two_bone(a, target, l1, l2, hinge):   # -> the turns of the two bones. hinge
 # the hinge that this leg or arm has in the stance, so nothing twists as a clip begins
 HINGE = {k: Q0[k].apply([1, 0, 0]) for k in ['thigh_l', 'thigh_r', 'upperarm_l', 'upperarm_r']}
 OUT_ROT = {k: basis(Q0[k].apply([0, 1, 0]), HINGE[k]).inv() * Q0[k] for k in HINGE}
+OPT = ['le', 're', 'lf', 'rf', 'lp', 'rp']
 def bake(keys):
     end = keys[-1]['t']; T = np.linspace(0, end, int(round(end * FPS)) + 1); C = {}
     for k, v in STANCE.items():
-        ks = [q for q in keys if k in q]; t = [q['t'] for q in ks]; V = np.array([np.atleast_1d(q[k]) for q in ks], float); C[k] = PchipInterpolator(t, V)(T) if len(t) > 1 else np.repeat(V, len(T), 0)
-    F = []; top = 0
+        ks = [q for q in keys if k in q] or [dict(t=0, **{k: v})]; t = [q['t'] for q in ks]; V = np.array([np.atleast_1d(q[k]) for q in ks], float); C[k] = PchipInterpolator(t, V)(T) if len(t) > 1 else np.repeat(V, len(T), 0)
+    for k in OPT:
+        ks = [q for q in keys if k in q]
+        if ks: t = [q['t'] for q in ks]; V = np.array([q[k] for q in ks], float); C[k] = PchipInterpolator(t, V)(T) if len(t) > 1 else np.repeat(V, len(T), 0)
+    fixed = bool(keys[0].get('world')); F = []; top = 0
     for i in range(len(T)):
         c = {k: v[i] for k, v in C.items()}; yaw = c['yaw'][0]; Yw = Y(yaw); loc = dict(BASE)
         lean = Yw * R.from_euler('xz', [c['pitch'][0], -c['roll'][0]], degrees=True)      # (forward, then to his left)
@@ -113,8 +155,11 @@ def bake(keys):
             dirY = Q0[fo].apply([0, 1, 0]); side = unit(np.cross([0, 1, 0], [dirY[0], 0, dirY[2]])); flat = Y(toe) * R.from_rotvec(side * np.radians(heel)) * Q0[fo]
             shin = q2 * R.from_euler('x', -62, degrees=True); both = R.from_quat([flat.as_quat(), shin.as_quat() * (1 if flat.as_quat() @ shin.as_quat() >= 0 else -1)])
             q3 = R.from_quat(unit(both.as_quat()[0] * (1 - f) + both.as_quat()[1] * f)); loc[fo] = (BASE[fo][0], q2.inv() * q3)
-            ua, la = 'upperarm_' + s, 'lowerarm_' + s; clav = 'clavicle_' + s; tgt = P['pelvis'] + Yw.apply(c['lh' if s == 'l' else 'rh'])
-            q1, q2, at = two_bone(P[ua], tgt, .251, .244, Yw.apply(HINGE[ua])); top = max(top, 0); q1 = q1 * OUT_ROT[ua]; loc[ua] = (BASE[ua][0], Q[clav].inv() * q1); loc[la] = (BASE[la][0], q1.inv() * q2)
+            ua, la = 'upperarm_' + s, 'lowerarm_' + s; clav = 'clavicle_' + s; turn = R.identity() if fixed else Yw; tgt = P['pelvis'] + turn.apply(c[s + 'h']); hinge = Yw.apply(HINGE[ua])
+            if s + 'e' in c: d = unit(tgt - P[ua]); e = c[s + 'e']; e = unit(e - d * (e @ d)); hinge = np.cross(e, d)     # (the elbow goes where it is pointed)
+            q1, q2, at = two_bone(P[ua], tgt, .251, .244, hinge); q1 = q1 * OUT_ROT[ua]; loc[ua] = (BASE[ua][0], Q[clav].inv() * q1); loc[la] = (BASE[la][0], q1.inv() * q2)
+            if s + 'f' in c:                                                                 # fingers along the hand's own y, palm along its x (the right hand's -x)
+                ha = 'hand_' + s; loc[ha] = (BASE[ha][0], q2.inv() * basis(unit(c[s + 'f']), c[s + 'p'] * (1 if s == 'l' else -1)))
         F.append({k: (v[0], v[1].as_quat()) for k, v in loc.items()})
     print(f'    furthest an ankle is from where it was asked to be: {top * 100:.1f} cm'); return T, F
 

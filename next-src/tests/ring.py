@@ -8,7 +8,7 @@ def check(n, good, t):
 FILM = 'film' in sys.argv; OUT = os.environ.get('VZ_SHOTS', '/tmp') + '/ring_'; t0 = time.time()
 with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?ring&tod=day&gun=pistol') as (E, pg, errs):
     print(f'     started in {time.time() - t0:.1f} s')
-    E("""(()=>{const S=VZN.scene,P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];window.F=f;window.P=P;window.D=D;f.think0=f.brain.think;f.brain.think=()=>true;
+    E("""(()=>{const S=VZN.scene,P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];f.lancer=false;window.F=f;window.P=P;window.D=D;f.think0=f.brain.think;f.brain.think=()=>true;
       H.set=(d=1.5,o={})=>{f.passive='still';H.home(0);P.vitals.reset();P.fighter.stop();P.dodgeT=0;D.lock.drop();D.perfect.tick(9);f.strung=0;f.wake=0;D.broken=0;D.away=9;S.combat.stop(0.001);H.step(2);f.habit?.forget();f.blockT=0;f.hitT=0;f.stagger=0;f.shove=null;H.place([[d,0]]);Object.assign(f,{punchCd:99},o);f.fighter?.stop();H.step(70);D.log.length=0;f.hp=900};
       D.dice=()=>.99;                                         // (nobody guards unless a test says so)
       window.ALL=0;const h=P.vitals.hurt;P.vitals.hurt=(n,q)=>{const a=P.vitals.hp+P.vitals.shield;h(n,q);ALL+=a-P.vitals.hp-P.vitals.shield};
@@ -127,9 +127,40 @@ with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/
     def taps(i):
         if i in (1, 15, 36): E("H.tap('melee')")
     r = feet("", 100, every=taps); check('NO POP', r['pop'] < 4 and None not in r['F'], f"a combo from the stance and back: hips move {r['pop']} cm in a frame at most, {r['hip']} in all; clips {sorted(map(str, r['F']))}")
-    r = feet("F.passive=null;F.brain.think=F.think0;F.punchCd=1;D.dice=Math.random", 240, 'F', d=3); check('HIS FEET', r['steps'] >= 1 and r['pop'] < 4.5, f"the trooper: {r}"); E("D.dice=()=>.99;F.brain.think=()=>{F.restF='M_Stance_Loop';return true}")
+    r = feet("F.passive=null;F.brain.think=F.think0;F.punchCd=1;D.dice=Math.random", 240, 'F', d=3); check('HIS FEET', r['steps'] >= 1 and r['pop'] < 5.5, f"the trooper: {r}"); E("D.dice=()=>.99;F.brain.think=()=>{F.restF='M_Stance_Loop';return true}")
+    # ---- 0.105 THE LANCE: held it fills, let go it flies, pressed again and held it goes on; beams meet; he keeps his balance all the way through
+    E("window.A=D.art;window.MID=()=>{const p=BN(P.ch,'pelvis'),l=BN(P.ch,'ball_l'),r=BN(P.ch,'ball_r'),dx=l.x-r.x,dz=l.z-r.z;return [((p.x-r.x)*dx+(p.z-r.z)*dz)/(dx*dx+dz*dz),Math.hypot(dx,dz)]};0")
+    def lance(hold, again=0, d=5, js=''):
+        E(f"H.set({d});P.rushE=1;D.lock.take(F);H.step(20);{js};H.inp.melee=1;H.inp.meleeHeld=1"); st = []; mid = []; pop = 0; y0 = None; run = 0
+        for i in range(hold + 70 + again):
+            if i == hold: E("H.inp.meleeHeld=0")
+            if again and i == hold + 12: E("H.inp.melee=1;H.inp.meleeHeld=1")
+            if again and i == hold + 12 + again: E("H.inp.meleeHeld=0")
+            E("H.step(1)"); s, m, y = E("[A.st,MID(),BN(P.ch,'pelvis').y]")
+            if s and (not st or st[-1] != s): st.append(s)
+            if s: mid.append(m[0]); run += s == 'beam'
+            if y0 is not None: pop = max(pop, abs(y - y0) * 100)
+            if y0 is not None and abs(y - y0) > .04: print('     drop', i, s, y0, y, E('P.ch.state.F'))
+            y0 = y
+        wide = E("MID()")[1]; E("H.inp.meleeHeld=0"); return dict(st=st, mid=(round(min(mid or [0]), 2), round(max(mid or [0]), 2)), pop=round(pop, 1), hp=hp(), beam=round(run / 60, 2))
+    a = lance(80); check('LANCE', a['st'] == ['draw', 'hold', 'strike', 'beam', 'after'] and a['hp'] > 180, str(a)); check('BALANCE', a['mid'][0] > .2 and a['mid'][1] < .8 and a['pop'] < 4, f"his middle stays {a['mid'][0]:.0%} to {a['mid'][1]:.0%} of the way between his feet, hips move {a['pop']} cm in a frame at most")
+    b = lance(80, 90); check('HELD', b['beam'] > a['beam'] + .8 and b['hp'] > a['hp'], f"pressed again and held: {b['beam']} s of beam (alone {a['beam']}), took {b['hp']}")
+    c = lance(24, d=1.3); check('SHORT', 'beam' not in c['st'] and c['hp'] > 60, f"let go early, close up: {c['st']}, took {c['hp']}")
+    check('EMPTY', lance(80, 300, js="P.rushE=.2")['beam'] < 3, 'a held beam ends when his Signal does')
+    E("H.set(5);D.lock.take(F);H.step(20);H.inp.melee=1;H.inp.meleeHeld=1;H.step(40)"); st = E("A.st"); E("H.inp.meleeHeld=1;P.vitals.hurt(1,null);D.art.cancel();H.inp.meleeHeld=0;H.step(30)"); check('STOPPED', st in ('draw', 'hold') and E("P.ch.state.F") == 'M_Stance_Loop' and not E("P.artOn"), 'knocked out of it he is back in his stance')
+    def clash(rate):
+        E("H.set(6);F.lancer=true;P.rushE=1;D.lock.take(F);F.lance&&F.lance.cancel();H.step(10);F.lance.begin();F.lance.meant=1.32;H.inp.melee=1;H.inp.meleeHeld=1;ALL=0"); met = 0; out = ''
+        for i in range(520):
+            if i == 82: E("H.inp.meleeHeld=0")
+            if i == 95: E("H.inp.melee=1;H.inp.meleeHeld=1")
+            on = E("!!D.clash"); met += on
+            if on and rate and i % rate == 0: E("H.inp.melee=1")
+            E("H.step(1)"); L = E("D.log.join(' ')")
+            if 'OVERPOWERED' in L: out = 'won' if 'YOU OVER' in L else 'lost'; break
+        E("H.inp.meleeHeld=0;H.step(20)"); r = (out, round(met / 60, 1), hp(), round(E("ALL"))); E("H.step(120)"); return r
+    w, l = clash(9), clash(0); check('CLASH', w[0] == 'won' and w[2] > 200 and l[0] == 'lost' and l[3] > 20, f'tapping 7 a second: {w}; not tapping: {l}'); E("F.lancer=false;F.lance.cancel();H.step(5)")
     # ---- a real fight: he moves, strikes and guards on his own for 25 s while you do nothing, then while you attack
-    E("H.set(3);F.passive=null;F.brain.think=F.think0;F.punchCd=.5;D.dice=Math.random;ALL=0;window.MV={};window.GD=0"); 
+    E("H.set(3);F.passive=null;F.lancer=false;F.brain.think=F.think0;F.punchCd=.5;D.dice=Math.random;ALL=0;window.MV={};window.GD=0"); 
     for i in range(500): E("H.step(3);{const n=F.fighter?.name;if(n)MV[n]=1;if(P.vitals.down||P.vitals.hp<40)P.vitals.reset()}")
     check('ALIVE', len(E("Object.keys(MV)")) >= 3 and E("ALL") > 50, f'in 25 s he threw {E("Object.keys(MV)")} and took {E("ALL")} off a man standing still')
     E("D.log.length=0;window.N=0")

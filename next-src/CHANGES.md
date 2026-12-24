@@ -1,5 +1,23 @@
 # VANTA ZONE NEXT: changes
 
+## 0.105.0 (24 Dec 2026): THE LANCE, his signature strike (in the ring: `next/?ring`)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| times, damage, what a held beam costs, how hard a clash is | `LANCE` in `src/game/art.js` |
+| colours, sizes of the seal and the beam, how many stones | `LANCE_LOOK` in `src/world/lancefx.js` |
+| how he moves through it | `M_Art_...` in `tools/make_low_moves.py`, then run it |
+| what it does to somebody it hits | "THE LANCE" in `src/game/combat.js` |
+
+- **Hold MELEE:** his feet slide apart into a long, low stance, his hands gather low, cross and part: one held out like a sight, the other drawn back past his ear as a knife hand. The spell wheel turns round the front hand and speeds up; vanta runs into the back one; dust is drawn in, the ground cracks, stones lift. Full in 1 s.
+- **Let go:** hips, back, shoulder, hand. The wheel opens wide, then closes round the beam. Let go early and close up, it is a knife-hand strike that breaks a guard.
+- **Press again as it leaves, and hold:** he anchors, front hand up in prayer, and the beam goes on while his Signal lasts (3 s from full).
+- **Two beams meet:** tap MELEE to push. The trooper has his own in violet: from a distance, or in answer to yours (the ring's text says LANCE). Guard it, parry it, dash through it, or meet it.
+- **Studied:** karate's long stance is about two shoulder widths with 60% of the weight in front (Konstanz biomechanics archive), and the power runs hip, back, shoulder, hand (Hariri et al. 2023). Tested: his middle never leaves the space between his feet (44 to 62% of the way across).
+- **Cost:** at most 9 draws a fighter, no lights, nothing while unused. All of it is painted in the shader from one small texture.
+- The old pose for the held strike is still in Explore until the duel moves there.
+- Tests: LANCE, BALANCE, HELD, SHORT, EMPTY, STOPPED, CLASH in `tests/ring.py`, real thumbs, pad and keys in `ring_input.py`, the clash's numbers in `unit/duel.mjs`. Not tried on the real Motorola.
+
 ## 0.104.0 (24 Dec 2026): SOLID, a living stance, real footwork, a balanced walk
 **Want to change something? Start here**
 | I want to change... | File |
