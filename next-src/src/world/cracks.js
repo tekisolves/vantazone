@@ -9,22 +9,22 @@ import { Effect } from '@babylonjs/core/Materials/effect';
 
 Effect.ShadersStore.crackVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);}';
 // uv.x = when it was laid (s) + 1000 * its size (0..1), uv.y = across the crack (-1..1)
-Effect.ShadersStore.crackFragmentShader = `precision highp float;varying vec2 q;uniform float now,life;void main(){float k=floor(q.x/1000.)/100.,born=q.x-floor(q.x/1000.)*1000.;
+Effect.ShadersStore.crackFragmentShader = `precision highp float;varying vec2 q;uniform float now,life,red;void main(){float k=floor(q.x/1000.)/100.,born=q.x-floor(q.x/1000.)*1000.;
  float age=clamp((now-born)/(life*(.6+.6*k)),0.,1.),x=abs(q.y),core=1.-smoothstep(.0,.45,x),edge=1.-smoothstep(.3,1.,x);
  float f=smoothstep(1.,.75,age)*step(.001,born),hot=exp(-(now-born)*2.4)*(.35+.65*k);
  float lip=smoothstep(.45,.75,q.y)*(1.-smoothstep(.8,1.,q.y));vec3 deep=vec3(.035,.028,.026),c=mix(deep,vec3(.62,.56,.48),lip*.55);
- c=mix(c,mix(vec3(.10,.85,.76),vec3(.85,1.,.95),core),core*hot);gl_FragColor=vec4(c,(core*.92+edge*.30+lip*.35)*f);}`;
+ c=mix(c,mix(mix(vec3(.10,.85,.76),vec3(.95,.08,.12),red),vec3(1.,.96,.94),core),core*hot);gl_FragColor=vec4(c,(core*.92+edge*.30+lip*.35)*f);}`;
 
 export function makeCracks(scene, groundAt, tier = {}) {
   const N = tier.phone ? 22 : 44, BR = 7, SEG = 6, Q = N * BR * SEG, LIFE = 11;   // cracks, branches each, segments each
   const P = new Float32Array(Q * 4 * 3), U = new Float32Array(Q * 4 * 2), I = []; for (let i = 0; i < Q; i++) { const o = i * 4; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   const mesh = new Mesh('cracks', scene), vd = new VertexData(); vd.positions = P; vd.uvs = U; vd.indices = I; vd.applyToMesh(mesh, true);
-  const mat = new ShaderMaterial('crack', scene, { vertex: 'crack', fragment: 'crack' }, { attributes: ['position', 'uv'], uniforms: ['viewProjection', 'now', 'life'], needAlphaBlending: true });
+  const mat = new ShaderMaterial('crack', scene, { vertex: 'crack', fragment: 'crack' }, { attributes: ['position', 'uv'], uniforms: ['viewProjection', 'now', 'life', 'red'], needAlphaBlending: true });
   mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.zOffset = -4; mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.setEnabled(false); mesh.alphaIndex = 28;
   let now = 0, next = 0, lastT = -99, seed = 9;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  mat.onBindObservable.add(() => { const e = mat.getEffect(); if (e) { e.setFloat('now', now % 900); e.setFloat('life', LIFE); } });
-  return {
+  mat.onBindObservable.add(() => { const e = mat.getEffect(); if (e) { e.setFloat('now', now % 900); e.setFloat('life', LIFE); e.setFloat('red', api.red); } });
+  const api = { red: 0,   // (0.105 1 = the light in them is vanta's crimson, not the Signal's: game/combat.js, the Lance)
     // lay one: at a point, size k (0..1), along a heading (radians) or all round (undefined)
     add(at, k = .5, heading) {
       k = Math.max(0, Math.min(1, k)); const c = next; next = (next + 1) % N; lastT = now;
@@ -46,4 +46,5 @@ export function makeCracks(scene, groundAt, tier = {}) {
     drape(x, z, r) { if (!mesh.isEnabled()) return; const r2 = r * r; for (let i = 0; i < Q * 4; i++) { if (!U[i * 2]) continue; const px = P[i * 3], pz = P[i * 3 + 2]; if ((px - x) ** 2 + (pz - z) ** 2 < r2) P[i * 3 + 1] = groundAt(px, pz) + .03; } mesh.updateVerticesData('position', P); },
     count: () => N, mesh,
   };
+  return api;
 }

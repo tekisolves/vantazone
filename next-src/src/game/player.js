@@ -200,6 +200,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.kneelT > 0) sp = 0;
     if ((P.wardK ?? -1) >= 0) sp = Math.min(sp, JOG * .45);   // 0.56 holding the Almighty: he walks, steady, inside it
     if ((P.coilK ?? -1) >= 0) sp = Math.min(sp, JOG * (.6 - .3 * P.coilK));   // 0.56 coiled: weight sunk, a slow stalk forward
+    if (P.stance) { const ml0 = Math.hypot(input.move.x, input.move.y) || 1, f0 = input.move.y / ml0, sx = Math.sign(input.move.x) * (Math.abs(input.move.x) / ml0 > .6 && mag > .4 ? 1 : 0);
+      if (sx && sx !== P.sideWas) P.sideT = .30; P.sideWas = sx; P.sideT = Math.max(0, (P.sideT ?? 0) - dt);   // THE SIDESTEP: the first step to a side is a quick one (it is how you get off the line of a punch), then he walks round
+      sp = Math.min(sp, f0 > 0 ? 1.6 + .8 * f0 * f0 : 1.6 + (sx && P.sideT > 0 ? 1.2 : 0)); if (f0 > 0 && sx && P.sideT > 0) sp = Math.min(2.8, sp + 1.2); }   // 0.104 squared up he steps, he doesn't run: as fast as feet that never cross can go (sprint or dash to cover ground)
+    if (P.artOn) sp = 0;   // 0.105 the Lance: rooted from the first moment to the last
     if (P.actT > 0) sp = 0;   // 0.57 a melee move carries him itself (its lunge); the stick waits
     if (P.blocking) sp = Math.min(sp, JOG * .35);   // 0.57 guarding / charging: a slow step
     if (P.charging && P.chargeT > CHARGE.min && !P.rush) sp *= .25;               // (0.52 gathering a charged jump: rooted, a slow shuffle at most)                                         // (hero landing: hold the pose)
@@ -421,7 +425,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
-    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
+    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking || P.stance) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
     else if (speed > .6 || !P.ground) { owned = false; P.bodyYaw = tn.to(P.yaw + legOff, P.ground ? (combat ? TURN.aim : TURN.hips) : TURN.air, dt, 1 - P.combatK, eyes); P.turning = false; tn.lateT = 0; }
     else {
@@ -482,7 +486,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // the river lifts him from the riverbed onto the water at once, ~0.5-0.7 m; a kerb at a run), the body rises over ~0.1 s instead of popping
     { const dy = P.pos.y - (P.prevY ?? P.pos.y); P.prevY = P.pos.y;
       if (P.ground && (P.wasGround ?? true) && Math.abs(dy) > Math.max(.06, speed * dt * .45) && dy < 1.5 && dy > -.5 && !(P.rush && (P.rushK ?? 0) > .9)) P.snapY = (P.snapY ?? 0) - dy;   // (0.53: not mid-Rush: at 45 m/s up a hillside the ground rises 0.2+ m every frame, and smoothing each rise left his body sunk in the hill)
-      P.wasGround = P.ground; { const y = 2 * Math.LN2 / .06, e = Math.exp(-y * dt), x = P.snapY ?? 0, j = (P.snapV ?? 0) + x * y; P.snapY = e * (x + j * dt); P.snapV = e * ((P.snapV ?? 0) - j * y * dt); if (Math.abs(P.snapY) + Math.abs(P.snapV) * .02 < 1e-3) P.snapY = P.snapV = 0; } }   // (0.103: any step or kerb faster than a slope he could run up, up or down; and it starts softly: a spring)
+      P.wasGround = P.ground; { const y = 2 * Math.LN2 / .06, e = Math.exp(-y * dt), x = P.snapY ?? 0, j = (P.snapV ?? 0) + x * y; P.snapY = e * (x + j * dt); P.snapV = e * ((P.snapV ?? 0) - j * y * dt); if (Math.abs(P.snapY) + Math.abs(P.snapV) * .02 < 1e-3) P.snapY = P.snapV = 0; } }   // (0.107: any step or kerb faster than a slope he could run up, up or down; and it starts softly: a spring)
     ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
     flight.pose(ch, dt);   // 0.85 pitched down his path, banked into the turn, about his hips
@@ -619,7 +623,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const plantK = Math.max(P.plantT / .26, P.pivotT / .24);
       const leanFwd = onFoot && dir > 0 && !P.aiming ? .19 * runK + .2 * sprK : 0;
       P.trunkE = (P.trunkE ?? 0) + (leanFwd - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));   // (0.95 the push and the brake themselves come from P.weight.lean below)
-      sty.trunk = P.trunkE + wt.lean * (P.aiming ? .3 : 1) + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
+      sty.trunk = P.trunkE + wt.lean * (P.aiming ? .3 : 1) + (rest ? .05 : 0) + (P.aiming ? 0 : .06 * Math.min(1, Math.max(0, (speed - .5) / .7)) * Math.max(0, 1 - Math.max(0, speed - 2) / 2.4));   // (0.104 walking, his chest is a little ahead of his hips: it used to sit 1 cm behind them, leaning back)
+                               // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
       // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady
@@ -672,7 +677,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // hair are one thing: you read the power, not the move.
     P.signalBurst = Math.max(0, (P.signalBurst ?? 0) - dt * 1.6);
     const pushK = ch.style && ch.style.push >= 0 && ch.style.push < .7 ? 1 - ch.style.push / .7 : 0;
-    const sigWant = Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .34 + .08 * Math.sin((P.sigT = (P.sigT ?? 0) + dt) * 2.3) + .56 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
+    const sigWant = P.artOn ? 0 : Math.max(P.rushK ?? 0, (P.boltK ?? -1) >= 0 ? .45 + .55 * P.boltK : 0, (P.wardK ?? -1) >= 0 ? .55 + .45 * P.wardK : 0, (P.coilK ?? -1) >= 0 ? .4 + .6 * P.coilK : 0, P.blocking === 'charge' ? .55 + .45 * (P.chargeK ?? 0) : 0, (P.actT ?? 0) > 0 ? .35 : 0, P.rollT > 0 ? .85 : 0, flight.on ? .34 + .08 * Math.sin((P.sigT = (P.sigT ?? 0) + dt) * 2.3) + .56 * flight.boostK : 0, (P.charge ?? 0) * (P.charge ?? 0) * .5 + (P.charge ?? 0) * .5, P.signalBurst, pushK);
     P.signal = (P.signal ?? 0) + (sigWant - (P.signal ?? 0)) * (1 - Math.exp(-dt / (sigWant > (P.signal ?? 0) ? .08 : .35)));
     // 0.54 CRACKS: the longer the Rush is held the harder each footfall breaks the ground (hairlines at first, wide glowing breaks after ~4 s);
     // a charging jump splits the ground under him as it builds, and a charged jump leaves a burst where he took off
@@ -717,7 +722,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast + .35 * dk;   // (0.52 up to 2.6 m further back at full Rush)
+    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast + .35 * dk + (P.artCam = (P.artCam ?? 0) + ((P.artWant ?? 0) - (P.artCam ?? 0)) * (1 - Math.exp(-dt / (P.artWant > 0 ? .10 : .22))));   // (0.105 the camera creeps in while the Lance fills and is thrown back as it goes)
+      // (0.52 up to 2.6 m further back at full Rush)
     let arm = armLen; for (let k = 1; k <= 12; k++) { const t = armLen * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, armLen * (k - 1) / 12); break; } }
     P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * (P.aiming ? 14 : 4));
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm));

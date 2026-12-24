@@ -54,7 +54,7 @@ function springQ(q, v, goal, half, dt) {
 const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
 // 0.60 what the hands do in each captured clip (M_...)
-const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
+const CLIP_HANDS = [[/^M_Stance2/, 'run'], [/^M_Stance3/, 'blade'], /* (0.106 the interceptor's hands are loose, the open hand's are knives) */ [/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low|Stance)/, 'fist'], [/^M_Art/, 'blade'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
 export const clipHands = F => CLIP_HANDS.find(([r]) => r.test(F))?.[1] || null;
 
 export class Limbs {
@@ -151,7 +151,7 @@ export class Limbs {
     if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
     if (this.hero && !dead) this.noPops(Math.min(dt, .05));
   }
-  // 0.103 truly last: a joint that is about to jump keeps its momentum instead (world/smooth.js)
+  // 0.107 truly last: a joint that is about to jump keeps its momentum instead (world/smooth.js)
   noPops(dt) {
     const ch = this.ch, st = ch.style, s = this.s || {}, n = b => ch.nodes[b + '_' + ch.tag], S = this.smooth || (this.smooth = new Smooth({ body: ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r'].map(n),
       legs: ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(n), arms: ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(n) }));

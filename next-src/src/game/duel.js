@@ -8,6 +8,8 @@
 //   a guard raised just before the blow lands is a PARRY: it stops anything, and he is left wide open
 //   press again just as your own blow lands: a PERFECT STRIKE
 //   they learn: hit the same height again and again and they will be waiting for it
+// 0.106 the ways to stand: name on screen, clip. Only the look changes, never the rules. A new one: pose it in tools/make_low_moves.py and add a line
+export const FORMS = [['THE RUNNER', 'M_Stance_Loop'], ['THE INTERCEPTOR', 'M_Stance2_Loop'], ['THE OPEN HAND', 'M_Stance3_Loop']];
 export const DUEL = {
   parry: .17,        // s: a guard this fresh when the blow lands is a parry
   spam: .35,         // s: a guard dropped less than this ago is not fresh again (tapping guard over and over is not a parry)
@@ -21,7 +23,8 @@ export const DUEL = {
   lock: 4.5, loose: 8,   // m: the fight takes hold of him this near, and lets go this far
   look: .85,         // rad of quick looking away that lets go of him (or takes the next man)
   read: [.22, .14, .72],  // how often he guards: to begin with, more for every blow at the same height, at most
-  commit: .26, aim: .86,  // s before it lands that a trooper stops following you, and how square to you it must then be (cos): a sidestep beats all but the hook
+  commit: .36, aim: .92,  // s before it lands that a trooper stops following you, and how square to you it must then be (cos): a sidestep beats all but the hook
+  gap: .72,          // m: two bodies never get closer than this: they are solid, they push each other apart
   hold: .7,          // s he keeps a guard up
 };
 

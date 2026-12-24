@@ -1,6 +1,6 @@
 # VANTA ZONE NEXT: changes
 
-## 0.104.0 (24 Dec 2026): NO JANK: standing still, and every change of move
+## 0.107.0 (24 Dec 2026): NO JANK: standing still, and every change of move
 **Want to change something? Start here**
 | I want to change... | File |
 |---|---|
@@ -14,9 +14,10 @@ Measured frame by frame (`tests/idle.py`, `tests/stops.py`): how much a joint's 
 |---|---|---|
 | standing still, 40 s | 1.8 deg | 0.6 deg |
 | turning on the spot | 34 | 6 |
-| stopping from a walk (typical / worst of 20) | 16 / 21 | 9 / 13 |
-| stopping from a jog | 30 / 72 | 17 / 36 |
-| stopping from a sprint | 51 / 72 | 38 / 53 |
+| stopping from a walk (typical / 9 in 10) | 17 / 21 | 9 / 12 |
+| stopping from a jog | 28 / 42 | 22 / 37 |
+| stopping from a sprint | 49 / 61 | 34 / 49 |
+| setting off at a walk / jog / sprint (typical) | 17 / 29 / 41 | 7 / 20 / 27 |
 | a jump from the hip pose | 88 to 115 | 14 |
 
 What was wrong, the biggest first:
@@ -34,6 +35,54 @@ What was wrong, the biggest first:
 - **In the air and in the flash step it lets go of the legs:** they really are that fast there. Holding them back left them hanging straight on take-off.
 
 The roughest left is a hard stop from a full sprint. Not tried on the real Motorola.
+
+## 0.106.0 (24 Dec 2026): THREE WAYS TO STAND (in the ring)
+| I want to change... | File |
+|---|---|
+| a stance's shape or rhythm | `stance()`, `interceptor()`, `openhand()` in `tools/make_low_moves.py`, then run it |
+| the list, the names | `FORMS` in `src/game/duel.js` |
+
+- **The Runner** (as before). **The Interceptor:** side on, tall, light bounces, the front hand low and reaching, the other by his jaw. **The Open Hand:** wide and low, open palms, slow heavy breath.
+- **Change it** while squared up: H, D-pad down, or the STANCE button on a phone. It is remembered on the device. The trooper picks one each round.
+- Only the look changes, not the rules. The left foot leads in all three, so every blow and the Lance start cleanly from any of them.
+- Tests: FORM 2 and 3 in `tests/ring.py`, STANCE in `ring_input.py`.
+
+## 0.105.0 (24 Dec 2026): THE LANCE, his signature strike (in the ring: `next/?ring`)
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| times, damage, what a held beam costs, how hard a clash is | `LANCE` in `src/game/art.js` |
+| colours, sizes of the seal and the beam, how many stones | `LANCE_LOOK` in `src/world/lancefx.js` |
+| how he moves through it | `M_Art_...` in `tools/make_low_moves.py`, then run it |
+| what it does to somebody it hits | "THE LANCE" in `src/game/combat.js` |
+
+- **Hold MELEE:** his feet slide apart into a long, low stance, his hands gather low, cross and part: one held out like a sight, the other drawn back past his ear as a knife hand. The spell wheel turns round the front hand and speeds up; vanta runs into the back one; dust is drawn in, the ground cracks, stones lift. Full in 1 s.
+- **Let go:** hips, back, shoulder, hand. The wheel opens wide, then closes round the beam. Let go early and close up, it is a knife-hand strike that breaks a guard.
+- **Press again as it leaves, and hold:** he anchors, front hand up in prayer, and the beam goes on while his Signal lasts (3 s from full).
+- **Two beams meet:** tap MELEE to push. The trooper has his own in violet: from a distance, or in answer to yours (the ring's text says LANCE). Guard it, parry it, dash through it, or meet it.
+- **Studied:** karate's long stance is about two shoulder widths with 60% of the weight in front (Konstanz biomechanics archive), and the power runs hip, back, shoulder, hand (Hariri et al. 2023). Tested: his middle never leaves the space between his feet (44 to 62% of the way across).
+- **Cost:** at most 9 draws a fighter, no lights, nothing while unused. All of it is painted in the shader from one small texture.
+- The old pose for the held strike is still in Explore until the duel moves there.
+- Tests: LANCE, BALANCE, HELD, SHORT, EMPTY, STOPPED, CLASH in `tests/ring.py`, real thumbs, pad and keys in `ring_input.py`, the clash's numbers in `unit/duel.mjs`. Not tried on the real Motorola.
+
+## 0.104.0 (24 Dec 2026): SOLID, a living stance, real footwork, a balanced walk
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how the stance rides and breathes | `stance()` in `tools/make_low_moves.py`, then run it |
+| how quick, long and high his fighting steps are | `STEP` in `src/world/feet.js` |
+| how narrow the walk is | `GAITW` in `src/world/feet.js` |
+| how fast he moves squared up, the quick sidestep | "THE SIDESTEP" in `src/game/player.js` |
+| how close two bodies can get | `gap` in `DUEL`, `src/game/duel.js` |
+
+- **Why they looked rubbery or stiff:** between blows both dropped back to the everyday stand. His hips sat at 97 cm there and about 80 in every blow, so he popped up and down; side to side he jogged at 5 m/s and his feet passed 1 cm apart.
+- **The stance:** low, weight riding between the feet on soft knees, hands a beat behind, eyes level. Every blow, guard and hit starts from it and goes straight back to it. The held power strike is loaded in it too.
+- **Footwork (both fighters):** a foot stays where it is until his hips have moved off it, then it steps to where he will be, one at a time. The foot on the side he is going to leads. Planted feet do not slide and never cross.
+- **Blow to blow:** the hips' height now fades from one move into the next (up to 9 cm in one frame before, 3 now). This one is in Explore too.
+- **Bodies are solid:** they push each other apart. His step in takes a fifth of a second (it was 24 cm in one frame).
+- **Sidestep:** the first step to a side is quick, then he walks round.
+- **The walk, everywhere:** his ankles were 24 cm apart, so he rolled from side to side (hips 8 to 9 cm). Now 11 cm (about 0.12 of a leg length, Donelan, Kram and Kuo 2001), hips 4 to 5 cm, chest just ahead of the hips. In hard turns the feet go wide again.
+- Tests: STANCE, STEP, NO POP, HIS FEET in `tests/ring.py`. Pass: ring, ring_input, turns, legs, weight, contact, beat, limbs, melee, smoke, campaign. `feet.py` is too slow to finish on the work machine, on the old version too. Not tried on the real Motorola.
 
 ## 0.103.0 (24 Dec 2026): THE RING, striking with choices
 Open `next/?ring`: one opponent, a floor and a sky. Also `&foe=calm` (he only guards) and `&foe=still` (a dummy).

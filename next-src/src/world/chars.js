@@ -75,7 +75,7 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 const HOLD = 1e-3;
 const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat|Fly_Land/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|Fly_Land|^M_(?!.*_Loop$)/;
-const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
+const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg|Stance\d?_Loop|Art_\w+)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
@@ -194,7 +194,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     function locoWeights(dt) {
       const out = {}; if (state.L !== 'loco') return out;
       const G = state.lcrouch ? CROUCH_GAIT : GAIT, idle = state.lcrouch ? 'Crouch_Idle_Loop' : 'Idle_Loop', v = state.lv;
-      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])]; for (const [n] of pts) out[n] = 0;   // (0.104 every one of them has a weight, 0 too: a clip that was missing here, the idle as he sets off, was cut from 62% to 1% in one frame instead of fading)
+      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])]; for (const [n] of pts) out[n] = 0;   // (0.107 every one of them has a weight, 0 too: a clip that was missing here, the idle as he sets off, was cut from 62% to 1% in one frame instead of fading)
       if (v > .7 && v < pts[1][1]) { out[pts[1][0]] = 1; } else if (v <= .7) { out[idle] = 1 - v / .7; out[pts[1][0]] = v / .7; }   // (0.44: a slow walk is a whole walk with small steps, not half a walk mixed with standing)
       else
       if (v >= pts[pts.length - 1][1]) out[pts[pts.length - 1][0]] = 1;
@@ -239,7 +239,9 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       clipPose(clip, bone) { const g = animsF.animationGroups.find(a => a.name === clip), t = g?.targetedAnimations.find(x => x.target.name === bone && x.animation.targetProperty === 'rotationQuaternion'); return t ? t.animation.getKeys()[0].value.clone() : null; },
       // 0.85 several full-body clips at once, by weight: { Fly_Hover: .3, Fly_Cruise: .7 } (game/flight.js works out the mix every frame)
       fly(w) { state.F = 'fly'; state.posed = false; state.flyW = w; },
-      clearFull() { state.F = null; state.posed = false; },
+      // 0.104 restF: what he comes back to after a move: null = standing and walking about, 'M_Stance_Loop' = squared up to somebody. Going straight
+      // from a blow to the stance, without one frame of the everyday stand between them, is what stops him popping up and down
+      restF: null, clearFull() { state.F = null; state.posed = false; if (this.restF) this.full(this.restF); },
       recorded() { let r = 0; for (const n in GAIT) r += layers.U[n]?.w || 0; return r; },   // (0.63 for tests: the captured share of the upper body)
       busy(name) { return state.U === name || state.F === name; },
       sleep(on) { for (const L of Object.values(layers)) for (const c of Object.values(L)) on ? c.g.pause() : c.g.play(c.g.loopAnimation); },   // 0.43: beyond the haze nothing moves (perf.js)
@@ -287,7 +289,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }
-        // 0.104 THE SHARES ALWAYS ADD UP TO ONE. While clips fade they came to 132% one frame and 67% another; the engine makes up what is missing from the rest pose, and
+        // 0.107 THE SHARES ALWAYS ADD UP TO ONE. While clips fade they came to 132% one frame and 67% another; the engine makes up what is missing from the rest pose, and
         // adds what is over: joints and hips jolted at every start and stop. (Not while a full-body move takes over: then the lower layers are meant to go.)
         if (!state.F) for (const L of ['L', 'U']) { const S = sumW[L]; if (S && S.s > .05) for (const c of S.c) c.g.weight *= .9999 / S.s; }   // (.9999, not 1: at exactly 1 the engine divides 0 by 0 when the first two clips it meets have no share, and the pose is NaN)
         state.wasLoco = state.L === 'loco' && !state.F;
@@ -308,7 +310,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
         if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
     const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075, ch);
-    if (!opts.npc && nodes['pelvis_' + tag]) { const hips = ch.hips = new SmoothHips(nodes['pelvis_' + tag]);   // 0.103 (world/smooth.js): after the inertia, before the style layer and the feet
+    if (!opts.npc && nodes['pelvis_' + tag]) { const hips = ch.hips = new SmoothHips(nodes['pelvis_' + tag]);   // 0.107 (world/smooth.js): after the inertia, before the style layer and the feet
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const s = ch.limbs?.s, v = Math.min(1, (s?.speed ?? state.lv ?? 0) / 9); hips.update(beatDt(ch, scene), Math.max(v, s?.ground === false ? .6 : 0), !(state.F && /^M_|fly/.test(state.F)) && !(ch.clipHold > .02)); }); }
     // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
     // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
@@ -316,17 +318,17 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // onAfterAnimations layer) every body bone is turned back toward it by ch.clipHold: 1 while an M_ clip plays, eased in and out.
     // A power that draws on top of a clip (the coiled fist, the Almighty's hands) sets ch.clipFree = the bones it wants left alone.
     { const held = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), snap = held.map(n => n.rotationQuaternion.clone()), base = held.map(n => n.name.slice(0, -tag.length - 1));
-      const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null;
+      const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), pelShown = pel ? pel.position.clone() : new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null, slow = .075;
       ch.clipHold = 0; ch.clipFree = null;
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const dt = beatDt(ch, scene, .1), want = state.F && /^M_/.test(state.F) ? 1 : 0;
         hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
-        if (want && state.F !== lastM) { xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
+        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : .075;   /* 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
         if (want) lastM = state.F; else lastM = null;
-        if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / .075), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
-        if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) pelSnap.copyFrom(pel.position); });   // (clip over: the last clip pose is kept and faded out of, not snapped away)
-      scene.onBeforeRenderObservable.add(() => { if (ch.beat.skip) return; if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); return; } const w = ch.clipHold, free = ch.clipFree;
+        if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / slow), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
+        if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) { pelSnap.copyFrom(pel.position); if (xf) Vector3.LerpToRef(pelSnap, pelShown, xf, pelSnap); } });   /* 0.104 the hips' HEIGHT fades from one move into the next as well: only their turn did, so he jumped up to 9 cm in one frame between two blows */   // (clip over: the last clip pose is kept and faded out of, not snapped away)
+      scene.onBeforeRenderObservable.add(() => { if (ch.beat.skip) return; if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); if (pel) pelShown.copyFrom(pel.position); return; } const w = ch.clipHold, free = ch.clipFree;
         for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }
-        if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position);
+        if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position); if (pel) pelShown.copyFrom(pel.position);
         for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); }
         ch.limbs?.afterClip?.(w); ch.feet?.clip?.(w); });   // 0.64 what a captured move leaves out: the jolt of the hit, forearms that twist, shoes that hold the ground
     }
@@ -343,7 +345,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     ch.inertia = inertia;                              // (0.50 world/guard.js resets it if a pose ever goes bad)
     if (!opts.npc) ch.style = makeStyle(scene, ch);   // the hero's style layer (0.14), applied after the clips and the twist
     if (!opts.npc) ch.air = makeAir(scene, ch);       // 0.97 the body in a jump or a fall: legs and chest
-    if (!opts.npc) ch.feet = makeFeet(scene, ch);     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
+    if (!opts.npc || extra.duel) ch.feet = makeFeet(scene, ch);   // (0.104 in a duel the man in front of him stands on his own feet too)     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;
   }
   return { make, wear, scene };

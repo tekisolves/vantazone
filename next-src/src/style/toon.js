@@ -152,11 +152,11 @@ export const LIGHT_VERT = 'attribute vec4 lightN; varying vec4 vLit; varying vec
 // 0.46 SIGNAL CHARGE: while he rushes his locks fill with the signal's blue-green (INK.signal), from the tips up (vHead.y: the tips hang lowest), with a
 // faint current running along them. charge 0..1 comes from world/rushfx.js through mesh.worn.charge.
 const CHARGE = `
- if(charge>.001&&abs(vLit.w-2.)<.5){float tip=1.-smoothstep(1.30,1.70,vHead.y),run=.82+.18*sin(vHead.y*70.-chargeT*24.);
-  float k=clamp(charge*(1.25*tip+.35),0.,1.);vec3 blue=vec3(.03,.62,.62)*(.55+1.1*tip)*run;c=mix(c,blue,k*.88)+vec3(.02,.20,.18)*k*k*tip;}
+ float ch0=max(charge,vanta),red=step(.001,vanta);if(ch0>.001&&abs(vLit.w-2.)<.5){float tip=1.-smoothstep(1.30,1.70,vHead.y),run=.82+.18*sin(vHead.y*70.-chargeT*24.);
+  float k=clamp(ch0*(1.25*tip+.35),0.,1.);vec3 blue=mix(vec3(.03,.62,.62),vec3(.78,.03,.06),red)*(.55+1.1*tip)*run;c=mix(c,blue,k*.88)+mix(vec3(.02,.20,.18),vec3(.24,.02,.02),red)*k*k*tip;}
  // 0.52 THE AURA: past a third of the charge a rim of signal light outlines his clothes and hair (the edge facing away from you), flickering like
  // current, growing with the charge: the same power whether he rushes, gathers a jump or pushes
- if(charge>.33){float rimA=pow(f,3.4)*(charge-.33)*.75*(.72+.28*sin(chargeT*37.+vPositionW.y*11.)*sin(chargeT*13.+vPositionW.x*7.));c+=vec3(.10,.85,.76)*rimA;}
+ if(ch0>.33){float rimA=pow(f,3.4)*(ch0-.33)*.75*(.72+.28*sin(chargeT*37.+vPositionW.y*11.)*sin(chargeT*13.+vPositionW.x*7.));c+=mix(vec3(.10,.85,.76),vec3(1.,.14,.16),red)*rimA;}
 `;
 const seen = new WeakSet();
 // opts.cloth: the clothes' version (pictures, pattern, follow-through). One material for every garment, shoe and hair.
@@ -172,12 +172,12 @@ export function toon(scene, name, opts = {}) {
     m.AddUniform('clothP', 'sampler2D', tex(pic('cloth_paint' + s))); m.AddUniform('clothN', 'sampler2D', tex(pic('cloth_normal' + s))); m.AddUniform('clothG', 'sampler2D', tex(pic('cloth_pattern'), true));
     m.AddUniform('cRight', 'vec3', L.right); m.AddUniform('cUp', 'vec3', L.up);
     for (const n of ['lagT', 'lagL', 'lagR', 'cAnchor', 'lagH', 'cHead', 'cWind']) m.AddUniform(n, 'vec3', Vector3.Zero()); m.AddUniform('cTime', 'float', 0); m.AddUniform('cSurge', 'float', 0);   // (0.57 cSurge: the power lifting his locks) (0.50 lagH, cHead, cWind, cTime: hair sway, world/wind.js)
-    m.AddUniform('charge', 'float', 0); m.AddUniform('chargeT', 'float', 0);   // (0.46 the Rush: his locks go blue)
+    m.AddUniform('charge', 'float', 0); m.AddUniform('vanta', 'float', 0);   /* 0.105 the same light in vanta's crimson (the Lance) */ m.AddUniform('chargeT', 'float', 0);   // (0.46 the Rush: his locks go blue)
     m.AddAttribute('cloth'); m.AddAttribute('clothT'); m.AddAttribute('trimC'); m.AddAttribute('uv');
     // FOLLOW-THROUGH: loose cloth (and the hanging dreads) trail behind the body a little: world/wardrobe.js works out how
     // far for the top and each leg, every point moves by how loose it is there
     m.Vertex_After_WorldPosComputed('worldPos.xyz+=(cloth.y<-.5?lagL:cloth.y>.5?lagR:lagT)*cloth.x;' + HAIR_SWAY);   // 0.50 + the hair's own sway
-    const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', w.air || wind); effect.setFloat('cSurge', w.charge ?? 0); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); effect.setFloat('charge', w.charge || 0); effect.setFloat('chargeT', w.chargeT || 0); } };
+    const base = m.AttachAfterBind; m.AttachAfterBind = (mesh, effect) => { base.call(m, mesh, effect); const w = mesh && mesh.worn; if (w) { effect.setVector3('lagH', w.H ? w.H.lag : ZERO3); effect.setVector3('cHead', w.head || ZERO3); effect.setVector3('cWind', w.air || wind); effect.setFloat('cSurge', w.charge ?? 0); effect.setFloat('cTime', WIND.t); effect.setVector3('lagT', w.T.lag); effect.setVector3('lagL', w.L.lag); effect.setVector3('lagR', w.R.lag); effect.setVector3('cAnchor', w.anchor); effect.setFloat('charge', w.charge || 0); effect.setFloat('vanta', w.vanta ?? 0); effect.setFloat('chargeT', w.chargeT || 0); } };
   }
   m.AddUniform('cView', 'float', 0); m.onBindObservable.add(() => m.getEffect()?.setFloat('cView', VIEW.k));
   m.AddUniform('cInk', 'float', 1); m.AddUniform('cHatch', 'float', CAPS.lowp ? 0 : 1);   // (0.50 cHatch: no hatching on low-precision chips: style/caps.js)

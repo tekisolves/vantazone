@@ -15,7 +15,7 @@ export function makeInertia(scene, root, nodes, signature, half = .075, ch = nul
   let was = null, live = 0, late = false;
   scene.onAfterAnimationsObservable.add(() => {
     if (!root.isEnabled(false) || ch?.beat?.skip) return; const dt = Math.max(1e-3, ch ? beatDt(ch, scene) : Math.min(.05, scene.getEngine().getDeltaTime() / 1000)), now = signature(), changed = was !== null && now !== was; was = now;
-    // 0.103 ONE FRAME LATE, ON PURPOSE. On the frame a move starts the engine still mixes the old clip in at full weight next to the new one: a pose that belongs to neither.
+    // 0.107 ONE FRAME LATE, ON PURPOSE. On the frame a move starts the engine still mixes the old clip in at full weight next to the new one: a pose that belongs to neither.
     // Measuring against THAT sent every joint the wrong way for the next few frames (a leg flicked 80 degrees on landing). So on that frame he keeps the way he was
     // moving, and the difference is measured on the next, against the real new pose. (A captured blow, M_..., is measured at once as before: its first frame counts.)
     const blow = /\|M_/.test(now), hold = changed && !blow, hit = blow ? changed : late && !changed; late = hold || late && changed;

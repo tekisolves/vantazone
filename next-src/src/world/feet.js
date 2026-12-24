@@ -43,8 +43,8 @@ const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot
 const ROLL = .9;                       // (rad) 0.95 how far the heel may come up over the ball when the leg runs out
 const REST = { l: [-.145, .02], r: [.14, -.12] };   // (0.27: about shoulder width and bladed, left foot ahead: a fighter's ready stance; weight over the feet)
 const SETTLE_ERR = .05, SETTLE_T = .30, SETTLE_LIFT = .045;
-const KNEE = .028;                     // 0.103 the last part of the leg's length (share) where the knee turns soft
-// 0.103 a little step leaves the ground, crosses and lands without a jerk: up a bit sooner than it travels, and at rest at both ends (it used to jump 2-3 cm in one frame)
+const KNEE = .028;                     // 0.107 the last part of the leg's length (share) where the knee turns soft
+// 0.107 a little step leaves the ground, crosses and lands without a jerk: up a bit sooner than it travels, and at rest at both ends (it used to jump 2-3 cm in one frame)
 const ROLL_IN = .22, ROLL_MIN = .966, ONE = Quaternion.Identity(), rollN = new Quaternion();   // s: how long a landing foot takes to come down flat
 const hop = k => { const q = Math.pow(k, .8), s = Math.sin(Math.PI * q); return s * s; }, glideK = k => k * k * k * (k * (k * 6 - 15) + 10);
 
@@ -57,6 +57,23 @@ export const TALL = { on: 1, max: .13,
   ride: v => ramp([[.4, 0], [1, 1], [8, 1], [11, 0]], v), rideMax: v => ramp([[1, .019], [2, .019], [4.4, .045]], v),                                 // how much of the limit on the hips' bounce applies
   half: v => ramp([[0, .10], [1.6, .05], [4.4, .06]], v) };                               // how quickly the hips answer (s, half-life)
 
+// 0.104 A NARROWER WALK. The stock walk sets his ankles 24 cm apart: he rolled from side to side to get over each foot, which reads as off balance.
+// People walk with their feet about 0.12 of a leg length apart, 11 cm for him: the cheapest and steadiest way (Donelan, Kram & Kuo 2001).
+export const GAITW = { on: 1,
+  narrow: v => ramp([[.4, 1], [1.1, .52], [3, .52], [6, .62], [10, .85], [14, 1]], v),      // how much of the clip's width is left, by speed
+  sway: v => ramp([[.4, 0], [1.1, .5], [6, .35], [10, 0]], v) };                              // how much of the hips' sideways roll is taken out
+// 0.104 FOOTWORK, squared up to somebody. The feet belong to the ground, not to the body: a foot is DOWN until his hips have moved off it, then it
+// steps to where he will be, one foot at a time. The foot on the side he is going to goes first and the other closes up behind it, as boxers are
+// taught, so they never cross. The hips travel between the feet and lean over the one that is down.
+export const STEP = {
+  slack: .055, still: .09, turn: .32,        // m (moving, standing) and rad his hips may get away from a foot before it steps
+  slow: .18, fast: .12, full: 1.9,          // s a step takes: standing about, and at this speed (m/s)
+  lift: [.030, .055],                        // m the foot comes up, slow and fast
+  over: .20, follow: .5, max: .13,           // the hips: share of the way over the standing foot, share of the feet's own offset, and at most (m)
+  apart: .13,                                // m the feet stay apart, side to side, whatever happens
+  low: .022, ease: .055,                     // m lower at full speed; s the hips take to answer
+};
+const FIGHTING = /^M_(Stance\d?_Loop|Block|Low_Block)$/, SLIDES = /^M_Art/;   // (0.105 SLIDES: the feet never leave the floor, they are drawn over it into a longer stance)
 export function makeFeet(scene, ch) {
   const nd = n => ch.nodes[n + '_' + ch.tag];
   const pelvis = nd('pelvis');
@@ -90,7 +107,7 @@ export function makeFeet(scene, ch) {
       b = Vector3.Distance(Kn, L.ankle.getAbsolutePosition());
     T.subtractToRef(H, v1); let dist = v1.length(); if (dist < 1e-4) return;
     const dir = v1.scale(1 / dist);
-    // 0.103 A SOFT KNEE. Near straight, a millimetre at the hip is degrees at the knee, and at full stretch it locked and then snapped loose ("knee pop"). Over the
+    // 0.107 A SOFT KNEE. Near straight, a millimetre at the hip is degrees at the knee, and at full stretch it locked and then snapped loose ("knee pop"). Over the
     // last KNEE of its length the leg now gives way gradually and never quite locks (the classic soft-IK curve: Andy Nicholas, 2009)
     { const full = (a + b) * .9985, s = full * knee, d0 = full - s; if (dist > d0) dist = d0 + s * (1 - Math.exp(-(dist - d0) / s)); }
     dist = Math.max(Math.abs(a - b) + .01, Math.min((a + b) * .9995, dist));
@@ -126,7 +143,7 @@ export function makeFeet(scene, ch) {
     refresh(L.ankle);
   }
 
-  // 0.104 for world/smooth.js: which feet hold the ground, and (after everything has moved him) where each foot is really seen
+  // 0.107 for world/smooth.js: which feet hold the ground, and (after everything has moved him) where each foot is really seen
   const held = { l: false, r: false }; f.pinned = () => { const on = ch.state.L === 'loco' && f.w > .3 && f.v < 10; for (const L of legs) held[L.side] = on && L.mode === 'lock' && L.lockW >= 1; return held; };
   f.see = () => { for (const L of legs) { refresh(L.ball); const B = L.ball.getAbsolutePosition(); if (!L.seen) { L.seen = B.clone(); L.go = new Vector3(); } else { B.subtractToRef(L.seen, L.go).scaleInPlace(.4); if (L.go.length() > .12) L.go.setAll(0); L.seen.copyFrom(B); } L.ankle.getWorldMatrix().decompose(undefined, L.seenQ = L.seenQ || new Quaternion()); L.rollIn = L.rollIn || new Quaternion(); } };
 
@@ -136,15 +153,50 @@ export function makeFeet(scene, ch) {
   f.clip = w => {
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), rp = ch.root.position, g0 = f.groundAt ? f.groundAt(rp.x, rp.z) : rp.y; if (!f.groundAt || w < .02 || rp.y - g0 > .12) { for (const L of legs) L.c = null; return; }
     refresh(pelvis); Vector3.TransformNormalToRef(Vector3.Forward(), ch.root.getWorldMatrix(), fwd); fwd.y = 0; fwd.normalize();
-    for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = f.groundAt(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0 });
+    footwork(dt, w); const yaw = Math.atan2(fwd.x, fwd.z);
+    for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = f.groundAt(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0, turn: 0 });
       if (Math.hypot(C.x - B.x, C.z - B.z) > 1.6) { C.x = B.x; C.z = B.z; C.step = -1; }
-      if (C.step >= 0) { C.step += dt / .09; const u = Math.min(1, C.step), e = u * u * (3 - 2 * u); C.x = B.x + C.ox * (1 - e); C.z = B.z + C.oz * (1 - e); C.up = Math.sin(Math.PI * u) * .1; if (u >= 1) { C.step = -1; C.up = 0; } }
+      if (f.fighting) { C.step = -1; C.turn = C.yaw - yaw; C.turn = Math.atan2(Math.sin(C.turn), Math.cos(C.turn)); }   // (footwork() has already put it where it belongs)
+      else { C.turn *= Math.exp(-dt / .06); C.sx = -1; if (SLIDES.test(ch.state.F || '')) { const e = Math.exp(-dt / .07); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; C.step = -1; }
+      else if (C.step >= 0) { C.step += dt / .09; const u = Math.min(1, C.step), e = u * u * (3 - 2 * u); C.x = B.x + C.ox * (1 - e); C.z = B.z + C.oz * (1 - e); C.up = Math.sin(Math.PI * u) * .1; if (u >= 1) { C.step = -1; C.up = 0; } }
       else if (!down) { const e = Math.exp(-dt / .04); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; }
-      else if (Math.hypot(C.x - B.x, C.z - B.z) > .17) { C.ox = C.x - B.x; C.oz = C.z - B.z; C.step = 0; C.up = 0; }
+      else if (Math.hypot(C.x - B.x, C.z - B.z) > .17) { C.ox = C.x - B.x; C.oz = C.z - B.z; C.step = 0; C.up = 0; } }
       C.k += (1 - C.k) * (1 - Math.exp(-dt / .03)); const k = C.k * w, near = Math.max(0, 1 - lift / .35);
-      L.target.set(L.anim.x + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, L.anim.z + (C.z - B.z) * k); solve(L, L.target, .004);   // (0.103: a captured blow keeps its long hard legs: a soft knee let the planted shoe creep)
-      L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, null); }
+      // (a planted foot keeps the way it points while he turns over it: turned about its ball, which stays where it is)
+      const a = C.turn * k, ca = Math.cos(a), sa = Math.sin(a), ax = L.anim.x - B.x, az = L.anim.z - B.z, tx = B.x + ax * ca + az * sa, tz = B.z - ax * sa + az * ca;
+      L.target.set(tx + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, tz + (C.z - B.z) * k); L.tq = Math.abs(a) > .002 ? Quaternion.RotationAxisToRef(up, a, L.tq0 || (L.tq0 = new Quaternion())) : null; }
+    hipsOver(dt, w);
+    for (const L of legs) { solve(L, L.target, .004);   /* (0.107: a captured blow keeps its long hard legs: a soft knee let the planted shoe creep) */ L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, L.tq); }
   };
+  // ---- 0.104 where each foot is and which one goes next (see STEP). f.vx, f.vz: how fast he is really travelling, from where he stands frame to frame
+  function footwork(dt, w) {
+    const rp = ch.root.position, was = f.at0 || (f.at0 = rp.clone()), jump = Math.hypot(rp.x - was.x, rp.z - was.z) > .8, e = 1 - Math.exp(-dt / .045);
+    if (jump || dt < 1e-4) { if (jump) f.vx = f.vz = 0; } else { f.vx += ((rp.x - was.x) / dt - f.vx) * e; f.vz += ((rp.z - was.z) / dt - f.vz) * e; } was.copyFrom(rp);
+    f.fighting = FIGHTING.test(ch.state.F || ''); if (!f.fighting) return;
+    const yaw = Math.atan2(fwd.x, fwd.z), v = Math.hypot(f.vx, f.vz), q = clamp01(v / STEP.full), dur = STEP.slow + (STEP.fast - STEP.slow) * q; f.sinceStep += dt; let going = null, err = [0, 0], home = [];
+    legs.forEach((L, i) => { refresh(L.ball); const B = L.ball.getAbsolutePosition(), C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0, turn: 0 }); home[i] = { x: B.x, z: B.z }; if (C.yaw === undefined || jump) C.yaw = yaw; if (jump) { C.x = B.x; C.z = B.z; C.sx = -1; }
+      if (C.sx >= 0) { going = L; C.sx += dt / dur; const u = Math.min(1, C.sx), s = u * u * (3 - 2 * u), left = (1 - u) * dur + dur * .5, o = legs[1 - i].c || C, sg = L.side === 'l' ? -1 : 1; let tx = B.x + f.vx * left, tz = B.z + f.vz * left;
+        { const gap = sg * ((tx - o.x) * fwd.z - (tz - o.z) * fwd.x), add = Math.max(0, STEP.apart - gap) * sg; tx += fwd.z * add; tz -= fwd.x * add; }   // (never across the other foot, however fast he goes)
+        C.x = C.x0 + (tx - C.x0) * s; C.z = C.z0 + (tz - C.z0) * s; { let d = yaw - C.y0; d = Math.atan2(Math.sin(d), Math.cos(d)); C.yaw = C.y0 + d * s; } C.up = Math.sin(Math.PI * Math.min(1, u * 1.05)) * (STEP.lift[0] + (STEP.lift[1] - STEP.lift[0]) * q); if (C.up < 0) C.up = 0;
+        if (u >= 1) { C.sx = -1; C.up = 0; f.lastFoot = i; f.sinceStep = 0; f.steps++; going = null; } }
+      else { C.up = (C.up || 0) * Math.exp(-dt / .03); const d = yaw - C.yaw; err[i] = Math.max(Math.hypot(C.x - B.x, C.z - B.z) / (v > .25 ? STEP.slack : STEP.still), Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / STEP.turn); } });
+    if (going || Math.max(err[0], err[1]) <= 1) return;
+    let i = err[0] > err[1] ? 0 : 1; if (v > .25) i = f.sinceStep < .2 && f.lastFoot >= 0 ? 1 - f.lastFoot : (home[0].x - home[1].x) * f.vx + (home[0].z - home[1].z) * f.vz > 0 ? 0 : 1;   // (the foot on that side leads, then they take turns)
+    const C = legs[i].c; C.sx = 0; C.x0 = C.x; C.z0 = C.z; C.y0 = C.yaw;
+  }
+  // his hips go with his feet: a share of the way over the foot that is down, and low enough for both legs to reach
+  function hipsOver(dt, w) {
+    let x = 0, z = 0, down = 0; const e = 1 - Math.exp(-dt / STEP.ease), rp = ch.root.position;
+    if (f.fighting) { for (const L of legs) { const B = L.ball.getAbsolutePosition(); x += (L.c.x - B.x) * .5 * STEP.follow; z += (L.c.z - B.z) * .5 * STEP.follow; }
+      const up = legs.find(L => L.c.sx >= 0); if (up) { const S = legs.find(L => L !== up).c; x += (S.x - rp.x) * STEP.over; z += (S.z - rp.z) * STEP.over; }
+      const l = Math.hypot(x, z); if (l > STEP.max) { x *= STEP.max / l; z *= STEP.max / l; } down = STEP.low * clamp01(Math.hypot(f.vx, f.vz) / STEP.full); }
+    f.hx += (x - f.hx) * e; f.hz += (z - f.hz) * e; f.hd += (down - f.hd) * e; let short = 0;
+    for (const L of legs) { const H = L.hip.getAbsolutePosition(), r = (Vector3.Distance(H, L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim)) * .99, dx = H.x + f.hx - L.target.x, dz = H.z + f.hz - L.target.z, h2 = r * r - dx * dx - dz * dz; short = Math.max(short, H.y - f.hd - L.target.y - Math.sqrt(Math.max(.04, h2))); }
+    f.hs += (Math.min(.2, short) - f.hs) * (1 - Math.exp(-dt / (short > f.hs ? .02 : .09)));
+    if (Math.abs(f.hx) + Math.abs(f.hz) + f.hd + f.hs < .0015) return;
+    pelvis.parent.getWorldMatrix().invertToRef(inv); Vector3.TransformNormalToRef(v1.set(f.hx * w, -(f.hd + f.hs) * w, f.hz * w), inv, v1); pelvis.position.addInPlace(v1); refresh(pelvis); for (const L of legs) refresh(L.ankle);
+  }
+  Object.assign(f, { vx: 0, vz: 0, hx: 0, hz: 0, hd: 0, hs: 0, steps: 0, lastFoot: -1, sinceStep: 9, fighting: false });
   scene.onAfterAnimationsObservable.add(() => {
     if (ch.beat?.skip) return; const dt = beatDt(ch, scene) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
     const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;
@@ -154,9 +206,11 @@ export function makeFeet(scene, ch) {
     const at = ch.root.position; if (f.was && Math.hypot(at.x - f.was.x, at.z - f.was.z) > 1.2) { for (const L of legs) { L.mode = 'free'; L.lockW = 0; L.slip = false; L.qW = 0; L.path.reset(); } f.bobAvg = null; f.drop = 0; } (f.was = f.was || at.clone()).copyFrom(at);
     refresh(pelvis);
     const root = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Forward(), root, fwd); fwd.y = 0; fwd.normalize();
-    const groundY = ch.root.position.y, wt = f.weight, wF0 = wt ? wt.fwd * f.w : 0, ahead = legs.map(L => (L.target.x - ch.root.position.x) * fwd.x + (L.target.z - ch.root.position.z) * fwd.z), front = ahead[0] > ahead[1] ? 0 : 1,
+    // (0.104 the narrower track belongs to walking a line: turning hard, his feet go back to the width that holds him up)
+    { const y = Math.atan2(fwd.x, fwd.z), d = y - (f.y0 ?? y), r = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / Math.max(dt, 1e-3); f.y0 = y; const w1 = GAITW.on && !st.lcrouch ? clamp01(1 - (r - .8) / 1.6) : 0; f.line = (f.line || 0) + (w1 - (f.line || 0)) * (1 - Math.exp(-dt / (w1 < (f.line || 0) ? .04 : .25))); }
+    const P0 = pelvis.getAbsolutePosition(), groundY = ch.root.position.y, wt = f.weight, wF0 = wt ? wt.fwd * f.w : 0, ahead = legs.map(L => (L.target.x - ch.root.position.x) * fwd.x + (L.target.z - ch.root.position.z) * fwd.z), front = ahead[0] > ahead[1] ? 0 : 1,
       // braking, the hips only go back as far as there is a foot out in front to lean against (or he sits down on nothing)
-      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45), wt?.load > 0 ? Math.min(.14, -ahead[1 - front]) * wt.load : 0) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, mx = fwd.x * wF + fwd.z * wS, mz = fwd.z * wF - fwd.x * wS;   // 0.95 (mx, mz: how far the hips are carried over the feet)
+      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45), wt?.load > 0 ? Math.min(.14, -ahead[1 - front]) * wt.load : 0) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, roll = f.line > .01 ? GAITW.sway(f.v) * f.line * f.w * ((P0.x - at.x) * fwd.z - (P0.z - at.z) * fwd.x) : 0, side = wS - roll, mx = fwd.x * wF + fwd.z * side, mz = fwd.z * wF - fwd.x * side;   // 0.95 (mx, mz: how far the hips are carried over the feet)
     // 1. STRIDE SCALE: real speed / how fast the clips' planted foot slides back (chars.js works out st.u each frame)
     const u = st.u || 0, s = u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1;
     f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
@@ -182,6 +236,7 @@ export function makeFeet(scene, ch) {
       // (stride scale - 1). Ankle and toe get the SAME shift, so the foot keeps its length.
       const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1) + FRONT * Math.min(1, f.v / 1.2) * Math.max(0, 1 - Math.max(0, f.v - 2) / 3) + (L.br = (L.br || 0) + ((wt ? Math.min(1.2, wt.brake) * wt.k * WEIGHT.reach * (f.v > 1.6 ? 1 : legs[front] === L ? 1 : -.5) : 0) - (L.br || 0)) * (1 - Math.exp(-dt / .07))));   // (0.95 braking: the step lands further out in front) (FRONT: the walk clip steps mostly BEHIND the hips, which drags; a light walk reaches in front)
       // 0.21 at rest the foot's spot is the rest stance (body-relative), not the clip's wide idle
+      if (f.line > .01) { const la = (L.anim.x - P.x) * fwd.z - (L.anim.z - P.z) * fwd.x, n = la * (GAITW.narrow(f.v) - 1) * f.line; shift.x += fwd.z * n; shift.z -= fwd.x * n; }   // 0.104
       L.rb = resting ? 1 - (1 - (L.rb || 0)) * Math.exp(-dt / .07) : standing ? (L.rb || 0) * Math.exp(-dt / .07) : 0;   // (0.95: eased in, the spot itself used to jump)
       const pw = wt?.stance > .02 ? wt.stance : 0;
       if (L.rb > .001) { const S = WEIGHT.stance[L.side], rr = REST[L.side][0] + S[0] * pw, rf = REST[L.side][1] + S[1] * pw;
@@ -200,13 +255,13 @@ export function makeFeet(scene, ch) {
       // so the heel still rolls up off the ground before the foot lifts (the natural toe-off), and a heel strike lands
       // naturally before the foot settles flat.
       const h = B.y - groundY - BALL_FLAT, down = L.mode === 'free' ? h < DOWN : h < UP;
-      if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); if (L.seen && Math.hypot(L.seen.x - WB.x, L.seen.z - WB.z) < .3) { L.lock.x = L.seen.x + L.go.x; L.lock.z = L.seen.z + L.go.z; }   /* (0.104: pinned where it is SEEN to land, so nothing is left to slide) */ L.lock.y = Math.min(WB.y, gB + BALL_FLAT + .005);
+      if (L.mode === 'free' && down && L.lockW <= .01) { L.mode = 'lock'; L.lock.copyFrom(WB); if (L.seen && Math.hypot(L.seen.x - WB.x, L.seen.z - WB.z) < .3) { L.lock.x = L.seen.x + L.go.x; L.lock.z = L.seen.z + L.go.z; }   /* (0.107: pinned where it is SEEN to land, so nothing is left to slide) */ L.lock.y = Math.min(WB.y, gB + BALL_FLAT + .005);
         L.off0.copyFrom(W).subtractInPlace(WB); L.lockW = 1; L.animM.decompose(undefined, L.lockQ); }
       else if (L.mode === 'free' && down && !L.slip) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
       else if (L.mode === 'lock' && !down) L.mode = 'free';
       else if (L.mode === 'lock' && !standing && L.excess > .045 && f.v > 1.5) { L.mode = 'free'; L.slip = true; }   // 0.95 pushed off as far as the leg goes: it lets go of the ground (it used to be dragged along by the toe)
       if (L.lockW <= .01) L.slip = false;
-      if (L.asleep) { L.asleep = false; L.target.copyFrom(L.anim); }   // (0.104 the feet were off, a jump: a settle step starts from where the foot IS. It started from its last spot before the jump, and one foot flew up a metre after landing)
+      if (L.asleep) { L.asleep = false; L.target.copyFrom(L.anim); }   // (0.107 the feet were off, a jump: a settle step starts from where the foot IS. It started from its last spot before the jump, and one foot flew up a metre after landing)
       const errXZ = Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z);
       const other = legs[L.side === 'l' ? 1 : 0];
       if (L.mode === 'lock' && errXZ > MAX_ERR && !resting) {
@@ -224,7 +279,7 @@ export function makeFeet(scene, ch) {
         L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += hop(k) * L.stepLift;   // (lifts first, then travels: no dragging)
         if (k >= 1) { L.mode = 'free'; L.lockW = 0; }                             // (plants again on the next frame)
       } else {
-        if (L.mode === 'free') { if (L.lockW >= 1) L.freeT = UNLOCK_T + (f.v < 5 ? Math.min(.12, Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z, L.lock.y - WB.y) * .4) * (1 - f.v / 5) : 0); L.lockW = Math.max(0, L.lockW - dt / (L.freeT || UNLOCK_T)); }   // (0.103: the further it has to go, the longer it takes: a foot 30 cm from where it is wanted used to be there in 4 frames)
+        if (L.mode === 'free') { if (L.lockW >= 1) L.freeT = UNLOCK_T + (f.v < 5 ? Math.min(.12, Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z, L.lock.y - WB.y) * .4) * (1 - f.v / 5) : 0); L.lockW = Math.max(0, L.lockW - dt / (L.freeT || UNLOCK_T)); }   // (0.107: the further it has to go, the longer it takes: a foot 30 cm from where it is wanted used to be there in 4 frames)
         if (L.lockW > 0) {
           // pinned toe; the ankle sits off it the way the animation holds the foot right now (heel lifts, toe rolls),
           // or, standing still, the way it was planted (so turning on the spot doesn't swivel the foot on the ground)
@@ -236,7 +291,7 @@ export function makeFeet(scene, ch) {
       }
       // ease the whole system in / out (air, dash, slide...)
       if (f.w < 1) L.target.copyFrom(Vector3.Lerp(L.anim, L.target, f.w));
-      L.path.update(L.target, dt, f.v, f.quick || L.mode === 'lock' && L.lockW >= 1 && f.w > .95 && f.v < 10);   // 0.104 (world/smooth.js)
+      L.path.update(L.target, dt, f.v, f.quick || L.mode === 'lock' && L.lockW >= 1 && f.w > .95 && f.v < 10);   // 0.107 (world/smooth.js)
       // 3. how far past full reach this leg's spot is (for the hip drop), with the hips raised by the run-tall lift
       const reach = Vector3.Distance(L.hip.getAbsolutePosition(), L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim);
       L.reach = reach; v1.copyFrom(L.hip.getAbsolutePosition()); v1.y += (f.liftE + f.bobOff) * f.w; v1.x += mx; v1.z += mz;
@@ -250,14 +305,14 @@ export function makeFeet(scene, ch) {
     // that moment (~0-15 deg), and are lowest when both feet are down. So the hips are put where the carrying leg is nearly straight; with
     // both feet down the lower of the two answers wins. That gives the rise and fall of a real walk by itself. A landing, a crouch, a coil
     // and the gather of a big jump still go down: whatever lowers his root under the ground's height is taken off first.
-    { const give = f.groundAt ? Math.max(0, f.groundAt(rp.x, rp.z) - rp.y) : 0, k = TALL.on * (st.lcrouch ? 0 : 1) * TALL.share(f.v); let want = 1; for (const L of legs) if (L.carry) { if (want === 1) want = L.want; else { const df = want - L.want, r = .012; want = (want + L.want - Math.sqrt(df * df + r * r)) / 2; } }   // (0.103: the lower of the two, rounded, so the hips don't kink when the other leg takes over)
+    { const give = f.groundAt ? Math.max(0, f.groundAt(rp.x, rp.z) - rp.y) : 0, k = TALL.on * (st.lcrouch ? 0 : 1) * TALL.share(f.v); let want = 1; for (const L of legs) if (L.carry) { if (want === 1) want = L.want; else { const df = want - L.want, r = .012; want = (want + L.want - Math.sqrt(df * df + r * r)) / 2; } }   // (0.107: the lower of the two, rounded, so the hips don't kink when the other leg takes over)
      
       if (want === 1) want = (f.rise || 0) * .5;                               // (both feet in the air: the hips come back down with him)
       want = Math.max(-.03, Math.min(TALL.max, want)) * k - give * k; const half = TALL.half(f.v), y = 2 * Math.LN2 / half, j0 = (f.rise || 0) - want, j1 = (f.riseV || 0) + j0 * y, e = Math.exp(-y * dt);
       f.rise = e * (j0 + j1 * dt) + want; f.riseV = e * ((f.riseV || 0) - j1 * y * dt); if (!Number.isFinite(f.rise)) f.rise = f.riseV = 0; }
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
-    { const half = dropWant > f.drop ? .045 : .09, y = 2 * Math.LN2 / half, j0 = f.drop - dropWant, j1 = (f.dropV || 0) + j0 * y, e = Math.exp(-y * dt); f.drop = e * (j0 + j1 * dt) + dropWant; f.dropV = e * ((f.dropV || 0) - j1 * y * dt); if (!Number.isFinite(f.drop)) f.drop = f.dropV = 0; }   // (0.103: a spring: it used to start with a jerk)
+    { const half = dropWant > f.drop ? .045 : .09, y = 2 * Math.LN2 / half, j0 = f.drop - dropWant, j1 = (f.dropV || 0) + j0 * y, e = Math.exp(-y * dt); f.drop = e * (j0 + j1 * dt) + dropWant; f.dropV = e * ((f.dropV || 0) - j1 * y * dt); if (!Number.isFinite(f.drop)) f.drop = f.dropV = 0; }   // (0.107: a spring: it used to start with a jerk)
     f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
     let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;
     // 0.62 a runner's hips travel ~8 cm up and down, not 15: past +-RIDE from their own average they lean into a soft limit (moving only)
@@ -280,7 +335,7 @@ export function makeFeet(scene, ch) {
           if (da > .002 && a0 > .01) { const S = Math.sin(a0); d.copyFrom(O).scaleInPlace(Math.sin(a0 - da) / S).addInPlace(t.scaleInPlace(Math.sin(da) / S)); d.normalize();
             Quaternion.FromUnitVectorsToRef(O, d, rollQ); roll = rollQ; L.target.copyFrom(K).addInPlace(d.scaleInPlace(r)); }
         } }
-      // 0.104 THE FOOT MEETS THE GROUND: the turn it still had left (world/smooth.js, up to 60 degrees after a sprint) was dropped in the one frame it was pinned. Now it
+      // 0.107 THE FOOT MEETS THE GROUND: the turn it still had left (world/smooth.js, up to 60 degrees after a sprint) was dropped in the one frame it was pinned. Now it
       // melts, and the foot rolls over its ball while it does: the ball is what holds the ground, so nothing slides
       { const pin = f.pinned()[L.side]; if (pin && !L.wasPin && L.seenQ) { L.animM.decompose(undefined, rq); Quaternion.InverseToRef(rq, rq); L.seenQ.multiplyToRef(rq, L.rollIn); if (L.rollIn.w < 0) L.rollIn.scaleInPlace(-1); L.rollK = L.rollIn.w < .5 || L.rollIn.w > (f.v < 1.5 ? .9995 : ROLL_MIN) ? 0 : 1; } L.wasPin = pin;
         if (L.rollK > .004 && L.O) { L.rollT = (L.rollK === 1 ? 0 : L.rollT) + dt / ROLL_IN; const k = Math.min(1, L.rollT); L.rollK = 1 - glideK(k); if (L.rollK === 1) L.rollK = .9999; Quaternion.SlerpToRef(ONE, L.rollIn, L.rollK, rollN); L.O.rotateByQuaternionToRef(rollN, t); L.target.addInPlace(t.subtractInPlace(L.O).scaleInPlace(f.w)); } else L.rollK = 0; }

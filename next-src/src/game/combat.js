@@ -24,8 +24,10 @@ import { PUSH_HIT } from '../world/style.js';
 import { ROLE_ORDER } from '../world/roles.js';
 import { makeZap } from './zap.js';
 import { makeBolts, BOLT } from './bolt.js';
-import { DUEL, judge, makeHabit, makePerfect, makeLock } from './duel.js';   // 0.103 high and low, guard, parry, perfect strike
+import { DUEL, FORMS, judge, makeHabit, makePerfect, makeLock } from './duel.js';   // 0.103 high and low, guard, parry, perfect strike
 import { makeInkStrike } from '../world/inkstrike.js';
+import { Lance, LANCE, makeClash } from './art.js';   // 0.105 the signature strike
+import { makeLanceFx, LANCE_LOOK } from '../world/lancefx.js';
 import { makeGlyphs } from './glyphs.js';   // 0.65 the look every power shares: the word, the impact, the shell
 import '@babylonjs/core/Culling/ray';
 
@@ -215,7 +217,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     const chestAt = player.pos.add(new Vector3(-dx / l * .45, low ? .45 : 1.3, -dz / l * .45));
     if (what === 'parry') { say('PARRY'); fo.react?.('stun', -dx / l, -dz / l); fo.hitT = DUEL.open; fo.stagger = DUEL.open; fo.punchCd = DUEL.open + .5; glyphs.star(chestAt, 1.1, 'signal', .8); sound('reflect', 1); hitStop(.11); player.shake = Math.max(player.shake ?? 0, .16); player.signalBurst = Math.max(player.signalBurst ?? 0, .7); player.rushE = Math.min(1, (player.rushE ?? 0) + .12); return false; }
     if (what === 'block') { player.vitals.hurt(dmg, q); say('BLOCKED'); player.vx += dx / l * 3.2; player.vz += dz / l * 3.2; player.ch.limbs?.jolt?.(low ? 'hand_l' : 'hand_r', .7); glyphs.star(chestAt, .4, 'signal', .1); return false; }
-    player.blocking = false; if (what === 'break') { say('GUARD BROKEN'); duel.broken = DUEL.broken; zap.shatter(chestAt, q, 5, .5); }
+    art?.cancel(); player.blocking = false; if (what === 'break') { say('GUARD BROKEN'); duel.broken = DUEL.broken; zap.shatter(chestAt, q, 5, .5); }
     glyphs.star(chestAt, m.heavy ? 1.2 : .75, '#D0122C', m.heavy ? .8 : .4); player.vitals.hurt(dmg, q); meleeHold = -1; player.coilK = -1; hf.start(m.heavy ? 'ouchHeavy' : low ? 'ouchLow' : 'ouchHigh'); player.vx = dx / l * (m.heavy ? 6 : 2.6); player.vz = dz / l * (m.heavy ? 6 : 2.6); return true; }
   const hf = makeFighter(player.ch, SIGNAL_PATH, {
     onStart(m, n) {
@@ -273,10 +275,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   function darkMelee(real) {   // (real: in a stillness each trooper has less time than that)
     for (const [fo, f] of darkFx) { f.update(real); if (fo.dead && !fo.fighter?.busy) { f.dispose(); darkFx.delete(fo); } }
     for (const fo of foes) {
-      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || fo.fade > 0) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
+      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || fo.fade > 0 || fo.lance?.st) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
       const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
-        onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },
+        onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; if (duel) fo.shove = { x: Math.sin(fo.yaw) * m.lunge * 1.2, z: Math.cos(fo.yaw) * m.lunge * 1.2 };   /* 0.104 he steps in over a fifth of a second; it used to be 24 cm in one frame */ else { fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; } },
         onHit(m, i) { const q = fo.ch.root.position, ex = player.pos.x - q.x, ez = player.pos.z - q.z, l = Math.hypot(ex, ez), face = (ex * Math.sin(fo.yaw) + ez * Math.cos(fo.yaw)) / (l || 1);
           darkFlow(fo).burst(m.limb[i], 1);
           if (l < m.reach && face > (duel && m.clip !== 'M_Hook' ? DUEL.aim : m.cone) && Math.abs(player.pos.y - q.y) < 1.4) { if (duel ? !takeBlow(fo, m, m.dmg[i], q) : (player.vitals.hurt(m.dmg[i], q), false)) return; sound('punch', .55); hitStop(m.stop[i]); player.shake = Math.max(player.shake ?? 0, .15); }
@@ -297,7 +299,67 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const readCombo = fo => { if (fo.readCombo === false) return; fo.combo = (fo.combo || 0) + 1; if (fo.combo >= 2 && !(fo.blockT > 0) && Math.random() < .35) { fo.blockT = .9; fo.play?.('M_Block', .3, 1.2); fo.combo = 0; } };
   player.onBlocked = (from, n) => { sound('reflect', .6); player.shake = Math.max(player.shake ?? 0, .1); guardT = .2; player.flow?.('hand_l', .7); };
   player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
-  function duelTick(dt) { duel.perfect.tick(scene.animationTimeScale < 1 ? 0 : dt); duel.broken = Math.max(0, duel.broken - dt); duel.ink.update(dt);
+  // 0.104 squared up to somebody he stays in his fighting stance: every move starts from it and comes back to it. A sprint, a jump or a dash leaves it
+  const isStance = F => /^M_Stance/.test(F || ''); let form = 0; try { form = (+localStorage.getItem('vz_form') || 0) % FORMS.length; } catch (e) {}   // (his way of standing is remembered on this device)
+  if (duel) duel.form = n => { if (n !== undefined) { form = (n + FORMS.length) % FORMS.length; try { localStorage.setItem('vz_form', form); } catch (e) {} hud.feed?.(FORMS[form][0]); } return form; };
+  function squareUp() { const P = player, ch = P.ch, on = !!P.lockOn && P.mode === 'walk' && P.ground && !P.rush && !(P.rollT > 0) && !(P.kneelT > 0) && !(P.skidT > 0) && !(P.knocked > 0) && !input.sprint && !P.vitals.down;
+    P.stance = on || !!art.st; if (input.stance && duel.lock.foe) duel.form(form + 1); const want = FORMS[form][1]; ch.restF = on ? want : null; if (on && (!ch.state.F || isStance(ch.state.F) && ch.state.F !== want)) ch.clearFull(); else if (!on && isStance(ch.state.F)) ch.clearFull();
+    for (const fo of foes) { if (fo.dead || fo.parked || fo.air || fo.down > 0 || !P.ground || P.rollT > 0 || !fo.moveBy) continue; const q = fo.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || .01; if (l < DUEL.gap && Math.abs(q.y - P.pos.y) < 1) { const m = (DUEL.gap - l) * .5; P.pos.x -= dx / l * m; P.pos.z -= dz / l * m; fo.moveBy(dx / l * m, dz / l * m); } }
+    for (const fo of foes) if (fo.feet && !fo.feet.groundAt) fo.feet.groundAt = world.groundAt; }
+  // ---- 0.105 THE LANCE (game/art.js runs it, world/lancefx.js draws it). Here: whose hands, who is in the way, what it does to them.
+  const CH = 1.12, mids = f => f.root.position.add(new Vector3(0, CH * (f.k || 1), 0)), camera = () => player.cam.position.add(player.cam.getDirection(Vector3.Forward()).scale(40));
+  const boneOf = (c, n) => c.nodes[n + '_' + c.tag].getAbsolutePosition(), bladeOf = (c, s, along) => { const h = c.nodes['hand_' + s + '_' + c.tag]; h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(0, along, 0), h.getWorldMatrix()); };
+  const aimAt = (from, to, yaw) => { const d = to.subtract(from), l = Math.hypot(d.x, d.z); if (l < 1.1) { d.set(Math.sin(yaw), 0, Math.cos(yaw)); } d.normalize(); d.y = Math.max(-.45, Math.min(.6, d.y)); return d.normalize(); };
+  // how far a line gets: the first solid thing or bit of ground, and everybody within LANCE.wide of it (the first who stands in it stops it)
+  function trace(from, dir, max, who) { let len = max, solid = false; const p = new Vector3(); for (let s = .4; s < max; s += .4) { p.copyFrom(dir).scaleInPlace(s).addInPlace(from); if (p.y < world.groundAt(p.x, p.z) + .04 || solidAt(p.x, p.y, p.z)) { len = s; solid = true; break; } }
+    let hits = []; for (const f of who) { const c = f.at, dx = c.x - from.x, dy = c.y - from.y, dz = c.z - from.z, s = dx * dir.x + dy * dir.y + dz * dir.z; if (s < -.2 || s > len + .3) continue; const ox = dx - dir.x * s, oy = dy - dir.y * s, oz = dz - dir.z * s; if (Math.hypot(ox, oz) < LANCE.wide && Math.abs(oy) < 1.0) hits.push({ f: f.f, s: Math.max(.3, s - .25) }); }
+    hits.sort((a, b) => a.s - b.s); if (hits.length) { len = Math.min(len, hits[0].s); solid = false; } return { len, solid, hits: hits.slice(0, 1).map(h => h.f) }; }
+  const crackLine = { d: 0 }, sparks = (o, tint) => (end, on, dt) => { if ((o.spT = (o.spT ?? 0) - dt) <= 0) { o.spT = .08; sound('zap', .55); if (on) { glyphs.star(end, .8 + .7 * Math.random(), tint, .5); if (Math.random() < .5) zap.shatter(end, o.O.foot(), 2, .7); } }
+      const f = o.O.foot(), l = Math.hypot(end.x - f.x, end.z - f.z); while ((o.laid ?? 1) < l && (o.laid ?? 1) < 16) { const d = o.laid ?? 1, x = f.x + o.dir.x * d, z = f.z + o.dir.z * d; if (f.y + 1.2 + o.dir.y * d - world.groundAt(x, z) < 2) world.cracks?.add(new Vector3(x, 0, z), .16 + .14 * Math.random(), Math.atan2(o.dir.x, o.dir.z)); o.laid = d + 1.5; } if (on) world.damage?.hit?.(end, null, .12, o.dir); };
+  const feetOf = c => () => ['l', 'r'].map(s => { const b = boneOf(c, 'ball_' + s), y = c.root.rotation.y, f = s === 'l' ? 1 : -1; return { at: new Vector3(b.x, world.groundAt(b.x, b.z), b.z), v: new Vector3(Math.sin(y) * f * 1.1, .25, Math.cos(y) * f * 1.1) }; });
+  // yours
+  const art = duel ? new Lance({
+    hands: () => [bladeOf(player.ch, 'l', .10), bladeOf(player.ch, 'r', .17)], foot: () => player.pos, feet: feetOf(player.ch),
+    aim() { const from = bladeOf(player.ch, 'r', .17), L = duel.lock.foe; return { from: art.loading ? player.pos.add(new Vector3(0, 1.15, 0)) : from, dir: aimAt(from, L && !L.dead ? mids(L) : camera(), player.bodyYaw) }; },
+    play(clip, loop, from) { if (from === null) return; if (loop) player.ch.full(clip); else player.ch.play(clip, from || 0, 1); }, done() { player.ch.clearFull(); },
+    trace: (from, dir, max) => trace(from, dir, max, foes.filter(f => !f.dead && !f.parked && !f.off && !(f.down > 0) && !(f.wake > 0)).map(f => ({ f, at: mids(f) }))),
+    feed: n => { player.rushIdle = 0; return (player.rushE = Math.max(0, (player.rushE ?? 1) - n)) > 0; },
+    sound, shake: v => { player.shake = Math.max(player.shake ?? 0, v); },
+    snap(k) { duel.perfect.begin(); duel.perfect.land(true); art.laid = 1; art.pushed = null; player.rushE = Math.max(0, (player.rushE ?? 1) - LANCE.cost); player.camPunch?.(1 + k); player.pushFov = 1; hitStop(.05 + .04 * k); player.shake = Math.max(player.shake ?? 0, .45 + .3 * k); sound('strike', .7 + .3 * k); if (k > LANCE.beamAt) sound('boom', .35 + .4 * k); else sound('punch', .8); },
+    hit(list, dmg, first, at) { for (const fo of list) { const d = fo.root.position.subtract(player.pos); d.y = 0; d.normalize(); hud.mark('on'); art.pushed = fo;
+        const hand = first && Vector3.Distance(fo.root.position, player.pos) < 2.2;   // (the hand itself gets there: nothing guards against that)
+        if (!hand && fo.guarding?.(player.pos) && (fo.beamT = first ? 0 : (fo.beamT ?? 0) + LANCE.tick[0]) < .5) { fo.blockT = Math.max(fo.blockT, .3); dmg *= .2; if (first) say('HE BLOCKED IT'); fo.shove = { x: d.x * 3.5, z: d.z * 3.5 }; sound('reflect', .5, at); }   // (a guard holds it for half a second, sliding)
+        else { if (fo.blockT > 0) { fo.blockT = 0; say('GUARD BROKEN'); } if (first || !(fo.hitT > .25)) fo.react?.('heavy', d.x, d.z); fo.shove = { x: d.x * 2.4, z: d.z * 2.4 }; }
+        if (first) { sound('punch', 1); duel.last = { at, got: [[fo, d, Math.round(dmg)]], k: art.power }; } if (fo.hurt(Math.round(dmg * (1 + .5 * (player.over ?? 0))), 'chest', true)) { scored(); killFx(fo, at, 1.8); } } },
+    running: null, hush() { const fo = art.pushed; if (fo && !fo.dead && !fo.air && !(fo.down > 0) && !(fo.blockT > 0)) { fo.throw(art.dir.x, art.dir.z, .35 + .75 * art.power); sound('boom', .5); } art.pushed = null; },
+  }, makeLanceFx(scene, { tint: LANCE_LOOK.hero, word: 'vanta', tier: opt.tier || {}, cracks: world.cracks, groundAt: world.groundAt })) : null;
+  if (art) { art.O.running = sparks(art, LANCE_LOOK.hero); duel.art = art; duel.clash = null; }
+  // theirs: the same strike in the dark path's violet. Only for a trooper who is given it (fo.lancer = true: src/ring/ring.js)
+  function lanceFor(fo) { const O = { hands: () => [bladeOf(fo, 'l', .10), bladeOf(fo, 'r', .17)], foot: () => fo.root.position, feet: feetOf(fo),
+      aim: () => { const from = bladeOf(fo, 'r', .17); return { from, dir: aimAt(from, player.pos.add(new Vector3(0, player.blocking && player.guardLow ? .8 : 1.1, 0)), fo.yaw) }; },
+      play(clip, loop, from) { if (from === null) return; if (loop) fo.full(clip); else fo.play(clip, from || 0, 1); }, done(was) { fo.clearFull(); fo.punchCd = 1.2; fo.artCd = 6 + 5 * duel.dice(); },
+      trace: (from, dir, max) => trace(from, dir, max, player.vitals.down || player.dodgeT > 0 || player.rollT > 0 ? [] : [{ f: player, at: player.pos.add(new Vector3(0, 1, 0)) }]), feed: () => (fo.artLeft -= 1 / 60) > 0,
+      sound: (n, v) => sound(n, v * .7, fo.root.position), shake: v => { player.shake = Math.max(player.shake ?? 0, v * .5); }, snap(k) { L.laid = 1; sound('strike', .7, fo.root.position); player.shake = Math.max(player.shake ?? 0, .3); },
+      hit(list, dmg, first, at) { if (art.st === 'strike') return; const q = fo.root.position; if (first) { const was = duel.log.length; if (!takeBlow(fo, { height: player.guardLow ? 'low' : 'high', heavy: !player.blocking }, 24, q) && duel.log.slice(was).includes('PARRY')) { L.cancel(); return; } } else player.vitals.hurt(3, q); const d = L.dir; player.vx += d.x * (player.blocking ? 1.4 : 2.4); player.vz += d.z * (player.blocking ? 1.4 : 2.4); sound('reflect', .3); } };
+    const L = new Lance(O, makeLanceFx(scene, { tint: LANCE_LOOK.foe, word: 'kelu', tier: { ...(opt.tier || {}), phone: true }, cracks: world.cracks, groundAt: world.groundAt })); O.running = sparks(L, LANCE_LOOK.foe); return L; }
+  function lances(dt) {
+    const T = dt * (scene.animationTimeScale ?? 1), P = player; if (art.st && (P.mode !== 'walk' || !P.ground || P.rollT > 0 || P.rush || P.vitals.down || P.knocked > 0)) art.cancel();
+    art.update(T, !!input.meleeHeld); P.artOn = !!art.st; P.artK = art.loading ? art.k : -1; P.artWant = art.loading ? -.55 * art.k : art.beaming ? .9 : 0; if (art.st && !art.loading) P.actT = Math.max(P.actT ?? 0, .08);
+    const red = P.artOn ? 1 : 0; if (world.cracks && (red || !duel.redT)) world.cracks.red = red; duel.redT = red ? 1 : Math.max(0, (duel.redT || 0) - dt);
+    { const w = P.ch.outfit?.worn; if (w) { const want = art.loading ? .15 + .85 * art.k : art.beaming ? 1 : 0; w.vanta = (w.vanta ?? 0) + (want - (w.vanta ?? 0)) * (1 - Math.exp(-dt / (want ? .08 : .25))); if (w.vanta < .01) w.vanta = 0; } }
+    for (const fo of foes) { if (!fo.lancer) continue; const L = fo.lance || (fo.lance = lanceFor(fo)), q = fo.root.position, d = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); fo.artCd = (fo.artCd ?? 4) - T;
+      if (L.st && (fo.dead || fo.air || fo.down > 0 || fo.hitT > 0)) L.cancel(); const free = !L.st && !fo.dead && !fo.air && !(fo.down > 0) && !(fo.hitT > 0) && !fo.fighter?.busy && !(fo.wake > 0) && !fo.passive && !P.vitals.down;
+      if (free && art.loading && !art.seen && d > 2.2) { art.seen = true; if (duel.dice() < .5) { fo.blockT = 0; L.begin(); L.meant = .8 + .4 * duel.dice(); } } if (!art.loading) art.seen = false;   // (he sees you draw, and may answer it: that is how beams meet)
+      if (free && !L.st && d > 3.6 && fo.artCd <= 0) { fo.blockT = 0; L.begin(); L.meant = .75 + .35 * duel.dice(); }
+      if (L.st) { fo.meleeT = .1; fo.blockT = 0; fo.told = false; if (L.loading) { fo.yaw += Math.atan2(Math.sin(Math.atan2(P.pos.x - q.x, P.pos.z - q.z) - fo.yaw), Math.cos(Math.atan2(P.pos.x - q.x, P.pos.z - q.z) - fo.yaw)) * (1 - Math.exp(-T * 7)); fo.artLeft = .5 + .5 * duel.dice(); if (L.t > L.meant) L.loose(); } }
+      L.update(T, true);
+      // THE BEAMS MEET
+      if (!duel.clash && art.beaming && L.beaming && Vector3.Dot(art.dir, L.dir) < -.8 && duel.lock.foe === fo) { duel.clash = Object.assign(makeClash(duel.dice), { fo, L }); say('BEAMS MEET. TAP!'); sound('boom', .8); hitStop(.09); }
+      const C = duel.clash; if (C && C.fo === fo) { if (!art.beaming || !L.beaming) { duel.clash = null; art.meet = L.meet = null; continue; }
+        const A = art.O.aim().from, B = L.O.aim().from, at = Vector3.Lerp(A, B, C.s), out = C.step(T); at.y += .02 * Math.sin(C.t * 50); art.meet = L.meet = at; art.dir.copyFrom(B.subtract(A).normalize()); L.dir.copyFrom(art.dir).scaleInPlace(-1); P.shake = Math.max(P.shake ?? 0, .30); if ((C.fxT = (C.fxT ?? 0) - T) <= 0) { C.fxT = .10; glyphs.star(at, 1.3 + .8 * Math.random(), Math.random() < .5 ? LANCE_LOOK.hero : LANCE_LOOK.foe, .8); if (C.t > (C.crT ?? 0)) { C.crT = C.t + .55; world.cracks?.add(new Vector3(at.x, 0, at.z), .35 + .3 * Math.random()); } }
+        if (out) { duel.clash = null; art.meet = L.meet = null; const w = out === 'won', lose = w ? q : P.pos, dx = (w ? 1 : -1) * art.dir.x, dz = (w ? 1 : -1) * art.dir.z, blast = new Vector3(lose.x, lose.y + 1, lose.z); glyphs.shell(blast, 3.2, w ? LANCE_LOOK.hero : LANCE_LOOK.foe, .4); duel.ink.strike(blast, 1.9); sound('boom', 1); sound('almighty', .8); hitStop(.14); P.shake = .8; world.cracks?.add(blast, 1);
+          if (w) { say('YOU OVERPOWERED HIM'); L.cancel(); fo.throw(dx, dz, 1.3); if (fo.hurt(260, 'chest', true)) { scored(); killFx(fo, blast, 2); } art.pushed = null; } else { say('HE OVERPOWERED YOU'); art.cancel(); L.cancel(); P.vitals.hurt(38, q); P.knock(dx, dz, 9, 4.5); } } } } }
+  function duelTick(dt) { squareUp(); lances(dt); duel.perfect.tick(scene.animationTimeScale < 1 ? 0 : dt); duel.broken = Math.max(0, duel.broken - dt); duel.ink.update(dt);
     // nobody is hit while he is down, and he gets up with his hands up where he last got caught, so a knockdown is a new round and not a trap
     for (const fo of foes) { if (fo.down > 0) fo.wake = .3; else if (fo.wake > 0 && !fo.air) { if (fo.wake === .3 && fo.passive !== 'still' && !fo.dead) cover(fo); fo.wake -= dt; }
       fo.freeT = fo.hitT > 0 ? 0 : (fo.freeT ?? 0) + dt; if (fo.freeT > .4) fo.strung = 0; } }   // (the clock for 'just as it lands' stops in a hit-stop: the freeze doesn't eat your time)
@@ -310,7 +372,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
     if (duel) duelTick(dt);
     comboT += dt; meleeCd -= dt; dodgeEnd += dt; player.dodgeT = Math.max(0, (player.dodgeT ?? 0) - dt);
-    player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : duel && player.lockOn && !hf.busy ? .5 : 0;   // fists stay up a moment after the last blow
+    player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   // fists stay up a moment after the last blow
     player.strikeT = 0; player.hookT = 0;
     if (!hf.busy && comboT > MELEE.window) comboI = 0;
     const hol = player.ch.holster, fists = !hol || !hol.inHand;
@@ -320,7 +382,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (tgt) { kneeRush = true; player.endRush(); player.vx *= .18; player.vz *= .18; hol?.put(); hf.start('knee'); player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .25); return; }
     }
     // GUARD and the POWER-UP (hold R with the gun away)
-    const guarding = input.guardHeld && fists && !busy && !hf.busy && !player.rush && meleeHold < 0 && !(duel && duel.broken > 0);
+    const guarding = input.guardHeld && fists && !busy && !art?.st && !hf.busy && !player.rush && meleeHold < 0 && !(duel && duel.broken > 0);
     if (duel) { if (guarding) { if (!player.blocking) { duel.guardAge = duel.away < DUEL.spam ? 9 : 0; duel.lock.near(); } else duel.guardAge += dt; duel.away = 0; player.guardLow = !!(input.crouchHeld || input.guardLow); } else duel.away += dt; }
     if (guarding) { guardT += dt; if (guardT < CHARGE_UP.after || duel?.lock.foe) { player.blocking = 'guard'; const low = duel && player.guardLow, gp = low ? 'M_Low_Block' : 'M_Block'; if (player.ch.state.F !== gp) player.ch.pose(gp, low ? .5 : .32); }
       else { player.blocking = 'charge'; if (inAir()) { if (player.ch.state.F === 'M_Block') player.ch.clearFull(); } else if (player.ch.state.F !== 'M_Power_Up') player.ch.pose('M_Power_Up', .44);   // (0.85 in the air the hover's own power stance: game/flight.js)
@@ -332,12 +394,16 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     // the dodge: flash key while guarding; the corkscrew kip-up: jump in a dodge or just after it (or getting up off the ground)
     if (player.blocking && input.roll && !hf.busy && player.mode !== 'wall') { player.blocking = false; guardT = 0; hf.start('dodge'); return; }
     if (input.jump && player.mode !== 'wall' && (hf.name === 'dodge' || dodgeEnd < .35 || (player.knocked > 0 && player.ground)) && hf.name !== 'kip') { hf.start('kip'); return; }   // (only out of a dodge or off his back: a jump after a landing kneel is a jump)
+    // 0.105 while the Lance is out the button belongs to it: held it feeds the beam, tapped it pushes against theirs
+    if (art?.st && !art.loading) { meleeHold = -1; if (duel.clash && input.melee) { duel.clash.tap(); player.signalBurst = 0; sound('zap', .8); } return; }
     if (input.melee && meleeHold < 0 && !busy && !player.blocking) { meleeHold = 0; if (hol?.inHand) hol.put(); }
     if (duel && input.melee && duel.perfect.press(hf.toHit) === 'late' && duel.last) { const L = duel.last; duel.last = null; perfectStrike(L.at, L.got, 0, L.k); for (const [fo, , dm] of L.got) if (!fo.dead && fo.hurt(Math.round(dm * (DUEL.power - 1)), 'chest', true)) { scored(); killFx(fo, L.at, 1.6); } }
     if (meleeHold >= 0) {
       if ((input.meleeHeld || meleeHold < 1 / 30) && !busy) { meleeHold += dt;
-        if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) hf.stop();
+        if (duel) { if (meleeHold > MELEE.tap && !art.st && (hf.open || !hf.busy)) { hf.stop(); art.begin(); duel.lock.near(); } }
+        else if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) hf.stop();
           player.coilSide = 'r'; player.coilK = Math.min(1, (meleeHold - MELEE.tap) / MELEE.full); } }
+      else if (art?.loading) { meleeHold = -1; comboI = 0; if (busy) art.cancel(); else art.loose(); }
       else { const k = player.coilK; meleeHold = -1; player.coilK = -1;
         if (!busy) { if (hol?.inHand) hol.snap?.(true);   // (a blow thrown with the gun still in hand: it goes to the holster now)
           if (k >= 0) { strikeK = Math.max(.08, k); hf.start('heavy'); sound('strike', .5 + .5 * strikeK); player.signalBurst = Math.max(player.signalBurst ?? 0, .4 + .6 * strikeK); comboI = 0; }

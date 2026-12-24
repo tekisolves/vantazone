@@ -1,4 +1,4 @@
-// NO POPS (0.103): the last thing that touches his joints, every frame.
+// NO POPS (0.107): the last thing that touches his joints, every frame.
 //
 // Many layers shape him (clips, style, feet, limbs), each right on its own, and now and then two of them hand over in a single frame: a knee snaps, a foot
 // flicks. This catches that and nothing else. It watches how much each joint's turning speed CHANGES from frame to frame. A muscle can only change that so
