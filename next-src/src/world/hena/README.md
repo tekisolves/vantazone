@@ -11,6 +11,11 @@ Sandbox only: `next/?hena`. Nothing in Explore, the campaign or Skree's page loa
 | `HenaBody.js` | How she holds herself: SHAPES are drawn with a few points, POSES say how she moves |
 | `Limbs.js` | Legs, the paw that holds the orb, whiskers |
 | `power.js` | The orb, the Great Cleanse, the loom (her work) |
+| `Effort.js` | **What a breath costs her**: the draw, the hold, the kick, the push, the empty. Only numbers; everyone else reads them |
+| `harness.js` | Her armour plates (she grew them) and the silk and gold harness (the Voice made it) |
+| `HenaRider.js` | Someone on her head. POSES is a table: add a row to add a way of riding |
+| `ground.js` | The ground fire, the practice figures, the steam from her nose |
+| `../mount/Friends.js` | Who a beast can't hurt. Every beast should send its harm through here |
 | `weather.js` | Sky, cloud sea, clouds that open, rain, lightning |
 | `estate.js` | Rough draft of the five islands and her den |
 | `../mount/Serpent.js` | Any long body. It knows nothing about dragons, so her mother can use it |
@@ -31,8 +36,13 @@ Sandbox only: `next/?hena`. Nothing in Explore, the campaign or Skree's page loa
 - Her mother is never named. Somebody hums, somebody taught her to lie still. That is all.
 - Bones TURN towards a shape, they are never pulled by springs. That is what stops the tail rattling (`Serpent.js`, step 4).
 
+- Nobody steers her. A rider asks with a flat hand, and she decides. No reins, no bit, ever.
+- Her fire never hurts her own side: the one she follows, her rider, and anyone with the same `side`. `Friends.js` decides, nobody else.
+- In the air she burns in a line. Near the ground she pours, and it spreads in a ring.
+- The harness covers nothing. Her scales are her armour: `hena.brace()` stands them up in a wave, `hena.brace(false)` lays them down.
+
 ## Cost (phone version, measured by `tests/hena.py`)
-96k to 149k triangles and 18 to 22 draws a frame. Limits: 150k and 60. The 149k is Speak, because the Runner is there too. **There is no room left in Speak**: anything new there has to replace something.
+87k to 149k triangles and 19 to 30 draws a frame. Limits: 150k and 60. The most expensive are Ride, Ground fire and Speak, because the Runner is there too. **There is no room left in those three**: anything new there has to replace something.
 
 Her size is one number: `GROW` in `skin.js`. She is 62 m long.
 

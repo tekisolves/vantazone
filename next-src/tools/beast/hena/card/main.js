@@ -17,7 +17,7 @@ const Real = window.XMLHttpRequest; window.XMLHttpRequest = class extends EventT
 async function go() {
   const c = document.getElementById('c'), phone = matchMedia('(pointer:coarse)').matches, engine = new Engine(c, true, { stencil: true, powerPreference: 'high-performance' }), tier = phone ? { name: 'LOW', phone: true, shadows: false } : { name: 'MID', phone: false, shadows: true };
   CAPS.lowp = !engine.getCaps().highPrecisionShaderSupported; let sharp = Math.min(devicePixelRatio || 1, phone ? 1.4 : 1.5); engine.setHardwareScalingLevel(1 / sharp);
-  const scene = await henaShow(engine, tier, { assets: './', bin: bytes('hena.bin'), skreeGlb: 'skree.glb', sfx: Object.fromEntries(['hena_song.mp3', 'hena_cry.mp3', 'hena_laugh.mp3', 'hena_theme.mp3', 'boom.mp3', 'gather.mp3'].map(n => [n, bytes(n)])) });
+  const scene = await henaShow(engine, tier, { assets: './', bin: bytes('hena.bin'), skreeGlb: 'skree.glb', sfx: Object.fromEntries(['hena_song.mp3', 'hena_cry.mp3', 'hena_laugh.mp3', 'hena_theme.mp3', 'boom.mp3', 'gather.mp3', 'clink0.mp3', 'jump.mp3', 'land.mp3'].map(n => [n, bytes(n)])) });
   engine.runRenderLoop(() => scene.render()); addEventListener('resize', () => engine.resize()); document.getElementById('wait').remove(); window.READY = scene.show;
   // slower machine: fewer pixels, same detail. It looks at a whole 3 seconds before deciding, only ever steps DOWN after the start, and stops after a few steps:
   // a picture that keeps changing size looks like a glitch

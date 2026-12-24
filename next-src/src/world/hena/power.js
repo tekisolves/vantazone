@@ -11,10 +11,10 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { glide, clamp, near, smooth } from '../mount/spring.js';
-const S = Effect.ShadersStore, NOISE = `float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}`;
+const S = Effect.ShadersStore; export const NOISE = `float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}`;
 const V3 = a => new Vector3(...a);
-function mesh(scene, name, data, idx, mat) { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = data.position[0]; vd.indices = idx; vd.applyToMesh(m); for (const [k, [a, s]] of Object.entries(data)) if (k !== 'position') m.setVerticesData(k, new Float32Array(a), false, s); m.material = mat; m.alwaysSelectAsActiveMesh = true; m.isPickable = false; return m; }
-function glow(scene, name, attributes, uniforms) { const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, { attributes, uniforms: ['viewProjection', 'eye', 't', ...uniforms], needAlphaBlending: true }); m.backFaceCulling = false; m.disableDepthWrite = true; m.alphaMode = Constants.ALPHA_PREMULTIPLIED; m.onBindObservable.add(() => m.getEffect()?.setVector3('eye', scene.activeCamera.globalPosition)); return m; }
+export function mesh(scene, name, data, idx, mat) { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = data.position[0]; vd.indices = idx; vd.applyToMesh(m); for (const [k, [a, s]] of Object.entries(data)) if (k !== 'position') m.setVerticesData(k, new Float32Array(a), false, s); m.material = mat; m.alwaysSelectAsActiveMesh = true; m.isPickable = false; return m; }
+export function glow(scene, name, attributes, uniforms) { const m = new ShaderMaterial(name, scene, { vertex: name, fragment: name }, { attributes, uniforms: ['viewProjection', 'eye', 't', ...uniforms], needAlphaBlending: true }); m.backFaceCulling = false; m.disableDepthWrite = true; m.alphaMode = Constants.ALPHA_PREMULTIPLIED; m.onBindObservable.add(() => m.getEffect()?.setVector3('eye', scene.activeCamera.globalPosition)); return m; }
 
 // ---- THE ORB
 S.henaOrbVertexShader = `precision highp float;
@@ -47,6 +47,10 @@ uniform float t,k;
 void main(){float d=length(u),a=exp(-d*d*7.)*.40+exp(-d*3.2)*.16*(1.-d);a*=smoothstep(1.,.5,d)*k*(1.+.07*sin(t*1.9));gl_FragColor=vec4(cB*a,a*.15);}`;
 export class Orb { constructor(scene, hena) { this.hena = hena; const m = this.mat = new ShaderMaterial('henaOrb', scene, { vertex: 'henaOrb', fragment: 'henaOrb' }, { attributes: ['position'], uniforms: ['viewProjection', 'eye', 't', 'at', 'r', 'cA', 'cB', 'cC', 'storm'] }); m.onBindObservable.add(() => m.getEffect()?.setVector3('eye', scene.activeCamera.globalPosition)); const s = this.mesh = CreateSphere('henaOrb', { diameter: 2, segments: 14 }, scene); s.material = m; s.alwaysSelectAsActiveMesh = true; s.isPickable = false; this.halo = glow(scene, 'henaHalo', ['position'], ['at', 'r', 'cB', 'k']); this.quad = mesh(scene, 'henaHalo', { position: [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3] }, [0, 1, 2, 0, 2, 3], this.halo); this.c = hena.table.calm.fire.map(x => [...x]); this.t = 0; }
   tick(dt) { this.t += dt; const h = this.hena, k = near(dt, 1.8), F = h.table[h.mood].fire; this.c = this.c.map((c, i) => c.map((x, j) => x + (F[i][j] - x) * k)); const o = h.table[h.mood].orb, c = h.orb.col; c.x += (o[0] - c.x) * k; c.y += (o[1] - c.y) * k; c.z += (o[2] - c.z) * k; const [a, b, d] = this.c.map(V3); for (const m of [this.mat, this.halo]) { m.setVector3('at', h.orb.at); m.setFloat('t', this.t); m.setVector3('cB', c); } this.mat.setFloat('r', h.orb.r); this.mat.setVector3('cA', a); this.mat.setVector3('cC', d); this.mat.setFloat('storm', h.fury || 0); this.halo.setFloat('r', h.orb.r * (7 + 4 * h.glow)); this.halo.setFloat('k', .75 + .5 * h.glow); } }
+
+// where his hand touches her, she lights up a little: that is how he asks
+export class Palm { constructor(scene, hena) { this.hena = hena; this.mat = glow(scene, 'henaHalo', ['position'], ['at', 'r', 'cB', 'k']); this.quad = mesh(scene, 'henaPalm', { position: [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3] }, [0, 1, 2, 0, 2, 3], this.mat); this.quad.setEnabled(false); this.t = 0; }
+  tick(dt, at, k) { this.t += dt; this.quad.setEnabled(k > .02); if (k <= .02) return; const m = this.mat; m.setVector3('at', at); m.setFloat('t', this.t); m.setFloat('r', (.5 + .5 * k) * (this.size || 1)); m.setFloat('k', k * 1.6); m.setVector3('cB', this.colour || this.hena.orb.col); } }
 
 // ---- THE GREAT CLEANSE. q = corner across, corner along, seed, size
 S.henaFireVertexShader = `precision highp float;
@@ -86,8 +90,8 @@ varying vec4 k;
 void main(){float s=q.z,a=s*123.7,b=fract(s*17.31),c=fract(s*41.7);vec3 x=normalize(cross(dir,vec3(.02,1.,.01))),y=cross(x,dir);
  float age=fract(t*(.42+.25*c)+s),far=reach*1.05*(1.-pow(1.-age,1.5)),wide=(.4+far*.185)*sqrt(b);vec3 o=at+dir*far+(x*cos(a+age*2.)+y*sin(a+age*2.))*wide+vec3(0.,far*far*.0030-age*age*2.,0.);
  float g=fract(t*(.36+.22*c)+s*3.),h=1.-g;vec3 sph=normalize(vec3(cos(a),1.7*b-.75,sin(a))+dir*.8);vec3 i=at+(sph*cos(h*2.2)+cross(dir,sph)*sin(h*2.2))*(h*h*(9.+9.*c)+.2);
- float in_=step(.02,suck);vec3 p=mix(o,i,in_);float life=mix(smoothstep(0.,.05,age)*smoothstep(1.,.75,age)*fire,smoothstep(0.,.25,g)*smoothstep(1.,.9,g)*suck,in_);
- vec3 f=normalize(eye-p),X=normalize(cross(vec3(0.,1.,0.),f)),Y=cross(f,X);float turn=a+t*(.6+c),fl=pow(max(0.,sin(t*(2.2+3.*c)+a*5.)),10.);float sz=(.34+.46*b*b)*mix(1.,.55,in_)*(1.+1.5*fl)*(1.+.012*length(eye-p));
+ float in_=step(.02,suck);vec3 p=mix(o,i,in_);float life=mix(smoothstep(0.,.05,age)*smoothstep(1.,.75,age)*fire*step(age,fire*1.15),smoothstep(0.,.25,g)*smoothstep(1.,.9,g)*suck,in_);
+ vec3 f=normalize(eye-p),X=normalize(cross(vec3(0.,1.,0.),f)),Y=cross(f,X);float turn=a+t*(.6+c),fl=pow(max(0.,sin(t*(2.2+3.*c)+a*5.)),10.);float sz=(.34+.46*b*b)*mix(1.,.55,in_)*(1.+1.5*fl)*(1.+.012*length(eye-p))*mix(.34,1.,smoothstep(10.,45.,reach));
  u=q.xy*(1.+0.*turn);k=vec4(life,fl,s,turn);gl_Position=viewProjection*vec4(p+(X*q.x+Y*q.y)*sz,1.);}`;
 S.henaGemFragmentShader = `precision highp float;
 varying vec2 u;

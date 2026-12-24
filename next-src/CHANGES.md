@@ -4,6 +4,12 @@
 - New showcase `next/?hena`: Patrol, Hover, Speak, Her work, Great Cleanse, With Skree, Rest, five moods, and one button that plays it all. Nothing in the game loads her yet.
 - **Body**: 62 m long, no wings. One spine drives everything (`src/world/mount/Serpent.js`), and no joint can bend more than 24 degrees. Her mother can use the same file.
 - **Round 2 (Khaya's feedback)**: tail no longer rattles, orb gripped in a closed claw, about three times the feathers, thicker hooked claws, beast face with gold spines, stripes and a horn ruff, liquid metal gold, pulsing gold tattoos, gold and black horns when furious, vanta blue blaze with diamonds and a charge that climbs her spine, new lines, fly-over camera on Patrol.
+- **Round 3: a rider, a harness, armour, and what her fire costs her**
+  - The Runner gets on over her nose, she tosses him up, and he stands between her antlers. No reins. He asks with a palm, hangs from the horn in turns, lies flat in dives, covers his eyes from the fire (`HenaRider.js`).
+  - Harness: silk and gold, it covers nothing. Her scales are her armour: they rise and lock in a wave, and lightning runs off them (`harness.js`).
+  - Breathing fire has weight: two breaths in, a held moment when the plates slam shut, a kick that throws her back up to 5 m, a push she leans into, and steam and heavy breath after (`Effort.js`).
+  - Ground fire: over the shoulder of whoever she follows, spreading in a ring (`ground.js`).
+  - `mount/Friends.js`: a beast's power never hurts its own side. Ready for Skree too, not connected to her yet.
 - **Moods** are one table (`src/world/hena/moods.js`): colours, face, orb, fire and weather change together, from the nose to the tail.
 - **Estate**: rough draft of five islands in the clouds, with her den.
 - Her head and paws are sculpted in code (`tools/beast/hena/sculpt.py`). No outside model.

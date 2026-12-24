@@ -109,7 +109,7 @@ def head(tris=(9000, 3200)):
     def spike(pts, kind, part=None, sd=6, k=4):
         a = tube(pts, sd, k); U = np.stack([a[3], np.tile(np.arange(sd) / sd, len(a[0]) // sd)], -1); return a, kind, part, U
     def put(a, kind, part, U, both_=True): [H.add(q[0], q[1], q[2], kind, None, part, U if kind == 2 else None) for q in ((a[:3], mirror(*a[:3])) if both_ else (a[:3],))]
-    for z, y, l in [(1.90, .43, .10), (1.64, .455, .13), (1.36, .54, .17), (1.06, .66, .22), (.72, .77, .28), (.36, .79, .34)]: put(*spike([(0, y - .06, z + .03, .040 + l * .10), (0, y + l * .45, z - l * .30, .030 + l * .06), (0, y + l * .8, z - l * 1.1, .003)], 1), both_=False)
+    for z, y, l in [(1.90, .43, .10), (1.64, .455, .13), (1.36, .54, .17), (1.06, .66, .22), (.72, .77, .28), (.36, .79, .17)]: put(*spike([(0, y - .06, z + .03, .040 + l * .10), (0, y + l * .45, z - l * .30, .030 + l * .06), (0, y + l * .8, z - l * 1.1, .003)], 1), both_=False)
     for (x, y, z), l in [((.40, .66, .84), .20), ((.55, .74, .54), .28), ((.67, .84, .20), .36)]: put(*spike([(x, y - .05, z, .044), (x + l * .22, y + l * .42, z - l * .35, .034), (x + l * .34, y + l * .62, z - l * 1.15, .003)], 1))
     for (x, y, z), d, l, r in [((.58, .14, .18), (.62, .30, -.85), .85, .085), ((.60, -.02, .10), (.72, .02, -.80), 1.0, .090), ((.55, -.18, .10), (.66, -.24, -.80), .90, .080), ((.46, -.32, .16), (.46, -.52, -.76), .70, .066)]:
         c = V(x, y, z); D = V(*d); put(*spike([(*c, r), (*(c + D * l * .45 + V(.05, 0, 0)), r * .72), (*(c + D * l * .82 + V(.02, .06, -.02)), r * .40), (*(c + D * l + V(-.02, .16, .0)), .004)], 2, None, 7, 4))
@@ -130,7 +130,22 @@ def paw():
     return H.done()
 
 def lighter(H, tris):                                                      # the same shape with fewer triangles, for phones. Each corner takes its paint from the nearest old one
-    v, n, t, *rest = H; w, q = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=tris, agg=3); near = scipy.spatial.cKDTree(v + n * 1e-4).query(w)[1]; return (w.astype(float), n[near], q.astype(int), *[r[near] for r in rest])
+    v, n, t, *rest = H; w, q = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_count=tris, agg=3); near = scipy.spatial.cKDTree(v + n * 1e-4).query(w)[1]; q = q.astype(int); f = np.cross(w[q[:, 1]] - w[q[:, 0]], w[q[:, 2]] - w[q[:, 0]]); back = np.einsum('ij,ij->i', f, n[near][q].mean(1)) < 0; q[back] = q[back][:, ::-1]; print('  turned round:', back.sum(), 'of', len(q)); return (w.astype(float), n[near], q, *[r[near] for r in rest])
+
+# THE HEAD PIECE of her harness. It is laid on the clay itself, so it fits her and nobody else. kind 1 = gold, 7 = silk (u across, v along)
+def top(x, z, lo=.2, hi=1.3):                                             # how high her skull is at this point
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); a, b = np.full(x.shape, lo), np.full(x.shape, hi)
+    for _ in range(26): m = (a + b) / 2; d = skull(np.stack([x, m, z], -1)); a = np.where(d < 0, m, a); b = np.where(d < 0, b, m)
+    return (a + b) / 2
+def tackle():
+    H = Heap(); nx, nz = 11, 13; gx, gz = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(0, 1, nz)); X = gx * (.33 - .10 * gz ** 2 - .05 * (1 - gz) ** 3); Z = .13 - .80 * gz - .05 * np.abs(gx) ** 2 * (1 - 2 * gz); Y = top(X, Z)
+    edge = np.maximum(np.abs(gx) ** 6, np.abs(gz * 2 - 1) ** 10); Y = Y + .040 - .034 * edge; v = np.stack([X, Y, Z], -1).reshape(-1, 3); t = np.array([[i * nx + k, (i + 1) * nx + k, i * nx + k + 1] for i in range(nz - 1) for k in range(nx - 1)] + [[i * nx + k + 1, (i + 1) * nx + k, (i + 1) * nx + k + 1] for i in range(nz - 1) for k in range(nx - 1)])
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); fl = f[:, 1] < 0; t[fl] = t[fl][:, ::-1]; n = np.zeros_like(v); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); [np.add.at(n, t[:, k], f) for k in range(3)]; n /= np.linalg.norm(n, axis=1, keepdims=True); H.add(v, t, n, 7, None, None, np.stack([gx.ravel(), gz.ravel()], -1))
+    y = float(top(.27, .16)); hoop = [(-.285, y - .05, .15, .030), (-.255, y + .15, .135, .027), (-.15, y + .33, .115, .030), (0, y + .38, .105, .034), (.15, y + .33, .115, .030), (.255, y + .15, .135, .027), (.285, y - .05, .15, .030)]; a = tube(hoop, 8, 5); H.add(a[0], a[1], a[2], 1)
+    for s in (-1, 1):                                                     # two cords of silk from the hoop, back over the skull and away under the mane
+        z = np.linspace(.14, -.62, 7); x = .285 + .09 * np.sin(np.linspace(0, 2.4, 7)); a = tube([(s * p, float(top(p, q)) + .012, q, .024) for p, q in zip(x, z)], 6, 3); H.add(a[0], a[1], a[2], 7, None, None, np.stack([np.zeros(len(a[0])), a[3] * 2], -1))
+        c = V(s * .285, y - .02, .15); a = tube([(*(c + V(0, .05 * np.sin(q), .05 * np.cos(q))), .014) for q in np.linspace(0, 6.6, 9)], 5, 2); H.add(a[0], a[1], a[2], 1)
+    return H.done()
 
 def shade(v, n, t, reach, rays=48):                                       # baked shade: how much sky each corner can see
     m = trimesh.Trimesh(v, t, process=False); rng = np.random.default_rng(4); d = rng.normal(size=(rays, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); o = v + n * .012; hit = np.zeros(len(v)); tot = np.zeros(len(v))
@@ -141,8 +156,8 @@ def pack(name, H, reach):
     v, n, t, k, face, part, uv = H; ao = shade(v, n, t, reach); print(name, len(t), 'triangles', len(v), 'corners'); return dict(p=v, n=n, a=np.concatenate([ao[:, None], k[:, None], uv], 1), face=face, part=part), t
 if __name__ == '__main__':
     lo = '--lite' in sys.argv; meta, blob_ = {}, b''
-    for name, H, reach in [('head', head(), .5), ('headLite', head((3000, 1000)), .5), ('paw', paw(), .25), ('pawLite', lighter(paw(), 1050), .25)]:
+    for name, H, reach in [('head', head(), .5), ('headLite', head((3000, 1000)), .5), ('paw', paw(), .25), ('pawLite', lighter(paw(), 1050), .25), ('headInk', lighter(head((3000, 1000)), 5600), .5), ('tackle', tackle(), .3)]:
         A, t = pack(name, H, reach); meta[name] = {'n': len(A['p']), 'tris': len(t), 'at': {}}
         for key, arr in list(A.items()) + [('i', t)]:
             arr = np.asarray(arr); s = 1 if key == 'i' else (2000 if key == 'p' else 100 if key in 'a' else 10000 if key in ('n', 'face') else 5000); raw = arr.astype('<u2') if key == 'i' else np.clip(np.round(arr * s), -32767, 32767).astype('<i2'); raw = raw.tobytes(); raw += b'\0' * (-len(raw) % 4); meta[name]['at'][key] = [len(blob_), arr.size, arr.shape[1], s]; blob_ += raw
-    meta['eye'] = {'at': EYE.tolist(), 'r': EYE_R, 'out': EYE_OUT.tolist()}; h = json.dumps(meta).encode(); h += b' ' * (-len(h) % 4); open(sys.argv[1], 'wb').write(struct.pack('<I', len(h)) + h + blob_); print('wrote', sys.argv[1], 4 + len(h) + len(blob_), 'bytes')
+    meta['ridge'] = [[round(float(z), 3), round(float(top(.10, z)) + .035, 4)] for z in np.linspace(.25, -.95, 13)]; meta['crown'] = [0, float(top(0, -.10)) + .03, -.10]; y = float(top(.27, .16)); meta['hoop'] = [.12, y + .36, .11]; meta['eye'] = {'at': EYE.tolist(), 'r': EYE_R, 'out': EYE_OUT.tolist()}; h = json.dumps(meta).encode(); h += b' ' * (-len(h) % 4); open(sys.argv[1], 'wb').write(struct.pack('<I', len(h)) + h + blob_); print('wrote', sys.argv[1], 4 + len(h) + len(blob_), 'bytes')

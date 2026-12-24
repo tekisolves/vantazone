@@ -15,4 +15,5 @@ export const MOODS = {
 export const DEEP = { sky: '#9fb2d6', dark: .74, rain: 0, storm: 0, wind: .1, sun: .30 };                               // her den, far down in the cloud
 export const linear = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);                  // (the shaders add light up the way it adds up in life)
 export const KEYS = ['back', 'side', 'belly', 'gold', 'tip', 'aura'];
+export const STORM = { sky: '#8593b4', dark: .60, rain: .55, storm: 0, wind: 1, sun: .22 };                          // the weather she stands in to show what her scales are for
 export const GATHER = { sky: '#86a6e0', dark: .55, rain: 0, storm: 0, wind: 1, sun: .16 };                        // while she charges, she drinks the light out of the sky

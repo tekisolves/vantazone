@@ -18,8 +18,10 @@ export const JOINTS = 44, CHAIN = 7, CHAINS = 6, PAW = [1.22 * GROW, 1.12 * GROW
 export const COLOURS = ['back', 'side', 'belly', 'gold', 'tip', 'aura'];  // the order of a mood's colours
 
 const S = Effect.ShadersStore;
-const COMMON = `precision highp float;precision highp int;
-uniform mat4 viewProjection;uniform vec3 eye;uniform float t;uniform vec2 charge;
+export const COMMON = `precision highp float;precision highp int;
+uniform mat4 viewProjection;uniform vec3 eye;uniform float t;uniform vec2 charge,guard;uniform float slam;
+// GUARD: her scales stand up and lock, in a wave from head to tail. guard = (how far the wave has got, how strong). fury keeps them half raised
+float flare(float s){float e=(s-guard.x)*8.;return min(1.15,guard.y*(exp(-e*e)*.75+.50*smoothstep(guard.x+.02,guard.x-.10,s))+smoothstep(charge.x-.03,charge.x+.05,s)*charge.y*.80*(1.-slam));}
 float lit_(float s){return smoothstep(charge.x-.03,charge.x+.05,s)*charge.y;}   // has the charge climbed past here yet?
 #define NJ ${JOINTS}
 uniform vec4 sp[NJ];uniform vec3 su[NJ];                                    // the curve: where, how thick (w), and which way is up
@@ -30,8 +32,8 @@ void spine(float s,out vec3 P,out vec3 T,out vec3 U,out float r){float x=clamp(s
  P=cr(a,b,c,d,f);T=normalize(crd(a,b,c,d,f)+1e-6);r=mix(sp[i].w,sp[i+1].w,f);vec3 u=mix(su[i],su[i+1],f);U=normalize(u-T*dot(u,T));if(s>1.)P+=T*(s-1.)*float(NJ-1)*length(c-b);}
 `;
 // the light, the mood's colours, gold, scales: what every part is painted with
-const PAINT = `precision highp float;
-uniform vec3 eye,sunDir,sunCol,skyCol,groundCol,fogCol,orbAt,orbCol;uniform vec4 fogR;uniform float t,sweep,glow,wet;uniform vec3 palA[6],palB[6];uniform vec2 charge;
+export const PAINT = `precision highp float;
+uniform vec3 eye,sunDir,sunCol,skyCol,groundCol,fogCol,orbAt,orbCol;uniform vec4 fogR;uniform float t,sweep,glow,wet;uniform vec3 palA[6],palB[6];uniform vec2 charge,guard;
 varying vec3 vP,vN;varying vec4 vA;varying vec3 vL;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
@@ -39,7 +41,7 @@ float moodK,moodEdge;vec2 flowAt;                                       // flowA
 void mood(float s){flowAt=vec2(s*62.,vA.y);float w=.20,j=s+.03*sin(vP.x*3.+vP.y*2.);moodK=1.-smoothstep(sweep-w,sweep,j);moodEdge=4.*moodK*(1.-moodK);}
 vec3 pal(int i){return mix(palA[i],palB[i],moodK);}
 // THE CHARGE: before the Great Cleanse her power climbs from the tail to the head, plate by plate. charge = (how far it has got, how strong)
-vec3 surge(float s){float on=smoothstep(charge.x-.02,charge.x+.03,s),e=(s-charge.x)*17.;return mix(pal(5),vec3(.75,.95,1.),.25)*charge.y*(on*(.55+.25*sin(s*40.+t*9.))+1.5*exp(-e*e));}
+vec3 surge(float s){float on=smoothstep(charge.x-.02,charge.x+.03,s),e=(s-charge.x)*17.;float g=(s-guard.x)*13.;return mix(pal(5),vec3(.75,.95,1.),.25)*(charge.y*(on*(.55+.25*sin(s*40.+t*9.))+1.5*exp(-e*e))+guard.y*.75*exp(-g*g));}
 // three soft tones: cool shade, middle, warm light. ao = baked shade
 vec3 lit(vec3 alb,vec3 N,float ao,vec3 V){float h=dot(N,sunDir)*.5+.5-(1.-ao)*.34;vec3 key=smoothstep(vec3(.36,.40,.43),vec3(.80,.78,.76),vec3(h))*mix(.72,1.06,smoothstep(.6,1.,h));
  float up=N.y*.5+.5;vec3 amb=mix(groundCol,skyCol,up*up*(3.-2.*up))*mix(vec3(.42,.46,.56),vec3(1.),ao);vec3 c=alb*(amb+sunCol*key);
@@ -87,7 +89,7 @@ void main(){vec3 P,T,U;float r;spine(ring.x,P,T,U,r);vec3 R=cross(U,T);float c=c
  ${AURAV}
 #endif
  vP=P;vN=N;gl_Position=viewProjection*vec4(P,1.);}`;
-S.henaBodyFragmentShader = PAINT + `uniform float round_,aura;
+S.henaBodyFragmentShader = PAINT + `uniform float round_,aura,chest;
 void main(){mood(vA.x);
 #ifdef INK
  ${INKED}
@@ -110,8 +112,9 @@ void main(){mood(vA.x);
  // GOLD: the rims of the scales along her back, a fine seam where back meets belly, and a light that travels down both
  float run=pow(.5+.5*sin(vA.x*30.-t*1.7),8.),rim=smoothstep(.80,.90,k.x)*seen*smoothstep(.55,.86,c+.10*k.z),seam=(1.-smoothstep(.018,.034+fwidth(c),abs(c+.53)))*(.55+.45*smoothstep(.5,.2,abs(fract(vA.z*.5)-.5)));
  float g=max(rim*(.55+.45*k.z),seam);float far=1.-seen;g=max(g,far*.16*smoothstep(.7,1.,c));col=mix(col,gold(n,V,ao,run*.9+.15+moodEdge*1.5),g);
- float flank=smoothstep(-.44,-.30,c)*smoothstep(.80,.55,c)*smoothstep(.015,.05,vA.x)*smoothstep(.93,.84,vA.x);if(flank>0.)col=inked(col,tattoo(vec2(vA.x*62.1,(a-1.42)*vA.w),clamp(vA.w*.92,.25,1.1))*flank,vA.x,n,V,ao);
- col+=pal(3)*moodEdge*.22*(ed+.15);col+=surge(vA.x)*(.10+.75*ed*smoothstep(-.1,.7,c)+.9*seam);                      // light comes up between the scales
+ float flank=smoothstep(-.44,-.30,c)*smoothstep(.56,.40,c)*smoothstep(.015,.05,vA.x)*smoothstep(.93,.84,vA.x);if(flank>0.)col=inked(col,tattoo(vec2(vA.x*62.1,(a-1.42)*vA.w),clamp(vA.w*.92,.25,1.1))*flank,vA.x,n,V,ao);
+ col+=pal(3)*moodEdge*.22*(ed+.15);{float hot=exp(-pow((vA.x-.17)*11.,2.))*chest*chest*smoothstep(.45,-.55,c);col+=pal(5)*hot*(.16+1.2*(1.-smoothstep(.0,.13,min(pf,1.-pf)))*belly+.5*ed);}                    // the fire is already in there: it shows between the plates of her chest
+ col+=surge(vA.x)*(.10+.75*ed*smoothstep(-.1,.7,c)+.9*seam);                      // light comes up between the scales
  gl_FragColor=show(col,1.);}`;
 
 // ---- HEAD. face (snarl, brow inside, brow outside, mouth corner) and part (jaw, upper lid, lower lid) say how much each corner joins in
@@ -256,8 +259,8 @@ S.henaFeatherFragmentShader = PAINT + `void main(){mood(vA.x);float u=vA.y,x=vA.
 
 for (const k in S) if (k.startsWith('hena')) S[k] = S[k].replace(/\}\s*(attribute|varying|uniform) /g, '}\n$1 ');        // (Babylon wants these words at the start of a line)
 
-const ATTR = { Body: ['position', 'ring'], Head: ['position', 'normal', 'a', 'face', 'part'], Eye: ['position', 'side'], Limb: ['position', 'normal', 'part', 'limb', 'a'], Feather: ['position', 'fa', 'fb', 'fc'] };
-const UNI = ['viewProjection', 'eye', 't', 'sp', 'su', 'breath', 'head', 'mv', 'lids', 'jawA', 'eyeAt', 'eyeOut', 'eyeR', 'ch', 'cref', 'pq', 'curl', 'limbS', 'drag', 'puff', 'len_', 'round_', 'aura', 'sunDir', 'sunCol', 'skyCol', 'groundCol', 'fogCol', 'fogR', 'orbAt', 'orbCol', 'sweep', 'glow', 'wet', 'palA', 'palB', 'irisA', 'irisB', 'gazeL', 'gazeR', 'pupil', 'fury', 'shine', 'charge'];
+export const ATTR = { Body: ['position', 'ring'], Head: ['position', 'normal', 'a', 'face', 'part'], Eye: ['position', 'side'], Limb: ['position', 'normal', 'part', 'limb', 'a'], Feather: ['position', 'fa', 'fb', 'fc'], Plate: ['position', 'pl', 'pq2'], Tackle: ['position', 'normal', 'a', 'hs'] };
+const UNI = ['viewProjection', 'eye', 't', 'sp', 'su', 'breath', 'head', 'mv', 'lids', 'jawA', 'eyeAt', 'eyeOut', 'eyeR', 'ch', 'cref', 'pq', 'curl', 'limbS', 'drag', 'puff', 'len_', 'round_', 'aura', 'sunDir', 'sunCol', 'skyCol', 'groundCol', 'fogCol', 'fogR', 'orbAt', 'orbCol', 'sweep', 'glow', 'wet', 'palA', 'palB', 'irisA', 'irisB', 'gazeL', 'gazeR', 'pupil', 'fury', 'shine', 'charge', 'guard', 'slam', 'chest'];
 // wear(scene, 'Body', 'INK')  -> one material. `pass`: nothing, 'INK' or 'AURA'
 export function wear(scene, part, pass = '', ink = 1.7) {
   const m = new ShaderMaterial('hena' + part + pass, scene, { vertex: 'hena' + part, fragment: 'hena' + part }, { attributes: ATTR[part], uniforms: UNI, needAlphaBlending: pass === 'AURA', defines: pass ? [`#define ${pass}`, `#define INKW ${ink.toFixed(2)}`] : ['#define INKW 1.0'] });

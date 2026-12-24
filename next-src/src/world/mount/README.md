@@ -39,3 +39,6 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 
 ## Long bodies
 `new Serpent(joints, metres, radius)`, then `step(dt, head, pose)`. Give it a head and the body follows. `BEND` is the most a joint may turn. See `src/world/hena/HenaBody.js`.
+
+## Friends
+`side = new Friends(rider)`, then `side.burn(targets, heatAt, dt, power)`. Foes are hurt, friends are only bathed in it. It is the one place that decides, so a beast can attack freely while someone it follows stands in the middle.
