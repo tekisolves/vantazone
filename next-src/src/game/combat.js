@@ -76,6 +76,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (sing) { Object.assign(f, { brain: choir.brain, foes, seenBy: player.pos, clan: 'choir', noGun: true, flank: foes.length % 2 ? 1 : -1 }); f.setRole(role); f.spawn(world, { x, z }, 0); if (role === 'hollow') choir.blade(f); foes.push(f); return f; }
      Object.assign(f, { brain, foes, seenBy: player.pos, flank: [-1, 1, 0, 1.6, -1.6, 0][foes.length % 6] }); f.setRole(role); f.spawn(world, { x, z }, 0); f.arm(makeGun); foes.push(f); return f; }
   if (opt.only) for (const [x, z, r] of opt.only) add(x + OX, z + OZ, false, r);   // (0.103 the training ring brings its own)
+  else if (opt.roster) opt.roster.forEach((r, i) => add(OX + (i % 5) * 3 - 6, OZ + 200 + i, false, r));   // (0.111 the big ring: who there is; ring/arena.js says who comes)
   else { for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const r = ROLE_ORDER[foes.length % ROLE_ORDER.length]; add(x + OX, z + OZ, r === 'trooper' && foes.length % 2 === 0 && foes.length > 0, r); }
   add(OX, OZ + 24, false, ROLE_ORDER[foes.length % ROLE_ORDER.length]);
   for (const r of ['cantor', 'cantor', 'hollow']) add(OX, OZ - 30, false, r); }   // (0.73 parked by the mission until they come)
@@ -296,7 +297,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // ---- 0.108 ROUND YOU. In the open world whoever is close enough to fight you puts his gun away, takes a stance and circles; at most DUEL.many of them,
   // one at a time striking (duel.turnT). Walk away, fly off or draw your gun and they go back to theirs.
   const circle = makeCircler(player, brain.free), ring3 = [];
-  function putAway(fo, dt) { const want = fo.eng || fo.lance?.st ? 0 : 1, g = fo.gear?.root; if (fo.noGun !== !want && fo.clan !== 'choir') fo.noGun = !want; if (!g || fo.gunK === want || fo.gunK === undefined && want) return;   // (his gun: gone to his back in an eighth of a second, not in one frame)
+  function putAway(fo, dt) { const want = fo.eng || fo.lance?.st || fo.fists ? 0 : 1, g = fo.gear?.root; if (fo.noGun !== !want && fo.clan !== 'choir') fo.noGun = !want; if (!g || fo.gunK === want || fo.gunK === undefined && want) return;   // (his gun: gone to his back in an eighth of a second, not in one frame)
     const s0 = fo.gunS ?? (fo.gunS = g.scaling.x); fo.gunK = Math.max(0, Math.min(1, (fo.gunK ?? 1) + (want ? 1 : -1) * dt / .12)); g.scaling.setAll(s0 * Math.max(.01, fo.gunK)); const on = fo.gunK > .02; if (g.isEnabled(false) !== on) g.setEnabled(on); }
   function leave(fo) { fo.eng = false; fo.restF = null; fo.wx = fo.wz = 0; const i = ring3.indexOf(fo); if (i >= 0) ring3.splice(i, 1); if (/^M_Stance/.test(fo.state.F || '')) fo.clearFull(); if (!fo.dead && fo.clan !== 'choir' && fo.mind !== 'patrol' && fo.mind !== 'return') { fo.mind = 'move'; fo.spot = null; } }
   function engage(fo, d, dy, dt) { const P = player, wasIn = fo.eng, mine = duel.lock.foe === fo;

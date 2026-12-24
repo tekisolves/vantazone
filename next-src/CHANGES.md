@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.111.0 (24 Dec 2026): THE BIG RING
+`next/?ring` is now 180 metres of open floor where everything works on somebody: fists and the Lance, guns, spells, the dash, flight, walls to run on, a tower to climb. It runs by the rules of the real game, without the map, so it loads fast.
+
+| I want to change... | File |
+|---|---|
+| how big it is, what stands in it | `R` and `BLOCKS` in `src/ring/arena.js` |
+| who can come, how much health they have | `WHO` in `src/ring/arena.js` |
+
+- **You choose who comes**, on the panel at the top or with keys: `N` how many (1, 2, 4), `B` who (FISTS, GUNS, CHOIR, DUMMIES), `M` ENDLESS SIGNAL, so you can cast, dash and fly without waiting. It remembers your last choice.
+- **FISTS** leave their guns behind and walk up to you. **DUMMIES** stand still. Somebody falls, and three seconds later the next one is there. You fall, and you get up in the middle.
+- Rings on the floor at 10, 25 and 50 m, so you can read a distance.
+- **The small one-on-one ring** is at `next/?ring=duel` (and `?ring&foe=calm`, `?ring&foe=still`, as before).
+- Links can choose too: `?ring&who=guns&men=4`.
+- **Tests:** new `tests/arena.py`.
+
 ## 0.110.0 (24 Dec 2026): HE RUNS WITH HIS BODY
 Walking, running, sprinting and the dash rebuilt round the knees and the hips. The old legs were three stock clips stretched to fit every speed: at a sprint that gave near splits under a straight back.
 
