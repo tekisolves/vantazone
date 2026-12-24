@@ -10,7 +10,7 @@ import { clamp, wander } from './spring.js';
 export const FEEL = { bend: { finger: .92, broad: .40 }, droop: .42, twist: 34, spread: 13, stiff: { finger: 17, broad: 21 }, damp: .42, most: 52 };      // degrees, and how springy: lower damp = more swing
 
 export class Quills {
-  constructor(bones, list) { this.t = 0; this.all = list.map((q, i) => { const shaft = Vector3.FromArray(q.shaft), up = Vector3.FromArray(q.up); return { ...q, i, bone: bones.get(q.name), shaft, up, across: Vector3.Cross(shaft, up).normalize(), bend: 0, v: 0, fan: 0, turn: 0 }; }).filter(q => q.bone); this.q = new Quaternion(); this.r = new Quaternion(); }
+  constructor(bones, list) { this.t = 0; this.all = list.map((q, i) => { const shaft = Vector3.FromArray(q.shaft), up = Vector3.FromArray(q.up); return { ...q, i, bone: bones.get(q.name), shaft, up, across: Vector3.Cross(shaft, up).normalize(), bend: 0, v: 0, fan: 0, turn: 0 }; }).filter(q => q.bone && (q.kind === 'finger' || q.kind === 'broad')); this.q = new Quaternion(); this.r = new Quaternion(); }
   tick(dt, wing) { this.t += dt; const W = { 1: wing(1), '-1': wing(-1) }, D = Math.PI / 180, steps = Math.ceil(dt / .012), h = dt / steps, soft = 1 - Math.exp(-dt * 9);
     for (const q of this.all) { const w = W[q.side], far = q.kind === 'finger' ? .55 + .45 * q.u : .5 * q.u, open = 1 - w.shut, out = q.kind === 'finger' ? .6 + .4 * q.u : .5 + .5 * q.u, push = w.push(.25 + 1.45 * far) * FEEL.bend[q.kind] * out * open;
       const buzz = Math.sin(this.t * (31 + q.i % 7 * 2.3) + q.i * 1.9) * w.wind * 1.6 * out + wander(this.t * 1.7, q.i * .37) * 2.2 * open, fluff = w.ruffle * (9 + 7 * Math.sin(this.t * 34 + q.i * 2.4));

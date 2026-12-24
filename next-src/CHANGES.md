@@ -1,5 +1,12 @@
 # VANTA ZONE NEXT: changes
 
+## Skree: phoenix fire, and feathers with a mood (branch `skree`, sandbox only)
+- **The rule**: Hena is blue, weather and slow water. Skree is crimson, ember and plumage. Never mix them.
+- **Fire** (`src/world/skreeFire.js`): grows out of her feathers instead of sitting round her. A flame shaped like a feather on each long feather, three streamers behind her tail, feathers that glow from inside. It starts at her heart and runs outward, and goes out the other way round. The old skin flames are gone, only embers are left.
+- **Hackles** (`src/world/mount/Hackles.js`): crest, neck, ruff, a new ridge down her back and the tail tuft. Up row by row when she is cross, startled or at full power; flat when she hunts or flies fast; soft and round when she is content.
+- New **Annoyed** button. Only the raised tips smoulder.
+- New test: `tests/skree_mood.py`.
+
 ## Skree: supple wings, armour that rides, sleep (branch `skree`, sandbox only)
 - Skree is a **she**. Older comments still say "he".
 - **Wings**: every long feather has its own bone and spring (`src/world/mount/Quills.js`, 30 quills, made in `tools/beast/sculpt.py`). The beat runs from shoulder to tip, the wrist folds on the way up, feathers bend, twist and spread. Gliding, she holds a gull curve.

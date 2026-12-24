@@ -55,7 +55,11 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   mat.onBindObservable.add(() => mat.getEffect()?.setFloat('cHatch', CAPS.lowp ? 0 : .4));   // lighter hatching than on people: he is mostly black and white already
   // when he burns: a red rim on every edge of him that turns away from you, and an under-light from the fire
   mat.AddUniform('burnK', 'float', 0); mat.AddUniform('burnT', 'float', 0);
-  part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ' if(burnK>.01){float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}\n color.rgb=pow(max(c');
+  part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ` if(burnK>.01){if(vBeast.z>.5&&vBeast.z<1.5){float hd=length((vHead-vec3(0.,1.12,.28))*vec3(1.,1.,.8)),fr=burnK*4.3-.2,on=smoothstep(0.,.35,fr-hd),line=exp(-pow((hd-fr)*7.,2.))*step(burnK,.985),y=vBeast.y,x=abs(vBeast.x);
+   float vein=(1.-smoothstep(.05,.05+max(fwidth(vBeast.x),.02)*2.,x))*smoothstep(.05,.3,y),tip=smoothstep(.58,1.,y+.10*sin(burnT*1.6+hd*7.)),rim=smoothstep(.62,.95,x)*smoothstep(.3,.8,y),br=.80+.20*sin(burnT*2.1-hd*5.);
+   c=mix(c,c*vec3(.30,.05,.05),on*clamp(tip*1.1+rim*.6,0.,1.));c+=(vec3(.60,.016,.006)*(tip*tip*.95+rim*.34)+vec3(.95,.16,.02)*vein*.45)*on*br+vec3(1.,.24,.04)*line*.8;}
+  float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}
+ color.rgb=pow(max(c`);
   mat.onBindObservable.add(() => { const e = mat.getEffect(); e?.setFloat('burnK', me.power); e?.setFloat('burnT', me.t); });
   hide.material = mat; hide.renderOutline = true; hide.outlineWidth = 1.5; hide.outlineColor = ink(scene, '#17131a'); hide.receiveShadows = true;
 

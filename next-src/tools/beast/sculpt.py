@@ -152,8 +152,8 @@ def feather(root, d, n, length, width, col, bone, tip=None, curl=0., fold=.16, s
 
 # THE QUILLS: a bone for each long flight feather of the hand, and five for the broad ones behind the arm. world/mount/Quills.js bends, twists and spreads them
 QUILLS = []; PARENT = {}
-def quill(name, parent, at_, d, up, u, kind, shut):                     # d = along the feather, up = the top of the wing, shut = how far it turns to lie with the others when the wing closes
-    global B1; d = unit(d); up = unit(up - d * (up @ d)); ID[name] = len(names); names.append(name); B1 = np.vstack([B1, at_]); PARENT[name] = parent; QUILLS.append(dict(name=name, side=1 if name.endswith('L') else -1, kind=kind, u=float(u), shaft=d.round(4).tolist(), up=up.round(4).tolist(), shut=float(shut)))
+def quill(name, parent, at_, d, up, u, kind, shut=0, long=.3):                     # d = along the feather, up = the top of the wing, shut = how far it turns to lie with the others when the wing closes
+    global B1; d = unit(d); up = unit(up - d * (up @ d)); ID[name] = len(names); names.append(name); B1 = np.vstack([B1, at_]); PARENT[name] = parent; QUILLS.append(dict(name=name, side=1 if name.endswith('L') else -1, kind=kind, u=float(u), shaft=d.round(4).tolist(), up=up.round(4).tolist(), shut=float(shut), long=float(long), at=np.round(at_, 4).tolist()))
 def turned(d, to, up): d, to = unit(d - up * (d @ up)), unit(to - up * (to @ up)); return np.degrees(np.arctan2(np.cross(d, to) @ up, d @ to))
 # THE WINGS. From above: black. From below: a broad white band he only shows when he opens them
 for s, k in ((1, 'L'), (-1, 'R')):
@@ -176,8 +176,8 @@ for s, k in ((1, 'L'), (-1, 'R')):
     if (mm.face_normals[:R * 2] * (mm.triangles_center[:R * 2] - P[:R].mean(0))).sum() < 0: F = F[:, ::-1]
     add(P, F, np.array(Js), np.array(Ws), BLACK, FUR, tag='wing')
     fingers = [(i / 9, *at(2.02 + .92 * i / 9), back * (1 - .80 * (i / 9) ** 1.15) + along * (.42 + .75 * i / 9)) for i in range(10)]; broad = [(j / 4, *at(.16 + 1.86 * j / 4), back + along * (-.10 + .50 * (j / 4) ** 2)) for j in range(5)]
-    for i, (u, p, b, d) in enumerate(fingers): quill(f'Quill_P{i}_{k}', f'Wing_Hand_{k}', p, d, up, u, 'finger', turned(d, fingers[0][3], up))
-    for j, (u, p, b, d) in enumerate(broad): quill(f'Quill_S{j}_{k}', f'Wing_{"Arm" if j < 2 else "Fore"}_{k}', p, d, up, u, 'broad', 0)
+    for i, (u, p, b, d) in enumerate(fingers): quill(f'Quill_P{i}_{k}', f'Wing_Hand_{k}', p, d, up, u, 'finger', turned(d, fingers[0][3], up), 1.22 + .52 * np.sin(.35 + u * 2.3) - .20 * u)
+    for j, (u, p, b, d) in enumerate(broad): quill(f'Quill_S{j}_{k}', f'Wing_{"Arm" if j < 2 else "Fore"}_{k}', p, d, up, u, 'broad', 0, .80 + .34 * u)
     def near(t, g):                                                    # the quills nearest to a point of the wing: for feathers that have none of their own
         if t >= 2.02: return [(f'Quill_P{int(np.clip(round((t - 2.02) / .92 * 9), 0, 9))}_{k}', g)]
         c = np.clip((t - .16) / 1.86 * 4, 0, 4); j = min(3, int(c)); return [(f'Quill_S{j}_{k}', g * (1 - c + j)), (f'Quill_S{j + 1}_{k}', g * (c - j))]
@@ -199,13 +199,32 @@ hull = trimesh.util.concatenate([trimesh.Trimesh(o['P'], o['F'], process=False) 
 def surface(c, d):                                                     # walk outwards from the middle until the last skin we meet
     loc, _, _ = ray.intersects_location([c], [d], multiple_hits=True); return c + d * (max(np.linalg.norm(loc - c, axis=1)) if len(loc) else .2)
 axis = unit(neck1 - neck0); sx = A(1, 0, 0); sy = unit(np.cross(axis, sx)); sy = sy if sy[1] > 0 else -sy
+# THE HACKLES: feathers with a mood (world/mount/Hackles.js). A bone for each row of the neck: the back of it, each side, and the throat. She raises them row by row, from the head down
+def boss(p): J_, W_ = tuple(q[0] for q in neckbones(p - HEAD)); return names[J_[int(np.argmax(W_))]]
+def bossof(gs, rows):                                                   # the bone most of a group's feathers belong to
+    D = {}
+    for r_ in rows:
+        c_ = neck0 + (neck1 - neck0) * ((1 - min(5, r_) / 5) * .92 + .02)
+        for g_ in gs:
+            J_, W_ = tuple(q[0] for q in neckbones(surface(c_, sx * np.sin(g_) + sy * np.cos(g_)) - HEAD)); [D.__setitem__(j, D.get(j, 0) + w) for j, w in zip(J_, W_)]
+    return names[max(D, key=D.get)]
+def part(g): a = np.degrees(np.arctan2(np.sin(g), np.cos(g))); return 'nape' if abs(a) < 42 else 'throat' if abs(a) > 122 else 'sideL' if a > 0 else 'sideR'
+for r in range(6):
+    c = neck0 + (neck1 - neck0) * ((1 - r / 5) * .92 + .02); u = r / 5
+    for z, g in (('nape', 0), ('sideL', np.radians(80)), ('sideR', np.radians(-80)), ('throat', np.pi)):
+        if z == 'throat' and r % 2: continue
+        o = sx * np.sin(g) + sy * np.cos(g); p = surface(c, o); p = c + (p - c) * .93; quill(f'Hackle_{z}{r}', bossof(np.radians(dict(nape=(-30, 0, 30), sideL=(55, 80, 110), sideR=(-55, -80, -110), throat=(140, 180, 220))[z]), (r, r + 1) if z == 'throat' else (r,)), p, -axis + o * .5, o, u, z.rstrip('LR') if z != 'nape' else z, 0, .42)
+def hackle(z, r): return [(f'Hackle_{z}{r - r % 2 if z == "throat" else r}', 1 if z == 'nape' else .72)]            # (the ruff keeps some of its old hold on the neck, so it stays closed over her shoulders)
 for r in range(6):
     v = 1 - r / 5; n = [15, 17, 18, 18, 18, 17][r]; c = neck0 + (neck1 - neck0) * (v * .92 + .02)
     for i in range(n):
         g = 2 * np.pi * (i + .5 * (r % 2)) / n + rnd.normal(0, .05); o = sx * np.sin(g) + sy * np.cos(g); low = max(0, -np.cos(g)); p = surface(c, o); p = c + (p - c) * .965
         d = -axis * (1.0 + .1 * low) + o * (.50 + .12 * rnd.random()) + A(0, -.55 * low - .10, .10 * low); L = (.27 + .20 * (1 - v)) * (1 + .42 * low) * rnd.uniform(.88, 1.14); dark = np.cos(g) > .55 and r > 1
         bn = tuple(q[0] for q in neckbones(p - HEAD))
-        c0, c1 = (SOOT, BLACK) if dark else (BONE, SNOW) if (i + r) % 3 else (SHADE, BONE); feather(p, d, o + axis * .25, L, L * .50, c0, bn, c1, curl=-.10, fold=.10, seg=3, point=.42, tag='ruff')
+        c0, c1 = (SOOT, BLACK) if dark else (BONE, SNOW) if (i + r) % 3 else (SHADE, BONE); feather(p, d, o + axis * .25, L, L * .50, c0, bn, c1, curl=-.10, fold=.10, seg=3, point=.42, tag='ruff', quill=hackle(part(g), r))
+    # the long dark ones down the back of the neck: you only notice them when they stand up
+    for i in range(3 if r % 2 else 4):
+        g = (i - (1 if r % 2 else 1.5)) * .30; o = sx * np.sin(g) + sy * np.cos(g); p = surface(c, o); p = c + (p - c) * .96; feather(p, -axis + o * .20, o, .40 + .03 * r, .13, BLACK, tuple(q[0] for q in neckbones(p - HEAD)), BONE if (i + r) % 2 else SOOT, curl=.04, fold=.18, seg=3, point=.36, tag='hackle', both=SOOT, quill=hackle('nape', r))
 # the breastplate of feathers under it, and the crest: two long blades swept back, like a horned owl's
 for r in range(6):                                                     # five rows, throat to breastbone, each over the one below
     n = [5, 7, 8, 9, 8, 7][r]
@@ -215,11 +234,18 @@ for r in range(6):                                                     # five ro
         p = surface(A(x * .5, y, .30), unit(A(x * .9, -.12, 1))); feather(p - A(0, 0, .015), (x * .5, -1, .16), (x * .9, .12, 1), .26, .130, BONE, tuple(q[0] for q in neckbones(p - HEAD)), SNOW if (i + r) % 2 else SHADE, curl=-.04, fold=.08, seg=3, point=.45, tag='ruff')
 for s, k in ((1, 'L'), (-1, 'R')):
     for i, (dx, dy, dz, L, w) in enumerate(((.115, .175, .10, .40, .10), (.150, .155, .05, .32, .10), (.075, .195, .07, .30, .09), (.165, .110, -.02, .25, .10))): feather(HEAD + A(s * dx, dy, dz) * A(1, .93, 1), (s * (.30 + .1 * i), .46 - .16 * i, -1), (s * .35, 1, .3), L, w, BLACK, f'Ear_{k}', SOOT if i != 2 else BONE, curl=.14, fold=.16, seg=3, point=.40, tag='crest', both=BLACK)
-for i in range(5): z = .06 - i * .085; p = surface(HEAD + A(0, 0, z), A(0, 1, 0)); feather(p - A(0, .012, 0), (0, .30, -1), (0, 1, .3), .20 + .02 * i, .115, BLACK, 'Head', SOOT, curl=-.05, seg=3, point=.42, tag='crest')
+for i in range(5):
+    z = .06 - i * .085; p = surface(HEAD + A(0, 0, z), A(0, 1, 0)); quill(f'Hackle_crown{i}', 'Head', p - A(0, .012, 0), A(0, .30, -1), A(0, 1, .3), i / 4, 'crown', 0, .26)
+    feather(p - A(0, .012, 0), (0, .30, -1), (0, 1, .3), .24 + .03 * i, .105, BLACK, 'Head', SOOT, curl=-.05, seg=3, point=.38, tag='crest', both=SOOT, quill=[(f'Hackle_crown{i}', 1)])
+# THE RIDGE: a low line of feathers down her back, behind the saddle. Flat, you hardly see it
+for i in range(7):
+    z = -.44 - i * .105; bn = 'Spine' if z > -.60 else 'Hips'; p = surface(A(0, .95, z), A(0, 1, 0)) - A(0, .012, 0); quill(f'Hackle_ridge{i}', bn, p, A(0, .10, -1), A(0, 1, .1), i / 6, 'ridge', 0, .28)
+    for e in (-1, 0, 1): q = surface(A(e * .045, .95, z - abs(e) * .03), A(e * .10, 1, 0)) - A(0, .012, 0); feather(q, (e * .22, .10, -1), (e * .3, 1, .1), (.30 - .014 * i) * (1 - .22 * abs(e)), .095, BLACK, bn, BONE if e == 0 and i % 2 else SOOT, curl=.02, fold=.16, seg=3, point=.38, tag='hackle', both=SOOT, quill=[(f'Hackle_ridge{i}', 1)])
 # the tail: a lion's tuft made of feathers, white at the ends; and rough feathering behind the elbows and hocks
 tb = [B1[ID[f'Tail{i}']] for i in range(1, 7)]; te = tb[5] + unit(tb[5] - tb[4]) * .10; td = unit(te - tb[4])
+for i in range(6): g = 2 * np.pi * i / 6; o = A(np.cos(g), np.sin(g), 0); quill(f'Hackle_tuft{i}', 'Tail6', tb[4] + (te - tb[4]) * .5 + o * .028, td + o * .36, o, i / 5, 'tuft', 0, .34)
 for r in range(3):
-    for i in range(6): g = 2 * np.pi * (i + .5 * r) / 6; o = A(np.cos(g), np.sin(g), 0); p = tb[4] + (te - tb[4]) * (.15 + .33 * r) + o * .028; feather(p, td + o * (.42 - .08 * r), o, .36 - .02 * r, .13, BLACK, on(('Tail6', .6), ('Tail5', .4)) if r == 0 else 'Tail6', BONE, curl=.04, fold=.08, seg=3, point=.45, tag='tail', both=SOOT)
+    for i in range(6): g = 2 * np.pi * (i + .5 * r) / 6; o = A(np.cos(g), np.sin(g), 0); p = tb[4] + (te - tb[4]) * (.15 + .33 * r) + o * .028; feather(p, td + o * (.42 - .08 * r), o, .36 - .02 * r, .13, BLACK, on(('Tail6', .6), ('Tail5', .4)) if r == 0 else 'Tail6', BONE, curl=.04, fold=.08, seg=3, point=.45, tag='tail', both=SOOT, quill=[(f'Hackle_tuft{i}', .5), (f'Hackle_tuft{(i + r % 2) % 6}', .5)])
 for k in 'LR':
     s = 1 if k == 'L' else -1
     for f, bone, y0, dy, n, col, tc in (('Front', 'Lower', .66, .085, 4, BLACK, SOOT), ('Hind', 'Lower', .44, .07, 3, BLACK, SOOT)):

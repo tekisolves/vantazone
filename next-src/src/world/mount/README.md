@@ -36,3 +36,6 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 
 ## Soft wings
 `new Quills(bones, list)` and `quills.tick(dt, wing)`. The list comes from the model file (see `quill(...)` in `tools/beast/sculpt.py`). `FEEL` at the top says how far feathers bend and how springy they are.
+
+## Feathers (or fur) with a mood
+`new Hackles(bones, list)` and `hackles.tick(dt, { raise, puff, sleek, wind, shiver })`, all 0 to 1. `ZONE` says how far each part of the body goes. The rows follow each other from the head down.

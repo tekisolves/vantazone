@@ -13,6 +13,7 @@
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { BeastBody } from './BeastBody.js';
 import { Quills } from './Quills.js';
+import { Hackles } from './Hackles.js';
 import { aim } from './Gait.js';
 import { rot, mul, wander, clamp, smooth, glide, X, Y, Z } from './spring.js';
 
@@ -21,12 +22,13 @@ import { rot, mul, wander, clamp, smooth, glide, X, Y, Z } from './spring.js';
 // legs: tuck | claws | reach (landing), 0..1 each.   rear: up on his hind legs.   neck: head down (-) up (+).   tail: up (+)   arch: back bent
 // gallop: how much of his whole body runs on the air, 0..1.   crouch: down on bent legs.   coil: winding up in the air before a burst, 0..1.   slip: wings shut tight at speed, 0..1
 // ON THE GROUND.  bow: head right down to someone small.   prowl: belly low, shoulders up.   wiggle: the hips, just before a pounce.   shelter: left wing held out over someone.   tilt: head on one side (what was that?)
+// bristle: how cross she is, soft: how content (both show in her feathers: Hackles.js)
 // spread: fingers of the wing open (+1) or closed (-1).   ASLEEP.  lie: down on her belly, 0..1.   curl: round to the left, nose to tail.   tuck_: head down on her paws.   stretch: long and low in front, like a cat getting up
-const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0, coil: 0, slip: 0, bow: 0, prowl: 0, wiggle: 0, shelter: 0, tilt: 0, spread: 0, lie: 0, curl: 0, stretch: 0 };
+const ZERO = { air: 0, fold: 0, beat: 0, rate: 1, up: 8, sweep: 0, elbow: 0, tip: 6, aoa: 0, tuck: 0, claws: 0, reach: 0, rear: 0, neck: 0, tail: 0, arch: 0, jaw: 0, gallop: 0, crouch: 0, coil: 0, slip: 0, bow: 0, prowl: 0, wiggle: 0, shelter: 0, tilt: 0, spread: 0, lie: 0, curl: 0, stretch: 0, bristle: 0, soft: 0 };
 export const POSES = {
-  stand:  { fold: 1 },
+  stand:  { soft: .12, fold: 1 },
   crouch: { fold: .55, up: 30, crouch: 1, neck: -8 },                                                 // the breath before a jump: down on his legs, wings loosening                                                                              // wings closed, recorded clips do the rest
-  open:   { fold: 0, up: 34, tip: 14, elbow: 12 },                                                    // standing, wings half up (the roar)
+  open:   { bristle: 1, fold: 0, up: 34, tip: 14, elbow: 12 },                                                    // standing, wings half up (the roar)
   soar:   { spread: 0.9, air: 1, gallop: 0.22, beat: 5, rate: .42, up: 9, tip: 13, sweep: 2, elbow: 6, tuck: 1, tail: 4 },       // held wide on the air, fingers up at the tips
   fly:    { spread: 0.15, air: 1, gallop: 1, beat: 36, rate: 1.0, up: 10, tip: 4, elbow: 8, tuck: 1, arch: 1 },               // strong slow beats
   catch:  { spread: 1, air: 1, gallop: .1, beat: 5, rate: .42, up: 24, tip: 13, sweep: 22, elbow: 26, tuck: 1, tail: 4 },   // slow and steady under someone who is falling towards him
@@ -37,24 +39,25 @@ export const POSES = {
   gather: { spread: 0.8, air: 1, coil: 1, beat: 6, rate: .8, up: 16, tip: 14, elbow: 10, tuck: .6, neck: -6, tail: 10 },   // the breath before the burst
   burst:  { spread: 0.3, air: 1, beat: 60, rate: 1.35, up: 4, sweep: 4, elbow: 6, tip: 4, tuck: 1, neck: 4, gallop: .5 },   // one enormous beat, all of him behind it
   bullet: { spread: -1, air: 1, beat: 0, slip: 1, up: -14, sweep: 74, elbow: 14, tip: -5, tuck: 1, neck: 6, tail: -4 },              // wings shut tight along his sides: an arrow
-  strike: { spread: 1.2, air: 1, beat: 6, rate: 1.4, up: 44, sweep: -6, elbow: 14, tip: 16, aoa: 34, claws: 1, neck: -14, tail: -26, jaw: 1 },   // wings thrown up and back, claws first
-  snatch: { spread: 1, air: 1, beat: 8, rate: 1.2, up: 38, elbow: 12, tip: 14, aoa: 14, claws: .3, reach: .7, neck: -12, tail: -12 },         // skimming low, claws down, to pick something up like a fish eagle
+  strike: { bristle: .9, spread: 1.2, air: 1, beat: 6, rate: 1.4, up: 44, sweep: -6, elbow: 14, tip: 16, aoa: 34, claws: 1, neck: -14, tail: -26, jaw: 1 },   // wings thrown up and back, claws first
+  snatch: { bristle: .3, spread: 1, air: 1, beat: 8, rate: 1.2, up: 38, elbow: 12, tip: 14, aoa: 14, claws: .3, reach: .7, neck: -12, tail: -12 },         // skimming low, claws down, to pick something up like a fish eagle
   low:    { spread: 1, air: 1, gallop: .5, beat: 10, rate: 1.7, up: 40, tip: 10, elbow: 14, aoa: 14, reach: .55, tail: -6 },     // slow, just over the ground, wings held up so someone can run beside him
   brake:  { spread: 1.2, air: 1, gallop: 0.25, beat: 30, rate: 1.6, up: 26, tip: 10, aoa: 26, reach: 1, tail: -18, neck: -6 },   // landing
-  bow:    { fold: 1, bow: 1 },
+  bow:    { soft: .7, fold: 1, bow: 1 },
   prowl:  { fold: 1, prowl: 1 },
   wiggle: { fold: .9, up: 20, prowl: 1.12, wiggle: 1 },
-  shelter: { spread: .7, fold: 1, up: 20, tip: -14, elbow: 26, shelter: 1 },
-  warn:   { spread: 1.2, fold: .45, up: 44, tip: 12, elbow: 16, prowl: .35, jaw: .5 },                              // wings half up, big as he can make himself: come no closer
-  lie:    { fold: 1, lie: 1 },
-  sleep:  { fold: 1, lie: 1, curl: 1 },
+  shelter: { soft: .5, spread: .7, fold: 1, up: 20, tip: -14, elbow: 26, shelter: 1 },
+  warn:   { bristle: 1, spread: 1.2, fold: .45, up: 44, tip: 12, elbow: 16, prowl: .35, jaw: .5 },                              // wings half up, big as he can make himself: come no closer
+  annoyed: { bristle: 1, fold: .93, up: 16, prowl: .42, jaw: .30 },                                      // head low, everything up: leave it
+  lie:    { soft: 1, fold: 1, lie: 1 },
+  sleep:  { soft: 1, fold: 1, lie: 1, curl: 1 },
   stretch: { fold: .15, up: 40, tip: 10, elbow: 8, spread: 1.2, stretch: 1 },                               // front down, wings wide: good morning
   yawn:   { fold: .8, up: 24, neck: 8, jaw: 1 },
-  pounce: { spread: 0.8, air: 1, claws: .45, reach: .55, fold: .30, up: 52, tip: 12, elbow: 18, tail: 14, neck: -6 },
-  rear:   { spread: 1, fold: 0, rear: 1, beat: 14, rate: 1.1, up: 40, tip: 14, elbow: 16, sweep: 8, neck: -10, jaw: .8 },
+  pounce: { bristle: .6, spread: 0.8, air: 1, claws: .45, reach: .55, fold: .30, up: 52, tip: 12, elbow: 18, tail: 14, neck: -6 },
+  rear:   { bristle: .85, spread: 1, fold: 0, rear: 1, beat: 14, rate: 1.1, up: 40, tip: 14, elbow: 16, sweep: 8, neck: -10, jaw: .8 },
 };
 // how quickly each number gets there (higher = quicker)
-const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9, coil: 6.5, slip: 7, bow: 3.4, prowl: 4.5, wiggle: 9, shelter: 3, tilt: 6, spread: 5, lie: 2.1, curl: 1.7, stretch: 3 };
+const EASE = { air: 5.4, fold: 5.8, beat: 5, rate: 5, up: 6, sweep: 7, elbow: 7, tip: 7, aoa: 7.5, tuck: 6, claws: 10, reach: 7, rear: 6, neck: 7, tail: 5, arch: 5, jaw: 13, gallop: 5, crouch: 9, coil: 6.5, slip: 7, bow: 3.4, prowl: 4.5, wiggle: 9, shelter: 3, tilt: 6, spread: 5, lie: 2.1, curl: 1.7, stretch: 3, bristle: 7, soft: 1.6 };
 // AT SPEED: how long he beats, then how long he slips through the air with his wings shut (seconds, a little different every time)
 const BOUND = { beat: 1.25, slip: 1.5 };
 // WHEN each leg does its part, as a share of one stride. Leading with the right: left hind, right hind, left fore, right fore. Leading left is the mirror
@@ -68,7 +71,7 @@ const frame = (a, b, c) => Matrix.FromValues(a.x, a.y, a.z, 0, b.x, b.y, b.z, 0,
 export class SkreeBody extends BeastBody {
   constructor(skree, motion, mind) {
     super(skree.root, motion, mind, { zero: ZERO, poses: POSES, ease: EASE, start: 'stand', tail: ['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6'] });
-    this.lead = 1; this.rest = 0; this.quills = new Quills(this.bones, skree.quills); this.ruffle = 0; this.sleepy = 0; this.drowsy = 0; this.lids = 0;
+    this.lead = 1; this.rest = 0; this.quills = new Quills(this.bones, skree.quills); this.hackles = new Hackles(this.bones, skree.quills); this.power = 0; this.ruffle = 0; this.sleepy = 0; this.drowsy = 0; this.lids = 0;
     // the left wing as it was modelled: along the bone, towards the trailing edge, and the top of it
     const along = this.bone('Wing_Fore_L').position.clone().normalize(), up = Vector3.Cross(new Vector3(0, -.1, -1), along).normalize(); if (up.y < 0) up.scaleInPlace(-1); const back = Vector3.Cross(along, up).normalize(); if (back.z > 0) back.scaleInPlace(-1);
     const own = frame(along, back, up), bs = Vector3.Dot(Vector3.Cross(up, along), back) > 0 ? 1 : -1, ls = Vector3.Dot(Vector3.Cross(back, along), up) > 0 ? 1 : -1;
@@ -89,7 +92,10 @@ export class SkreeBody extends BeastBody {
   hold(pose) { Object.assign(this.want, this.zero, this.poses[pose]); }
 
   // ---- called by BeastBody once a frame, after the clips
-  shape(dt) { this.bound(dt); this.decide(dt); this.weigh(dt); this.wings(dt); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); if (this.now.air < .999) this.onFoot(); this.crest(); this.eyes(dt); }
+  shape(dt) { this.bound(dt); this.decide(dt); this.weigh(dt); this.wings(dt); if (this.now.air > .001) this.fly(dt); if (this.now.rear > .001) this.rearUp(); if (this.now.crouch > .001) this.crouchDown(); if (this.now.air < .999) this.onFoot(); this.crest(); this.feelings(dt); this.eyes(dt); }
+
+  // ---- HER FEATHERS SAY IT FIRST. Cross, startled or burning: up, from the head down. Hunting or fast: flat. Content: soft and round. (power is set from outside: 0..1)
+  feelings(dt) { const n = this.now, m = this.motion, fast = clamp((m.speed - 25) / 70) * n.air, fright = clamp((this.mind?.fear || 0) * 1.1 - .25); this.hackles.tick(dt, { raise: clamp(Math.max(n.bristle, this.power * .95, fright * .8, this.ruffle * .55)), puff: clamp(n.soft * (1 - n.air) + this.ruffle), sleek: clamp(Math.max(n.prowl * (1 - n.bristle), fast, n.slip)), wind: fast, shiver: Math.max(n.bristle, this.power * .6) }); }
 
   // ---- EYES. She blinks when she feels like it (often when something startles her). drowsy: 0 awake .. 1 asleep. slowBlink(): what a cat does to someone it trusts
   slowBlink() { this.slow = 1.5; }
@@ -159,12 +165,14 @@ export class SkreeBody extends BeastBody {
     const own = k * (g?.k || 0);                      // (hips and spine: no clip moves them on foot, so they are set, not added to)
     this.put('Hips', mul(rot(Y, w * 3.2 * Math.sin(c) + n.wiggle * Math.sin(t * 19) * 5 - C * 12), rot(Z, w * 2.4 * Math.sin(c + .6) + C * 7), rot(X, run * 9 * Math.cos(c + .5) + B * 9 - P * 3 + H * 13)), own); this.put('Spine', mul(rot(Y, w * -4 * Math.sin(c) + C * 18), rot(X, run * -11 * Math.cos(c + .9) + B * 5)), own); this.add('Chest', mul(rot(Y, w * -2 * Math.sin(c) + C * 20), rot(X, run * -4 * Math.cos(c + 1.6) + B * 6 + P * 5 + H * 5 + air * 1.6 * n.lie)), k);
     const nod = w * 3.5 * Math.sin(c * 2) + run * 7 * Math.cos(c + 1.3); this.add('Neck1', mul(rot(Y, C * 34), rot(X, L * 62 + H * 6 + air * L * 1.2)), k); this.add('Neck2', mul(rot(Y, C * 36), rot(X, L * 46)), k); this.add('Head', mul(rot(Y, C * 16), rot(X, L * -52 - H * 10)), k); this.add('Neck1', rot(X, B * 44 + P * 34 + nod + run * 16), k); this.add('Neck2', rot(X, B * 34 + P * 14 + nod * .4 + run * 6), k); this.add('Head', mul(rot(Z, n.tilt * 26), rot(X, -B * 40 - P * 44 - nod * .8 - run * 16)), k);
+    // cross: the tail lashes, like any cat's
+    if (n.bristle > .01) this.tailBones.forEach((b, i) => this.add(b, rot(Y, Math.sin(t * 4.6 - i * .75) * (3 + i * 3.4) * n.bristle), k));
     // the tail: low and quiet when he creeps, only the tip can't keep still
     if (P + n.wiggle > .01) this.tailBones.forEach((b, i) => this.add(b, mul(rot(Y, Math.sin(t * (n.wiggle > .3 ? 11 : 5) - i * .8) * i * i * (.35 + n.wiggle * .5) * P), rot(X, i === 0 ? 10 * P : 0)), k)); }
   // ---- THE TAIL ON THE GRASS, when she curls up. Called after the paws (skreeLife.js): each joint is pointed along the ground, so it can't sink in, whatever the slope
   layTail(w, ground) { const k = smooth(this.now.curl); if (k < .01) return; let n = this.bone('Tail1').parent; const line = []; for (; n; n = n.parent) line.unshift(n); for (const b of line) b.computeWorldMatrix(true);
     this.tailBones.forEach((name, i) => { const b = this.bone(name), was = b.rotationQuaternion.clone(), next = this.bone(this.tailBones[i + 1]), own = next ? next.position.clone() : this.bone(name).position.clone(); b.computeWorldMatrix(true); const p = b.getAbsolutePosition(), a = w.yaw - (CURL[i] + 4 * Math.sin(this.t * .7 + i)) * Math.PI / 180, long = own.length() * 5, x = Math.sin(a), z = Math.cos(a), low = ground(p.x + x * long, p.z + z * long) + .62 - i * .05, y = clamp((low - p.y) / long, -.85, .5), f = Math.sqrt(1 - y * y); aim(b, own, new Vector3(x * f, y, z * f)); if (k < 1) Quaternion.SlerpToRef(was, b.rotationQuaternion, k, b.rotationQuaternion); b.computeWorldMatrix(true); }); }
   // ---- THE CREST shows his mind: flat in the wind, up when something has his attention
-  crest() { const n = this.now, m = this.motion, up = -10 - 16 * clamp(m.speed / 60) * n.air + 20 * (this.mind?.alert ?? 0) + 8 * n.rear; for (const o of [1, -1]) this.put('Ear_' + (o > 0 ? 'L' : 'R'), mul(rot(Z, o * (up * -.35)), rot(X, up * .8 + wander(this.t * 2.2, 100 + o) * 3)), 1);
-    if (n.jaw > .01) this.put('Jaw', rot(X, 26), Math.min(1, n.jaw * (this.name === 'yawn' || this.name === 'warn' ? 1 : Math.max(n.air, n.rear)))); }
+  crest() { const n = this.now, m = this.motion, up = 26 * Math.max(n.bristle, this.power) - 10 - 16 * clamp(m.speed / 60) * n.air + 20 * (this.mind?.alert ?? 0) + 8 * n.rear; for (const o of [1, -1]) this.put('Ear_' + (o > 0 ? 'L' : 'R'), mul(rot(Z, o * (up * -.35)), rot(X, up * .8 + wander(this.t * 2.2, 100 + o) * 3)), 1);
+    if (n.jaw > .01) this.put('Jaw', rot(X, 26), Math.min(1, n.jaw * (this.name === 'yawn' || this.name === 'warn' || this.name === 'annoyed' ? 1 : Math.max(n.air, n.rear)))); }
 }
