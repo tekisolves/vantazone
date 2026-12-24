@@ -127,7 +127,7 @@ export class Enemy extends Character {
    
     const a = this.air, p = this.root.position, ease = (k, v, t) => { this[k] += (v - this[k]) * (1 - Math.exp(-dt / t)); }; this.flyT += dt;
     if (a) { a.y -= 15 * dt; this.off2 += a.x * dt; this.z += a.z * dt; this.hgt = Math.max(0, (this.hgt || 0) + a.y * dt); ease('tilt', this.dead ? .35 : 1.35, .22);
-      if (this.hgt <= 0 && a.y < 0) { this.slide = { x: a.x * .55, z: a.z * .55 }; this.air = null; this.down = this.dead ? 9 : 1.55; } }
+      if (this.hgt <= 0 && a.y < 0) { this.slide = { x: a.x * .55, z: a.z * .55 }; this.air = null; this.down = this.dead ? 9 : 1.55; this.onThud?.(a.f ?? .5); } }   // (0.109 onThud: his back meets the ground, game/combat.js)
     else { const k = Math.exp(-dt / .22); this.off2 += this.slide.x * dt; this.z += this.slide.z * dt; this.slide.x *= k; this.slide.z *= k; this.down -= dt;
       if (this.dead) ease('tilt', 0, .12); else if (this.down > .95) ease('tilt', 1.45, .07); else { if (this.state.F !== 'Fixing_Kneeling') this.pose('Fixing_Kneeling', .45); ease('tilt', 0, .13); if (this.down < .35) this.clearFull(); }   // (on his back... on one knee... up)
       if (this.down <= 0) { this.down = 0; this.tilt = 0; this.pause = .8; this.kb = false; } }

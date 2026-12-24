@@ -78,6 +78,7 @@ export function makeFighter(ch, path, hooks = {}) {
     get busy() { return !!cur; },
     get open() { return !cur || t >= cur.cancel; },            // in the cancel window (or idle): a new move may start
     get active() { return !!cur && hitI < cur.hits.length; },  // a blow still to land
+    get landed() { return hitI; },   // 0.109 how many of this move's blows have landed
     // seconds (game time) until the next blow lands, or -1
     get toHit() { if (!cur || hitI >= cur.hits.length) return -1; let s = -el; for (let i = seg; i <= hitI && i < line.length; i++) s += line[i].d; return Math.max(0, s); },
     start(n, opt = {}) { const m = (opt.path || path).moves[n]; if (!m) return false; const sp = m.speed * (opt.speed || 1);

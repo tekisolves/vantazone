@@ -103,7 +103,7 @@ export async function ring(engine, tier) {
     if (foe.gear?.root?.isEnabled()) foe.gear.root.setEnabled(false);                                     // (fists only)
     if (foe.dead && foe.dead < 2.2) fresh(); if (downT > 0 && (downT -= dt) <= 0) { player.vitals.reset(); player.pos.set(0, 0, -2.4); fresh(); }
     guard('heroSane', () => player.sane?.()); guard('day', () => day.update(0));
-    guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw }, powers: { still: false, charge: Math.max(0, player.artK ?? 0) }, rush: player.rush, speed: Math.hypot(player.vx, player.vz), air: false, ground: player.ground, night: false, fight: true }));
+    guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw }, powers: { still: false, ...player.lanceHum }, rush: player.rush, speed: Math.hypot(player.vx, player.vz), air: false, ground: player.ground, night: false, fight: true }));
   });
   return Object.assign(scene, { audio, day, player, hero, input, combat, gameHud: hud, worldCols: world.cols, worldGround: groundAt, mission: { update() {} }, fresh });
 }

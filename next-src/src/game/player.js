@@ -118,7 +118,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   function endRush() {
     P.rush = false; P.rushLatch = !!input.rollHeld; ch.gear?.dash(false);
     const ml2 = Math.hypot(input.move.x, input.move.y);
-    if (P.ground && ml2 < .2 && !input.fire && !input.aim) { P.skidT = .7; P.vx *= .6; P.vz *= .6; }   // let go with no stick: a SKID STOP, one knee down, sliding to a halt
+    if (P.ground && ml2 < .2 && !input.fire && !input.aim) { P.skidT = .7; opt.sound?.('slide', 1); P.vx *= .6; P.vz *= .6; }   // let go with no stick: a SKID STOP, one knee down, sliding to a halt
     else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
   }
   // 0.54 the ground breaks under the base power (world/cracks.js); world.crack(at, k) for anything else that hits the ground (bolts)
@@ -329,7 +329,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const dx = (fwd.x * my + right.x * mx) / l, dz = (fwd.z * my + right.z * mx) / l;
       P.rollT = FLASH.t; P.flashCd = FLASH.cd; P.rollV = { x: dx * FLASH.v, z: dz * FLASH.v }; P.dashYaw = Math.atan2(dx, dz); P.airDashed = !P.ground; { const fl = ch.nodes['foot_l_' + ch.tag], fr = ch.nodes['foot_r_' + ch.tag]; if (fl && fr) { const a = fl.getAbsolutePosition(), b = fr.getAbsolutePosition(); P.dashSide = (b.x - a.x) * dx + (b.z - a.z) * dz > 0 ? 1 : -1; } }   // (the leg in front leads)
       if (!P.ground) P.vy = Math.max(P.vy, 1.5);
-      ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15);
+      ch.gear?.dash(true); P.shake = Math.max(P.shake ?? 0, .15); if (P.ground) opt.sound?.('scuff', 1);
     }
     if (P.rollT > 0) { P.rollT -= dt;
       // 0.46 steerable: the blink bends toward where you push (or look), up to ~25 degrees over its 0.13 s
@@ -467,10 +467,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .6 + (P.wrSide ?? 1) * WR_TILT * P.wrK;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
-    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); }
+    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); opt.sound?.('fall', .9); }
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; P.crash = false; ch.clearFull(); } }
-    if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
+    if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (P.ground) opt.sound?.('fall', .9); if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
     // 0.59 LANDING = ENERGY. The knees must stop the fall: a fall at v m/s, stopped over the legs' give, needs v^2 / (2 a) of compression,
     // a = what a body can take through the legs (~4 g). The spring is kicked so its peak lands on that depth (the damped spring peaks at ~0.6 x kick / omega, omega = 12.6 rad/s, so the kick is want x 21).
     if (P.impact > 7 && P.impact < 17 && Math.hypot(P.vx, P.vz) > 3 && !P.rush) ch.limbs?.human?.slip();   // 0.92 now and then a landing on the run catches his foot
@@ -748,7 +748,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }
   };
   // 0.92 he ran into something that won't go: he bounces off it, keeps his feet, and carries on (world/human.js). A third of a second, and the stick is yours all through it
-  P.onBonk = (v, nx, nz) => { if (P.rush) P.endRush(); P.rushLatch = true; P.bonkT = .5; P.vx = nx * 5.5; P.vz = nz * 5.5; if (P.ground) P.vy = 2.2; P.dipV = (P.dipV ?? 0) - 2.2; P.shake = Math.max(P.shake ?? 0, .35); ch.limbs?.human?.bonk(v); opt.sound?.('wood', .8); };
+  P.onBonk = (v, nx, nz) => { if (P.rush) P.endRush(); P.rushLatch = true; P.bonkT = .5; P.vx = nx * 5.5; P.vz = nz * 5.5; if (P.ground) P.vy = 2.2; P.dipV = (P.dipV ?? 0) - 2.2; P.shake = Math.max(P.shake ?? 0, .35); ch.limbs?.human?.bonk(v); opt.sound?.('wood', .8); opt.sound?.('struck', .7); };
   P.cam = cam; P.ch = ch; P.fps = makeFps(scene, cam, P, ch); if (ch.style) ch.style.fps = P.fps; P.vitals = makeVitals();
   // 0.47 every hit shows on his body: a kick of the flinch spring, sized by the damage, pointing away from where it came from
   { const V = P.vitals, h0 = V.hurt; V.hurt = (n, from = null) => { const was = V.down;

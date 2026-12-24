@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.109.0 (24 Dec 2026): THE FIGHT, HEARD
+65 new sounds made from real recordings, for the ring, the island and the campaign.
+
+| I want to change... | File |
+|---|---|
+| how loud a sound is, or which file it plays | the `THE FIGHT` lines in `SOUNDS`, `src/game/audio.js` |
+| how many takes there are of each | `FIGHT` in `src/game/audio.js`, files in `public/sfx/fight` |
+| the held hums (Lance held back, beam, two beams) | `lance`, `beam`, `clash` in `HELD`, `src/game/audio.js`; how much of each: `lanceHum()` in `src/game/combat.js` |
+| when a swing is heard | `LEAD` and `swish()` in `src/game/combat.js` |
+| when a body is heard to fall | `bodies()` in `src/game/combat.js` |
+
+- **Blows.** High, low and heavy each have their own sound; so do the guard, the parry, the broken guard and the perfect strike. The same take never plays twice running.
+- **Swings** are timed from the blow itself: loudest just before it lands, in slow motion too, and silent if the blow is stopped. His swings can be heard now, not only his misses.
+- **The Lance:** the draw, the held hum, full, the hand, the beam, the hit, the end, two beams pushing, your taps, winning. Theirs is a fourth lower. Let go early and the draw stops.
+- **Bodies** are heard hitting the ground whatever put them there: a sweep, the push, a spell, a tree, a bullet.
+- **The hero, campaign too:** hard landings, the skid out of a Rush, dashing off the ground, running into a wall.
+- **Kept:** the powers and the guns sound as before. The old punches and swings are in `archive/sfx`.
+- **Old bug found on the way:** a trooper stopped in the middle of a blow threw his next one with no warning sound.
+- **Light:** 0.6 MB more to download, loaded after the first touch. Five men hit in one frame play one sound, not five.
+- **Credits:** three voices must be credited (`public/sfx/fight/CREDITS.md`, `LICENSE.md`).
+- **Tests:** new `tests/fight_sound.py`. Failing before this and still: EMBER and THREAD in `sound`, FOLD in `push`.
+
 ## 0.108.0 (24 Dec 2026): THE FIGHT COMES TO THE ISLAND
 High and low, guard, parry, perfect strike, the three stances and the Lance, out of the ring and into Explore. On the ground they replace the old melee and the old held punch.
 

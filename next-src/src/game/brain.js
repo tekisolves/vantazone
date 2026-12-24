@@ -157,7 +157,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
         f.lhit = true; f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); f.throw?.(-f.ldir.x, -f.ldir.z, .9); f.hurt?.(40, 'chest', true);
         player.onReflect?.(p.add(new Vector3(0, 1.1, 0)), W.k); return true; }
       if (!f.lhit && Math.hypot(hx, hz) < 1.15 && Math.abs(player.pos.y - p.y) < 1.6 && !(player.rollT > 0)) {   // (a flash step through him is safe)
-        f.lhit = true; if (player.meet ? player.meet(f, { height: 'high', heavy: true, knock: true }, LANCE.dmg, p) : (player.vitals?.hurt(LANCE.dmg, p), true)) { player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt'); }   // (0.108 met with a fresh guard he stops dead: game/combat.js takeBlow)
+        f.lhit = true; if (player.meet ? player.meet(f, { height: 'high', heavy: true, knock: true }, LANCE.dmg, p) : (player.vitals?.hurt(LANCE.dmg, p), true)) { player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); if (!player.meet) sound('hurt'); }   // (0.108 met with a fresh guard he stops dead: game/combat.js takeBlow)
        
         f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); }
       return true; }

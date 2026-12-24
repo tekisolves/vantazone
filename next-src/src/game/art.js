@@ -39,23 +39,23 @@ export class Lance {
   constructor(O, fx) { this.O = O; this.fx = fx; this.st = null; this.k = 0; this.t = 0; this.len = 0; this.tickT = 0; this.slideT = 0; this.held = false; this.end = 0; this.dir = new Vector3(0, 0, 1); this.meet = null; this.runs = 0; }
   get loading() { return this.st === 'draw' || this.st === 'hold'; }
   get beaming() { return this.st === 'beam'; }
-  begin() { if (this.st) return false; this.st = 'draw'; this.t = 0; this.k = 0; this.slideT = 0; this.O.play('M_Art_Draw'); this.O.sound('gather', .55); return true; }
+  begin() { if (this.st) return false; this.st = 'draw'; this.t = 0; this.k = 0; this.slideT = 0; this.O.play('M_Art_Draw'); this.O.sound('lanceDraw', 1); return true; }
   // he lets go
-  loose() { if (!this.loading) return; this.st = 'strike'; this.t = 0; this.power = this.k; this.O.play('M_Art_Strike'); this.O.sound('swing', 1); }
+  loose() { if (!this.loading) return; this.st = 'strike'; this.t = 0; this.power = this.k; this.O.play('M_Art_Strike'); this.O.sound('lanceSnap', 1); }
   // something stops him: hit, thrown, off his feet
-  cancel() { if (!this.st) return; const was = this.st; this.st = null; this.k = 0; this.held = false; this.meet = null; this.fx.stop(); this.O.done(was); }
+  cancel() { if (!this.st) return; const was = this.st; this.st = null; this.k = 0; this.held = false; this.meet = null; this.fx.stop(); this.O.sound('lanceStop'); if (was === 'beam') this.O.sound('lanceEnd', .6); this.O.done(was); }
   update(dt, keep = false) {   // keep: the button is being held (or his mind is made up)
     const O = this.O, fx = this.fx, foot = O.foot(); this.t += dt;
     if (!this.st) { fx.update(dt, foot, null); return; }
     if (this.loading) { this.k = Math.min(1, this.t / LANCE.full); const [L, R] = O.hands(), a = O.aim(); this.dir.copyFrom(a.dir); if (this.t > .10) fx.gather(L, R, a.dir, foot, Math.max(0, (this.k - .10) / .90));
       if (this.st === 'draw') { if (this.t > .10 && this.t < .45 && (this.slideT -= dt) <= 0) { this.slideT = .09; for (const f of O.feet?.() || []) fx.slide(f.at, f.v, .34); } if (this.t >= .51) { this.st = 'hold'; O.play('M_Art_Hold_Loop', true); } }
-      if (this.k >= 1 && !this.told) { this.told = true; O.sound('full', .8); O.shake(.16); } if (this.k > .4) O.shake(.05 + .07 * this.k); fx.update(dt, foot, 'load'); return; }
+      if (this.k >= 1 && !this.told) { this.told = true; O.sound('lanceFull', .9); O.shake(.16); } if (this.k > .4) O.shake(.05 + .07 * this.k); fx.update(dt, foot, 'load'); return; }
     this.told = false;
     if (this.st === 'strike') { if (this.t < LANCE.snap) { fx.update(dt, foot, 'load'); return; }
       // THE SNAP
       const a = O.aim(); this.dir.copyFrom(a.dir); this.t = 0; this.len = 0; this.tickT = 0; this.touched = new Set(); this.held = false; this.runs = 0; fx.release(this.power); O.snap(this.power); const near = O.trace(a.from, a.dir, this.power < LANCE.beamAt ? 1.9 : 1.4);
       if (this.power < LANCE.beamAt) { if (near.hits.length) O.hit(near.hits, lerp(LANCE.dmg[0], LANCE.dmg[1], this.power), true, a.from); this.st = 'after'; this.left = .72; fx.stop(); return; }
-      this.st = 'beam'; this.end = lerp(...LANCE.burst, (this.power - LANCE.beamAt) / (1 - LANCE.beamAt)); O.sound('almighty', .6 + .4 * this.power); O.sound('rush', .8); }
+      this.st = 'beam'; this.end = lerp(...LANCE.burst, (this.power - LANCE.beamAt) / (1 - LANCE.beamAt)); O.sound('lanceBeam', .6 + .4 * this.power); }
     if (this.st === 'after') { fx.update(dt, foot, null); if (this.t > this.left) { this.st = null; O.done('strike'); } return; }
     // ---- THE BEAM
     if (keep && this.t < this.end + LANCE.grace && !this.held && this.power > LANCE.beamAt) { this.held = true; O.play('M_Art_Beam_Loop', true); }
@@ -65,6 +65,6 @@ export class Lance {
     this.tip = end; fx.beamTo(a.from, end, this.power); fx.update(dt, foot, 'beam'); O.shake(.10 + .10 * this.power); O.running?.(end, solid || hits.length > 0 || !!this.meet, dt);
     if (hits.length) { const first = !this.touched.has(hits[0]); if (first || (this.tickT -= dt) <= 0) { this.touched.add(hits[0]); this.tickT = LANCE.tick[0]; O.hit(hits, first ? lerp(LANCE.dmg[0], LANCE.dmg[1], this.power) : LANCE.tick[1], first, end); } }   // (0.108 everyone it reaches takes the full first touch, once: swept across a group it is worth it)
     const go = this.meet || (this.held ? keep && O.feed(LANCE.feed * dt) : this.t < this.end); if (!go) { const held = this.held; this.st = 'after'; this.left = held ? .40 : Math.max(.05, .82 - LANCE.snap - this.t); this.t = 0;   // (left: what remains of the strike's clip: he comes back to his stance on its last frame)
-      this.held = false; fx.stop(); O.play('M_Art_Strike', false, held ? .46 : null); O.hush?.(); }
+      this.held = false; fx.stop(); O.sound('lanceEnd', .5 + .4 * this.power); O.play('M_Art_Strike', false, held ? .46 : null); O.hush?.(); }
   }
 }

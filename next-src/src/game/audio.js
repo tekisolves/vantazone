@@ -7,6 +7,8 @@
 //             place that puts its PEAK exactly on that moment.
 //   HELD      the Rush, the charge, the sphere, the thread, a burning man: loops with no timer at all. powers() below sets them every frame from
 //             the real state: volume, pitch and brightness ARE the charge. They stop when the power stops, whatever stopped it.
+// 0.109 THE FIGHT: 65 sounds made from real recordings (public/sfx/fight, FIGHT below). A high, a low and a heavy blow each have their own, so you can
+//   tell them apart with your eyes shut. Vanta's three notes are only in the parry, the perfect strike and the Lance. Swings are timed: see swish() in game/combat.js.
 // Effects: shots, enemy bolts, the warning tone, hits, footsteps, landing, the pulse, reload, signals, the Warden.
 // Bed: the island's wind, birds by day, and slow music in a five-note scale that gains a drum when you're fighting.
 // N = sound on / off (remembered). Browsers only allow sound after your first click or touch.
@@ -41,21 +43,33 @@ export function makeAudio() {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(bus); s.start(t, Math.random() * 1.2); s.stop(t + dur + .02);
   }
   // ---- recorded sounds: a few takes of each, a random one each time with a touch of pitch change (never the same punch twice)
-  const SFX = { punch: 7, body: 2, swing: 6, reflect: 2, zap: 3, shot: 3, rifle: 4, hush: 2, clink: 2 }, ONE = ['cellout', 'cellin', 'boltback', 'boltgo', 'ready', 'rushgo', 'rushend', 'full', 'wardon', 'almighty', 'gather', 'push', 'strike', 'boom', 'chain', 'cast', 'embergo', 'emberhit', 'thread', 'threadend', 'still', 'stillrise', 'stillend', 'tell', 'dash', 'jump', 'land'], BUF = {};
-  const PEAK = { gather: .32, stillrise: .98, tell: .87 };   // s into the file where a build-up is loudest (tests/sound_files.py checks these)
+  const SFX = { reflect: 2, zap: 3, shot: 3, rifle: 4, hush: 2, clink: 2 }, ONE = ['cellout', 'cellin', 'boltback', 'boltgo', 'ready', 'rushgo', 'rushend', 'full', 'wardon', 'almighty', 'gather', 'push', 'strike', 'boom', 'chain', 'cast', 'embergo', 'emberhit', 'thread', 'threadend', 'still', 'stillrise', 'stillend', 'tell', 'dash', 'jump', 'land'], BUF = {};
+  // 0.109 the fight: name: how many takes
+  const FIGHT = { swing: 6, swinglow: 3, swingheavy: 3, hithigh: 6, hitlow: 5, hitheavy: 3, block: 4, parry: 2, break: 2, perfect: 2, hurt: 3, fall: 3, scuff: 4, slide: 1, stance: 3, warnblow: 0,
+    lancedraw: 0, lancefull: 0, lancesnap: 0, lancebeam: 0, lancehit: 2, lanceend: 0, clashpush: 3, clashwin: 0 };   // (0: one file, with no number in its name)
+  const PEAK = { warnblow: .435, lancedraw: 1, gather: .32, stillrise: .98, tell: .87 };   // s into the file where a build-up is loudest (tests/sound_files.py checks these)
   // the held loops: how loud at the least and the most, how fast it plays (its pitch), how open it is (Hz), and its true length (the file has a little extra)
   const HELD = { rush: { file: 'humrush', len: 2.5, vol: [.35, .9], rate: [.75, 1.15], open: [1200, 9000] }, charge: { file: 'humcharge', len: 1.9, vol: [.25, .85], rate: [.8, 1.6], open: [500, 9000] },
-    ward: { file: 'humward', len: 2.3, vol: [.4, .95], rate: [.85, 1.35], open: [700, 6000] }, thread: { file: 'humthread', len: 2.1, vol: [.5, 1], rate: [.8, 1.7], open: [6000, 14000] }, burn: { file: 'humburn', len: 2.2, vol: [0, .9], rate: [.95, 1.05], open: [3000, 9000] } };
+    ward: { file: 'humward', len: 2.3, vol: [.4, .95], rate: [.85, 1.35], open: [700, 6000] }, thread: { file: 'humthread', len: 2.1, vol: [.5, 1], rate: [.8, 1.7], open: [6000, 14000] }, burn: { file: 'humburn', len: 2.2, vol: [0, .9], rate: [.95, 1.05], open: [3000, 9000] },
+    // 0.109 the Lance held back, its beam while it runs, and two beams pushing. In tune with the music, so their pitch never moves: only how loud and how open
+    lance: { file: 'fight/lancehold', len: 4, vol: [0, .95], rate: [1, 1], open: [900, 14000] }, beam: { file: 'fight/lancerun', len: 3, vol: [0, .8], rate: [1, 1], open: [5000, 16000] }, clash: { file: 'fight/clash', len: 2.6, vol: [0, .9], rate: [1, 1], open: [9000, 16000] } };
   function loadSamples() {
     const get = (name, then) => fetch('sfx/' + name + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).then(then).catch(() => {});
     for (const [k, n] of Object.entries(SFX)) for (let i = 0; i < n; i++) get(k + i, b => (BUF[k] = BUF[k] || []).push(b));
+    for (const [k, n] of Object.entries(FIGHT)) for (let i = 0; i < Math.max(1, n); i++) get('fight/' + k + (n ? i : ''), b => (BUF[k] = BUF[k] || []).push(b));
     for (const k of ONE) get(k, b => { BUF[k] = [b]; }); for (const h of Object.values(HELD)) get(h.file, b => { h.buf = b; });
   }
+  const take = {}, when = {}; let src = null;   // the last take of each (never the same one twice running), when it last played, and what is playing it
   function sample(name, vol = 1, rate = 1, at = 0, from = 0) { const L = BUF[name]; if (!L || !L.length) return false;
-    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + at; s.buffer = L[Math.random() * L.length | 0]; s.playbackRate.value = rate * (from || PEAK[name] ? 1 : .96 + Math.random() * .08); g.gain.value = vol; s.connect(g); g.connect(dest || fx);
+    if (name in FIGHT) { if (ac.currentTime - (when[name] ?? -1) < .03) return true; when[name] = ac.currentTime; }   // (five men hit in one frame are one blow, not five on top of each other)
+    let i = Math.random() * L.length | 0; if (L.length > 1 && i === take[name]) i = (i + 1) % L.length; take[name] = i;
+    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + at; s.buffer = L[i]; s.playbackRate.value = rate * (from || PEAK[name] ? 1 : .96 + Math.random() * .08); g.gain.value = vol; s.connect(g); g.connect(dest || fx); src = { s, g };
     if (from) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .03); } s.start(t, from); return true; }
   // a build-up whose peak lands `inS` seconds from now
   const rise = (name, vol, inS) => sample(name, vol, 1, Math.max(0, inS - PEAK[name]), Math.max(0, PEAK[name] - inS));
+  // 0.109 his Lance being drawn: it is one long breath in, so it has to stop when he lets go early or is hit. One for you, one for them
+  const drawn = [null, null], me = () => dest ? 1 : 0;
+  function drawStop() { const d = drawn[me()]; drawn[me()] = null; if (d) { const t = ac.currentTime; d.g.gain.setTargetAtTime(0, t, .03); try { d.s.stop(t + .2); } catch (e) { } } }
   const held = {};
   function hold(name, k) { const H = HELD[name]; let h = held[name]; if (!(k > 0)) { if (h) { const t = ac.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t, .025); h.s.stop(t + .2); delete held[name]; } return; }
     if (!h) { if (!H.buf) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = H.buf; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + H.len; f.type = 'lowpass'; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(fx); s.start(0, .1 + Math.random()); h = held[name] = { s, f, g }; }
@@ -66,10 +80,20 @@ export function makeAudio() {
     if ((p.charge >= 1 && was.charge < 1 && was.charge > 0) || (p.ward >= 1 && was.ward < 1 && was.ward > 0)) play('full'); if (was.rush && !p.rush) play('rushEnd');
     if (p.still !== was.still) dull.frequency.setTargetAtTime(p.still ? 650 : 20000, ac.currentTime, p.still ? .12 : .012); Object.assign(was, { charge: p.charge || 0, ward: p.ward || 0, rush: p.rush || 0, still: p.still }); }
   const chord = (notes, dur, vol, type = 'triangle', gap = .09) => notes.forEach((f, i) => tone(f, f, dur, vol, type, i * gap));
+  const thump = v => { tone(110, 45, .16, .6 * v); hiss(.1, .4 * v, 1800, 300, 'lowpass'); }; let struckT = -1;
   const SOUNDS = {
     // 0.71 the guns: a film blaster's ping, a crack, a thump and the bolt (tools/make_gun_sfx.py); the coded shot stays for the first moments
     rifle: v => { if (!sample('rifle', .72 * v)) hiss(.09, .4, 3000, 500, 'lowpass'); }, hush: v => { sample('hush', .7 * v); }, clink: v => { sample('clink', v); },
     // 0.73 the Choir: a voice, low and bent (their own recorded set is still to come; these are made from the powers' sounds, pitched down)
+    // 0.109 THE FIGHT. (what is said when: game/combat.js, game/art.js. Before the files are in, the big ones have a coded stand-in)
+    swing: v => { sample('swing', v); }, swingLow: v => { sample('swinglow', v); }, swingBig: v => { sample('swingheavy', v); },
+    hitHigh: v => { if (!sample('hithigh', v)) thump(v); }, hitLow: v => { if (!sample('hitlow', v)) thump(v); }, hitHeavy: v => { if (!sample('hitheavy', v)) thump(v); },
+    guard: v => { sample('block', v); }, parry: v => { if (!sample('parry', v)) tone(1100, 700, .18, .2 * v, 'triangle'); }, guardBreak: v => { if (!sample('break', v)) thump(v); }, perfect: v => { if (!sample('perfect', v)) thump(v); },
+    struck: v => { struckT = ac.currentTime; if (!sample('hurt', v)) thump(v); }, warnBlow: v => { rise('warnblow', v, .45); },
+    fall: v => { sample('fall', v, 1.12 - .17 * v); }, scuff: v => { sample('scuff', v); }, slide: v => { sample('slide', v); }, stance: v => { sample('stance', v); },
+    lanceDraw: v => { drawStop(); if (rise('lancedraw', v, 1)) drawn[me()] = src; }, lanceStop: () => drawStop(), lanceFull: v => { sample('lancefull', v); }, lanceSnap: v => { drawStop(); sample('lancesnap', v); },
+    lanceBeam: v => { if (!sample('lancebeam', v, dest ? .75 : 1)) { tone(55, 22, 1.3, .9 * v, 'sine'); hiss(.9, .6 * v, 2400, 70, 'lowpass'); } },   // (theirs, the dark path's, is a fourth lower)
+    lanceHit: v => { if (!sample('lancehit', v)) thump(v); }, lanceEnd: v => { sample('lanceend', v); }, clashPush: v => { sample('clashpush', v); }, clashWin: v => { sample('clashwin', v); },
     choirOrb: v => { if (!sample('cast', .7 * v, .62)) tone(420, 260, .3, .1 * v, 'sine'); }, choirBlink: v => { if (!sample('reflect', .7 * v, .55)) tone(900, 200, .2, .12 * v, 'sine'); }, choirHit: v => { sample('emberhit', .6 * v, .7); },
     choirRing: v => { if (!sample('gather', .8 * v, .5)) tone(140, 90, 1, .14 * v, 'triangle'); }, choirRise: v => { if (!sample('boom', .8 * v, .7)) tone(70, 30, .7, .4 * v); }, choirSee: v => { tone(220, 330, .9, .05 * v, 'sine'); tone(277, 415, .9, .04 * v, 'sine', .05); }, choirFade: v => { sample('still', .5 * v, 1.4); },
     cellout: () => { sample('cellout', .8); }, cellin: () => { sample('cellin', .9); }, boltback: () => { sample('boltback', .8); }, boltgo: () => { sample('boltgo', .9); }, ready: () => { sample('ready', .6); },
@@ -79,7 +103,7 @@ export function makeAudio() {
     hit: () => tone(1500, 900, .05, .18, 'square'),
     head: () => { tone(2100, 1400, .07, .2, 'square'); tone(2800, 2800, .12, .08, 'sine', .04); },
     kill: () => chord([659, 988], .16, .14),
-    hurt: () => { tone(120, 45, .22, .55); hiss(.14, .25, 900, 200, 'lowpass'); },
+    hurt: () => { if (ac.currentTime - struckT < .05) return;   /* (a fist already said it) */ tone(120, 45, .22, .55); hiss(.14, .25, 900, 200, 'lowpass'); },
     down: () => { tone(220, 40, 1.1, .4, 'sawtooth'); },
     step: v => hiss(.07, .10 * v, 850 + Math.random() * 500, 260, 'lowpass'),
     jump: () => { if (!sample('jump')) hiss(.16, .14, 400, 1500); },
@@ -116,9 +140,7 @@ export function makeAudio() {
     wardOn: () => { sample('wardon'); },
     almighty: v => { if (!sample('almighty', v, 1.18 - .22 * v)) { tone(55, 22, 1.3, .9 * v, 'sine'); hiss(.9, .6 * v, 2400, 70, 'lowpass'); } },   // (longer held = deeper)
     reflect: v => { if (!sample('reflect', v)) tone(1100, 700, .18, .2 * v, 'triangle'); },
-    tell: v => { rise('tell', v, .45); },   // (a trooper's dark fist, game/melee.js DARK.tell: loudest as it lands)
-    swing: v => { if (!sample('swing', .8 * v, .9 + .2 * Math.random())) hiss(.14, .22 * v, 700, 2600); },
-    punch: v => { if (!sample('punch', .95 * v)) { tone(110, 45, .16, .6 * v); hiss(.1, .4 * v, 1800, 300, 'lowpass'); } sample('body', .35 * v, 1.1); },
+    tell: v => { rise('tell', v, .45); },   // (the Hollow Choir's, before a note; a trooper's fist has warnBlow now)
     strike: v => { if (!sample('strike', .5 + .5 * v, 1.15 - .25 * v)) hiss(.25, .3 * v, 500, 3800); },
     boom: v => { if (!sample('boom', v, 1.15 - .2 * v)) { tone(70, 24, .9, .9 * v); hiss(.7, .6 * v, 3000, 80, 'lowpass'); } },
     // 0.66 the spells: a word being said, fire, the line, time stopping and starting again

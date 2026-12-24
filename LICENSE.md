@@ -20,6 +20,7 @@ Parts of the game are free work by other people. They still belong to them, unde
 - three.js (MIT) and Babylon.js (Apache 2.0)
 - the characters, animations, models, textures and fonts listed in [assets/CREDITS.md](assets/CREDITS.md)
 - the recorded sounds listed in [next-src/public/sfx/CREDITS.md](next-src/public/sfx/CREDITS.md)
+- the sounds of the fight, listed in [next-src/public/sfx/fight/CREDITS.md](next-src/public/sfx/fight/CREDITS.md). They include voices by Heather Barnett, Anders Lankford and Garth Comira from LibriSpeech, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), changed
 
 If something of yours is here and isn't credited properly, please tell us and we'll fix it.
 
