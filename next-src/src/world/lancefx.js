@@ -21,6 +21,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { brushTexture, puffTexture, jagged, strip } from '../style/brush.js';
 import { wordTexture } from '../game/glyphs.js';
+import './watchfx.js';
 
 export const LANCE_LOOK = {
   hero: '#E8152F', foe: '#7A3CFF',           // his scarf's crimson; the dark path's violet
@@ -31,7 +32,7 @@ export const LANCE_LOOK = {
 // (no // comments inside the shaders: Babylon cuts shader text at every ';', comments too)
 const S = Effect.ShadersStore, FLAT = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv*2.-1.;gl_Position=worldViewProjection*vec4(position,1.);}';
 const HEAD = 'precision highp float;varying vec2 q;uniform sampler2D brush;uniform vec3 tint;uniform float time,k;const vec3 INK=vec3(.006,.003,.007);float band(float d,float w){return 1.-smoothstep(w,w+.010,abs(d));}mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}';
-S.lSealVertexShader = S.lDrawVertexShader = S.lGroundVertexShader = S.lBeamVertexShader = FLAT;
+S.wSealVertexShader = S.wDrawVertexShader = S.wBeamVertexShader = S.lSealVertexShader = S.lDrawVertexShader = S.lGroundVertexShader = S.lBeamVertexShader = FLAT;
 // SEAL. layer 0: the word between two rings and a seven-pointed star. layer 1: broken arcs with teeth. layer 2: long thin arcs. t: how much is written, thin: how far gone
 S.lSealFragmentShader = `${HEAD}uniform sampler2D word;uniform float t,gone,layer,spin;
 float star(vec2 p,float R){float d=9.;for(int i=0;i<7;i++){float a=float(i)*.897598,b=a+2.692794;vec2 A=R*vec2(cos(a),sin(a)),B=R*vec2(cos(b),sin(b)),e=B-A,w=p-A;d=min(d,length(w-e*clamp(dot(w,e)/dot(e,e),0.,1.)));}return d;}
@@ -67,12 +68,13 @@ S.lArcVertexShader = 'precision highp float;attribute vec3 position;attribute ve
 S.lArcFragmentShader = 'precision highp float;varying vec2 q;uniform vec3 tint;void main(){float x=abs(q.y),core=1.-smoothstep(.10,.20,x),mid=1.-smoothstep(.34,.46,x),ink=1.-smoothstep(.60,.80,x);vec3 c=mix(mix(vec3(.006,.003,.007),tint*1.25,mid),vec3(1.,.95,.93),core);if(ink<.02)discard;gl_FragColor=vec4(c,ink*.95);}';
 
 const PTS = 17, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
-export function makeLanceFx(scene, { tint = LANCE_LOOK.hero, word = 'vanta', tier = {}, cracks = null, groundAt = () => 0 } = {}) {
+export function makeLanceFx(scene, { tint = LANCE_LOOK.hero, word = 'vanta', tier = {}, cracks = null, groundAt = () => 0, look = 'lance' } = {}) {   // look: 'lance' or 'watch' (0.112 the Watch's hard-edged one, world/watchfx.js)
+  const W = look === 'watch', by = W ? 'w' : 'l';
   const colour = Color3.FromHexString(tint).toLinearSpace(), brush = brushTexture(scene), few = tier.phone ? 0 : 1; let T = Math.random() * 20;
   const mat = (n, extra = []) => { const m = new ShaderMaterial(n, scene, { vertex: n, fragment: n }, { attributes: ['position', 'uv'], uniforms: ['worldViewProjection', 'viewProjection', 'tint', 'time', 'k', ...extra], samplers: ['brush', 'word'], needAlphaBlending: true }); m.alphaMode = 2; m.backFaceCulling = false; m.disableDepthWrite = true; m.setTexture('brush', brush); m.setColor3('tint', colour); m.setFloat('k', 0); m.setFloat('time', 0); return m; };
   const quad = (n, m, order) => { const q = CreatePlane('fx' + n, { size: 1 }, scene); q.material = m; q.isPickable = false; q.alwaysSelectAsActiveMesh = true; q.alphaIndex = order; q.setEnabled(false); return q; };
-  const seals = [0, 1, 2].map(i => { const m = mat('lSeal', ['t', 'gone', 'layer', 'spin']); m.setTexture('word', wordTexture(scene, word)); m.setFloat('layer', i); return quad('LanceSeal' + i, m, 44 + i); });
-  const draw = quad('LanceDraw', mat('lDraw', ['seed']), 43), floor = quad('LanceFloor', mat('lGround', ['wave', 'spin']), 27), beam = quad('LanceBeam', mat('lBeam', ['len', 'live', 'seed']), 47);
+  const seals = [0, 1, 2].map(i => { const m = mat(by + 'Seal', ['t', 'gone', 'layer', 'spin']); m.setTexture('word', wordTexture(scene, word)); m.setFloat('layer', i); return quad('LanceSeal' + i, m, 44 + i); });
+  const draw = quad('LanceDraw', mat(by + 'Draw', ['seed']), 43), floor = quad('LanceFloor', mat('lGround', ['wave', 'spin']), 27), beam = quad('LanceBeam', mat(by + 'Beam', ['len', 'live', 'seed']), 47);
   draw.material.setFloat('seed', Math.random()); floor.rotation.x = Math.PI / 2; floor.material.zOffset = -3; beam.rotationQuaternion = new Quaternion();
   // the arcs that jump from his hand: one mesh, written again 20 times a second
   const NA = LANCE_LOOK.arcs[few], AP = new Float32Array(NA * PTS * 6), arcs = new Mesh('fxLanceArcs', scene);
@@ -99,17 +101,17 @@ export function makeLanceFx(scene, { tint = LANCE_LOOK.hero, word = 'vanta', tie
     beamTo(A, B, power) { from.copyFrom(A); to.copyFrom(B); live = Math.min(1, live + .34); tail = power; B.subtractToRef(A, dir); dir.normalize(); },
     stop() { k = 0; if (openT < 0) sealLive = Math.min(sealLive, .999); },
     // F: where he stands now
-    update(dt, F, on) {   // on: 'load' | 'beam' | null
-      T += dt; if (F) foot.copyFrom(F); const kk = on === 'load' ? k : on === 'beam' ? .75 + .25 * tail : k * Math.exp(-dt / .12); k = on ? k : kk < .02 ? 0 : kk;
+    update(dt, F, on, stay = false) {   // on: 'load' | 'beam' | null. stay: between two bars: the beam goes, the seal stands
+      T += dt; if (F) foot.copyFrom(F); const kk = on === 'load' ? k : on === 'beam' ? .75 + .25 * tail : k * Math.exp(-dt / .12); k = on || stay ? k : kk < .02 ? 0 : kk;
       if (on !== 'beam') live *= Math.exp(-dt / .055); if (live < .03) live = 0;
-      if (on) sealLive = 1; else sealLive = Math.max(0, sealLive - dt / .20);
+      if (on || stay) sealLive = 1; else sealLive = Math.max(0, sealLive - dt / .20);
       // ---- the seal
       written = Math.min(1, written + dt / .22); spin += dt * (.7 + 5.5 * k * k + (on === 'beam' ? 7 : 0)); if (openT >= 0) openT += dt;
       const show = sealLive > 0 && (on || openT >= 0 || k > 0), O = openT < 0 ? 0 : openT < .09 ? smooth(openT / .09) : 1 - smooth((openT - .09) / .20), closed = openT < 0 ? 0 : smooth((openT - .06) / .16);
-      for (let i = 0; i < 3; i++) { const q = seals[i], w = i === 2 ? smooth((k - .30) / .2) : i === 1 ? smooth((k - .10) / .2) : 1, vis = show && (openT >= 0 || w > .02) && (tier.phone ? i < 3 : true); if (q.isEnabled() !== vis) q.setEnabled(vis); if (!vis) continue;
-        const base = LANCE_LOOK.seal * (.62 + .38 * k) * [1, .66, 1.42][i], end = LANCE_LOOK.collar * [1, .62, 1.55][i], wide = LANCE_LOOK.open * [1, .7, 1.3][i], r = base + (end - base) * closed + (wide - end) * O * (openT < 0 ? 0 : 1);
-        Vector3.LerpToRef(lead, from, openT < 0 ? 0 : closed, at); at.addInPlace(dir.scale([.10, .26, -.06][i] + closed * [.12, .55, 1.0][i] * (live > 0 ? 1 : .3) + (i === 2 ? .04 * Math.sin(T * 3) : 0)));
-        face(q, at, dir); q.scaling.setAll(Math.max(.02, r * 2 * (openT < 0 ? .7 + .3 * w : 1) * (1 + (1 - sealLive) * .5))); const m = q.material; m.setFloat('t', openT < 0 ? written * w : 1); m.setFloat('gone', 1 - sealLive); m.setFloat('spin', spin * [1, -1.7, .8][i] + i * 2); m.setFloat('k', clamp(k + O * .5)); m.setFloat('time', T % 600); }
+      for (let i = 0; i < 3; i++) { const q = seals[i], w = W ? 1 : i === 2 ? smooth((k - .30) / .2) : i === 1 ? smooth((k - .10) / .2) : 1, vis = show && (openT >= 0 || w > .02) && (tier.phone ? i < 3 : true); if (q.isEnabled() !== vis) q.setEnabled(vis); if (!vis) continue;
+        const base = LANCE_LOOK.seal * (.62 + .38 * k) * [1, .66, 1.42][i], end = LANCE_LOOK.collar * [1, .62, 1.55][i], wide = LANCE_LOOK.open * [1, .7, 1.3][i], r = W ? [.62, .56, .72][i] * (1 + .12 * O) : base + (end - base) * closed + (wide - end) * O * (openT < 0 ? 0 : 1);
+        if (W) { at.copyFrom(foot); at.y += 1.22; } else Vector3.LerpToRef(lead, from, openT < 0 ? 0 : closed, at); at.addInPlace(dir.scale(W ? .30 + i * .04 : [.10, .26, -.06][i] + closed * [.12, .55, 1.0][i] * (live > 0 ? 1 : .3) + (i === 2 ? .04 * Math.sin(T * 3) : 0)));
+        face(q, at, dir); q.scaling.setAll(Math.max(.02, r * 2 * (openT < 0 ? .7 + .3 * w : 1) * (1 + (1 - sealLive) * .5))); const m = q.material; m.setFloat('t', openT < 0 ? written * w : 1); m.setFloat('gone', 1 - sealLive); m.setFloat('spin', spin * [1, -1.7, .8][i] + i * 2); m.setFloat('k', W ? (openT >= 0 ? 1 : k) : clamp(k + O * .5)); m.setFloat('time', T % 600); }
       // ---- the spiral into his hand, and the arcs off it
       { const vis = on === 'load' && k > .03; if (draw.isEnabled() !== vis) draw.setEnabled(vis); if (vis) { draw.position.copyFrom(rear).addInPlace(eye().subtract(rear).normalize().scaleInPlace(.08)); draw.lookAt(draw.position.scale(2).subtractInPlace(eye())); draw.scaling.setAll((.62 + .50 * k) * (1 + .03 * Math.sin(T * 40) * k)); draw.material.setFloat('k', k); draw.material.setFloat('time', T % 600); } }
       { const n = on === 'load' ? Math.round((k - .15) * NA * 1.15) : on === 'beam' ? Math.ceil(NA * .5) : 0, vis = n > 0; if (arcs.isEnabled() !== vis) arcs.setEnabled(vis); if (vis && (arcT -= dt) <= 0) { arcT = .05; writeArcs(on === 'beam' ? from : rear, n, .55 + .55 * k); } }

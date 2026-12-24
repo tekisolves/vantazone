@@ -66,7 +66,7 @@ with sync_playwright() as p:
     check('KNEE', kn and sp0 < 20 and back, f"flying knee {kn} (speed in it {sp0:.1f} m/s), back in the Rush after it (Q held) {back}")
     # ---- GUARD + CHARGE
     E("window.SEC='guard'")
-    E("H.step(120);GO();H.step(20);PLACE([[12,0]]);VZN.scene.player.ch.holster?.snap(true);H.step(5);VZN.scene.player.rushE=.2;H.inp.guardHeld=true;H.step(10)")
+    E("for(const f of VZN.scene.combat.foes){VZN.scene.combat.duel?.march?.stop(f);f.marchCd=1e6}H.step(120);GO();H.step(20);PLACE([[12,0]]);VZN.scene.player.ch.holster?.snap(true);H.step(5);VZN.scene.player.rushE=.2;H.inp.guardHeld=true;H.step(10)")
     g = E("[VZN.scene.player.blocking,VZN.scene.player.ch.state.F]")
     E("window.HP0=VZN.scene.player.vitals.hp+VZN.scene.player.vitals.shield;for(let i=0;i<3;i++){VZN.scene.combat.brain.fire(VZN.scene.combat.foes[0],false);H.step(12)}H.step(20)")
     lost = E("HP0-(VZN.scene.player.vitals.hp+VZN.scene.player.vitals.shield)")

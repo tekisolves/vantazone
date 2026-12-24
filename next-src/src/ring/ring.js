@@ -90,7 +90,7 @@ export async function ring(engine, tier) {
     const dev = input.touch ? 'touch' : input.device === 'pad' ? 'pad' : 'kbm';
     if (dev !== shown) { shown = dev; how.innerHTML = '<div><b>THE RING</b><span>tap to hide</span></div>' + HOW[dev].map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join(''); if (dev === 'touch') input.ringLayout?.(); }
     if (foe.hp !== hpWas) { hpWas = foe.hp; bar.style.transform = `scaleX(${Math.max(0, foe.hp / FOE_HP)})`; }
-    const m = foe.fighter?.move, now = combat.duel.clash ? 'TAP ' + (dev === 'touch' ? 'MELEE' : dev === 'pad' ? 'R3' : 'V') + '!' : foe.lance?.loading ? 'LANCE' : m && foe.told ? (m.heavy ? 'HEAVY' : m.height === 'low' ? 'LOW' : 'HIGH') : ''; if (now !== told) { told = now; if (now) { tell.textContent = now; tell.style.color = now === 'HEAVY' || now === 'LANCE' || now.startsWith('TAP') ? '#ff5a4a' : now === 'LOW' ? '#ffc46b' : INK.bone; } tell.classList.toggle('on', !!now); }
+    const m = foe.fighter?.move, now = combat.duel.clash ? 'TAP ' + (dev === 'touch' ? 'MELEE' : dev === 'pad' ? 'R3' : 'V') + '!' : foe.lance?.st && foe.lance.st !== 'after' ? 'VERDICT' : foe.march ? 'MARCH' : m && foe.told ? (m.heavy ? 'HEAVY' : m.height === 'low' ? 'LOW' : 'HIGH') : ''; if (now !== told) { told = now; if (now) { tell.textContent = now; tell.style.color = now === 'HEAVY' || now === 'VERDICT' || now === 'MARCH' || now.startsWith('TAP') ? '#ff5a4a' : now === 'LOW' ? '#ffc46b' : INK.bone; } tell.classList.toggle('on', !!now); }
   }
   player.vitals.onHurt = (n, from) => hud.hurt(n, from); let downT = 0; player.vitals.onDown = () => { downT = 1.6; hud.feed?.('HE GOT YOU. AGAIN.', true); };
 

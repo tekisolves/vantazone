@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## 0.112.0 (24 Dec 2026): THE WATCH FIGHTS BACK
+The Watch (the troopers) have their own Lance and their own dash. Same weight as the Runner's, nothing shared in look or feel: his are a bow and a river, theirs are a gate. In the ring, on the island and in the campaign. The violet Lance stays with the Choir.
+
+| I want to change... | File |
+|---|---|
+| how long you have, how many bars, the beat, the damage | `VERDICT` in `src/game/watch.js` |
+| how far, how fast, how often they march | `MARCH` in `src/game/watch.js` |
+| what it looks like | the shaders and `makeMarchMarks` in `src/world/watchfx.js` |
+
+- **THE VERDICT** (their Lance). He braces behind a broken ring of ember light, and the ring CLOSES: that is your clock, a little over a second. Then three straight bars, one for each punch, half a second apart. Step off the line, guard, parry one and it ends, or hit him before the ring shuts. He stops following you a fifth of a second before each bar, so walking sideways beats it.
+- **THE MARCH** (their dash). His line lights up on the ground for a third of a second. Then three hard steps, each leaving a bar of light standing where he was, and a blow at the end. Sometimes he comes round to your side. A hit stops him.
+- One man marches at a time, and nobody does it while you have a gun in your hand, unless you are locked to him.
+- **Tests:** new `tests/watch.py`, `tests/watch_film.py`.
+
 ## 0.111.0 (24 Dec 2026): THE BIG RING
 `next/?ring` is now 180 metres of open floor where everything works on somebody: fists and the Lance, guns, spells, the dash, flight, walls to run on, a tower to climb. It runs by the rules of the real game, without the map, so it loads fast.
 
