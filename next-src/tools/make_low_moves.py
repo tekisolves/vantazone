@@ -13,7 +13,7 @@
 import json, struct, os
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from scipy.spatial.transform import Rotation as R
+from scipy.spatial.transform import Rotation as R, Slerp
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = HERE + '/../public/anims_m.glb'; OUT = HERE + '/../public/anims_low.glb'; FPS = 30
 
 FL, FR = (.22, .11, .19), (-.13, .11, -.37)                       # the stance's feet
@@ -158,6 +158,12 @@ def bake(keys):
     for k in OPT:
         ks = [q for q in keys if k in q]
         if ks: t = [q['t'] for q in ks]; V = np.array([q[k] for q in ks], float); C[k] = PchipInterpolator(t, V)(T) if len(t) > 1 else np.repeat(V, len(T), 0)
+    # 0.107 a wrist goes from one turn to the next the short way round, evenly. (Easing the direction of the fingers and of the palm each on its own let the two
+    # cross on the way, and the hand whipped round 200 degrees in 80 ms: no wrist does that)
+    HAND = {}
+    for s, m in (('l', 1), ('r', -1)):
+        ks = [q for q in keys if s + 'f' in q and s + 'p' in q]
+        if len(ks) > 1: t = np.array([q['t'] for q in ks]); u = T.clip(t[0], t[-1]); i = np.clip(np.searchsorted(t, u, 'right') - 1, 0, len(t) - 2); d = t[i + 1] - t[i]; x = (u - t[i]) / d; e = np.where(d > .12, .5 * x + .5 * x * x * (3 - 2 * x), x); HAND[s] = Slerp(t, R.concatenate([basis(unit(np.array(q[s + 'f'], float)), np.array(q[s + 'p'], float) * m) for q in ks]))(t[i] + e * d)
     fixed = bool(keys[0].get('world')); F = []; top = 0
     for i in range(len(T)):
         c = {k: v[i] for k, v in C.items()}; yaw = c['yaw'][0]; Yw = Y(yaw); loc = dict(BASE)
@@ -180,7 +186,7 @@ def bake(keys):
             if s + 'e' in c: d = unit(tgt - P[ua]); e = c[s + 'e']; e = unit(e - d * (e @ d)); hinge = np.cross(e, d)     # (the elbow goes where it is pointed)
             q1, q2, at = two_bone(P[ua], tgt, .251, .244, hinge); q1 = q1 * OUT_ROT[ua]; loc[ua] = (BASE[ua][0], Q[clav].inv() * q1); loc[la] = (BASE[la][0], q1.inv() * q2)
             if s + 'f' in c:                                                                 # fingers along the hand's own y, palm along its x (the right hand's -x)
-                ha = 'hand_' + s; loc[ha] = (BASE[ha][0], q2.inv() * basis(unit(c[s + 'f']), c[s + 'p'] * (1 if s == 'l' else -1)))
+                ha = 'hand_' + s; loc[ha] = (BASE[ha][0], q2.inv() * (HAND[s][i] if s in HAND else basis(unit(c[s + 'f']), c[s + 'p'] * (1 if s == 'l' else -1))))
         F.append({k: (v[0], v[1].as_quat()) for k, v in loc.items()})
     print(f'    furthest an ankle is from where it was asked to be: {top * 100:.1f} cm'); return T, F
 

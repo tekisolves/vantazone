@@ -42,6 +42,6 @@ with sync_playwright() as p:
     pg = page('explore&notitle&pad&q=low&tod=day', viewport={'width': 320, 'height': 200}); E = pg.evaluate
     E("S.mission.update=()=>{};S.combat.brain.think=()=>false;P.ch.holster.snap(true);st(5);pad(2,true);st(90)"); g = E("[P.blocking,P.ch.holster.inHand]"); E("pad(2,false);st(20)")
     E("P.ch.holster.auto=false;S.input.aim=1;P.ch.holster.snap(false);st(1);P.ch.holster.draw();st(50)"); w = E("[P.ch.holster.inHand,S.combat.arms.cur]"); E("pad(2,true);st(45);pad(2,false);st(60)"); w2 = E("S.combat.arms.cur"); check('GUN BUG', g == ['charge', False] and w[0] and w2 != w[1], f'Explore, gun away, X held 1.5 s: {g}; gun out: {w[1]} -> {w2}')
-    check('EXPLORE', E("!S.combat.duel&&!P.steer"), 'the duel is off in Explore'); pg.context.close()
+    check('EXPLORE', E("!!S.combat.duel&&!!P.steer"), 'the duel is on in Explore (0.107)'); pg.context.close()
     check('ERRORS', not errs, errs[:3]); b.close()
 print('ALL PASS' if ok else 'FAILED'); sys.exit(0 if ok else 1)

@@ -83,7 +83,7 @@ export async function explore(engine, tier) {
   const skyDome = makeSky(scene, sun, tier);
   const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
-  const kit = await loadCharKit(scene, ASSETS, tier);
+  const kit = await loadCharKit(scene, ASSETS, tier, { duel: true });   // 0.107 duel: the low blows, the stances and the Lance come with him
   const light = new URLSearchParams(location.search).get('skin') === 'light';   // (?skin=light: the lighter tone; a menu option later)
   const hero = new Hero(kit, { skin: light ? 'light' : 'dark' });   // 0.42: world/character.js
   await hero.arm();
@@ -95,7 +95,7 @@ export async function explore(engine, tier) {
   // HALCYON: a small pool of troopers that holds the Signals (game/mission.js)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
   const audio = makeAudio();
-  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
+  const combat = makeCombat(scene, world, kit, player, input, hud, { tier, duel: true, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
@@ -132,7 +132,7 @@ export async function explore(engine, tier) {
     guard('heroSane', () => player.sane?.());   // (0.48 NaN guard: puts the hero back to his last good state if any number went bad)
     guard('audio', () => audio.update(dt, { ear: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
       // 0.68 the held powers, straight from the state of the game: nothing to hear when it is paused
-      powers: hold ? { still: false } : { rush: player.rush ? Math.max(.05, Math.min(1, Math.hypot(player.vx, player.vz) / 45)) : player.flight.boostK > .05 ? player.flight.boostK * Math.min(1, player.flight.v / 70) : 0, charge: Math.max(0, player.coilK ?? 0, player.blocking === 'charge' ? player.chargeK ?? 0 : 0, player.charge ?? 0), ward: player.wardK >= 0 ? Math.max(.02, player.wardK) : 0,
+      powers: hold ? { still: false } : { rush: player.rush ? Math.max(.05, Math.min(1, Math.hypot(player.vx, player.vz) / 45)) : player.flight.boostK > .05 ? player.flight.boostK * Math.min(1, player.flight.v / 70) : 0, charge: Math.max(0, player.coilK ?? 0, player.artK ?? 0, player.blocking === 'charge' ? player.chargeK ?? 0 : 0, player.charge ?? 0), ward: player.wardK >= 0 ? Math.max(.02, player.wardK) : 0,
         thread: magic.fx.taut(), burn: magic.fx.blaze(), still: !!magic.fx.still && player.timeAt(player.pos) < .5 }, rush: !!player.rush, speed: Math.hypot(player.vx, player.vz), air: player.flight.on, airK: Math.min(1, player.flight.v / 78), ground: player.ground, night: (day.mood?.stars || 0) > .5, fight: combat.foes.some(f => !f.dead && f.mind !== 'patrol' && f.mind !== 'return') }));
     if (player.rollT > 0 && !rolled) audio.play('dash'); rolled = player.rollT > 0;
     const n = marks.beacons.reduce((s, b) => s + (b.found ? 1 : 0), 0); if (n > signals) audio.play('signal'); signals = n;

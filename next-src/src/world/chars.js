@@ -298,11 +298,15 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // the first two in its list both have weight 0 (their 0/0 share; seen on spine_02 right after loading). One bad frame is harmless
     // on its own, but every layer that remembers (inertia, cloth sway, coat strings) used to keep it for ever: clothes gone, the body
     // under them hidden. So: straight after the clips, any bad bone gets this bone's last good clip pose. Counted in ch.clipFixes.
-    addBeat(scene, ch, !!opts.npc, new Set(meshes.map(m => m.skeleton).filter(Boolean)));   // 0.87 on twos (world/beat.js)
-    { const watched = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), good = watched.map(n => n.rotationQuaternion.clone());
+    // (0.107: it now runs BEFORE the layer that holds a pose, world/beat.js, and looks at every bone. On troopers it ran after, so a bad frame was
+    //  held and handed on: a shield trooper thrown while he was aiming lost his pose for a few frames)
+    { const deep = n => { let d = 0; while ((n = n.parent)) d++; return d; }, watched = Object.values(nodes).filter(n => n?.rotationQuaternion).map(n => [deep(n), n]).sort((a, b) => a[0] - b[0]).map(a => a[1]), good = watched.map(n => ({ q: n.rotationQuaternion.clone(), p: n.position.clone(), s: n.scaling.clone() })), fine = v => Number.isFinite(v.x + v.y + v.z);
       ch.clipFixes = 0;
-      scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
-        if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
+      scene.onAfterAnimationsObservable.add(() => { let n0 = 0; for (let i = 0; i < watched.length; i++) { const n = watched[i], q = n.rotationQuaternion, g = good[i];
+          const l = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w; if (l > .5 && l < 2 && fine(n.position)   /* (a real turn has length 1. Two clips handing over with almost no weight between them gave turns of length 10^33: a number, so the old check let it by) */ && fine(n.scaling)) { g.q.copyFrom(q); g.p.copyFrom(n.position); g.s.copyFrom(n.scaling); } else { q.copyFrom(g.q); n.position.copyFrom(g.p); n.scaling.copyFrom(g.s); n0++; } }
+        if (!n0) for (const n of watched) { const m = n._worldMatrix.m; /* (only looked at: asking for it would mark it as worked out for this frame, and the layers after this one would build on an old one) */ if (!Number.isFinite(m[0] + m[5] + m[10] + m[12])) { n0 = 1; break; } }   // (a bad place in the world, left over from a bad frame, looks fine from the inside: it is what turned good turns bad again)
+        if (n0) { ch.clipFixes += n0; for (const n of watched) n.computeWorldMatrix(true); } }); }   // (and whatever was worked out from the bad ones is worked out again, parents first)
+    addBeat(scene, ch, !!opts.npc, new Set(meshes.map(m => m.skeleton).filter(Boolean)));   // 0.87 on twos (world/beat.js)
     const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075, ch);
     // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
     // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
@@ -314,7 +318,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       ch.clipHold = 0; ch.clipFree = null;
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const dt = beatDt(ch, scene, .1), want = state.F && /^M_/.test(state.F) ? 1 : 0;
         hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
-        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : .075;   /* 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
+        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : state.F === 'M_Art_Draw' ? .11 : .075;   /* (0.107 into the Lance he winds, he doesn't flick) 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
         if (want) lastM = state.F; else lastM = null;
         if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / slow), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
         if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) { pelSnap.copyFrom(pel.position); if (xf) Vector3.LerpToRef(pelSnap, pelShown, xf, pelSnap); } });   /* 0.104 the hips' HEIGHT fades from one move into the next as well: only their turn did, so he jumped up to 9 cm in one frame between two blows */   // (clip over: the last clip pose is kept and faded out of, not snapped away)

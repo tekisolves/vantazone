@@ -17,6 +17,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   const bolts = Array.from({ length: 14 }, () => ({ m: line('bolt', boltMat, .055), p: new Vector3(), d: new Vector3(), life: 0, dmg: 0, from: new Vector3(), speed: BOLT }));
   // 0.56 the hero's sphere (the Almighty) and loaded fist send bolts back: what they now hit is HALCYON (combat.js gives us the troopers)
   let allFoes = []; const mineMat = glow('boltMine', new Color3(.44, .95, .87));
+  const shooters = () => player.lockOn ? 1 : SHOOTERS;   // (0.107 while you are fighting one of them hand to hand only one other may shoot)
   const ATTACK = ['peek', 'aim', 'fire', 'wind', 'charge'];   // (0.46 what counts toward 'only two attack at once')
 
   // ---- what is solid ----
@@ -134,7 +135,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   const LANCE = { wind: .8, speed: 17, dmg: 18, cd: 7, stagger: 1.3, min: 5, max: 20 };
   function lance(f, dt, d, foes) {
     const p = f.ch.root.position; f.lanceCd = (f.lanceCd ?? 2) - dt;
-    if (['hide', 'move', 'peek', 'back'].includes(f.mind) && f.sees && d > LANCE.min && d < LANCE.max && f.lanceCd <= 0 && foes.filter(g => g !== f && !g.dead && ATTACK.includes(g.mind)).length < SHOOTERS) {
+    if (['hide', 'move', 'peek', 'back'].includes(f.mind) && f.sees && d > LANCE.min && d < LANCE.max && f.lanceCd <= 0 && foes.filter(g => g !== f && !g.dead && ATTACK.includes(g.mind)).length < shooters()) {
       const t = new Vector3(player.pos.x + (player.vx || 0) * .2, player.pos.y, player.pos.z + (player.vz || 0) * .2), dir = t.subtract(p); dir.y = 0; const l = dir.length();
       f.mind = 'wind'; f.wait = LANCE.wind; f.ldir = dir.scale(1 / (l || 1)); f.lgo = Math.min(l + 4, 24); f.lran = 0; f.lhit = false; aimOff(f); sound('lance', loud(p)); }
     if (f.mind === 'wind') {
@@ -156,7 +157,8 @@ export function makeBrain(scene, world, player, sound = () => {}) {
         f.lhit = true; f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); f.throw?.(-f.ldir.x, -f.ldir.z, .9); f.hurt?.(40, 'chest', true);
         player.onReflect?.(p.add(new Vector3(0, 1.1, 0)), W.k); return true; }
       if (!f.lhit && Math.hypot(hx, hz) < 1.15 && Math.abs(player.pos.y - p.y) < 1.6 && !(player.rollT > 0)) {   // (a flash step through him is safe)
-        f.lhit = true; player.vitals?.hurt(LANCE.dmg, p); player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt');
+        f.lhit = true; if (player.meet ? player.meet(f, { height: 'high', heavy: true, knock: true }, LANCE.dmg, p) : (player.vitals?.hurt(LANCE.dmg, p), true)) { player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt'); }   // (0.107 met with a fresh guard he stops dead: game/combat.js takeBlow)
+       
         f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); }
       return true; }
     return false;
@@ -192,7 +194,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
     if (f.mind === 'hide') {
       aimOff(f); f.gait(0); f.turn(Math.atan2(dx, dz), dt, 7);
       if (d < f.near * .5) { f.mind = 'move'; f.spot = null; return true; }   // you're in his face: give ground
-      if ((f.wait -= dt) <= 0 && foes.filter(g => !g.dead && ATTACK.includes(g.mind)).length < SHOOTERS) { f.mind = 'peek'; f.peekT = 0; }
+      if ((f.wait -= dt) <= 0 && foes.filter(g => !g.dead && ATTACK.includes(g.mind)).length < shooters()) { f.mind = 'peek'; f.peekT = 0; }
       return true;
     }
     if (f.mind === 'peek') {

@@ -1,7 +1,7 @@
 # CONTACT (0.64): does a blow land ON somebody? Fixed 60 FPS, one trooper, the whole combo.
 #   REACH   from 1.2, 2.0 and 2.6 m away the jab arrives with the fist at his chest (it used to be one fixed hop)
 #   SQUARE  a trooper 45 deg off to the side: he turns to him and hits him           CHAIN  every blow of the combo lands on the same man
-#   HEAVY   the charged strike closes 4.5 m      ALONE  nobody there: a short lunge, no flight      PICK  the stick chooses who gets it
+#   HEAVY   the Lance reaches 4.4 m (0.107)      ALONE  nobody there: a short lunge, no flight      PICK  the stick chooses who gets it
 #   FEET    a planted shoe holds the ground (slides < 5 cm)      JOLT  the hit comes back up his arm      SMOOTH / ERRORS
 # usage: python3 next-src/tests/contact.py [film]
 import sys, math
@@ -30,7 +30,7 @@ with studio(320, 300) as (E, pg, errs):
     l = E("L"); check('CHAIN', len(l) >= 5 and all(x[1] < .55 for x in l), ', '.join(f'{x[0]} {x[1]} m (they stand {x[4]} apart)' for x in l))
     sl = E("SL"); runs = {}
     big = sorted(x[2] for x in sl); check('FEET', big and big[int(len(big) * .9)] < 1.6, f'planted shoes move {sum(big) / max(1, len(big)):.2f} cm a frame on average, 9 of 10 frames under {big[int(len(big) * .9)]:.2f} cm')
-    E("H.place([]);H.step(40);H.home();H.place([[4.4,0]]);H.step(12);L=[];H.inp.melee=1;H.inp.meleeHeld=1;H.step(60);H.inp.meleeHeld=0;H.step(24)"); l = E("L"); check('HEAVY', l and l[-1][1] < .7, f'from 4.4 m: {l}'); E("H.step(50)")
+    E("H.place([]);H.step(40);H.home();H.place([[4.4,0]]);H.step(12);L=[];H.inp.melee=1;H.inp.meleeHeld=1;H.step(60);window.HP4=VZN.scene.combat.foes[0].hp;H.inp.meleeHeld=0;H.step(40)"); l = E("HP4-VZN.scene.combat.foes[0].hp"); check('HEAVY', l > 100, f'from 4.4 m it took {l}'); E("H.step(50)")
     p0 = E("(()=>{H.place([]);H.step(40);H.home();H.step(12);const p=VZN.scene.player.pos;window.P0=[p.x,p.z];H.tap('melee');H.step(40);return Math.hypot(p.x-P0[0],p.z-P0[1])})()"); check('ALONE', p0 < 1.2, f'nobody there: he moves {p0:.2f} m')
     E("H.home();H.place([[1.8,-.75],[1.8,.75]]);H.step(12);L=[];H.inp.x=1;H.tap('melee');H.step(12);H.inp.x=0"); l = E("L"); check('PICK', l and l[0][2] == 1, f'stick to the right: he hit number {l[0][2] if l else None} (1 = the one on the right)'); E("H.step(50)")
     j = E("(()=>{H.place([]);H.step(30);H.home();H.place([[1.3,0]]);H.step(12);H.tap('melee');let m=0;for(let i=0;i<30;i++){H.step(1);m=Math.max(m,Math.abs(VZN.scene.player.ch.limbs.J?.x||0))}return m})()"); check('JOLT', j > .08, f'the jab kicks back {j * 57.3:.0f} deg at the shoulder')

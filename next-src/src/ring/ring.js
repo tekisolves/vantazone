@@ -18,7 +18,7 @@ import { makeInput } from '../game/input.js';
 import { Hero } from '../world/character.js';
 import { makePlayer } from '../game/player.js';
 import { makeCombat } from '../game/combat.js';
-import { FORMS } from '../game/duel.js';
+import { FORMS, makeCircler } from '../game/duel.js';
 import { makeHud } from '../game/hud.js';
 import { makeAudio } from '../game/audio.js';
 import { makeDayCycle } from '../style/daycycle.js';
@@ -66,13 +66,11 @@ export async function ring(engine, tier) {
   const fresh = () => { foe.lane = { x: 0, z: 0 }; foe.spawn(world, foe.lane, 1.6); foe.hp = FOE_HP; foe.form = FORMS[Math.floor(Math.random() * FORMS.length)][1]; foe.clearFull(); foe.yaw = Math.PI; foe.noGun = true; };
 
   // HIS FOOTWORK: he comes to you, stops an arm and a step away, and circles, now one way and now the other (combat.js decides when he strikes)
-  let side = 1, sideT = 0; if (mood) foe.passive = mood; const face = p => Math.atan2(player.pos.x - p.x, player.pos.z - p.z);
+  if (mood) foe.passive = mood; const circle = makeCircler(player), face = p => Math.atan2(player.pos.x - p.x, player.pos.z - p.z);
   foe.brain = Object.assign(Object.create(combat.brain), { alert() {}, think(f, dt) {
-    const p = f.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz) || 1; f.turn(face(p), dt, 9); f.mind = 'fight'; const near = d < 3.4; f.restF = near ? f.form : null; if (near ? !f.state.F : /^M_Stance/.test(f.state.F || '')) f.clearFull();   // (0.104 close, he is in his stance and world/feet.js steps for him)
-    if (mood === 'still') { f.gait(0); return true; }
-    if ((sideT -= dt) <= 0) { sideT = 1 + Math.random() * 1.8; side = Math.random() < .3 ? 0 : -side || 1; }
-    const close = d > 1.95 ? Math.min(2.6, (d - 1.95) * 2.4) : d < 1.35 ? -1.4 : 0, s = d < 3 ? side * .75 : 0; const e = 1 - Math.exp(-dt / .11); f.wx = (f.wx || 0) + ((dx * close + dz * s) / d - (f.wx || 0)) * e; f.wz = (f.wz || 0) + ((dz * close - dx * s) / d - (f.wz || 0)) * e;   // (he gathers speed and loses it: nobody changes direction in a frame)
-    f.moveBy(f.wx * dt, f.wz * dt); f.gait(Math.abs(close) > .3 ? close : Math.abs(s)); return true; } });
+    const p = f.root.position, near = Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 3.4; f.mind = 'fight'; f.restF = near ? f.form : null; if (near ? !f.state.F : /^M_Stance/.test(f.state.F || '')) f.clearFull();   // (0.104 close, he is in his stance and world/feet.js steps for him)
+    if (mood === 'still') { f.turn(face(p), dt, 9); f.gait(0); return true; }
+    circle(f, dt); return true; } });
   fresh(); foe.lancer = !mood || mood === 'lance';
 
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes); setupPost(scene, player.cam, tier);

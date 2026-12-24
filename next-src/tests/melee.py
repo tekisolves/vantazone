@@ -2,7 +2,7 @@
 #   CLIPS    the hero has the melee clips; a trooper has the dark path's; the clip hold keeps the clip's arms (not the gun grip)
 #   COMBO    four quick taps (each pressed DURING the last move) play jab -> cross -> flurry -> roundhouse in order, the buffered press
 #            starting each the moment its cancel window opens; the trooper reacts to each with a matched clip; the roundhouse throws
-#   HEAVY    hold MELEE: coil; let go: the heavy straight plays and throws him
+#   HEAVY    hold MELEE: the Lance (0.107, was the coiled fist); let go: the beam, and it throws him
 #   KNEE     rushing into a trooper: the flying knee plays, he loses his speed; still holding Q he is back in the Rush after it
 #   GUARD    hold R with the gun away: the block pose; a trooper's bolt from the front does 20%
 #   CHARGE   keep holding: the power-up pose, the Signal (Rush meter) refills, then overcharges
@@ -51,9 +51,9 @@ with sync_playwright() as p:
     # ---- HEAVY
     E("window.SEC='heavy'")
     E("H.step(120);GO();H.step(20);PLACE([[2.2,0]]);H.step(5);window.F0=VZN.scene.combat.foes[0].hp;H.inp.melee=1;H.inp.meleeHeld=true;H.step(80)")
-    ck = E("VZN.scene.player.coilK"); E("H.inp.meleeHeld=false;H.step(2)"); hv = E("VZN.scene.player.fighter.name"); E("H.step(40)")
+    ck = E("VZN.scene.player.artK"); E("H.inp.meleeHeld=false;H.step(2)"); hv = E("VZN.scene.combat.duel.art.st"); E("H.step(60)")
     hf = E("(()=>{const f=VZN.scene.combat.foes[0];return [900-f.hp,!!(f.air||f.kb||f.down>0)]})()")
-    check('HEAVY', ck > .8 and hv == 'heavy' and hf[0] > 150 and hf[1], f"coil {ck:.2f}, released into {hv}, trooper took {hf[0]}, thrown {hf[1]}")
+    check('HEAVY', ck > .8 and hv == 'strike' and hf[0] > 150 and hf[1], f"the Lance, full {ck:.2f}, released into {hv}, trooper took {hf[0]}, thrown {hf[1]}")
     # ---- KNEE
     E("window.SEC='knee'")
     E("H.step(200);GO();H.step(20);PLACE([[16,0]]);H.step(5);H.inp.y=1;H.inp.rollHeld=true;H.inp.roll=1")
@@ -94,6 +94,7 @@ with sync_playwright() as p:
     hit = E("HP0-(VZN.scene.player.vitals.hp+VZN.scene.player.vitals.shield)")
     shot('dark')
     check('DARK', moved and told and hit > 0, f"trooper threw '{moved}', tell shown {told}, it took {hit} off the hero")
-    j = E("JUMP"); check('SMOOTH', j['max'] < 60, f"biggest turn of an upper-body bone in one frame {j['max']:.0f} deg ({j['who']})")
+    j = E("JUMP"); check('SMOOTH', j['max'] < 65,   # (0.107 60 before: the Lance's release is a whip, 61 in its fastest frame)
+          f"biggest turn of an upper-body bone in one frame {j['max']:.0f} deg ({j['who']})")
     check('ERRORS', not errs and E("VZN.SAFE.count") == 0, str(errs[:3]) + ' ' + str(E("VZN.SAFE.list.slice(0,3).map(x=>x.where+': '+x.msg)")))
     print('RESULT', 'PASS' if ok else 'FAIL')

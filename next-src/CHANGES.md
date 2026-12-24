@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## 0.107.0 (24 Dec 2026): THE FIGHT COMES TO THE ISLAND
+High and low, guard, parry, perfect strike, the three stances and the Lance, out of the ring and into Explore. On the ground they replace the old melee and the old held punch.
+
+| I want to change... | File |
+|---|---|
+| how many fight at once, how far off they stand, their turns, when it lets go | the last lines of `DUEL` in `src/game/duel.js` |
+| how they circle | `makeCircler()` in `src/game/duel.js` (the ring uses the same one) |
+| who squares up, putting guns away | `engage()`, `putAway()`, `leave()` in `src/game/combat.js` |
+| the Lance's numbers | `LANCE` in `src/game/art.js` |
+| the big MELEE button, GUARD / STANCE names, tips, HIGH / LOW / HEAVY | `setBrawl` in `src/game/input.js`; `names()`, `tell()`, `duelTip` in `src/game/hud.js` |
+| go back to the old melee | take `duel: true` out of the two lines in `src/explore/explore.js` |
+
+- **Many of them.** At most three fight you with their hands, one striking at a time; the rest keep their guns, and only one may shoot while you fight. The others circle into view. Shield, marksman, singers and bosses keep their own ways.
+- **Leaving.** Pull back, look away fast, draw a gun, dash off, or 6 s with no blow. When he goes down it takes the next one in front.
+- **The guard** turns to whoever is about to hit you. A lancer's charge and the Hollow's cut can be parried.
+- **The Lance** goes for whoever you aim at (thumbs get about 5 degrees), reaches each man in its path, breaks shields, walls and trees, and a full one opens the ground as it ends. The turning wheel stops bolts from in front. Any other power, or a gun, cuts it short. The Hollow and one trooper have the dark one.
+- **In the air and on a wall** a held MELEE is still the loaded fist: there is no ground to stand on.
+- **Anatomy.** Footwork, hips and stances came over whole, on slopes and on roofs too. In the draw both wrists used to whip round 200 degrees in 80 ms: they now take the short way.
+- **Old bugs found on the way.** A lancer's charge stopped dead 2.4 m from you (since 0.57). Two clips handing over with almost no weight gave joints numbers like 10^33, and a man's pose broke for a few frames (`chars.js`).
+- **Tests:** new `tests/duel_world.py`. `melee`, `almighty`, `contact`, `glyphs`, `sound`, `ring_input` now expect the Lance on the ground. Failing before this and still: parts of `rush`, `foes`, `guard`, `fps`, and EMBER in `sound`.
+
 ## 0.106.0 (24 Dec 2026): THREE WAYS TO STAND (in the ring)
 | I want to change... | File |
 |---|---|

@@ -106,7 +106,7 @@ export function makeInput(canvas, hud) {
     document.body.appendChild(el); let pid = null, lx = 0, ly = 0;
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch (_) {}
       pid = e.pointerId; lx = e.clientX; ly = e.clientY; el.classList.add('on'); down && down(); });
-    if (drag) el.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; I.look.dx += (e.clientX - lx) * TS; I.look.dy += (e.clientY - ly) * TS; lx = e.clientX; ly = e.clientY; });
+    if (drag) el.addEventListener('pointermove', e => { if (e.pointerId !== pid || I.brawl && id === 'fire') return; I.look.dx += (e.clientX - lx) * TS; I.look.dy += (e.clientY - ly) * TS; lx = e.clientX; ly = e.clientY; });
     const off = e => { if (e.pointerId !== pid) return; pid = null; el.classList.remove('on'); up && up(); };
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
     return el;
@@ -117,10 +117,14 @@ export function makeInput(canvas, hud) {
     el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = e.clientY - y0; if (d > 22) say(true); else if (d < 12) say(false); if (d < 0) y0 = e.clientY; });
     const end = e => { if (e.pointerId === id) { id = null; on = false; el.classList.remove('low'); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
   // the ring needs four buttons, so they sit where FIRE and its neighbours were, under the thumb
-  I.ringLayout = () => { Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54], holster: ['r', 236, 118, 48] }); for (const [id, t] of [['reload', 'GUARD'], ['holster', 'STANCE']]) { const l = B[id]?.querySelector('i'); if (l) l.textContent = t; } placeButtons(); };
+  I.ringLayout = () => { I.ringed = true; Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54], holster: ['r', 236, 118, 48] }); for (const [id, t] of [['reload', 'GUARD'], ['holster', 'STANCE']]) { const l = B[id]?.querySelector('i'); if (l) l.textContent = t; } placeButtons(); };
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
-    button('fire', () => { I.tfire = true; I.pending = true; }, () => { I.tfire = false; }, true);
+    // 0.107 squared up to somebody the big button under the thumb is MELEE (tap, hold, slide down), so a fight is played where the thumb already is. The small
+    // MELEE stays a MELEE too: no button ever jumps away from a finger. FIRE on the left (and AIM) still draw the gun
+    const punch = on => { if (on) { tap.melee = 1; I.tmelee = true; I.meleeLow = false; } else I.tmelee = false; }, low = on => { if (on && I.tmelee) { I.meleeLow = true; I.tmelee = false; } };
+    const fireB = button('fire', () => { if (I.brawl) { punch(true); return; } I.tfire = true; I.pending = true; }, () => { I.tfire = false; if (I.brawl) punch(false); }, true); slideDown(fireB, on => { if (I.brawl) low(on); });
+    I.setBrawl = v => { if (v === !!I.brawl || I.tfire || I.tmelee) return; I.brawl = v; fireB.innerHTML = '<svg viewBox="0 0 24 24">' + ICON[v ? 'melee' : 'fire'] + '</svg>' + (v ? '<i>MELEE</i>' : ''); fireB.classList.toggle('brawl', v); };
     button('fire2', () => { I.tfire2 = true; I.pending = true; }, () => { I.tfire2 = false; });
     button('jump', () => { I.tjump = true; tap.jump = 1; }, () => { I.tjump = false; });
     let aimT = 0; const aimB = button('aim', () => { aimT = performance.now(); I.taim = true; },
@@ -129,7 +133,7 @@ export function makeInput(canvas, hud) {
     button('crouch', () => { tap.crouch = 1; I.tcrouch = true; }, () => { I.tcrouch = false; });   // 0.85 held = DOWN while flying
     { let gT = 0; button('gun', () => { gT = setTimeout(() => { gT = 0; I.onSmith?.(); }, 450); }, () => { if (gT) { clearTimeout(gT); gT = 0; tap.gun = 1; } }); }   // 0.72 tap = change guns, hold = the gunsmith
     slideDown(button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; I.guardLow = false; }), on => { I.guardLow = on; });   // 0.57: held with the gun away = guard, then charge
-    { const b = button('melee', () => { tap.melee = 1; I.tmelee = true; I.meleeLow = false; }, () => { I.tmelee = false; }); slideDown(b, on => { if (on && I.tmelee) { I.meleeLow = true; I.tmelee = false; } }); }   // 0.103 slide the thumb down = the low one, at once
+    slideDown(button('melee', () => punch(true), () => punch(false)), low);   // 0.103 slide the thumb down = the low one, at once
       // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
@@ -177,6 +181,7 @@ export function makeInput(canvas, hud) {
   let named = null; I.relabel = m => { if (m === named) return; named = m; for (const id of ['jump', 'crouch', 'roll']) { const t = B[id]?.querySelector('i'); if (t) t.textContent = m?.[id] || LABEL[id]; } };
   // called once per frame: combine everything into I.move / fire / jump / sprint
   I.poll = function (dt) {
+    I.stance = false;
     let x = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     let y = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     let fire = !!I.mfire || !!I.tfire || !!I.tfire2 || !!I.tfire3, jump = keys.has('Space') || !!I.tjump, sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!joy.run, aim = !!I.maim || !!I.taim;

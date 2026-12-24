@@ -105,6 +105,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     return h;
   }
 
+  P.floorAt = floorAt;
   // landing dust: a flat ring of dust that spreads and fades (one small mesh, made on first use)
   let dustM = null, dustT = 0;
   function dust() { if (!dustM) { dustM = CreateTorus('dust', { diameter: 1, thickness: .25, tessellation: 28 }, scene); const m = new StandardMaterial('dustM', scene);
@@ -179,6 +180,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // the gun put away draws it first (a quick draw, ~0.3 s); the first click only draws, holding fire shoots once it's out.
     const hol = ch.holster;
     if (input.view) { const f = P.fps.toggle(); input.toast?.(f ? 'FIRST PERSON' : 'THIRD PERSON'); }   // 0.69 T: through his eyes, or over his shoulder
+    if (input.holster && P.lockOn && P.meet && !hol?.inHand) { input.stance = true; input.holster = false; }   // 0.107 squared up to somebody the same button changes his stance (game/combat.js); firing or aiming still draws
     if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
     const onWall = P.mode === 'wall';   // 0.69 everything he can do on the ground he can do on a wall
     const canAim = input.aim && (P.mode === 'walk' || onWall || flight.on) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);

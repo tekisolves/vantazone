@@ -59,7 +59,8 @@ export class Enemy extends Character {
   }
   // (back) on patrol: x = its lane, z = where along it
   spawn(world, lane, z) {
-    Object.assign(this, { world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0, kb: false }); this.clearFull();
+    this.fighter?.stop(); this.lance?.cancel?.();   // (0.107 nor a blow he was in the middle of)
+    Object.assign(this, { wake: 0, strung: 0, blockT: 0, meleeT: 0,   /* (0.107 a fresh man carries nothing over from the last fight) */ world, lane, z, hp: 100, dead: 0, hitT: 0, dir: Math.random() < .5 ? 1 : -1, off2: 0, air: null, down: 0, pause: 0, turnT: 4 + Math.random() * 9, pace: .92 + Math.random() * .16, tilt: 0, gaze: 0, kb: false }); this.clearFull();
     const big = !!this.look.scale;                                       // the heavy: closer, slower, hits harder
     Object.assign(this, { mind: 'patrol', sees: false, lost: 0, spot: null, flank: this.flank ?? 0, near: big ? 8 : 13, far: big ? 18 : 28, run: big ? 2.9 : 3.8, dmg: big ? 7 : 6, burst: big ? 5 : 3, rate: big ? .13 : .17, windup: big ? .9 : .65 });
     Object.assign(this, ROLE_STATS[this.role] || {}, { stagger: 0 }); if (this.kit2) { this.kit2.show(true); if (this.kit2.hp !== undefined) { this.kit2.hp = this.kit2.max; this.kit2.down = 0; } }   // 0.46 his role (world/roles.js)

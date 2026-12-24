@@ -77,7 +77,7 @@ export function makeFeet(scene, ch) {
     anim: new Vector3(), target: new Vector3(), animM: new Matrix(), excess: 0 }));
   if (legs.some(L => !L.hip || !L.knee || !L.ankle)) return null;
   // on/v/rest/turning set by the player each frame; s = stride scale (for tests)
-  const f = { on: false, off: false, groundAt: null, v: 0, w: 0, s: 1, drop: 0, lift: 0, liftE: 0, rest: 0, turning: false, debug: null,
+  const f = { on: false, off: false, groundAt: null, floor: null,   /* (0.107 floor: a roof or a platform he is fighting on: game/combat.js) */ v: 0, w: 0, s: 1, drop: 0, lift: 0, liftE: 0, rest: 0, turning: false, debug: null,
     bobKeep: 1, bobAvg: null, bobOff: 0,
     weight: null };   // 0.95 (world/weight.js) where his middle is over his feet: set by the player   // 0.26: how much of the clips' up-down pelvis bob to keep (1 = all)
 
@@ -138,10 +138,10 @@ export function makeFeet(scene, ch) {
   // ground like skates. While a foot is down in the clip it now stays where it was put; when the body has left it behind it takes a quick
   // little step, and it always stands on the real ground, slopes too. world/chars.js calls this last, once the clip's pose is on the body.
   f.clip = w => {
-    const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), rp = ch.root.position, g0 = f.groundAt ? f.groundAt(rp.x, rp.z) : rp.y; if (!f.groundAt || w < .02 || rp.y - g0 > .12) { for (const L of legs) L.c = null; return; }
+    const G = f.floor || f.groundAt; const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), rp = ch.root.position, g0 = G ? G(rp.x, rp.z) : rp.y; if (!G || w < .02 || rp.y - g0 > .12) { for (const L of legs) L.c = null; return; }
     refresh(pelvis); Vector3.TransformNormalToRef(Vector3.Forward(), ch.root.getWorldMatrix(), fwd); fwd.y = 0; fwd.normalize();
     footwork(dt, w); const yaw = Math.atan2(fwd.x, fwd.z);
-    for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = f.groundAt(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0, turn: 0 });
+    for (const L of legs) { refresh(L.ball); L.animM.copyFrom(L.ankle.getWorldMatrix()); L.anim.copyFrom(L.ankle.getAbsolutePosition()); const B = L.ball.getAbsolutePosition(), g = G(B.x, B.z), lift = B.y - rp.y - BALL_FLAT, down = lift < .055, C = L.c || (L.c = { x: B.x, z: B.z, k: 0, step: -1, ox: 0, oz: 0, turn: 0 });
       if (Math.hypot(C.x - B.x, C.z - B.z) > 1.6) { C.x = B.x; C.z = B.z; C.step = -1; }
       if (f.fighting) { C.step = -1; C.turn = C.yaw - yaw; C.turn = Math.atan2(Math.sin(C.turn), Math.cos(C.turn)); }   // (footwork() has already put it where it belongs)
       else { C.turn *= Math.exp(-dt / .06); C.sx = -1; if (SLIDES.test(ch.state.F || '')) { const e = Math.exp(-dt / .07); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; C.step = -1; }
