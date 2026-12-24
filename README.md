@@ -1,5 +1,7 @@
 # VANTA ZONE
 
+**© 2026 Teki Solves. All rights reserved.** Free to play, not open source: see [LICENSE.md](LICENSE.md). Free work by other people is listed in [assets/CREDITS.md](assets/CREDITS.md).
+
 A landscape, last-one-standing shooter (first or third person) that runs in a phone browser, built to play smoothly on low-end Android phones. A Teki Solves game. The game is one HTML file plus a bundled copy of three.js r128 (`vendor/`), the free Quaternius characters and animations (`assets/`, CC0, about 660 KB) and two bundled fonts. Everything else (the city, gear, effects and sound) is generated in code.
 
 ![Preview](docs/preview.png)

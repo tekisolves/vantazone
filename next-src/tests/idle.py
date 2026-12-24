@@ -35,7 +35,7 @@ with studio(200, 200, q='low') as (E, pg, errs):
     rec('look round, on the spot', "window.TT=VZN.scene.onBeforeRenderObservable.add(()=>{VZN.scene.player.yaw+=1.6*VZN.engine.getDeltaTime()/1000},-1,true)", H0 + f";H.step({n(5)})", 2.); E("VZN.scene.onBeforeRenderObservable.remove(TT)")
     calm = [k for k in worst if k.startswith(('stands', 'weight', 'a glance', 'shoulder', 'wrist'))]; move = [k for k in worst if k not in calm and not k.startswith('(')]; F = 60 / FPS
     check('CALM', max(worst[k][0] for k in calm) < 1.0 * F ** 2, f"standing: the biggest jump of any bone {max(worst[k][0] for k in calm):.2f} deg ({max(calm, key=lambda k: worst[k][0])})")
-    gait = max(worst[k][0] for k in worst if k.startswith('(')); slow = [k for k in move if 'sprint' not in k]
+    gait = max(worst[k][0] for k in worst if k.startswith('(')); move = [k for k in move if not k.startswith('stop from')]; slow = [k for k in move if 'sprint' not in k]   # (the stops: tests/stops.py, at 20 points in the stride)
     check('CHANGE', max(worst[k][0] for k in slow) < 25 * F ** 2 and max(worst[k][0] for k in move) < gait * 1.3, f"stopping, setting off, turning, jumping: {max(worst[k][0] for k in slow):.1f} deg ({max(slow, key=lambda k: worst[k][0])}; 0.102: 115); out of and into a sprint {max(worst[k][0] for k in move):.1f}, no rougher than the sprint itself ({gait:.1f})")
     check('HIPS', max(worst[k][1] for k in calm) < 1.0 * F ** 2, f"the hips never hop: {max(worst[k][1] for k in calm):.2f} mm"); check('FEET', max(worst[k][2] for k in calm if '40' not in k) < .06, f"feet stay put: {max(worst[k][2] for k in calm if '40' not in k) * 100:.1f} cm at most")
     check('ERRORS', not errs, errs[:3])

@@ -101,10 +101,10 @@ export class Enemy extends Character {
   // stun: he reels, open). (dx, dz): which way it came from him. Blows that launch use throw() below instead.
   react(kind, dx = 0, dz = 0) {
     if (this.boss || this.air || this.down > 0 || this.dead || this.bank) return;
-    const clip = kind === 'light' ? (Math.random() < .5 ? 'M_Hit_Head2' : 'M_Hit_Body') : kind === 'heavy' ? 'M_Hit_Rib' : 'M_Stunned';
-    this.play?.(clip, kind === 'stun' ? .1 : 0, kind === 'light' ? 1.5 : 1.2); this.hitT = kind === 'light' ? .4 : kind === 'heavy' ? .75 : 1.4;
+    const clip = kind === 'head' ? 'M_Hit_Head2' : kind === 'leg' ? 'M_Hit_Leg' : kind === 'light' ? (Math.random() < .5 ? 'M_Hit_Head2' : 'M_Hit_Body') : kind === 'heavy' ? 'M_Hit_Rib' : 'M_Stunned';
+    this.play?.(clip, kind === 'stun' ? .1 : 0, kind === 'light' || kind === 'head' ? 1.5 : 1.2); this.hitT = kind === 'light' || kind === 'head' ? .4 : kind === 'leg' ? .62 : kind === 'heavy' ? .75 : 1.4;
     this.meleeT = 0; this.fighter?.stop(); this.blockT = 0; this.yawTo = Math.atan2(-dx, -dz);
-    const push = kind === 'light' ? .2 : .46; this.shove = { x: dx * push / .1, z: dz * push / .1 }; }   // (0.64 driven back over ~0.2 s; he used to jump 42 cm in one frame)
+    const push = kind === 'light' || kind === 'head' ? .2 : kind === 'leg' ? .12 : .46; this.shove = { x: dx * push / .1, z: dz * push / .1 }; }   // (0.64 driven back over ~0.2 s; he used to jump 42 cm in one frame)
   // true if he is guarding against a blow from `from` (the dark path reads a combo after two hits: game/combat.js decides when)
   guarding(from) { if (!(this.blockT > 0) || this.air || this.down > 0) return false; const a = Math.atan2(from.x - this.root.position.x, from.z - this.root.position.z) - this.yaw; return Math.cos(a) > .2; }
   // ---- 0.44 THROWN by the push: a real flight (speed + gravity), he lands on his back, slides, comes up over one knee and goes on.
@@ -120,6 +120,8 @@ export class Enemy extends Character {
     const tAir = 2 * this.air.y / 15; this.kb = true; this.full('Hit_Knockback', Math.max(.6, Math.min(1.6, .42 / tAir)));
     this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0;                    // he goes backwards, facing the blast
   }
+  // 0.103 swept off his feet: up a little, over, and down on his back where he stood
+  trip(dx, dz) { if (this.boss || this.bank || this.air || this.down > 0) return; this.air = { x: dx * 1.6, y: 2.6, z: dz * 1.6, f: .2 }; this.down = 0; this.hitT = 0; this.act('Idle_Loop'); this.kb = true; this.full('Hit_Knockback', 1.2); this.yawTo = Math.atan2(-dx, -dz); this.flyT = 0; }
   flung(dt) {   // (0.92: was called fly, the same name as the hero's flight in chars.js, which hid it: from 0.85 nobody was thrown)
    
     const a = this.air, p = this.root.position, ease = (k, v, t) => { this[k] += (v - this[k]) * (1 - Math.exp(-dt / t)); }; this.flyT += dt;

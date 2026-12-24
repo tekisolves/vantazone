@@ -111,6 +111,13 @@ export function makeInput(canvas, hud) {
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
     return el;
   }
+  // 0.103 has the thumb that is holding this button slid down it? (22 px; back up 10 and it hasn't) Only a duel listens (game/combat.js)
+  function slideDown(el, f) { let id = null, y0 = 0, on = false; const say = v => { if (v !== on) { on = v; el.classList.toggle('low', v); f(v); } };
+    el.addEventListener('pointerdown', e => { id = e.pointerId; y0 = e.clientY; on = false; el.classList.remove('low'); });
+    el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = e.clientY - y0; if (d > 22) say(true); else if (d < 12) say(false); if (d < 0) y0 = e.clientY; });
+    const end = e => { if (e.pointerId === id) { id = null; on = false; el.classList.remove('low'); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
+  // the ring needs four buttons, so they sit where FIRE and its neighbours were, under the thumb
+  I.ringLayout = () => { Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54] }); const l = B.reload?.querySelector('i'); if (l) l.textContent = 'GUARD'; placeButtons(); };
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
     button('fire', () => { I.tfire = true; I.pending = true; }, () => { I.tfire = false; }, true);
@@ -121,8 +128,9 @@ export function makeInput(canvas, hud) {
     for (const a of ['holster', 'view']) button(a, () => { tap[a] = 1; });
     button('crouch', () => { tap.crouch = 1; I.tcrouch = true; }, () => { I.tcrouch = false; });   // 0.85 held = DOWN while flying
     { let gT = 0; button('gun', () => { gT = setTimeout(() => { gT = 0; I.onSmith?.(); }, 450); }, () => { if (gT) { clearTimeout(gT); gT = 0; tap.gun = 1; } }); }   // 0.72 tap = change guns, hold = the gunsmith
-    button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; });   // 0.57: held with the gun away = guard, then charge
-    button('melee', () => { tap.melee = 1; I.tmelee = true; }, () => { I.tmelee = false; });   // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
+    slideDown(button('reload', () => { tap.reload = 1; I.treload = true; }, () => { I.treload = false; I.guardLow = false; }), on => { I.guardLow = on; });   // 0.57: held with the gun away = guard, then charge
+    { const b = button('melee', () => { tap.melee = 1; I.tmelee = true; I.meleeLow = false; }, () => { I.tmelee = false; }); slideDown(b, on => { if (on && I.tmelee) { I.meleeLow = true; I.tmelee = false; } }); }   // 0.103 slide the thumb down = the low one, at once
+      // 0.56: tap = a strike of the combo, HOLD = coil and charge the fist
     button('pulse', () => { tap.pulse = 1; I.tpulse = true; }, () => { I.tpulse = false; });   // 0.53: tap = the push; 0.56: HOLD = the Almighty (the sphere), let go to send it out
     button('roll', () => { tap.roll = 1; I.troll = true; }, () => { I.troll = false; });   // 0.46: tap = flash step, HOLD = Signal Rush
     if (I.magicOn) { button('magic', () => { tap.magic = 1; }, null, true); let swT = 0; button('swap', () => { swT = setTimeout(() => { swT = 0; I.bookTap = true; }, 380); }, () => { if (swT) { clearTimeout(swT); swT = 0; tap.magicNext = 1; } });   // 0.67 tap = next spell, HOLD = the spell book
@@ -193,8 +201,8 @@ export function makeInput(canvas, hud) {
     I.pulseHeld = pulseHeld;
     // 0.57 GUARD / CHARGE: hold R (X on a pad, RELOAD on touch) with the gun put away: a block at once, and past half a second the power-up
     let guardHeld = keys.has('KeyR') || !!I.treload; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) guardHeld = true;
-    // 0.71 a pad has no key to spare: X held half a second with a gun out changes guns (a tap reloads)
-    { let x = false; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) x = true; I.xT = x ? (I.xT ?? 0) + dt : 0; if (I.xT > .45 && !I.xDone) { I.xDone = true; tap.gun = 1; } if (!x) I.xDone = false; }
+    // 0.71 a pad has no key to spare: X held half a second with a gun out changes guns (a tap reloads). 0.103: only with a gun OUT; with it away, X is the guard, and holding it used to pull a gun
+    { let x = false; for (const g of pads) if (g && g.buttons[2] && g.buttons[2].pressed) x = true; I.xT = x ? (I.xT ?? 0) + dt : 0; if (I.xT > .45 && !I.xDone && I.gunOut !== false) { I.xDone = true; tap.gun = 1; } if (!x) I.xDone = false; }
     I.guardHeld = guardHeld;
     let meleeHeld = keys.has('KeyV') || !!I.tmelee; for (const g of pads) if (g && g.buttons[11] && g.buttons[11].pressed) meleeHeld = true;   // 0.56 held: the fist charges
     I.meleeHeld = meleeHeld;

@@ -45,6 +45,7 @@ const REST = { l: [-.145, .02], r: [.14, -.12] };   // (0.27: about shoulder wid
 const SETTLE_ERR = .05, SETTLE_T = .30, SETTLE_LIFT = .045;
 const KNEE = .028;                     // 0.103 the last part of the leg's length (share) where the knee turns soft
 // 0.103 a little step leaves the ground, crosses and lands without a jerk: up a bit sooner than it travels, and at rest at both ends (it used to jump 2-3 cm in one frame)
+const ROLL_IN = .22, ROLL_MIN = .966, ONE = Quaternion.Identity(), rollN = new Quaternion();   // s: how long a landing foot takes to come down flat
 const hop = k => { const q = Math.pow(k, .8), s = Math.sin(Math.PI * q); return s * s; }, glideK = k => k * k * k * (k * (k * 6 - 15) + 10);
 
 // 0.62 STANDING TALL: how straight the leg that carries him gets (1 = locked), and how much of that is used, by speed in m/s
@@ -127,7 +128,7 @@ export function makeFeet(scene, ch) {
 
   // 0.104 for world/smooth.js: which feet hold the ground, and (after everything has moved him) where each foot is really seen
   const held = { l: false, r: false }; f.pinned = () => { const on = ch.state.L === 'loco' && f.w > .3 && f.v < 10; for (const L of legs) held[L.side] = on && L.mode === 'lock' && L.lockW >= 1; return held; };
-  f.see = () => { for (const L of legs) { refresh(L.ball); const B = L.ball.getAbsolutePosition(); if (!L.seen) { L.seen = B.clone(); L.go = new Vector3(); } else { B.subtractToRef(L.seen, L.go).scaleInPlace(.4); if (L.go.length() > .12) L.go.setAll(0); L.seen.copyFrom(B); } } };
+  f.see = () => { for (const L of legs) { refresh(L.ball); const B = L.ball.getAbsolutePosition(); if (!L.seen) { L.seen = B.clone(); L.go = new Vector3(); } else { B.subtractToRef(L.seen, L.go).scaleInPlace(.4); if (L.go.length() > .12) L.go.setAll(0); L.seen.copyFrom(B); } L.ankle.getWorldMatrix().decompose(undefined, L.seenQ = L.seenQ || new Quaternion()); L.rollIn = L.rollIn || new Quaternion(); } };
 
   // ---- 0.64 FEET UNDER A BLOW. The captured moves were shot on the spot; in the game he steps in as he strikes, so both shoes slid over the
   // ground like skates. While a foot is down in the clip it now stays where it was put; when the body has left it behind it takes a quick
@@ -148,7 +149,7 @@ export function makeFeet(scene, ch) {
     if (ch.beat?.skip) return; const dt = beatDt(ch, scene) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
     const st = ch.state, want = f.on && !f.off && st.L === 'loco' && !st.F ? 1 : 0;
     f.w += (want - f.w) * (1 - Math.exp(-dt / .07));
-    if (f.w < .01) { f.w = 0; for (const L of legs) { L.mode = 'free'; L.lockW = 0; L.path.reset(); } if (f.drop) f.drop = 0; f.rise = f.riseV = 0; f.hAvg = null; return; }
+    if (f.w < .01) { f.w = 0; for (const L of legs) { L.mode = 'free'; L.lockW = 0; L.path.reset(); L.asleep = true; } if (f.drop) f.drop = 0; f.rise = f.riseV = 0; f.hAvg = null; return; }
     // 0.45 put somewhere else (respawn, a test): forget the pinned spots, or the legs stretch back to them
     const at = ch.root.position; if (f.was && Math.hypot(at.x - f.was.x, at.z - f.was.z) > 1.2) { for (const L of legs) { L.mode = 'free'; L.lockW = 0; L.slip = false; L.qW = 0; L.path.reset(); } f.bobAvg = null; f.drop = 0; } (f.was = f.was || at.clone()).copyFrom(at);
     refresh(pelvis);
@@ -205,6 +206,7 @@ export function makeFeet(scene, ch) {
       else if (L.mode === 'lock' && !down) L.mode = 'free';
       else if (L.mode === 'lock' && !standing && L.excess > .045 && f.v > 1.5) { L.mode = 'free'; L.slip = true; }   // 0.95 pushed off as far as the leg goes: it lets go of the ground (it used to be dragged along by the toe)
       if (L.lockW <= .01) L.slip = false;
+      if (L.asleep) { L.asleep = false; L.target.copyFrom(L.anim); }   // (0.104 the feet were off, a jump: a settle step starts from where the foot IS. It started from its last spot before the jump, and one foot flew up a metre after landing)
       const errXZ = Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z);
       const other = legs[L.side === 'l' ? 1 : 0];
       if (L.mode === 'lock' && errXZ > MAX_ERR && !resting) {
@@ -234,7 +236,7 @@ export function makeFeet(scene, ch) {
       }
       // ease the whole system in / out (air, dash, slide...)
       if (f.w < 1) L.target.copyFrom(Vector3.Lerp(L.anim, L.target, f.w));
-      L.path.update(L.target, dt, f.v, L.mode === 'lock' && L.lockW >= 1 && f.w > .95 && f.v < 10);   // 0.104 (world/smooth.js)
+      L.path.update(L.target, dt, f.v, f.quick || L.mode === 'lock' && L.lockW >= 1 && f.w > .95 && f.v < 10);   // 0.104 (world/smooth.js)
       // 3. how far past full reach this leg's spot is (for the hip drop), with the hips raised by the run-tall lift
       const reach = Vector3.Distance(L.hip.getAbsolutePosition(), L.knee.getAbsolutePosition()) + Vector3.Distance(L.knee.getAbsolutePosition(), L.anim);
       L.reach = reach; v1.copyFrom(L.hip.getAbsolutePosition()); v1.y += (f.liftE + f.bobOff) * f.w; v1.x += mx; v1.z += mz;
@@ -278,10 +280,15 @@ export function makeFeet(scene, ch) {
           if (da > .002 && a0 > .01) { const S = Math.sin(a0); d.copyFrom(O).scaleInPlace(Math.sin(a0 - da) / S).addInPlace(t.scaleInPlace(Math.sin(da) / S)); d.normalize();
             Quaternion.FromUnitVectorsToRef(O, d, rollQ); roll = rollQ; L.target.copyFrom(K).addInPlace(d.scaleInPlace(r)); }
         } }
+      // 0.104 THE FOOT MEETS THE GROUND: the turn it still had left (world/smooth.js, up to 60 degrees after a sprint) was dropped in the one frame it was pinned. Now it
+      // melts, and the foot rolls over its ball while it does: the ball is what holds the ground, so nothing slides
+      { const pin = f.pinned()[L.side]; if (pin && !L.wasPin && L.seenQ) { L.animM.decompose(undefined, rq); Quaternion.InverseToRef(rq, rq); L.seenQ.multiplyToRef(rq, L.rollIn); if (L.rollIn.w < 0) L.rollIn.scaleInPlace(-1); L.rollK = L.rollIn.w < .5 || L.rollIn.w > (f.v < 1.5 ? .9995 : ROLL_MIN) ? 0 : 1; } L.wasPin = pin;
+        if (L.rollK > .004 && L.O) { L.rollT = (L.rollK === 1 ? 0 : L.rollT) + dt / ROLL_IN; const k = Math.min(1, L.rollT); L.rollK = 1 - glideK(k); if (L.rollK === 1) L.rollK = .9999; Quaternion.SlerpToRef(ONE, L.rollIn, L.rollK, rollN); L.O.rotateByQuaternionToRef(rollN, t); L.target.addInPlace(t.subtractInPlace(L.O).scaleInPlace(f.w)); } else L.rollK = 0; }
       solve(L, L.target);
       L.animM.decompose(undefined, rq);
       { const want = standing && L.mode !== 'step' ? L.lockW : 0; L.qW = (L.qW || 0) + (want - (L.qW || 0)) * (1 - Math.exp(-dt / .07)); if (L.qW > .004) Quaternion.SlerpToRef(rq, L.lockQ, L.qW * f.w, rq); }   // (0.44: eased in and out, it used to flick)
         // (standing: keep the planted angle)
+      if (L.rollK > 0) { rollN.multiplyToRef(rq, rq); }
       // slope under the foot: the ground's rise from under the ankle to under the toe, applied while the foot is down
       let tilt = null;
       if (f.groundAt && (L.lockW > 0 || L.mode === 'lock')) {

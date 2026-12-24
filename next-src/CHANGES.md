@@ -1,33 +1,61 @@
 # VANTA ZONE NEXT: changes
 
-## 0.103.0 (24 Dec 2026): NO JANK: standing still, and every change of move
+## 0.104.0 (24 Dec 2026): NO JANK: standing still, and every change of move
 **Want to change something? Start here**
 | I want to change... | File |
 |---|---|
-| how much of a jump in a joint is allowed before it is caught | `SMOOTH` (joints) and `HIPS` in `src/world/smooth.js` (`on: false` = off) |
+| how much of a jump in a joint, the hips or a foot is allowed before it is caught | `SMOOTH`, `HIPS`, `PATH` in `src/world/smooth.js` (`on: false` = off) |
 | how soft the knee gets near straight | `KNEE` in `src/world/feet.js` |
 | the little steps he takes to settle | `SETTLE_T`, `STEP_T`, `hop` in `src/world/feet.js` |
 
-Measured frame by frame (`tests/idle.py`): how much a joint's turning speed changes in one 60th of a second. The smaller, the smoother.
+Measured frame by frame (`tests/idle.py`, `tests/stops.py`): how much a joint's turning speed changes in one 60th of a second. The smaller, the smoother.
 
-| | 0.102 | 0.103 |
+| | before | now |
 |---|---|---|
 | standing still, 40 s | 1.8 deg | 0.6 deg |
-| turning on the spot | 34 | 20 |
-| stopping from a walk | 15 | 5 |
-| stopping from a sprint | 65 | 29 |
+| turning on the spot | 34 | 6 |
+| stopping from a walk (typical / worst of 20) | 16 / 21 | 9 / 13 |
+| stopping from a jog | 30 / 72 | 17 / 36 |
+| stopping from a sprint | 51 / 72 | 38 / 53 |
 | a jump from the hip pose | 88 to 115 | 14 |
 
-What was wrong:
-- **Every change of move** was measured against a broken frame. When a move starts, the engine mixes the old and the new clip at full strength for one frame. Now that frame is skipped (`world/inertia.js`). Troopers too.
-- **A 90 cm flash:** two frames into a standing jump the same thing lifted his whole body 90 cm for one frame.
+What was wrong, the biggest first:
+- **The clips' shares** (`world/chars.js`). Setting off, the idle was cut from 62% to 1% in one frame instead of fading, and the shares came to 132% one frame and 67% the next. That jolted every start, stop and turn. Now they fade and always add up to one.
+- **Every change of move** was measured against a broken frame, the one where the engine still mixes the old move in. Now that frame is skipped (`world/inertia.js`). Troopers too.
+- **A 90 cm flash:** for the same reason a standing jump lifted his whole body 90 cm for one frame.
 - **The hips' place** was never handed over smoothly from move to move, only their turn (`SmoothHips`).
 - **The shin trembled** while he stood: near straight, a millimetre at the hip is degrees at the knee. The knee is soft there now (soft IK).
-- **Little settling steps** left the ground 2 to 3 cm in one frame.
-- **Kerbs** under 20 cm popped his whole body up. Now anything steeper than a run up a slope is smoothed.
-- Last of all, `world/smooth.js` catches what still jumps: the joint keeps its momentum and melts into place (inertialization, Bollo, GDC 2018). While nothing jumps it does nothing, so no lag and nothing rubbery. Off while he aims, in first person and in captured blows.
+- **Little settling steps** left the ground 2 to 3 cm in one frame, and a foot let go was always given 0.07 s, however far it had to go.
+- **After a standing jump** one foot kicked up about 28 cm: the settle step started from where the foot had been before the jump, not from where it was.
+- **A foot meeting the ground** dropped whatever turn it still had left, up to 55 degrees, in one frame. Now it rolls down over its ball (`ROLL_IN` in `feet.js`).
+- **Kerbs** under 20 cm popped his whole body up.
+- What still jumps is caught by `world/smooth.js`: the joint keeps its momentum and melts into place (inertialization, Bollo, GDC 2018). While nothing jumps it does nothing, so no lag and nothing rubbery. Off while he aims, in first person and in captured blows.
+- **The grip comes first:** a leg that stands on the ground is never smoothed (that dragged the foot 10 to 20 cm). The leg in the air is, and its foot is pinned where it is seen to land. Slip when starting and stopping is as before.
+- **In the air and in the flash step it lets go of the legs:** they really are that fast there. Holding them back left them hanging straight on take-off.
 
-The price: a planted foot slips a little more than before when he sets off or stops (about 6 and 3.5 mm a frame, was 3.5 and 1.3). Not tried on the real Motorola.
+The roughest left is a hard stop from a full sprint. Not tried on the real Motorola.
+
+## 0.103.0 (24 Dec 2026): THE RING, striking with choices
+Open `next/?ring`: one opponent, a floor and a sky. Also `&foe=calm` (he only guards) and `&foe=still` (a dummy).
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| any timing: parry, perfect strike, how fast he learns, how far the fight holds you | `DUEL` in `src/game/duel.js` |
+| what a blow does (speed, damage, high or low) | `SIGNAL` (yours) and `DARK` (theirs) in `src/game/melee.js` |
+| which blows he strings together | `DARK.strings` in `src/game/melee.js` |
+| how a low move looks | the key poses in `tools/make_low_moves.py`, then run it |
+| the perfect strike's ink | `src/world/inkstrike.js` |
+| the ring, his footwork, the text on screen | `src/ring/ring.js` |
+
+- **The rules:** a high guard stops high blows, a low guard stops low ones, the wrong guard is no guard. A heavy breaks any guard. A guard raised in the last 0.17 s is a parry and leaves him open. A second press just as your blow lands is a perfect strike: twice as hard, through any guard, at most once every 2.5 s.
+- **High and low mix in one combo.** Low ones: a low round kick, then a spinning sweep that takes his feet away.
+- **He learns:** repeat a height and he waits for it. After 6 hits in a row he covers up; nobody is hit while he is down. (The first build had an endless combo at a steady beat; `NO TRAP` in `tests/ring.py` guards against it.)
+- **Lock-on:** starts with your first blow or guard within 4.5 m. Left and right walk round him; a sidestep beats everything but his hook. A quick look away, a sprint, or 8 m lets go.
+- **You feel it too:** head, leg and body reactions, a push back on a block, the heavy knocks your guard open.
+- **Four new clips** posed on our own skeleton (68 KB, only downloaded in the ring).
+- **Explore and Campaign play as before:** everything is behind `duel: true` (`game/combat.js`). To switch it on in Explore later: pass `duel: true` to `makeCombat` and `{ duel: true }` to `loadCharKit`.
+- **Fixed everywhere:** on a controller, holding X / Square to guard no longer pulls a gun out; it only changes guns with a gun in his hand.
+- Tests: `node next-src/tests/unit/duel.mjs`, `tests/run.sh ring ring_input`. `tests/fast.py` now skips drawing. Known and older than this: `fists.py` SPREAD (0.26, limit 0.25). Not tried on the real Motorola or a real controller; nobody has judged the feel by hand yet.
 
 ## 0.102.0 (23 Dec 2026): NATURAL HANDS
 **Want to change something? Start here**

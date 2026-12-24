@@ -11,7 +11,7 @@
 // table with the same fields (its own clips, damage, reactions, the colour of its power), and the dark path is the troopers' one.
 import DATA from './moves_data.json';
 
-const LEN = Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length]));
+const LEN = { ...Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length])), M_Low_Kick: .95, M_Low_Sweep: 1.25, M_Low_Block: 1, M_Hit_Leg: .8 };   // (0.103 the M_Low ones: tools/make_low_moves.py)
 
 // times are in the CLIP's own seconds. from: where the move starts in the clip (skips a slow wind-up); speed: play rate; hits: the
 // near: 0.64 how far from his target he should stand as it lands (m): the step in is worked out from this (combat.js REACH IN)
@@ -21,11 +21,18 @@ const LEN = Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length
 export const SIGNAL = {
   name: 'signal', colour: '#6FF2DE',
   combo: ['jab', 'cross', 'flurry', 'sweep'],
+  low: ['shin', 'shin', 'legsweep', 'legsweep'],   // 0.103 the same four beats, low (game/duel.js): high and low mix freely in one combo
   moves: {
     jab:    { near: .84, clip: 'M_Jab', from: .20, speed: 1.7, hits: [.40], cancel: .47, end: .78, limb: ['hand_l'], dmg: [38], reach: 2.5, cone: .45, lunge: 3.5, stop: [.04], react: ['light'] },
     cross:  { near: .84, clip: 'M_Punch', from: .10, speed: 1.5, hits: [.37], cancel: .45, end: .70, limb: ['hand_r'], dmg: [44], reach: 2.6, cone: .45, lunge: 4, stop: [.05], react: ['light'] },
     flurry: { near: .76, clip: 'M_Combo', from: 1.44, speed: 1.3, hits: [1.66, 1.89], cancel: 1.98, end: 2.25, limb: ['hand_l', 'hand_r'], dmg: [30, 36], reach: 2.6, cone: .4, lunge: 3, stop: [.035, .055], react: ['light', 'heavy'] },
     sweep:  { near: 1.12, clip: 'M_Roundhouse', from: .42, speed: 1.35, hits: [1.0], cancel: 1.3, end: 1.55, limb: ['foot_l'], dmg: [80], reach: 3.0, cone: .2, lunge: 5, stop: [.09], react: ['launch'] },
+    shin:   { near: .92, clip: 'M_Low_Kick', from: .06, speed: 1.6, hits: [.40], cancel: .52, end: .88, limb: ['foot_r'], dmg: [36], reach: 2.5, cone: .4, lunge: 3, stop: [.05], react: ['leg'], height: 'low' },
+    legsweep: { near: 1.0, clip: 'M_Low_Sweep', from: .08, speed: 1.5, hits: [.54], cancel: 1.0, end: 1.22, limb: ['foot_r'], dmg: [70], reach: 2.7, cone: .1, lunge: 3, stop: [.08], react: ['trip'], height: 'low' },
+    // 0.103 he is hit himself: no blow in it, he just has to take it (game/combat.js, duels only)
+    ouchHigh: { clip: 'M_Hit_Head2', from: 0, speed: 1.7, hits: [], cancel: .55, end: .7, lunge: -2.5 },
+    ouchLow:  { clip: 'M_Hit_Leg', from: .02, speed: 1.35, hits: [], cancel: .5, end: .74, lunge: -1.2 },
+    ouchHeavy: { clip: 'M_Hit_Rib', from: 0, speed: 1.3, hits: [], cancel: .8, end: 1.0, lunge: -5 },
     // the charged strike (hold MELEE): the coil is drawn by the limbs layer, the release is this clip; combat.js scales it with the charge
     heavy:  { near: .86, clip: 'M_Punch', from: .16, speed: 1.8, hits: [.37], cancel: .55, end: .78, limb: ['hand_r'], dmg: [70], reach: 3.2, cone: .55, lunge: 6, stop: [.07], react: ['launch'] },
     // the flying knee (running into a trooper in the Rush): knee, elbow, a last punch; he loses his speed doing it
@@ -41,11 +48,13 @@ export const SIGNAL = {
 // violet and a low hum starts TELL seconds before the blow lands. Block it, step out of it, or hit first.
 export const DARK = {
   name: 'dark', colour: '#7A3CFF', tell: .45,
+  strings: [['jab'], ['shin'], ['jab', 'hook'], ['jab', 'shin'], ['shin', 'hook'], ['kick']],   // 0.103 what he throws in a duel (the kick is his heavy)
   combo: ['jab', 'hook'],
   moves: {
     jab:  { clip: 'M_Jab', from: .05, speed: 1.15, hits: [.40], cancel: .62, end: .95, limb: ['hand_l'], dmg: [12], reach: 2.1, cone: .5, lunge: 2, stop: [.03], react: ['light'] },
     hook: { clip: 'M_Hook', from: .45, speed: 1.1, hits: [1.0], cancel: 1.2, end: 1.5, limb: ['hand_r'], dmg: [20], reach: 2.2, cone: .45, lunge: 3, stop: [.05], react: ['heavy'] },
-    kick: { clip: 'M_Kick', from: .75, speed: 1.15, hits: [1.16], cancel: 1.5, end: 1.8, limb: ['foot_r'], dmg: [24], reach: 2.6, cone: .35, lunge: 2, stop: [.06], react: ['heavy'] },
+    kick: { clip: 'M_Kick', from: .75, speed: 1.15, hits: [1.16], cancel: 1.5, end: 1.8, limb: ['foot_r'], dmg: [24], reach: 2.6, cone: .35, lunge: 2, stop: [.06], react: ['heavy'], heavy: true },
+    shin: { clip: 'M_Low_Kick', from: .02, speed: .78, hits: [.40], cancel: .55, end: .92, limb: ['foot_r'], dmg: [14], reach: 2.2, cone: .5, lunge: 2, stop: [.04], react: ['leg'], height: 'low' },
   },
 };
 
@@ -83,7 +92,7 @@ export function makeFighter(ch, path, hooks = {}) {
       el += dt; while (seg < line.length - 1 && el >= line[seg].d) { el -= line[seg].d; seg++; } t = el >= line[seg].d - 1e-6 && seg === line.length - 1 ? cur.end : Math.max(t, at(0));
       if (fresh) fresh = false;                                   // (the frame he starts on: touching the clip's speed now would show its raw pose for one frame, before the blend)
       else if (dt > 1e-4) ch.beatRate?.(cur.clip, Math.max(.05, (at(dt) - at(0)) / dt));
-      while (hitI < cur.hits.length && t >= cur.hits[hitI]) hooks.onHit?.(cur, hitI++, name);
+      { const me = cur; while (cur === me && hitI < cur.hits.length && t >= cur.hits[hitI]) hooks.onHit?.(cur, hitI++, name); if (cur !== me) return; }   // (0.103 the blow itself may end the move: a parry stops the man who threw it)
       if (queued && t >= cur.cancel) { const q = queued; queued = null; F.start(q); return; }
       if (t >= cur.end) { const m = cur, n = name; cur = null; name = null; if (ch.state.F === m.clip) ch.clearFull(); hooks.onEnd?.(m, n); }
     },

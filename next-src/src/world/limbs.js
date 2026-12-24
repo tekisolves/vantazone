@@ -54,7 +54,7 @@ function springQ(q, v, goal, half, dt) {
 const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
 // 0.60 what the hands do in each captured clip (M_...)
-const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
+const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
 export const clipHands = F => CLIP_HANDS.find(([r]) => r.test(F))?.[1] || null;
 
 export class Limbs {
@@ -156,7 +156,8 @@ export class Limbs {
     const ch = this.ch, st = ch.style, s = this.s || {}, n = b => ch.nodes[b + '_' + ch.tag], S = this.smooth || (this.smooth = new Smooth({ body: ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r'].map(n),
       legs: ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(n), arms: ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(n) }));
     const act = (ch.clipHold || 0) > .02 || ch.state.F === 'fly', gun = (st?.ads || 0) > .05 || (st?.supportW || 0) > .05 || (st?.push ?? -1) >= 0 || s.wardK >= 0 || s.coilK >= 0 || s.strikeT > 0 || (ch.holster && ch.holster.reach > .01), eyes = (this.fpK || 0) > .02;
-    const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0), { body: !act && !gun && !eyes, legs: !act, arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
+    this.quickT = s.dash ? .3 : Math.max(0, (this.quickT || 0) - dt); if (ch.feet) ch.feet.quick = this.quickT > 0 || s.ground === false;   // the flash step: his legs really are that fast there, and holding them back put both in front of him, as if he sat. In the air: a foot that kept its place in the world trailed under him on a straight leg
+    const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0), { body: !act && !gun && !eyes, legs: !act && !(this.quickT > 0), arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
   }
 
   // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over
