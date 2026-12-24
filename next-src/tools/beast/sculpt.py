@@ -133,7 +133,8 @@ for s in (1, -1):                                                      # the eye
 
 # ---------- 4. FEATHERS ----------
 # one feather: a pointed leaf along `d`, facing `n`, bent by `curl` (tips drop) and folded a little along its middle. uv.x = across (-1..1), uv.y = along (0..1)
-def feather(root, d, n, length, width, col, bone, tip=None, curl=0., fold=.16, seg=4, point=.75, kind=FEATHER, both=None, tag='feather'):
+# quill = [(bone, share), ..]: the feather's own bones. Its root stays with the arm, the further out you go the more it obeys the quill, so turning one bone BENDS the feather
+def feather(root, d, n, length, width, col, bone, tip=None, curl=0., fold=.16, seg=4, point=.75, kind=FEATHER, both=None, tag='feather', quill=()):
     d = unit(A(*d)); n = unit(A(*n) - d * (A(*n) @ d)); s = np.cross(n, d); P, UV, F, C = [], [], [], []; tip = col if tip is None else tip
     for i in range(seg + 1):
         t = i / seg; w = width * (.55 + .45 * np.sin(min(1, t * 1.9) * np.pi / 2)) * (1 - max(0, (t - point) / (1 - point)) ** 1.6); mid = A(*root) + d * length * t + n * (curl * length * t * t)
@@ -143,9 +144,17 @@ def feather(root, d, n, length, width, col, bone, tip=None, curl=0., fold=.16, s
         F += [(a, a + 1, b + 1), (a, b + 1, b), (a + 1, a + 2, b + 2), (a + 1, b + 2, b + 1)] if i < seg - 1 else [(a, a + 1, b), (a + 1, a + 2, b)]
     P, UV, C = np.array(P), np.array(UV), np.array(C); F = np.array(F)
     if np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]) @ n < 0: F = F[:, ::-1]
-    J, W = bone if isinstance(bone, tuple) else on((bone, 1)); add(P, F, J, W, C, kind, UV, tag=tag)
+    J, W = bone if isinstance(bone, tuple) else on((bone, 1))
+    if quill:
+        top = sorted(zip(W, J), reverse=True)[:2]; sm = sum(w for w, _ in top); y = UV[:, 1] ** .6; give = sum(q for _, q in quill); J = [j for _, j in top] + [ID[b] for b, _ in quill] + [0] * (2 - len(quill)); W = np.stack([w / sm * (1 - y * give) for w, _ in top] + [y * q for _, q in quill] + [y * 0] * (2 - len(quill)), 1)
+    add(P, F, J, W, C, kind, UV, tag=tag)
     if both is not None: add(P - n * .004, F[:, ::-1], J, W, np.tile(both, (len(P), 1)) if np.ndim(both) == 1 else both[0] + (both[1] - both[0]) * ss(.45, .6, UV[:, 1])[:, None], kind, UV, tag=tag)
 
+# THE QUILLS: a bone for each long flight feather of the hand, and five for the broad ones behind the arm. world/mount/Quills.js bends, twists and spreads them
+QUILLS = []; PARENT = {}
+def quill(name, parent, at_, d, up, u, kind, shut):                     # d = along the feather, up = the top of the wing, shut = how far it turns to lie with the others when the wing closes
+    global B1; d = unit(d); up = unit(up - d * (up @ d)); ID[name] = len(names); names.append(name); B1 = np.vstack([B1, at_]); PARENT[name] = parent; QUILLS.append(dict(name=name, side=1 if name.endswith('L') else -1, kind=kind, u=float(u), shaft=d.round(4).tolist(), up=up.round(4).tolist(), shut=float(shut)))
+def turned(d, to, up): d, to = unit(d - up * (d @ up)), unit(to - up * (to @ up)); return np.degrees(np.arctan2(np.cross(d, to) @ up, d @ to))
 # THE WINGS. From above: black. From below: a broad white band he only shows when he opens them
 for s, k in ((1, 'L'), (-1, 'R')):
     a, f, h = (B1[ID[f'Wing_{b}_{k}']] for b in ('Arm', 'Fore', 'Hand')); tip = h + unit(A(s * .74, .42, -.42)) * .80; line = [a, f, h, tip]; bones = [f'Wing_{b}_{k}' for b in ('Arm', 'Fore', 'Hand')]
@@ -166,16 +175,22 @@ for s, k in ((1, 'L'), (-1, 'R')):
     P, F = np.array(P), np.array(F); mm = trimesh.Trimesh(P, F, process=False)
     if (mm.face_normals[:R * 2] * (mm.triangles_center[:R * 2] - P[:R].mean(0))).sum() < 0: F = F[:, ::-1]
     add(P, F, np.array(Js), np.array(Ws), BLACK, FUR, tag='wing')
+    fingers = [(i / 9, *at(2.02 + .92 * i / 9), back * (1 - .80 * (i / 9) ** 1.15) + along * (.42 + .75 * i / 9)) for i in range(10)]; broad = [(j / 4, *at(.16 + 1.86 * j / 4), back + along * (-.10 + .50 * (j / 4) ** 2)) for j in range(5)]
+    for i, (u, p, b, d) in enumerate(fingers): quill(f'Quill_P{i}_{k}', f'Wing_Hand_{k}', p, d, up, u, 'finger', turned(d, fingers[0][3], up))
+    for j, (u, p, b, d) in enumerate(broad): quill(f'Quill_S{j}_{k}', f'Wing_{"Arm" if j < 2 else "Fore"}_{k}', p, d, up, u, 'broad', 0)
+    def near(t, g):                                                    # the quills nearest to a point of the wing: for feathers that have none of their own
+        if t >= 2.02: return [(f'Quill_P{int(np.clip(round((t - 2.02) / .92 * 9), 0, 9))}_{k}', g)]
+        c = np.clip((t - .16) / 1.86 * 4, 0, 4); j = min(3, int(c)); return [(f'Quill_S{j}_{k}', g * (1 - c + j)), (f'Quill_S{j + 1}_{k}', g * (c - j))]
     # flight feathers: 10 long fingers at the hand, 15 broad ones behind the arm, each lying a little over the next
     for i in range(10):
-        u = i / 9; p, b = at(2.02 + .92 * u); d = back * (1 - .80 * u ** 1.15) + along * (.42 + .75 * u); feather(p - up * .012 * i / 9, d, up + along * -.16, 1.22 + .52 * np.sin(.35 + u * 2.3) - .20 * u, .215 - .04 * u, SOOT, b, BLACK, curl=.10, seg=5, point=.60, both=(BONE, BLACK), tag='primary')
+        u = i / 9; p, b = at(2.02 + .92 * u); d = back * (1 - .80 * u ** 1.15) + along * (.42 + .75 * u); feather(p - up * .012 * i / 9, d, up + along * -.16, 1.22 + .52 * np.sin(.35 + u * 2.3) - .20 * u, .215 - .04 * u, SOOT, b, BLACK, curl=.10, seg=5, point=.60, both=(BONE, BLACK), tag='primary', quill=[(f'Quill_P{i}_{k}', 1)])
     for i in range(15):
-        u = i / 14; p, b = at(.16 + 1.86 * u); d = back + along * (-.10 + .50 * u ** 2); feather(p - up * .010, d, up + along * -.14, .80 + .34 * u, .245, SOOT, b, BLACK, curl=-.05, seg=4, point=.80, both=(BONE, BLACK), tag='secondary')
+        u = i / 14; p, b = at(.16 + 1.86 * u); d = back + along * (-.10 + .50 * u ** 2); feather(p - up * .010, d, up + along * -.14, .80 + .34 * u, .245, SOOT, b, BLACK, curl=-.05, seg=4, point=.80, both=(BONE, BLACK), tag='secondary', quill=near(.16 + 1.86 * u, 1))
     # coverts: three rows on top, so the arm melts into the wing, and one white row below
     for row, (n, L, w, off, lift, col, tc) in enumerate(((16, .46, .190, .10, .030, BLACK, SOOT), (15, .30, .160, .06, .052, SOOT, ASH), (13, .19, .140, .00, .066, BLACK, SOOT))):
         for i in range(n):
-            u = (i + .5 * (row % 2)) / n; t = .10 + 2.70 * u; p, b = at(t); k2 = np.interp(t, [0, 2, 2.8], [1, .85, .55]); d = back + along * (.02 + .62 * ss(.55, 1, u)); feather(p + back * off * k2 + up * lift * k2, d, up + back * .12, L * k2, w * k2, col, b, tc, curl=-.16, seg=3, point=.62, tag='covert')
-    for i in range(13): u = i / 12; t = .15 + 2.45 * u; p, b = at(t); k2 = np.interp(t, [0, 2, 2.8], [1, .85, .6]); feather(p + back * .06 - up * .045, back + along * (.02 + .6 * ss(.55, 1, u)), -up, .40 * k2, .19 * k2, SHADE, b, BONE, curl=-.06, seg=3, point=.62, tag='covert')
+            u = (i + .5 * (row % 2)) / n; t = .10 + 2.70 * u; p, b = at(t); k2 = np.interp(t, [0, 2, 2.8], [1, .85, .55]); d = back + along * (.02 + .62 * ss(.55, 1, u)); feather(p + back * off * k2 + up * lift * k2, d, up + back * .12, L * k2, w * k2, col, b, tc, curl=-.16, seg=3, point=.62, tag='covert', quill=near(t, (.60, .30, .12)[row]))
+    for i in range(13): u = i / 12; t = .15 + 2.45 * u; p, b = at(t); k2 = np.interp(t, [0, 2, 2.8], [1, .85, .6]); feather(p + back * .06 - up * .045, back + along * (.02 + .6 * ss(.55, 1, u)), -up, .40 * k2, .19 * k2, SHADE, b, BONE, curl=-.06, seg=3, point=.62, tag='covert', quill=near(t, .5))
 
 # THE RUFF: a lion's mane made of an eagle's feathers. Big clumps, not hairs: that is what reads from far away (and on a small phone)
 neck0, neck1 = HEAD + A(0, -.40, -.40), HEAD + A(0, -.03, -.03)
@@ -429,7 +444,7 @@ R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
 # MARKS: empty points other things hold on to (world/mount/Rider.js, Reins.js). name, the bone it moves with, where it is
 _bk = np.concatenate([o['P'] for o in BASE if o['tag'] == 'beak']); _bk = _bk[_bk[:, 2] > _bk[:, 2].max() - .05].mean(0); _bk[0] = 0; print('beak tip', _bk.round(3))
 MARKS = [('Seat', SEAT, SEAT_AT), ('Beak', 'Head', _bk), ('Pat', 'Neck1', HEAD + A(-.11, -.10, -.40))]
-for s2, k in ((1, 'L'), (-1, 'R')): MARKS += [(f'Peg_{k}', SEAT, A(s2 * .088, top + .040, Z + .016)), (f'Rein_{k}', 'Head', HEAD + A(s2 * .172, .030, .110)), (f'Guide_{k}', 'Neck1', HEAD + A(s2 * .235, .02, -.30)), (f'Tip_{k}', f'Wing_Hand_{k}', B1[ID[f'Wing_Hand_{k}']] + A(s2 * .59, .33, -.33))]
+for s2, k in ((1, 'L'), (-1, 'R')): MARKS += [(f'Peg_{k}', SEAT, A(s2 * .088, top + .040, Z + .016)), (f'Rein_{k}', 'Head', HEAD + A(s2 * .172, .030, .110)), (f'Guide_{k}', 'Neck1', HEAD + A(s2 * .235, .02, -.30)), (f'Tip_{k}', f'Quill_P7_{k}', B1[ID[f'Quill_P7_{k}']] + A(*[q for q in QUILLS if q['name'] == f'Quill_P7_{k}'][0]['shaft']) * 1.25)]
 R5 = lambda a: np.round(np.asarray(a, float), 5).ravel().tolist()
-json.dump(dict(plates=PLATES, armour=pack([o for o in ARM if not o['glow']]), armourGlow=pack([o for o in ARM if o['glow']]), marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
+json.dump(dict(quills=[dict(q, parent=PARENT[q['name']]) for q in QUILLS], plates=PLATES, armour=pack([o for o in ARM if not o['glow']]), armourGlow=pack([o for o in ARM if o['glow']]), marks=[(n, b, (np.array(p) - B1[ID[b]]).round(4).tolist()) for n, b, p in MARKS], bones=[dict(name=n, at=B1[i].tolist()) for i, n in enumerate(names)],
     hide=dict(P=R5(P), N=R5(N), L=R5(np.c_[L, K]), C=R5(np.c_[C, ao]), UV=R5(UV), J=J.ravel().tolist(), W=R5(W), I=F.ravel().tolist()), glow=dict(P=R5(g[0]), N=R5(g[7]), C=R5(np.c_[g[4], np.concatenate([o['E'] for o in OUT if o['glow']])]), J=g[2].ravel().tolist(), W=R5(g[3]), I=g[1].ravel().tolist())), open(sys.argv[2], 'w'))

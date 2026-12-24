@@ -1,7 +1,10 @@
 // Step 3 of building Skree: puts the new shape (skree.json) on the base model's skeleton and animations, and writes public/skree.glb
 //   node tools/beast/build.mjs griffin.raw.glb skree.json public/skree.glb        (needs: npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions)
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { prune, dedup, resample } from '@gltf-transform/functions'; import fs from 'fs';
-const [, , base, shape, out] = process.argv, io = new NodeIO().registerExtensions(ALL_EXTENSIONS), d = await io.read(base), r = d.getRoot(), S = JSON.parse(fs.readFileSync(shape)), buf = r.listBuffers()[0], skin = r.listSkins()[0], joints = skin.listJoints();
+const [, , base, shape, out] = process.argv, io = new NodeIO().registerExtensions(ALL_EXTENSIONS), d = await io.read(base), r = d.getRoot(), S = JSON.parse(fs.readFileSync(shape)), buf = r.listBuffers()[0], skin = r.listSkins()[0];
+// the quills: new bones for the long feathers (sculpt.py), hung on the wing bones
+for (const q of S.quills) { const j = d.createNode(q.name); skin.listJoints().find(b => b.getName() === q.parent).addChild(j); skin.addJoint(j); }
+const joints = skin.listJoints();
 // the bones move to their new places. The clips only TURN bones, so every animation still works on the new body
 const at = Object.fromEntries(S.bones.map(b => [b.name, b.at])), parent = new Map(); for (const j of joints) for (const c of j.listChildren()) parent.set(c, j);
 for (const j of joints) { const p = parent.get(j), a = at[j.getName()], b = p ? at[p.getName()] : [0, 0, 0]; j.setTranslation(a.map((v, i) => v - b[i])); }
@@ -26,7 +29,7 @@ for (const [name, G] of [['skree_hide', S.hide], ['skree_glow', S.glow], ['skree
   if (G.L) p.setAttribute('TANGENT', acc('VEC4', new Float32Array(G.L))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(G.UV)));   // TANGENT carries the light normal and what the surface is (world/skree.js unpacks it)
   mesh.addPrimitive(p);
 }
-node.setMesh(mesh); node.setName('skree'); node.setExtras({ plates: S.plates });   // how each armour plate folds (world/mount/Armour.js)
+node.setMesh(mesh); node.setName('skree'); node.setExtras({ plates: S.plates, quills: S.quills });   // how each armour plate folds (world/mount/Armour.js)
 for (const [n, bone, at] of S.marks) joints.find(j => j.getName() === bone).addChild(d.createNode(n).setTranslation(at));   // empty points: where the rider sits, his pegs, the rein rings, the wing tips
  r.getAsset().copyright = '"Griffin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Changed for VANTA ZONE: reshaped body, new head, wings, ruff, harness and colours.';
 await d.transform(resample(), dedup(), prune({ keepAttributes: true, keepLeaves: true })); await io.write(out, d); console.log(out, (fs.statSync(out).size / 1024 | 0) + ' KB');

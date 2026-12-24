@@ -15,7 +15,8 @@ export function aim(b, own, dir) { b.parent.getWorldMatrix().invertToRef(T); con
 
 export class Gait {
   constructor(legs, ground) { this.ground = ground; this.cycle = 0; this.k = 0; this.want = 1; this.beat = 0; this.feet = legs.map((l, i) => ({ ...l, i: [0, 1, 2, 3][(l.side > 0 ? 0 : 2) + (l.hind ? 0 : 1)], p: new Vector3(), from: new Vector3(), up: 0, u: -1, rush: -1, own: null, k: 0, to: null })); const seen = new Set(); this.line = []; for (const l of legs) { const up = []; for (let n = l.bones[0].parent; n; n = n.parent) up.unshift(n); for (const n of up) if (!seen.has(n)) { seen.add(n); this.line.push(n); } } this.onStep = () => {}; }
-  homeOf(f, w, ahead = 0) { const y = w.yaw + w.rate * ahead, s = Math.sin(y), c = Math.cos(y), my = w.yaw + w.rate * ahead * .5, x = -f.side * f.home[0], z = f.home[1] + (f.hind ? 0 : this.reach || 0); return new Vector3(w.p.x + Math.sin(my) * w.v * ahead + x * c + z * s, 0, w.p.z + Math.cos(my) * w.v * ahead - x * s + z * c); }
+  homeOf(f, w, ahead = 0) { const y = w.yaw + w.rate * ahead, s = Math.sin(y), c = Math.cos(y), my = w.yaw + w.rate * ahead * .5, x = -f.side * f.home[0], z = f.home[1] + (f.hind ? this.under || 0 : this.reach || 0);                    // reach: forepaws further forward, under: hind paws further in (lying down)
+    return new Vector3(w.p.x + Math.sin(my) * w.v * ahead + x * c + z * s, 0, w.p.z + Math.cos(my) * w.v * ahead - x * s + z * c); }
   // put every paw under him at once (after a cut, or a landing)
   place(w) { for (const f of this.feet) { f.p.copyFrom(this.homeOf(f, w)); f.u = f.rush = -1; f.up = 0; } }
   step(dt, w) { this.k += (this.want - this.k) * near(dt, 9); const v = Math.abs(w.v), still = v < .35 && Math.abs(w.rate) < .12, S = PACE.stride(v), time = Math.max(.42, S / Math.max(v, 1.6)), down = PACE.down(v), a = smooth((v - PACE.trot + 1.2) / 2.4), g = smooth((v - PACE.gallop + 1.2) / 2.4); this.gallop = g; this.moving = still ? 0 : 1;

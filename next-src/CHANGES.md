@@ -1,5 +1,13 @@
 # VANTA ZONE NEXT: changes
 
+## Skree: supple wings, armour that rides, sleep (branch `skree`, sandbox only)
+- Skree is a **she**. Older comments still say "he".
+- **Wings**: every long feather has its own bone and spring (`src/world/mount/Quills.js`, 30 quills, made in `tools/beast/sculpt.py`). The beat runs from shoulder to tip, the wrist folds on the way up, feathers bend, twist and spread. Gliding, she holds a gull curve.
+- **Armour** rides on small springs: lifts when she brakes, lies flat at speed, jumps and settles when she lands (`Armour.feel`).
+- **Sleep**: yawn, once round, down, curled up with the tail on the grass, the Runner under her wing. She dreams. Wakes by herself or when you tap.
+- **Eyelids**: she blinks, and blinks slowly at the Runner.
+- New test: `tests/skree_sleep.py`.
+
 ## Skree: a bond, and a life of his own on the ground (branch `skree`, sandbox only)
 - **Bond**: the Runner walks up, Skree brings his head down to him, hand on the beak, foreheads together, then a push.
 - **Follow**: tap the ground and the Runner goes there. Skree keeps behind his right shoulder at the same pace. Stand still and he comes to stand over you, left wing out, and faces every sound.

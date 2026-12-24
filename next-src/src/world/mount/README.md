@@ -33,3 +33,6 @@ Tests: `skree_ride` (does the right hand pull, who moves first, do the legs move
 - `Gait.js`: give it any four legs and it plants the paws. The beast only needs `legs` (see the end of `src/world/skree.js`).
 - `Walker.js`: where someone is, which way they face, how fast they go. For beasts, people and hares.
 - `Will.js`: a behaviour is a generator you read from top to bottom. See `src/skreeLife.js` for bond, follow, guard, hunt and play. A new beast can use the same ones.
+
+## Soft wings
+`new Quills(bones, list)` and `quills.tick(dt, wing)`. The list comes from the model file (see `quill(...)` in `tools/beast/sculpt.py`). `FEEL` at the top says how far feathers bend and how springy they are.

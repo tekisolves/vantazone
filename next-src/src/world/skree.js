@@ -1,4 +1,4 @@
-// SKREE, the Warden's griffin. Loads him, gives him the game's own character light and ink, and makes his seals and eyes breathe.
+// SKREE, the Warden's griffin. (Skree is a SHE. Older notes in these files still say "he".) Loads her, gives him the game's own character light and ink, and makes his seals and eyes breathe.
 //   const skree = await loadSkree(scene, tier);  skree.play('Walk');  skree.tick(dt) every frame;  skree.power = 0..1 (calm .. about to roar)
 // Want to change something? Start here
 //   his shape, colours, feathers, harness   tools/beast/sculpt.py (then dump, sculpt, build: see tools/beast/README.md)
@@ -61,14 +61,21 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
 
   // his power: eyes, forehead seals and the lines in the harness. Lit by itself, at any hour
   const g = new CustomMaterial('skreeGlow', scene); g.disableLighting = true; g.emissiveColor = Color3.White(); g.AddUniform('burn', 'float', 1);
+  const eyeAt = new Vector3();
   // THE EYES. Calm: a dark eye with a pale ring and a bright white pupil. With his power up the whole eye burns red. (vColor.a = how far from the middle)
+  { const p = glow.getVerticesData('position'), c = glow.getVerticesData('color'); let lo = 9, hi = -9, z = 0, n = 0; for (let i = 0; i < p.length / 3; i++) if (c[i * 4 + 3] < .95) { lo = Math.min(lo, p[i * 3 + 1]); hi = Math.max(hi, p[i * 3 + 1]); z += p[i * 3 + 2]; n++; } eyeAt.set((lo + hi) / 2, (hi - lo) / 2, z / n); }
+  g.AddUniform('lids', 'float', 0); g.AddUniform('eyeAt', 'vec3', eyeAt); g.Vertex_Definitions('varying vec3 vEyeP;'); g.Fragment_Definitions('varying vec3 vEyeP;'); g.Vertex_MainEnd('vEyeP=position;');
   g.AddUniform('hot', 'float', 0); g.Fragment_Before_Fog(`vec3 gc=vColor.rgb*burn;if(vColor.a<.95){float r=(vColor.a-.1)/.7;
  vec3 calm=mix(vec3(1.),vec3(.012,.010,.014),smoothstep(.27,.33,r));calm=mix(calm,vec3(.30,.29,.31),smoothstep(.40,.46,r)*(1.-smoothstep(.70,.80,r)));calm=mix(calm,vec3(.01),smoothstep(.80,.92,r));
- vec3 fire=mix(vec3(1.6,.75,.45),vec3(1.5,.05,.05),smoothstep(.05,.42,r));fire=mix(fire,vec3(.35,.0,.01),smoothstep(.72,1.,r));gc=mix(calm,fire,hot);}
+ vec3 fire=mix(vec3(1.6,.75,.45),vec3(1.5,.05,.05),smoothstep(.05,.42,r));fire=mix(fire,vec3(.35,.0,.01),smoothstep(.72,1.,r));gc=mix(calm,fire,hot);
+ float ey=(vEyeP.y-eyeAt.x)/eyeAt.y+.18*abs(vEyeP.z-eyeAt.z)/eyeAt.y,lid=1.15-2.3*lids,low=-1.15+.35*lids;                    // THE LIDS: the upper one comes down over the eye, a pale line at its edge
+ if(ey>lid||ey<low)gc=mix(vec3(.030,.027,.030),vec3(.42,.40,.38),step(abs(ey-lid),.13)*step(lids,.98)+step(.98,lids)*step(abs(ey+1.0),.16));}
  color.rgb=pow(max(gc,vec3(0.)),vec3(.4545));color.a=1.;`); g.transparencyMode = 0; g.backFaceCulling = false;
-  const me = { root, hide, glow, meshes, power: 0, t: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1 };
-  g.onBindObservable.add(() => { const e = g.getEffect(); e?.setFloat('burn', me.burn); e?.setFloat('hot', Math.min(1, me.power * 1.4)); }); glow.material = g; plate.material = mat; plateGlow.material = g; plate.receiveShadows = true; plate.renderOutline = !tier?.phone; plate.outlineWidth = 1.2; plate.outlineColor = hide.outlineColor;
+  const me = { root, hide, glow, meshes, power: 0, t: 0, clips: Object.fromEntries(box.animationGroups.map(a => [a.name, a])), now: null, burn: 1, lids: 0, dim: 1 };
+  g.onBindObservable.add(() => { const e = g.getEffect(); e?.setFloat('burn', me.burn); e?.setFloat('lids', me.lids); e?.setVector3('eyeAt', eyeAt); e?.setFloat('hot', Math.min(1, me.power * 1.4)); }); glow.material = g; plate.material = mat; plateGlow.material = g; plate.receiveShadows = true; plate.renderOutline = !tier?.phone; plate.outlineWidth = 1.2; plate.outlineColor = hide.outlineColor;
   me.armour = new Armour(hide.parent.metadata?.gltf?.extras?.plates || [], [[plate, plateOf], [plateGlow, glowOf]]);
+
+  me.quills = hide.parent.metadata?.gltf?.extras?.quills || [];                     // the feathers' own bones (world/mount/Quills.js)
 
   // change clip with a short cross-fade, so he never snaps from one pose to the next
   for (const a of box.animationGroups) { a.stop(); a.enableBlending = true; a.blendingSpeed = .06; }
@@ -81,7 +88,7 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   const settle = () => { let low = 1e9; for (const p of paws) { const m = p.computeWorldMatrix(true); for (const s of SOLE) low = Math.min(low, Vector3.TransformCoordinatesToRef(s, m, at).y); } return low - root.getAbsolutePosition().y; };
   let t = 0; me.rest = dt => { for (const [b, rest] of idle) Quaternion.SlerpToRef(b.rotationQuaternion, rest, 1 - Math.exp(-dt * 6), b.rotationQuaternion); };   // (call it BEFORE the body's tick, or the two pull the tail two ways)
   me.tick = dt => { t += dt; me.t = t; const low = me.grounded ? -settle() : 0, want = me.grounded ? Math.max(0, low) + Math.min(0, low) * me.crouch : 0;   // (crouch: he comes DOWN to his bent legs)
-    lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); };
+    lift += (want - lift) * (1 - Math.exp(-dt * 14)); for (const m of meshes) m.parent.position.y = lift / SKREE.scale; me.burn = GLOW.calm + (GLOW.full - GLOW.calm) * me.power + Math.sin(t * GLOW.speed) * GLOW.breath * (1 - me.power * .5); me.burn *= me.dim; };
   const mark = n => root.getDescendants().find(x => x.name === n), pair = n => [mark(n + '_L'), mark(n + '_R')];   // the points things hold on to (tools/beast/sculpt.py MARKS)
   me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.beak = mark('Beak'); me.claws = pair('Front_Paw');
   // his four legs, for world/mount/Gait.js: where each paw stands when he's still [sideways, forwards], and how high the ankle joint sits (metres)
