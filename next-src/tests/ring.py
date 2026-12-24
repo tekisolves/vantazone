@@ -106,6 +106,28 @@ with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/
             E("H.step(1)")
         E("H.step(3);H.inp.x=0"); return E("ALL")
     a, b = step('jab'), step('hook'); check('SIDESTEP', a == 0 and b > 0, f'stepping round: his jab took {a}, his hook {b}')
+    # ---- 0.104 on his feet: what makes a fighter look solid. A planted foot doesn't move, feet never cross, the hips never pop
+    E("window.BN=(c,n)=>c.nodes[n+'_'+c.tag].getAbsolutePosition();window.FT=c=>{const f=c.feet,r=c.root.position,y=P.bodyYaw;return ['l','r'].map(s=>{const b=BN(c,'ball_'+s);return [b.x,b.y,b.z]}).concat([[BN(c,'pelvis').y,c.state.F,f.steps]])};0")
+    def feet(js, n, who='P.ch', every=None, d=1.7):
+        E(f"H.set({d});D.lock.take(F);H.step(40);" + js); last = None; slide = 0; cross = 9; hip = []; pop = 0; F0 = set(); s0 = E(who + ".feet.steps")
+        for i in range(n):
+            if every: every(i)
+            E("H.step(1)"); a = E("FT(%s)" % who); q = E("(()=>{const c=%s,o=c===F?P.pos:F.root.position,r=c.root.position,h=Math.atan2(o.x-r.x,o.z-r.z);return [Math.cos(h),-Math.sin(h)]})()" % who); F0.add(a[2][1])
+            cross = min(cross, (a[1][0] - a[0][0]) * q[0] + (a[1][2] - a[0][2]) * q[1]); hip.append(a[2][0])
+            if last:
+                for k in (0, 1):
+                    if a[k][1] < .055 and last[k][1] < .055: slide = max(slide, ((a[k][0] - last[k][0]) ** 2 + (a[k][2] - last[k][2]) ** 2) ** .5 * 60)
+                pop = max(pop, abs(a[2][0] - last[2][0]) * 100)
+                if abs(a[2][0] - last[2][0]) > .045: print('     pop', i, last[2], a[2], E('[F.hp,F.dead,F.down,!!F.air,F.root.position.x,F.root.position.z]'))
+            last = a
+        E("H.inp.x=H.inp.y=0"); return dict(slide=round(slide, 2), cross=round(cross, 2), hip=round((max(hip) - min(hip)) * 100, 1), pop=round(pop, 1), steps=E(who + ".feet.steps") - s0, F=F0)
+    r = feet("", 144); check('STANCE', 2 < r['hip'] < 9 and r['slide'] < .15 and r['F'] == {'M_Stance_Loop'}, f"standing: hips ride {r['hip']} cm, a planted foot drifts {r['slide']} m/s at most")
+    for name, js in (('right', "H.inp.x=1"), ('left', "H.inp.x=-1"), ('in', "F.passive='still';H.inp.y=.8"), ('back', "H.inp.y=-1")):
+        r = feet(js, 60); check('STEP ' + name[:4], r['slide'] < .6 and r['cross'] > .02 and r['steps'] >= (3 if name == 'in' else 5) and r['pop'] < 1.6, str(r))
+    def taps(i):
+        if i in (1, 15, 36): E("H.tap('melee')")
+    r = feet("", 100, every=taps); check('NO POP', r['pop'] < 4 and None not in r['F'], f"a combo from the stance and back: hips move {r['pop']} cm in a frame at most, {r['hip']} in all; clips {sorted(map(str, r['F']))}")
+    r = feet("F.passive=null;F.brain.think=F.think0;F.punchCd=1;D.dice=Math.random", 240, 'F', d=3); check('HIS FEET', r['steps'] >= 1 and r['pop'] < 4.5, f"the trooper: {r}"); E("D.dice=()=>.99;F.brain.think=()=>{F.restF='M_Stance_Loop';return true}")
     # ---- a real fight: he moves, strikes and guards on his own for 25 s while you do nothing, then while you attack
     E("H.set(3);F.passive=null;F.brain.think=F.think0;F.punchCd=.5;D.dice=Math.random;ALL=0;window.MV={};window.GD=0"); 
     for i in range(500): E("H.step(3);{const n=F.fighter?.name;if(n)MV[n]=1;if(P.vitals.down||P.vitals.hp<40)P.vitals.reset()}")

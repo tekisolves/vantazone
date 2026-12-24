@@ -67,9 +67,11 @@ export async function ring(engine, tier) {
   // HIS FOOTWORK: he comes to you, stops an arm and a step away, and circles, now one way and now the other (combat.js decides when he strikes)
   let side = 1, sideT = 0; if (mood) foe.passive = mood; const face = p => Math.atan2(player.pos.x - p.x, player.pos.z - p.z);
   foe.brain = Object.assign(Object.create(combat.brain), { alert() {}, think(f, dt) {
-    const p = f.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz) || 1; f.turn(face(p), dt, 9); f.mind = 'fight'; if (mood === 'still') { f.gait(0); return true; }
+    const p = f.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz) || 1; f.turn(face(p), dt, 9); f.mind = 'fight'; const near = d < 3.4; f.restF = near ? 'M_Stance_Loop' : null; if (near ? !f.state.F : f.state.F === 'M_Stance_Loop') f.clearFull();   // (0.104 close, he is in his stance and world/feet.js steps for him)
+    if (mood === 'still') { f.gait(0); return true; }
     if ((sideT -= dt) <= 0) { sideT = 1 + Math.random() * 1.8; side = Math.random() < .3 ? 0 : -side || 1; }
-    const close = d > 1.95 ? Math.min(2.6, (d - 1.95) * 2.4) : d < 1.35 ? -1.4 : 0, s = d < 3 ? side * .75 : 0; f.moveBy((dx * close + dz * s) / d * dt, (dz * close - dx * s) / d * dt); f.gait(Math.abs(close) > .3 ? close : Math.abs(s)); return true; } });
+    const close = d > 1.95 ? Math.min(2.6, (d - 1.95) * 2.4) : d < 1.35 ? -1.4 : 0, s = d < 3 ? side * .75 : 0; const e = 1 - Math.exp(-dt / .11); f.wx = (f.wx || 0) + ((dx * close + dz * s) / d - (f.wx || 0)) * e; f.wz = (f.wz || 0) + ((dz * close - dx * s) / d - (f.wz || 0)) * e;   // (he gathers speed and loses it: nobody changes direction in a frame)
+    f.moveBy(f.wx * dt, f.wz * dt); f.gait(Math.abs(close) > .3 ? close : Math.abs(s)); return true; } });
   fresh();
 
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes); setupPost(scene, player.cam, tier);

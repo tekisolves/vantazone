@@ -21,7 +21,8 @@ export const DUEL = {
   lock: 4.5, loose: 8,   // m: the fight takes hold of him this near, and lets go this far
   look: .85,         // rad of quick looking away that lets go of him (or takes the next man)
   read: [.22, .14, .72],  // how often he guards: to begin with, more for every blow at the same height, at most
-  commit: .26, aim: .86,  // s before it lands that a trooper stops following you, and how square to you it must then be (cos): a sidestep beats all but the hook
+  commit: .36, aim: .92,  // s before it lands that a trooper stops following you, and how square to you it must then be (cos): a sidestep beats all but the hook
+  gap: .72,          // m: two bodies never get closer than this: they are solid, they push each other apart
   hold: .7,          // s he keeps a guard up
 };
 

@@ -47,6 +47,22 @@ CLIPS = {
     dict(t=.80, **STANCE)],
 }
 
+# THE FIGHTING STANCE (0.104), never still: the weight rides between the feet on soft knees (hips back and forth once a loop, a small bounce four
+# times), the hips and shoulders answer each other, the hands circle a beat behind. The eyes stay level: that is what makes it read as balance.
+# It starts and ends in the stance every blow starts and ends in, so nothing pops between them.
+def stance(T=2.4, n=48):
+    K = []; s = lambda t, times, late=0: np.sin(2 * np.pi * (t / T * times - late)) - np.sin(-2 * np.pi * late)
+    for i in range(n + 1):
+        t = i * T / n; sway, bob, roll = s(t, 1), (1 - np.cos(2 * np.pi * t / T * 4)) / 2 * (1 + .35 * np.sin(2 * np.pi * t / T)), s(t, 2, .1)
+        K.append(dict(STANCE, t=t, hip=(.018 * roll, .805 - .032 * bob, -.04 + .050 * sway), yaw=5 * s(t, 1, .08), pitch=1.6 * sway, roll=1.1 * roll, bend=(1.5 * bob - 1.6 * sway, -1.0 * roll, -6.5 * s(t, 1, .16)),
+            R=(-.13, .125 + .012 * bob, -.37), Rt=(0, 9 + 7 * bob), lh=(.15 + .010 * s(t, 2, .2), .55 - .016 * s(t, 4, .15) * .5, .41 + .016 * s(t, 2, .3)), rh=(-.28 + .008 * s(t, 2, .3), .53 - .014 * s(t, 4, .22) * .5, .19 + .012 * s(t, 2, .4))))
+    return K
+CLIPS['M_Stance_Loop'] = stance()
+# the held power strike, in the same stance: weight on the back leg, fist at the hip, the front hand measuring him. Half way in = loaded, the end = full
+CLIPS['M_Load'] = [dict(t=0, **STANCE),
+    dict(t=.5, hip=(-.01, .75, -.10), yaw=-14, pitch=4, bend=(6, 0, -14), R=(-.14, .12, -.42), Rt=(-6, 6), lh=(.02, .42, .50), rh=(-.30, .10, -.02)),
+    dict(t=1.0, hip=(-.02, .70, -.13), yaw=-22, pitch=6, bend=(10, 0, -20), L=(.22, .12, .22), Lt=(0, 8), R=(-.15, .12, -.44), Rt=(-10, 4), lh=(-.02, .42, .50), rh=(-.31, .06, -.10))]
+
 # ---- the skeleton, from the captured clips
 b = open(SRC, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); BIN = b[28 + n:]; N = J['nodes']; name = [x['name'] for x in N]
 def acc(i): a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; c = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(BIN, '<f4', a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c).astype(float)

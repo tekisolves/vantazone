@@ -200,6 +200,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.kneelT > 0) sp = 0;
     if ((P.wardK ?? -1) >= 0) sp = Math.min(sp, JOG * .45);   // 0.56 holding the Almighty: he walks, steady, inside it
     if ((P.coilK ?? -1) >= 0) sp = Math.min(sp, JOG * (.6 - .3 * P.coilK));   // 0.56 coiled: weight sunk, a slow stalk forward
+    if (P.stance) { const ml0 = Math.hypot(input.move.x, input.move.y) || 1, f0 = input.move.y / ml0, sx = Math.sign(input.move.x) * (Math.abs(input.move.x) / ml0 > .6 && mag > .4 ? 1 : 0);
+      if (sx && sx !== P.sideWas) P.sideT = .30; P.sideWas = sx; P.sideT = Math.max(0, (P.sideT ?? 0) - dt);   // THE SIDESTEP: the first step to a side is a quick one (it is how you get off the line of a punch), then he walks round
+      sp = Math.min(sp, f0 > 0 ? 1.6 + .8 * f0 * f0 : 1.6 + (sx && P.sideT > 0 ? 1.2 : 0)); if (f0 > 0 && sx && P.sideT > 0) sp = Math.min(2.8, sp + 1.2); }   // 0.104 squared up he steps, he doesn't run: as fast as feet that never cross can go (sprint or dash to cover ground)
     if (P.actT > 0) sp = 0;   // 0.57 a melee move carries him itself (its lunge); the stick waits
     if (P.blocking) sp = Math.min(sp, JOG * .35);   // 0.57 guarding / charging: a slow step
     if (P.charging && P.chargeT > CHARGE.min && !P.rush) sp *= .25;               // (0.52 gathering a charged jump: rooted, a slow shuffle at most)                                         // (hero landing: hold the pose)
@@ -421,7 +424,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.mode === 'wall') P.bodyYaw = ww.yaw;   // (0.58 held as it was when he stepped on: the body's turn onto the wall starts from there, never a spin)
     else if (P.rollT > 0) P.bodyYaw = P.dashYaw;                     // flash step: the body points down the dash
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
-    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
+    else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking || P.stance) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
     else if (speed > .6 || !P.ground) { owned = false; P.bodyYaw = tn.to(P.yaw + legOff, P.ground ? (combat ? TURN.aim : TURN.hips) : TURN.air, dt, 1 - P.combatK, eyes); P.turning = false; tn.lateT = 0; }
     else {
@@ -619,7 +622,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const plantK = Math.max(P.plantT / .26, P.pivotT / .24);
       const leanFwd = onFoot && dir > 0 && !P.aiming ? .19 * runK + .2 * sprK : 0;
       P.trunkE = (P.trunkE ?? 0) + (leanFwd - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));   // (0.95 the push and the brake themselves come from P.weight.lean below)
-      sty.trunk = P.trunkE + wt.lean * (P.aiming ? .3 : 1) + (rest ? .05 : 0);                           // (standing: a touch forward so the head sits over the feet, not behind)
+      sty.trunk = P.trunkE + wt.lean * (P.aiming ? .3 : 1) + (rest ? .05 : 0) + (P.aiming ? 0 : .06 * Math.min(1, Math.max(0, (speed - .5) / .7)) * Math.max(0, 1 - Math.max(0, speed - 2) / 2.4));   // (0.104 walking, his chest is a little ahead of his hips: it used to sit 1 cm behind them, leaning back)
+                               // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
       // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady

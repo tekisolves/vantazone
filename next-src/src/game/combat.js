@@ -276,7 +276,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || fo.fade > 0) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
       const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
-        onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; },
+        onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; if (duel) fo.shove = { x: Math.sin(fo.yaw) * m.lunge * 1.2, z: Math.cos(fo.yaw) * m.lunge * 1.2 };   /* 0.104 he steps in over a fifth of a second; it used to be 24 cm in one frame */ else { fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; } },
         onHit(m, i) { const q = fo.ch.root.position, ex = player.pos.x - q.x, ez = player.pos.z - q.z, l = Math.hypot(ex, ez), face = (ex * Math.sin(fo.yaw) + ez * Math.cos(fo.yaw)) / (l || 1);
           darkFlow(fo).burst(m.limb[i], 1);
           if (l < m.reach && face > (duel && m.clip !== 'M_Hook' ? DUEL.aim : m.cone) && Math.abs(player.pos.y - q.y) < 1.4) { if (duel ? !takeBlow(fo, m, m.dmg[i], q) : (player.vitals.hurt(m.dmg[i], q), false)) return; sound('punch', .55); hitStop(m.stop[i]); player.shake = Math.max(player.shake ?? 0, .15); }
@@ -297,7 +297,14 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   const readCombo = fo => { if (fo.readCombo === false) return; fo.combo = (fo.combo || 0) + 1; if (fo.combo >= 2 && !(fo.blockT > 0) && Math.random() < .35) { fo.blockT = .9; fo.play?.('M_Block', .3, 1.2); fo.combo = 0; } };
   player.onBlocked = (from, n) => { sound('reflect', .6); player.shake = Math.max(player.shake ?? 0, .1); guardT = .2; player.flow?.('hand_l', .7); };
   player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
-  function duelTick(dt) { duel.perfect.tick(scene.animationTimeScale < 1 ? 0 : dt); duel.broken = Math.max(0, duel.broken - dt); duel.ink.update(dt);
+  // 0.104 squared up to somebody he stays in his fighting stance: every move starts from it and comes back to it. A sprint, a jump or a dash leaves it
+  const STANCE = 'M_Stance_Loop';
+  function squareUp() { const P = player, ch = P.ch, on = !!P.lockOn && P.mode === 'walk' && P.ground && !P.rush && !(P.rollT > 0) && !(P.kneelT > 0) && !(P.skidT > 0) && !(P.knocked > 0) && !input.sprint && !P.vitals.down;
+    P.stance = on; ch.restF = on ? STANCE : null; if (on && !ch.state.F) ch.clearFull(); else if (!on && (ch.state.F === STANCE || ch.state.F === 'M_Load')) ch.clearFull();
+    if (on && P.coilK >= 0) { const half = P.coilK < .5; if (ch.state.F !== 'M_Load' || half !== duel.half) { duel.half = half; ch.pose('M_Load', half ? .5 : .98); } } else if (ch.state.F === 'M_Load') ch.clearFull();
+    for (const fo of foes) { if (fo.dead || fo.parked || fo.air || fo.down > 0 || !P.ground || P.rollT > 0 || !fo.moveBy) continue; const q = fo.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || .01; if (l < DUEL.gap && Math.abs(q.y - P.pos.y) < 1) { const m = (DUEL.gap - l) * .5; P.pos.x -= dx / l * m; P.pos.z -= dz / l * m; fo.moveBy(dx / l * m, dz / l * m); } }
+    for (const fo of foes) if (fo.feet && !fo.feet.groundAt) fo.feet.groundAt = world.groundAt; }
+  function duelTick(dt) { squareUp(); duel.perfect.tick(scene.animationTimeScale < 1 ? 0 : dt); duel.broken = Math.max(0, duel.broken - dt); duel.ink.update(dt);
     // nobody is hit while he is down, and he gets up with his hands up where he last got caught, so a knockdown is a new round and not a trap
     for (const fo of foes) { if (fo.down > 0) fo.wake = .3; else if (fo.wake > 0 && !fo.air) { if (fo.wake === .3 && fo.passive !== 'still' && !fo.dead) cover(fo); fo.wake -= dt; }
       fo.freeT = fo.hitT > 0 ? 0 : (fo.freeT ?? 0) + dt; if (fo.freeT > .4) fo.strung = 0; } }   // (the clock for 'just as it lands' stops in a hit-stop: the freeze doesn't eat your time)
@@ -310,7 +317,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (player.wardK >= 0) flowFx.pulse('all', .35 + .4 * player.wardK);
     if (duel) duelTick(dt);
     comboT += dt; meleeCd -= dt; dodgeEnd += dt; player.dodgeT = Math.max(0, (player.dodgeT ?? 0) - dt);
-    player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : duel && player.lockOn && !hf.busy ? .5 : 0;   // fists stay up a moment after the last blow
+    player.guardT = !hf.busy && comboT < MELEE.window + .5 ? MELEE.window + .5 - comboT : 0;   // fists stay up a moment after the last blow
     player.strikeT = 0; player.hookT = 0;
     if (!hf.busy && comboT > MELEE.window) comboI = 0;
     const hol = player.ch.holster, fists = !hol || !hol.inHand;
