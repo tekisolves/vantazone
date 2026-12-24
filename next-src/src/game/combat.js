@@ -24,7 +24,7 @@ import { PUSH_HIT } from '../world/style.js';
 import { ROLE_ORDER } from '../world/roles.js';
 import { makeZap } from './zap.js';
 import { makeBolts, BOLT } from './bolt.js';
-import { DUEL, judge, makeHabit, makePerfect, makeLock } from './duel.js';   // 0.103 high and low, guard, parry, perfect strike
+import { DUEL, FORMS, judge, makeHabit, makePerfect, makeLock } from './duel.js';   // 0.103 high and low, guard, parry, perfect strike
 import { makeInkStrike } from '../world/inkstrike.js';
 import { Lance, LANCE, makeClash } from './art.js';   // 0.105 the signature strike
 import { makeLanceFx, LANCE_LOOK } from '../world/lancefx.js';
@@ -300,9 +300,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   player.onBlocked = (from, n) => { sound('reflect', .6); player.shake = Math.max(player.shake ?? 0, .1); guardT = .2; player.flow?.('hand_l', .7); };
   player.onDodged = () => { hud.feed?.('DODGED'); player.signalBurst = Math.max(player.signalBurst ?? 0, .4); };
   // 0.104 squared up to somebody he stays in his fighting stance: every move starts from it and comes back to it. A sprint, a jump or a dash leaves it
-  const STANCE = 'M_Stance_Loop';
+  const isStance = F => /^M_Stance/.test(F || ''); let form = 0; try { form = (+localStorage.getItem('vz_form') || 0) % FORMS.length; } catch (e) {}   // (his way of standing is remembered on this device)
+  if (duel) duel.form = n => { if (n !== undefined) { form = (n + FORMS.length) % FORMS.length; try { localStorage.setItem('vz_form', form); } catch (e) {} hud.feed?.(FORMS[form][0]); } return form; };
   function squareUp() { const P = player, ch = P.ch, on = !!P.lockOn && P.mode === 'walk' && P.ground && !P.rush && !(P.rollT > 0) && !(P.kneelT > 0) && !(P.skidT > 0) && !(P.knocked > 0) && !input.sprint && !P.vitals.down;
-    P.stance = on || !!art.st; ch.restF = on ? STANCE : null; if (on && !ch.state.F) ch.clearFull(); else if (!on && ch.state.F === STANCE) ch.clearFull();
+    P.stance = on || !!art.st; if (input.stance && duel.lock.foe) duel.form(form + 1); const want = FORMS[form][1]; ch.restF = on ? want : null; if (on && (!ch.state.F || isStance(ch.state.F) && ch.state.F !== want)) ch.clearFull(); else if (!on && isStance(ch.state.F)) ch.clearFull();
     for (const fo of foes) { if (fo.dead || fo.parked || fo.air || fo.down > 0 || !P.ground || P.rollT > 0 || !fo.moveBy) continue; const q = fo.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || .01; if (l < DUEL.gap && Math.abs(q.y - P.pos.y) < 1) { const m = (DUEL.gap - l) * .5; P.pos.x -= dx / l * m; P.pos.z -= dz / l * m; fo.moveBy(dx / l * m, dz / l * m); } }
     for (const fo of foes) if (fo.feet && !fo.feet.groundAt) fo.feet.groundAt = world.groundAt; }
   // ---- 0.105 THE LANCE (game/art.js runs it, world/lancefx.js draws it). Here: whose hands, who is in the way, what it does to them.

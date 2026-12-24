@@ -8,7 +8,7 @@ def check(n, good, t):
 FILM = 'film' in sys.argv; OUT = os.environ.get('VZ_SHOTS', '/tmp') + '/ring_'; t0 = time.time()
 with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?ring&tod=day&gun=pistol') as (E, pg, errs):
     print(f'     started in {time.time() - t0:.1f} s')
-    E("""(()=>{const S=VZN.scene,P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];f.lancer=false;window.F=f;window.P=P;window.D=D;f.think0=f.brain.think;f.brain.think=()=>true;
+    E("""(()=>{const S=VZN.scene,P=S.player,C=S.combat,D=C.duel,f=C.foes[0];H.flat=[0,0];f.lancer=false;f.form='M_Stance_Loop';D.form(0);window.F=f;window.P=P;window.D=D;f.think0=f.brain.think;f.brain.think=()=>true;
       H.set=(d=1.5,o={})=>{f.passive='still';H.home(0);P.vitals.reset();P.fighter.stop();P.dodgeT=0;D.lock.drop();D.perfect.tick(9);f.strung=0;f.wake=0;D.broken=0;D.away=9;S.combat.stop(0.001);H.step(2);f.habit?.forget();f.blockT=0;f.hitT=0;f.stagger=0;f.shove=null;H.place([[d,0]]);Object.assign(f,{punchCd:99},o);f.fighter?.stop();H.step(70);D.log.length=0;f.hp=900};
       D.dice=()=>.99;                                         // (nobody guards unless a test says so)
       window.ALL=0;const h=P.vitals.hurt;P.vitals.hurt=(n,q)=>{const a=P.vitals.hp+P.vitals.shield;h(n,q);ALL+=a-P.vitals.hp-P.vitals.shield};
@@ -124,6 +124,10 @@ with studio(300, 300, url=os.environ.get('VZ_URL', 'http://localhost:8765') + '/
     r = feet("", 144); check('STANCE', 2 < r['hip'] < 9 and r['slide'] < .15 and r['F'] == {'M_Stance_Loop'}, f"standing: hips ride {r['hip']} cm, a planted foot drifts {r['slide']} m/s at most")
     for name, js in (('right', "H.inp.x=1"), ('left', "H.inp.x=-1"), ('in', "F.passive='still';H.inp.y=.8"), ('back', "H.inp.y=-1")):
         r = feet(js, 60); check('STEP ' + name[:4], r['slide'] < .6 and r['cross'] > .02 and r['steps'] >= (3 if name == 'in' else 5) and r['pop'] < 1.6, str(r))
+    for n, F0 in ((1, 'M_Stance2_Loop'), (2, 'M_Stance3_Loop')):
+        r = feet(f"D.form({n})", 120); m = feet(f"D.form({n});H.inp.x=1", 60); E("D.form(%d);H.set();H.tap('melee');H.step(60)" % n); b = [hp(), E("P.ch.state.F")]
+        check(f'FORM {n + 1}', r['F'] <= {F0, 'M_Stance_Loop'} and r['slide'] < .6 and m['cross'] > .02 and m['slide'] < .6 and r['pop'] < 3.5 and b[0] > 30 and b[1] == F0, f"{F0}: standing {r}, stepping {m}, a jab from it took {b[0]} and he is back in it")
+    E("D.form(0);H.step(10)")
     def taps(i):
         if i in (1, 15, 36): E("H.tap('melee')")
     r = feet("", 100, every=taps); check('NO POP', r['pop'] < 4 and None not in r['F'], f"a combo from the stance and back: hips move {r['pop']} cm in a frame at most, {r['hip']} in all; clips {sorted(map(str, r['F']))}")

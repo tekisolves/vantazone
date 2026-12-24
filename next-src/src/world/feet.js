@@ -68,7 +68,7 @@ export const STEP = {
   apart: .13,                                // m the feet stay apart, side to side, whatever happens
   low: .022, ease: .055,                     // m lower at full speed; s the hips take to answer
 };
-const FIGHTING = /^M_(Stance_Loop|Block|Low_Block)$/, SLIDES = /^M_Art/;   // (0.105 SLIDES: the feet never leave the floor, they are drawn over it into a longer stance)
+const FIGHTING = /^M_(Stance\d?_Loop|Block|Low_Block)$/, SLIDES = /^M_Art/;   // (0.105 SLIDES: the feet never leave the floor, they are drawn over it into a longer stance)
 export function makeFeet(scene, ch) {
   const nd = n => ch.nodes[n + '_' + ch.tag];
   const pelvis = nd('pelvis');

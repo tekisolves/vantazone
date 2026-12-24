@@ -117,7 +117,7 @@ export function makeInput(canvas, hud) {
     el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const d = e.clientY - y0; if (d > 22) say(true); else if (d < 12) say(false); if (d < 0) y0 = e.clientY; });
     const end = e => { if (e.pointerId === id) { id = null; on = false; el.classList.remove('low'); } }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
   // the ring needs four buttons, so they sit where FIRE and its neighbours were, under the thumb
-  I.ringLayout = () => { Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54] }); const l = B.reload?.querySelector('i'); if (l) l.textContent = 'GUARD'; placeButtons(); };
+  I.ringLayout = () => { Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54], holster: ['r', 236, 118, 48] }); for (const [id, t] of [['reload', 'GUARD'], ['holster', 'STANCE']]) { const l = B[id]?.querySelector('i'); if (l) l.textContent = t; } placeButtons(); };
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
     button('fire', () => { I.tfire = true; I.pending = true; }, () => { I.tfire = false; }, true);

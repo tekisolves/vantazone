@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.106.0 (24 Dec 2026): THREE WAYS TO STAND (in the ring)
+| I want to change... | File |
+|---|---|
+| a stance's shape or rhythm | `stance()`, `interceptor()`, `openhand()` in `tools/make_low_moves.py`, then run it |
+| the list, the names | `FORMS` in `src/game/duel.js` |
+
+- **The Runner** (as before). **The Interceptor:** side on, tall, light bounces, the front hand low and reaching, the other by his jaw. **The Open Hand:** wide and low, open palms, slow heavy breath.
+- **Change it** while squared up: H, D-pad down, or the STANCE button on a phone. It is remembered on the device. The trooper picks one each round.
+- Only the look changes, not the rules. The left foot leads in all three, so every blow and the Lance start cleanly from any of them.
+- Tests: FORM 2 and 3 in `tests/ring.py`, STANCE in `ring_input.py`.
+
 ## 0.105.0 (24 Dec 2026): THE LANCE, his signature strike (in the ring: `next/?ring`)
 **Want to change something? Start here**
 | I want to change... | File |

@@ -11,7 +11,7 @@
 // table with the same fields (its own clips, damage, reactions, the colour of its power), and the dark path is the troopers' one.
 import DATA from './moves_data.json';
 
-const LEN = { ...Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length])), M_Low_Kick: .95, M_Low_Sweep: 1.25, M_Low_Block: 1, M_Stance_Loop: 2.4, M_Art_Draw: .55, M_Art_Hold_Loop: 1, M_Art_Strike: .9, M_Art_Beam_Loop: .6, M_Hit_Leg: .8 };   // (0.103 the M_Low ones: tools/make_low_moves.py)
+const LEN = { ...Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.length])), M_Low_Kick: .95, M_Low_Sweep: 1.25, M_Low_Block: 1, M_Stance_Loop: 2.4, M_Stance2_Loop: 2, M_Stance3_Loop: 3, M_Art_Draw: .55, M_Art_Hold_Loop: 1, M_Art_Strike: .9, M_Art_Beam_Loop: .6, M_Hit_Leg: .8 };   // (0.103 the M_Low ones: tools/make_low_moves.py)
 
 // times are in the CLIP's own seconds. from: where the move starts in the clip (skips a slow wind-up); speed: play rate; hits: the
 // near: 0.64 how far from his target he should stand as it lands (m): the step in is worked out from this (combat.js REACH IN)

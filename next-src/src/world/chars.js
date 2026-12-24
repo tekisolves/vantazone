@@ -74,7 +74,7 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 const HOLD = 1e-3;
 const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat|Fly_Land/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|Fly_Land|^M_(?!.*_Loop$)/;
-const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg|Stance_Loop|Art_\w+)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
+const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg|Stance\d?_Loop|Art_\w+)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
 export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
@@ -310,13 +310,13 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // onAfterAnimations layer) every body bone is turned back toward it by ch.clipHold: 1 while an M_ clip plays, eased in and out.
     // A power that draws on top of a clip (the coiled fist, the Almighty's hands) sets ch.clipFree = the bones it wants left alone.
     { const held = [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), snap = held.map(n => n.rotationQuaternion.clone()), base = held.map(n => n.name.slice(0, -tag.length - 1));
-      const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), pelShown = pel ? pel.position.clone() : new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null;
+      const pel = nodes['pelvis_' + tag], pelSnap = new Vector3(), pelShown = pel ? pel.position.clone() : new Vector3(), shown = held.map(n => n.rotationQuaternion.clone()); let hw = 0, xf = 0, xfN = 0, lastM = null, slow = .075;
       ch.clipHold = 0; ch.clipFree = null;
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const dt = beatDt(ch, scene, .1), want = state.F && /^M_/.test(state.F) ? 1 : 0;
         hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
-        if (want && state.F !== lastM) { xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
+        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : .075;   /* 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
         if (want) lastM = state.F; else lastM = null;
-        if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / .075), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
+        if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / slow), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
         if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) { pelSnap.copyFrom(pel.position); if (xf) Vector3.LerpToRef(pelSnap, pelShown, xf, pelSnap); } });   /* 0.104 the hips' HEIGHT fades from one move into the next as well: only their turn did, so he jumped up to 9 cm in one frame between two blows */   // (clip over: the last clip pose is kept and faded out of, not snapped away)
       scene.onBeforeRenderObservable.add(() => { if (ch.beat.skip) return; if (!ch.clipHold) { for (let i = 0; i < held.length; i++) shown[i].copyFrom(held[i].rotationQuaternion); if (pel) pelShown.copyFrom(pel.position); return; } const w = ch.clipHold, free = ch.clipFree;
         for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }

@@ -60,6 +60,27 @@ def stance(T=2.4, n=48):
             R=(-.13, .125 + .012 * bob, -.37), Rt=(0, 9 + 7 * bob), lh=(.15 + .010 * s(t, 2, .2), .55 - .016 * s(t, 4, .15) * .5, .41 + .016 * s(t, 2, .3)), rh=(-.28 + .008 * s(t, 2, .3), .53 - .014 * s(t, 4, .22) * .5, .19 + .012 * s(t, 2, .4))))
     return K
 CLIPS['M_Stance_Loop'] = stance()
+# 0.106 TWO MORE WAYS TO STAND. The blows are the same; what changes is who he looks like while he waits. All three keep the left foot in front and the weight
+# between the feet, so every blow can start from any of them.
+# THE INTERCEPTOR: side on, tall, light on his toes, the front hand low and loose and reaching for you, the other by his jaw. Quick little bounces
+def interceptor(T=2.0, n=60):
+    K = []; s = lambda t, times, late=0: np.sin(2 * np.pi * (t / T * times - late)) - np.sin(-2 * np.pi * late)
+    for i in range(n + 1):
+        t = i * T / n; hop = abs(np.sin(np.pi * t / T * 5)) ** 1.4 * (1 if (t / T) < .8 else .45); drift = s(t, 1)
+        K.append(dict(world=True, t=t, hip=(.01 * s(t, 2), .845 + .026 * hop, -.05 + .042 * drift), yaw=-20 + 4 * drift, pitch=1, roll=1.5 * s(t, 2, .1), bend=(2 - 2 * hop, 0, -6 + 4 * s(t, 1, .12)),
+            L=(.15, .125 + .006 * hop, .20), Lt=(2, 6 + 6 * hop), R=(-.10, .145 + .010 * hop, -.34), Rt=(-14, 22 + 8 * hop), Lf=0, Rf=0,
+            lh=(.03 + .020 * s(t, 3, .1), .20 + .022 * s(t, 2, .2), .47 + .018 * s(t, 3, .3)), le=(.6, -1, -.2), lf=(-.05, -.12, 1), lp=(-.85, -.4, 0), rh=(-.13 + .010 * s(t, 2, .3), .565 + .012 * s(t, 4, .2) * .5, .17), re=(-.7, -1, .1), rf=(.25, .85, .45), rp=(.9, .1, -.3)))
+    return K
+# THE OPEN HAND: wide and low, chest open, the front palm out before his face, the back one drawn in by his ribs. Slow, heavy breath; nothing hurries him
+def openhand(T=3.0, n=60):
+    K = []; s = lambda t, times, late=0: np.sin(2 * np.pi * (t / T * times - late)) - np.sin(-2 * np.pi * late)
+    for i in range(n + 1):
+        t = i * T / n; breath = (1 - np.cos(2 * np.pi * t / T)) / 2; sway = s(t, 1, .1)
+        K.append(dict(world=True, t=t, hip=(.022 * s(t, 1), .695 - .022 * breath, -.05 + .026 * sway), yaw=10 + 3 * sway, pitch=5, roll=1.2 * s(t, 1), bend=(6 - 5 * breath, 0, -4 + 3 * s(t, 1, .2)),
+            L=(.27, .11, .30), Lt=(12, 0), R=(-.27, .115, -.44), Rt=(-18, 4 + 3 * breath), Lf=0, Rf=0,
+            lh=(.10 + .016 * s(t, 1, .2), .545 + .020 * s(t, 2, .15), .53 + .012 * sway), le=(.8, -1, 0), lf=(-.10, .80, .55), lp=(-.45, -.1, .85), rh=(-.27 + .010 * s(t, 1, .3), .27 + .018 * s(t, 2, .3), .20 + .010 * sway), re=(-1, -.5, -.5), rf=(.30, .15, .95), rp=(.45, .85, 0)))
+    return K
+CLIPS['M_Stance2_Loop'] = interceptor(); CLIPS['M_Stance3_Loop'] = openhand()
 # ---- 0.105 THE LANCE (game/art.js), from karate's reverse thrust. Studied: a front stance is about two shoulder widths long with 60 percent of the weight on
 # the front foot; the power runs hip, back, shoulder, forearm, hand, one after the other (Hariri et al. 2023; Stull and Barham). So the hips are always a few
 # hundredths of a second ahead of the hand, and his middle never leaves the space between his feet.
