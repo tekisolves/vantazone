@@ -33,7 +33,7 @@ export const SOLE = .07;   // shoe sole depth under the skeleton's root (m), mea
 const ANKLE_FLAT = .05 + SOLE, BALL_FLAT = -.03 + SOLE;
 const DOWN = .045, UP = .06;          // the toe joint is 'down' under DOWN m above flat, 'up' again above UP (a gap, so it can't flicker)
 const MAX_ERR = .2;                   // a planted foot this far (m) from where the animation wants it takes a catch-up step
-const STEP_T = .17, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
+const STEP_T = .21, STEP_LIFT = .07;  // catch-up step: duration (s) and how high the foot lifts (m)
 const FRONT = .11;                    // (m) 0.44 how far the walk is moved forward under him
 const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot over this long (s)
 // 0.21 REST STANCE: where the feet stand when he's at rest (m, from the body's centre: [to his right, forward]).
@@ -41,7 +41,10 @@ const UNLOCK_T = .07;                 // a lifted foot eases off its pinned spot
 // little forward: the relaxed, ready stance of a right-handed fighter. Getting there: SETTLE STEPS, one foot at a time.
 const ROLL = .9;                       // (rad) 0.95 how far the heel may come up over the ball when the leg runs out
 const REST = { l: [-.145, .02], r: [.14, -.12] };   // (0.27: about shoulder width and bladed, left foot ahead: a fighter's ready stance; weight over the feet)
-const SETTLE_ERR = .05, SETTLE_T = .22, SETTLE_LIFT = .045;
+const SETTLE_ERR = .05, SETTLE_T = .30, SETTLE_LIFT = .045;
+const KNEE = .028;                     // 0.103 the last part of the leg's length (share) where the knee turns soft
+// 0.103 a little step leaves the ground, crosses and lands without a jerk: up a bit sooner than it travels, and at rest at both ends (it used to jump 2-3 cm in one frame)
+const hop = k => { const q = Math.pow(k, .8), s = Math.sin(Math.PI * q); return s * s; }, glideK = k => k * k * k * (k * (k * 6 - 15) + 10);
 
 // 0.62 STANDING TALL: how straight the leg that carries him gets (1 = locked), and how much of that is used, by speed in m/s
 const ramp = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (y - x) * (v - a) / (b - a); } return T[T.length - 1][1]; };
@@ -80,11 +83,15 @@ export function makeFeet(scene, ch) {
     refresh(child);
   }
   // 2-bone IK: hip stays, knee bends in the plane the animation already bends it in, ankle lands on T
-  function solve(L, T) {
+  function solve(L, T, knee = KNEE) {
     const H = L.hip.getAbsolutePosition().clone(), Kn = L.knee.getAbsolutePosition(), a = Vector3.Distance(H, Kn),
       b = Vector3.Distance(Kn, L.ankle.getAbsolutePosition());
     T.subtractToRef(H, v1); let dist = v1.length(); if (dist < 1e-4) return;
-    const dir = v1.scale(1 / dist); dist = Math.max(Math.abs(a - b) + .01, Math.min((a + b) * .9995, dist));
+    const dir = v1.scale(1 / dist);
+    // 0.103 A SOFT KNEE. Near straight, a millimetre at the hip is degrees at the knee, and at full stretch it locked and then snapped loose ("knee pop"). Over the
+    // last KNEE of its length the leg now gives way gradually and never quite locks (the classic soft-IK curve: Andy Nicholas, 2009)
+    { const full = (a + b) * .9985, s = full * knee, d0 = full - s; if (dist > d0) dist = d0 + s * (1 - Math.exp(-(dist - d0) / s)); }
+    dist = Math.max(Math.abs(a - b) + .01, Math.min((a + b) * .9995, dist));
     // knee direction: how far the ANIMATED knee sticks out from the animated hip-ankle line, re-squared to the new line
     // (so a foot planted behind or beside the body can never flip the knee backwards)
     L.anim.subtractToRef(H, t); t.normalize(); Kn.subtractToRef(H, bend); bend.subtractInPlace(t.scale(Vector3.Dot(bend, t)));
@@ -117,6 +124,9 @@ export function makeFeet(scene, ch) {
     refresh(L.ankle);
   }
 
+  // 0.103 how firmly each foot holds the ground right now (world/smooth.js: the grip comes first)
+  const held = { l: 0, r: 0 }; f.hold = () => { for (const L of legs) held[L.side] = f.w > .5 && ch.state.L === 'loco' && L.mode === 'lock' ? L.lockW * clamp01((14 - f.v) / 4) : 0; return held; };
+
   // ---- 0.64 FEET UNDER A BLOW. The captured moves were shot on the spot; in the game he steps in as he strikes, so both shoes slid over the
   // ground like skates. While a foot is down in the clip it now stays where it was put; when the body has left it behind it takes a quick
   // little step, and it always stands on the real ground, slopes too. world/chars.js calls this last, once the clip's pose is on the body.
@@ -129,7 +139,8 @@ export function makeFeet(scene, ch) {
       else if (!down) { const e = Math.exp(-dt / .04); C.x = B.x + (C.x - B.x) * e; C.z = B.z + (C.z - B.z) * e; C.up = 0; }
       else if (Math.hypot(C.x - B.x, C.z - B.z) > .17) { C.ox = C.x - B.x; C.oz = C.z - B.z; C.step = 0; C.up = 0; }
       C.k += (1 - C.k) * (1 - Math.exp(-dt / .03)); const k = C.k * w, near = Math.max(0, 1 - lift / .35);
-      L.target.set(L.anim.x + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, L.anim.z + (C.z - B.z) * k); solve(L, L.target); L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, null); }
+      L.target.set(L.anim.x + (C.x - B.x) * k, L.anim.y + ((g - g0) * near + (g0 - rp.y) + (C.up || 0)) * k, L.anim.z + (C.z - B.z) * k); solve(L, L.target, .004);   // (0.103: a captured blow keeps its long hard legs: a soft knee let the planted shoe creep)
+      L.animM.decompose(undefined, rq); setAnkleWorld(L, rq, null); }
   };
   scene.onAfterAnimationsObservable.add(() => {
     if (ch.beat?.skip) return; const dt = beatDt(ch, scene) * (scene.animationTimeScale ?? 1);   // (the same clock as the clips)
@@ -205,11 +216,11 @@ export function makeFeet(scene, ch) {
       if (resting && !L.rested && L.mode === 'free') { L.mode = 'step'; L.from.copyFrom(L.target); L.stepT = 0; L.stepDur = STEP_T * 1.2; L.stepLift = SETTLE_LIFT; }
       L.rested = resting;
       if (L.mode === 'step') {
-        L.stepT += dt / L.stepDur; const k = Math.min(1, L.stepT), e = k * k * (3 - 2 * k);
-        L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += Math.sqrt(Math.sin(Math.PI * k)) * L.stepLift;   // (lifts first, then travels: no dragging)
+        L.stepT += dt / L.stepDur; const k = Math.min(1, L.stepT), e = glideK(k);
+        L.target.copyFrom(Vector3.Lerp(L.from, W, e)); L.target.y += hop(k) * L.stepLift;   // (lifts first, then travels: no dragging)
         if (k >= 1) { L.mode = 'free'; L.lockW = 0; }                             // (plants again on the next frame)
       } else {
-        if (L.mode === 'free') L.lockW = Math.max(0, L.lockW - dt / UNLOCK_T);
+        if (L.mode === 'free') { if (L.lockW >= 1) L.freeT = UNLOCK_T + (f.v < 5 ? Math.min(.12, Math.hypot(L.lock.x - WB.x, L.lock.z - WB.z, L.lock.y - WB.y) * .4) * (1 - f.v / 5) : 0); L.lockW = Math.max(0, L.lockW - dt / (L.freeT || UNLOCK_T)); }   // (0.103: the further it has to go, the longer it takes: a foot 30 cm from where it is wanted used to be there in 4 frames)
         if (L.lockW > 0) {
           // pinned toe; the ankle sits off it the way the animation holds the foot right now (heel lifts, toe rolls),
           // or, standing still, the way it was planted (so turning on the spot doesn't swivel the foot on the ground)
@@ -234,13 +245,14 @@ export function makeFeet(scene, ch) {
     // that moment (~0-15 deg), and are lowest when both feet are down. So the hips are put where the carrying leg is nearly straight; with
     // both feet down the lower of the two answers wins. That gives the rise and fall of a real walk by itself. A landing, a crouch, a coil
     // and the gather of a big jump still go down: whatever lowers his root under the ground's height is taken off first.
-    { const give = f.groundAt ? Math.max(0, f.groundAt(rp.x, rp.z) - rp.y) : 0, k = TALL.on * (st.lcrouch ? 0 : 1) * TALL.share(f.v); let want = 1; for (const L of legs) if (L.carry) want = Math.min(want, L.want);
+    { const give = f.groundAt ? Math.max(0, f.groundAt(rp.x, rp.z) - rp.y) : 0, k = TALL.on * (st.lcrouch ? 0 : 1) * TALL.share(f.v); let want = 1; for (const L of legs) if (L.carry) { if (want === 1) want = L.want; else { const df = want - L.want, r = .012; want = (want + L.want - Math.sqrt(df * df + r * r)) / 2; } }   // (0.103: the lower of the two, rounded, so the hips don't kink when the other leg takes over)
+     
       if (want === 1) want = (f.rise || 0) * .5;                               // (both feet in the air: the hips come back down with him)
       want = Math.max(-.03, Math.min(TALL.max, want)) * k - give * k; const half = TALL.half(f.v), y = 2 * Math.LN2 / half, j0 = (f.rise || 0) - want, j1 = (f.riseV || 0) + j0 * y, e = Math.exp(-y * dt);
       f.rise = e * (j0 + j1 * dt) + want; f.riseV = e * ((f.riseV || 0) - j1 * y * dt); if (!Number.isFinite(f.rise)) f.rise = f.riseV = 0; }
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1);
-    f.drop += (dropWant - f.drop) * (1 - Math.exp(-dt / (dropWant > f.drop ? .05 : .12)));
+    { const half = dropWant > f.drop ? .045 : .09, y = 2 * Math.LN2 / half, j0 = f.drop - dropWant, j1 = (f.dropV || 0) + j0 * y, e = Math.exp(-y * dt); f.drop = e * (j0 + j1 * dt) + dropWant; f.dropV = e * ((f.dropV || 0) - j1 * y * dt); if (!Number.isFinite(f.drop)) f.drop = f.dropV = 0; }   // (0.103: a spring: it used to start with a jerk)
     f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
     let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;
     // 0.62 a runner's hips travel ~8 cm up and down, not 15: past +-RIDE from their own average they lean into a soft limit (moving only)

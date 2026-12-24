@@ -2,6 +2,7 @@
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
 import { LOOKS } from './looks.js';
+import { SmoothHips } from './smooth.js';
 import { addBeat, beatDt } from './beat.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
@@ -300,6 +301,8 @@ export async function loadCharKit(scene, assets, tier) {
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; for (let i = 0; i < watched.length; i++) { const q = watched[i].rotationQuaternion;
         if (Number.isFinite(q.x + q.y + q.z + q.w)) good[i].copyFrom(q); else { q.copyFrom(good[i]); ch.clipFixes++; } } }); }
     const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075, ch);
+    if (!opts.npc && nodes['pelvis_' + tag]) { const hips = ch.hips = new SmoothHips(nodes['pelvis_' + tag]);   // 0.103 (world/smooth.js): after the inertia, before the style layer and the feet
+      scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const s = ch.limbs?.s, v = Math.min(1, (s?.speed ?? state.lv ?? 0) / 9); hips.update(beatDt(ch, scene), Math.max(v, s?.ground === false ? .6 : 0), !(state.F && /^M_|fly/.test(state.F)) && !(ch.clipHold > .02)); }); }
     // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
     // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
     // So the clip's pose (after the inertia blend) is kept here, and just before drawing (onBeforeRender runs after every

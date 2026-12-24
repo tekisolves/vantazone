@@ -1,5 +1,34 @@
 # VANTA ZONE NEXT: changes
 
+## 0.103.0 (24 Dec 2026): NO JANK: standing still, and every change of move
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how much of a jump in a joint is allowed before it is caught | `SMOOTH` (joints) and `HIPS` in `src/world/smooth.js` (`on: false` = off) |
+| how soft the knee gets near straight | `KNEE` in `src/world/feet.js` |
+| the little steps he takes to settle | `SETTLE_T`, `STEP_T`, `hop` in `src/world/feet.js` |
+
+Measured frame by frame (`tests/idle.py`): how much a joint's turning speed changes in one 60th of a second. The smaller, the smoother.
+
+| | 0.102 | 0.103 |
+|---|---|---|
+| standing still, 40 s | 1.8 deg | 0.6 deg |
+| turning on the spot | 34 | 20 |
+| stopping from a walk | 15 | 5 |
+| stopping from a sprint | 65 | 29 |
+| a jump from the hip pose | 88 to 115 | 14 |
+
+What was wrong:
+- **Every change of move** was measured against a broken frame. When a move starts, the engine mixes the old and the new clip at full strength for one frame. Now that frame is skipped (`world/inertia.js`). Troopers too.
+- **A 90 cm flash:** two frames into a standing jump the same thing lifted his whole body 90 cm for one frame.
+- **The hips' place** was never handed over smoothly from move to move, only their turn (`SmoothHips`).
+- **The shin trembled** while he stood: near straight, a millimetre at the hip is degrees at the knee. The knee is soft there now (soft IK).
+- **Little settling steps** left the ground 2 to 3 cm in one frame.
+- **Kerbs** under 20 cm popped his whole body up. Now anything steeper than a run up a slope is smoothed.
+- Last of all, `world/smooth.js` catches what still jumps: the joint keeps its momentum and melts into place (inertialization, Bollo, GDC 2018). While nothing jumps it does nothing, so no lag and nothing rubbery. Off while he aims, in first person and in captured blows.
+
+The price: a planted foot slips a little more than before when he sets off or stops (about 6 and 3.5 mm a frame, was 3.5 and 1.3). Not tried on the real Motorola.
+
 ## 0.102.0 (23 Dec 2026): NATURAL HANDS
 **Want to change something? Start here**
 | I want to change... | File |
