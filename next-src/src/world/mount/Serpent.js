@@ -10,9 +10,9 @@ const UP = Vector3.Up(), BEND = .42;                                       // ra
 
 export class Serpent {
   constructor(n, length, radius) { this.n = n; this.length = length; this.gap = length / (n - 1); this.r = Array.from({ length: n }, (_, i) => radius(i / (n - 1)));
-    const make = () => Array.from({ length: n }, (_, i) => new Vector3(0, 0, -i * this.gap)); this.p = make(); this.P = make(); this.v = this.p.map(() => ({})); this.U = this.p.map(() => UP.clone()); this.T = this.p.map(() => new Vector3(0, 0, -1)); this.want = make(); this.track = make(); this.shape = null; this.k = 0; this.t = 0; this.fresh = true; this.kv = {}; }
+    const make = () => Array.from({ length: n }, (_, i) => new Vector3(0, 0, -i * this.gap)); this.p = make(); this.P = make(); this.D = this.p.map(() => new Vector3(0, 0, -1)); this.U = this.p.map(() => UP.clone()); this.T = this.p.map(() => new Vector3(0, 0, -1)); this.want = make(); this.track = make(); this.shape = null; this.k = 0; this.t = 0; this.fresh = true; this.kv = {}; }
   // lay her out behind her head at once (a cut)
-  place(head, fwd) { this.p.forEach((q, i) => q.copyFrom(fwd).scaleInPlace(-i * this.gap).addInPlace(head)); this.v.forEach((_, i) => { this.v[i] = {}; }); this.track = this.p.map(q => q.clone()); this.k = 0; this.kv = {}; this.fresh = true; this.lay(); }
+  place(head, fwd) { this.p.forEach((q, i) => q.copyFrom(fwd).scaleInPlace(-i * this.gap).addInPlace(head)); this.D.forEach(d => d.copyFrom(fwd).scaleInPlace(-1)); this.track = this.p.map(q => q.clone()); this.k = 0; this.kv = {}; this.fresh = true; this.lay(); }
   // hold a shape: a list of points [right, up, ahead] from her head, turned to face `yaw`. null = let go and fly
   hold(shape) { if (shape === this.shape) return; if (!shape || this.shape) { this.track = this.p.map(q => q.clone()); this.k = 0; this.kv = {}; } this.shape = shape; if (shape) this.line = Serpent.even(shape, this.n, this.length); }
   // a hand-drawn line -> joints an equal step apart. The line is stretched to her length, so any drawing fits
@@ -28,9 +28,10 @@ export class Serpent {
     if (this.shape && this.k > .001) for (let q = 1; q < n; q++) { const k = smooth(this.k * 1.9 - q / n * .9), l = this.line[q], a = this.t * .55 - q * .22, sw = sway * q / n, x = l.x + Math.sin(a) * sw, y = l.y + Math.sin(a * .8 + 1) * sw * .45, z = l.z + Math.cos(a * .9) * sw * .7; const w = T[q]; w.x += (head.p.x + x * c + z * s - w.x) * k; w.y += (head.p.y + y - w.y) * k; w.z += (head.p.z - x * s + z * c - w.z) * k; }
     // 3. the neck leaves the skull in the direction the skull points
     for (let q = 1; q < 7; q++) { const k = [0, .95, .78, .54, .32, .16, .06][q]; Vector3.LerpToRef(T[q], head.p.add(back.scale(q * gap)), k, T[q]); }
-    // 4. each joint is pulled to its place by a soft spring, then the bones keep their length, and no joint may bend further than a real spine can (BEND)
-    p[0].copyFrom(head.p); for (let q = 1; q < n; q++) { const o = p[q], v = this.v[q], w = this.fresh ? 60 : 15 - 8 * q / n * this.k; glide(o, v, 'x', T[q].x, w, dt); glide(o, v, 'y', T[q].y, w, dt); glide(o, v, 'z', T[q].z, w, dt); const d = o.subtract(p[q - 1]).normalize(), e = q > 1 ? p[q - 1].subtract(p[q - 2]).normalize() : back, dot = clamp(Vector3.Dot(d, e), -1, 1);
-      if (dot < Math.cos(BEND)) { const side = d.subtract(e.scale(dot)); if (side.length() < 1e-3) side.copyFrom(this.U[q]); side.normalize(); d.copyFrom(e).scaleInPlace(Math.cos(BEND)).addInPlace(side.scaleInPlace(Math.sin(BEND))); } o.copyFrom(p[q - 1]).addInPlace(d.scaleInPlace(gap)); }
+    // 4. the body is built from the neck back. Each bone TURNS towards where it should point, later and softer the nearer the tail. (It used to be pulled about by a
+    //    spring at every joint: forty springs on one string shake each other. A turn can only arrive, it can't rattle). No joint bends further than BEND
+    p[0].copyFrom(head.p); for (let q = 1; q < n; q++) { const D = this.D[q], d = T[q].subtract(T[q - 1]); if (d.lengthSquared() < 1e-6) d.copyFrom(D); d.normalize(); if (this.fresh) D.copyFrom(d); else { const k = near(dt, 11 - 7.5 * (q / n) * (.35 + .65 * this.k)); if (Vector3.Dot(D, d) < -.95) d.addInPlace(this.U[q].scale(.3)); Vector3.LerpToRef(D, d, k, D); D.normalize(); }
+      const e = q > 1 ? this.D[q - 1] : back, dot = clamp(Vector3.Dot(D, e), -1, 1); if (dot < Math.cos(BEND)) { const side = D.subtract(e.scale(dot)); if (side.length() < 1e-3) side.copyFrom(this.U[q]); side.normalize(); D.copyFrom(e).scaleInPlace(Math.cos(BEND)).addInPlace(side.scaleInPlace(Math.sin(BEND))); } p[q].copyFrom(p[q - 1]).addInPlace(D.scale(gap)); }
     this.lay(dt, wave, rate, long); }
   // which way is up at each joint (carried along from the neck so she never flips over), and the wave
   lay(dt = 1, wave = [0, 0], rate = 1, long = 2) { const { n, p, P, U, T } = this, cut = this.fresh; let u = this.headUp || UP;

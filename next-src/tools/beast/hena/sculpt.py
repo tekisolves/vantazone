@@ -36,8 +36,11 @@ def skull(p):
     d = smin(d, path(m, spline([(.30, .06, .55, .24), (.235, .035, 1.05, .205), (.165, .01, 1.6, .165), (.135, .01, 2.05, .16), (.09, .03, 2.36, .15)], 5)), .11)  # upper lips
     d = smin(d, path(m, spline([(.36, .16, .98, .10), (.50, .10, .60, .165), (.55, .02, .12, .19), (.46, -.12, -.3, .2)], 5)), .12)                  # cheekbone, sweeping back
     for a, b in [((.50, .02, .34, .085), (.80, -.02, -.22, .006)), ((.46, -.16, .16, .075), (.70, -.28, -.36, .006))]: d = smin(d, path(m, spline([a, tuple((np.array(a) + np.array(b)) / 2 + V(.03, -.03, 0, .012)), b], 5)), .06)     # two cheek spurs
-    d = smin(d, ell(m, (.092, .240, 2.40), (.105, .100, .165)), .075)                                            # nose
-    d = smin(d, path(m, spline([(.085, .43, 1.52, .032), (.205, .505, 1.17, .078), (.405, .570, .90, .105), (.560, .640, .48, .090), (.69, .80, .00, .050), (.79, 1.02, -.46, .006)], 6)), .065)  # brows: they start on the nose and sweep off the back like a wing
+    d = smin(d, ell(m, (.100, .250, 2.40), (.112, .104, .165)), .075)                                            # nose: heavy, with flared nostrils
+    for z, y, r in [(2.12, .365, .070), (1.88, .375, .062), (1.62, .40, .062), (1.34, .485, .066)]: d = smin(d, ell(p, (0, y, z), (r * 1.35, r, r * 1.6)), .06)      # knuckles of bone down the bridge
+    for k in range(4): z = 1.44 + k * .165; d = smax(d, -path(m, spline([(.12, .37 - k * .02, z + .09, .006), (.215, .29 - k * .02, z, .024), (.262, .15, z - .08, .010)], 4)), .04)      # the snarl lines of an old animal: folds down both sides of the muzzle
+    d = smin(d, path(m, spline([(.47, .30, .62, .03), (.60, .24, .36, .075), (.66, .26, .02, .055), (.78, .38, -.34, .006)], 5)), .05)                # a second ridge under the eye, sweeping back
+    d = smin(d, path(m, spline([(.085, .43, 1.52, .032), (.205, .505, 1.17, .078), (.405, .575, .92, .128), (.565, .655, .48, .112), (.70, .82, .00, .066), (.82, 1.08, -.50, .006)], 6)), .055)  # brows: they start on the nose and sweep off the back like a wing
     d = smin(d, path(m, spline([(.0, .60, 1.0, .03), (.0, .72, .62, .07), (.0, .755, .2, .06), (0, .72, -.2, .02)], 5)), .1)                           # a low ridge on the forehead
     d = smax(d, -ell(m, (.40, .395, .945), (.205, .128, .235)), .05)                                              # eye socket: long, not round
     d = smax(d, -path(m, [(.125, .262, 2.545, .036), (.170, .225, 2.42, .034), (.185, .20, 2.30, .010)]), .03)     # nostrils: commas
@@ -89,9 +92,9 @@ def head(tris=(9000, 3200)):
     v, t, n = skin(ear, (-1.12, .1, -.75), (1.12, .72, .3), .014, 1500); H.add(v, t, n, 6, None, None, np.stack([S(.1, -.6, v[:, 2]), 0 * v[:, 2]], -1))
     # TEETH: gold, slender, a little uneven. The four long ones show even with her mouth shut
     lipy = lambda z: -.105 + .045 * np.sin((z - .55) * 3.6)
-    for z, x, l, r in [(2.30, .045, .045, .018), (2.27, .095, .055, .020), (2.14, .145, .27, .038), (1.94, .165, .12, .027), (1.76, .180, .145, .029), (1.56, .195, .12, .027), (1.36, .215, .13, .028), (1.16, .235, .10, .026)]:
+    for z, x, l, r in [(2.30, .045, .045, .018), (2.27, .095, .055, .020), (2.14, .150, .40, .058), (1.94, .165, .12, .027), (1.80, .185, .24, .044), (1.56, .195, .12, .027), (1.36, .215, .13, .028), (1.16, .235, .10, .026)]:
         a = tube([(x, lipy(z) + .055, z, r), (x + .008, lipy(z) - l * .45, z + .004, r * .8), (x - .004, lipy(z) - l, z - .03 * l / .2, .003)], 6, 3); [H.add(q[0], q[1], q[2], 1, feel(q[0])) for q in (a[:3], mirror(*a[:3]))]
-    for z, x, l, r in [(2.13, .045, .09, .020), (2.06, .105, .24, .034), (1.86, .135, .10, .024), (1.66, .155, .115, .025), (1.46, .175, .10, .024), (1.26, .195, .10, .024)]:
+    for z, x, l, r in [(2.13, .045, .09, .020), (2.04, .112, .33, .050), (1.86, .135, .10, .024), (1.66, .155, .115, .025), (1.46, .175, .10, .024), (1.26, .195, .10, .024)]:
         a = tube([(x, lipy(z) - .085, z, r), (x + .012, lipy(z) - .02 + l * .4, z, r * .8), (x + .008, lipy(z) - .02 + l, z - .03, .003)], 6, 3); [H.add(q[0], q[1], q[2], 1, None, (1, 0, 0)) for q in (a[:3], mirror(*a[:3]))]
     a = tube([(0, -.24, .7, .13), (0, -.215, 1.2, .125), (0, -.20, 1.65, .10), (0, -.175, 1.95, .05), (0, -.165, 2.03, .008)], 10, 4, flat=1.); a[0][:, 1] = -.2 + (a[0][:, 1] + .2) * .35; H.add(a[0], a[1], a[2], 3, None, (1, 0, 0), np.full((len(a[0]), 2), 1.))   # tongue
     # EYELIDS: two shells round each eye that turn on the eye itself, so they never sink into it
@@ -102,6 +105,15 @@ def head(tris=(9000, 3200)):
     beam = [(.235, .60, .30, .098), (.36, .94, .02, .090), (.60, 1.32, -.34, .080), (.88, 1.78, -.50, .068), (1.02, 2.28, -.40, .052), (.98, 2.72, -.12, .034), (.86, 3.02, .14, .006)]
     for pts, sd, k in [(beam, 9, 6), ([(.30, .78, .15, .06), (.37, 1.02, .42, .052), (.40, 1.30, .66, .038), (.38, 1.56, .80, .005)], 7, 5), ([(.58, 1.28, -.31, .056), (.72, 1.44, -.62, .045), (.84, 1.70, -.92, .030), (.88, 1.96, -1.08, .005)], 7, 5), ([(.92, 1.90, -.50, .050), (1.14, 2.08, -.66, .040), (1.32, 2.36, -.72, .024), (1.38, 2.60, -.68, .004)], 7, 5), ([(1.02, 2.36, -.36, .040), (1.12, 2.62, -.42, .030), (1.18, 2.90, -.36, .004)], 6, 5)]:
         a = tube(pts, sd, k); U = np.stack([a[3], np.tile(np.arange(sd) / sd, len(a[0]) // sd)], -1); H.add(a[0], a[1], a[2], 2, None, None, U); b = mirror(*a[:3]); H.add(*b, 2, None, None, U)
+    # BEAST: gold spines down the bridge and over the brows, a ruff of horn round the jaw, a row of hooks under it
+    def spike(pts, kind, part=None, sd=6, k=4):
+        a = tube(pts, sd, k); U = np.stack([a[3], np.tile(np.arange(sd) / sd, len(a[0]) // sd)], -1); return a, kind, part, U
+    def put(a, kind, part, U, both_=True): [H.add(q[0], q[1], q[2], kind, None, part, U if kind == 2 else None) for q in ((a[:3], mirror(*a[:3])) if both_ else (a[:3],))]
+    for z, y, l in [(1.90, .43, .10), (1.64, .455, .13), (1.36, .54, .17), (1.06, .66, .22), (.72, .77, .28), (.36, .79, .34)]: put(*spike([(0, y - .06, z + .03, .040 + l * .10), (0, y + l * .45, z - l * .30, .030 + l * .06), (0, y + l * .8, z - l * 1.1, .003)], 1), both_=False)
+    for (x, y, z), l in [((.40, .66, .84), .20), ((.55, .74, .54), .28), ((.67, .84, .20), .36)]: put(*spike([(x, y - .05, z, .044), (x + l * .22, y + l * .42, z - l * .35, .034), (x + l * .34, y + l * .62, z - l * 1.15, .003)], 1))
+    for (x, y, z), d, l, r in [((.58, .14, .18), (.62, .30, -.85), .85, .085), ((.60, -.02, .10), (.72, .02, -.80), 1.0, .090), ((.55, -.18, .10), (.66, -.24, -.80), .90, .080), ((.46, -.32, .16), (.46, -.52, -.76), .70, .066)]:
+        c = V(x, y, z); D = V(*d); put(*spike([(*c, r), (*(c + D * l * .45 + V(.05, 0, 0)), r * .72), (*(c + D * l * .82 + V(.02, .06, -.02)), r * .40), (*(c + D * l + V(-.02, .16, .0)), .004)], 2, None, 7, 4))
+    for z, x, l in [(1.95, .10, .13), (1.66, .15, .17), (1.36, .19, .21), (1.05, .235, .26), (.74, .29, .32)]: put(*spike([(x, -.31, z, .040), (x + .03, -.36 - l * .5, z - l * .35, .030), (x + .035, -.36 - l * .72, z - l * 1.1, .003)], 2, (1, 0, 0), 6, 3))
     return H.done()
 EYE_OUT = V(.80, .10, .60)                                                # which way each eye looks when it looks straight ahead
 def turn(d): d = d / np.linalg.norm(d); x = np.cross(V(0, 1, 0), d); x /= np.linalg.norm(x); y = np.cross(d, x); return np.stack([x, y, d], 1)
@@ -110,11 +122,11 @@ def skullshell(p): return path(p, spline([(0, -.13, .75, .17), (0, -.145, 1.3, .
 # PAW: palm at (0,0,0), toes reach along +z, back of the paw is up. part = (which toe 0..3, how far along the toe 0..1, 0)
 TOES = [(-.15, .0, .02, -.42), (-.055, .02, .10, -.10), (.06, .02, .10, .14), (.145, -.02, -.04, .85)]     # x, y, z of each knuckle, and how far it splays (radians). The last is the thumb
 def paw():
-    H = Heap(); f = lambda p: smin(smin(ell(p, (0, .0, -.05), (.215, .105, .22)), cone(p, (0, .02, -.36), (0, .01, -.1), .125, .13), .1), np.minimum.reduce([ell(p, (x, y + .015, z), (.085, .08, .10)) for x, y, z, _ in TOES]), .05); v, t, n = skin(f, (-.34, -.2, -.52), (.34, .22, .32), .016, 900); H.add(v, t, n, 0)
+    H = Heap(); f = lambda p: smin(smin(ell(p, (0, .01, -.05), (.245, .135, .245)), cone(p, (0, .03, -.36), (0, .02, -.1), .165, .165), .1), np.minimum.reduce([ell(p, (x, y + .015, z), (.108, .108, .125)) for x, y, z, _ in TOES]), .05); v, t, n = skin(f, (-.34, -.2, -.52), (.34, .22, .32), .016, 900); H.add(v, t, n, 0)
     for i, (x, y, z, a) in enumerate(TOES):
         L = .52 if i < 3 else .40; d = V(np.sin(a), 0, np.cos(a)); at = lambda s, h=0: V(x, y + h, z) + d * s * L
-        q = tube([(*at(-.05), .074), (*at(.22, .035), .066), (*at(.45, .025), .074), (*at(.72, .03), .060), (*at(1., .0), .058), (*at(1.1, -.012), .02)], 9, 4); s = ((q[0] - V(x, y, z)) @ d) / L; H.add(q[0], q[1], q[2], 0, None, np.stack([np.full(len(s), i), np.clip(s, 0, 1.0), 0 * s], -1))
-        q = tube([(*at(.96, .012), .046), (*at(1.18, .035), .044), (*at(1.42, -.01), .030), (*at(1.62, -.10), .003)], 7, 4); H.add(q[0], q[1], q[2], 1, None, np.stack([np.full(len(q[0]), i), np.ones(len(q[0])), 0 * q[3]], -1), np.stack([q[3], q[3]], -1))
+        q = tube([(*at(-.05), .104), (*at(.22, .035), .092), (*at(.45, .035), .106), (*at(.72, .03), .086), (*at(1., .015), .090), (*at(1.12, .0), .04)], 9, 4); s = ((q[0] - V(x, y, z)) @ d) / L; H.add(q[0], q[1], q[2], 0, None, np.stack([np.full(len(s), i), np.clip(s, 0, 1.0), 0 * s], -1))
+        q = tube([(*at(.92, .02), .080), (*at(1.16, .055), .083), (*at(1.44, .035), .066), (*at(1.72, -.05), .038), (*at(1.92, -.18), .003)], 7, 4); H.add(q[0], q[1], q[2], 1, None, np.stack([np.full(len(q[0]), i), np.ones(len(q[0])), 0 * q[3]], -1), np.stack([q[3], q[3]], -1))
     return H.done()
 
 def lighter(H, tris):                                                      # the same shape with fewer triangles, for phones. Each corner takes its paint from the nearest old one
@@ -129,7 +141,7 @@ def pack(name, H, reach):
     v, n, t, k, face, part, uv = H; ao = shade(v, n, t, reach); print(name, len(t), 'triangles', len(v), 'corners'); return dict(p=v, n=n, a=np.concatenate([ao[:, None], k[:, None], uv], 1), face=face, part=part), t
 if __name__ == '__main__':
     lo = '--lite' in sys.argv; meta, blob_ = {}, b''
-    for name, H, reach in [('head', head(), .5), ('headLite', head((4200, 1500)), .5), ('paw', paw(), .25), ('pawLite', lighter(paw(), 1150), .25)]:
+    for name, H, reach in [('head', head(), .5), ('headLite', head((3000, 1000)), .5), ('paw', paw(), .25), ('pawLite', lighter(paw(), 1050), .25)]:
         A, t = pack(name, H, reach); meta[name] = {'n': len(A['p']), 'tris': len(t), 'at': {}}
         for key, arr in list(A.items()) + [('i', t)]:
             arr = np.asarray(arr); s = 1 if key == 'i' else (2000 if key == 'p' else 100 if key in 'a' else 10000 if key in ('n', 'face') else 5000); raw = arr.astype('<u2') if key == 'i' else np.clip(np.round(arr * s), -32767, 32767).astype('<i2'); raw = raw.tobytes(); raw += b'\0' * (-len(raw) % 4); meta[name]['at'][key] = [len(blob_), arr.size, arr.shape[1], s]; blob_ += raw

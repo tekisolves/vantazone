@@ -14,7 +14,7 @@ import { glide, clamp, smooth, near, wander } from '../mount/spring.js';
 
 // THE CURVES OF HER BODY, drawn from her head backwards: [right, up, ahead]. Any length: the line is stretched to fit her
 export const SHAPES = {
-  hover: [[0, 0, 0], [0, -1.0, -1.9], [0, -3.4, -2.9], [0, -6.0, -3.5], [.8, -8.0, -5.8], [4.6, -8.5, -8.2], [9.0, -8.0, -5.6], [9.4, -7.1, .4], [5, -6.8, 4.6], [-2, -6.9, 4.6], [-7.6, -6.2, .2], [-8.4, -4.6, -5.4], [-5, -2.6, -9], [-1, -.6, -10.5]],            // the pillar: chest up, one great ring round it, tail rising behind
+  hover: [[0, 0, 0], [0, -1.0, -1.9], [0, -3.6, -2.8], [0, -6.6, -2.9], [.2, -9.2, -4.2], [3.2, -10.9, -6.6], [7.6, -11.0, -5.2], [8.8, -10.6, .2], [4.8, -10.5, 4.2], [-1.8, -10.4, 4.0], [-7.0, -9.4, -.2], [-8.4, -7.0, -5.4], [-6.4, -4.0, -9], [-3.2, -1.2, -10.8]],            // the pillar: chest up, one great ring round it, tail rising behind
   talk:  [[0, 0, 0], [0, .5, -2.4], [.1, 1.3, -5.0], [.6, 1.6, -8.4], [3.0, .8, -11.8], [7.4, .2, -12.6], [11.0, 1.2, -9.6], [10.8, 3.6, -5.6], [7.0, 6.2, -4.6], [2.6, 8.4, -7.0], [-2.0, 10.4, -10.2], [-6.6, 12.2, -10.6], [-9.6, 13.4, -7.6]],                                 // she brings her head down to someone small, the rest of her stays up in the sky
   rest:  [[0, 0, 0], [-.4, -.5, -2.2], [-2.4, -1.2, -4.2], [-5.6, -1.7, -4.0], [-7.8, -1.9, -1.2], [-7.2, -2.0, 2.6], [-3.6, -2.0, 5.0], [1.2, -1.9, 4.8], [4.6, -1.8, 2.0], [4.9, -1.5, -2.6], [2.2, -1.0, -6.4], [-2.6, -.4, -7.8], [-7.6, -.6, -6.6], [-11.0, -1.4, -2.4]],  // curled in the cloud, chin on her own back
   rear:  [[0, 0, 0], [0, -.4, -2.3], [0, -2.6, -4.4], [0, -5.8, -4.0], [-.6, -8.4, -1.8], [-3.6, -9.2, 1.6], [-8.0, -8.4, 1.2], [-9.6, -6.8, -3.4], [-6.0, -5.2, -7.8], [0, -4.2, -9.4], [6.2, -3.0, -8.0], [9.0, -.6, -3.6], [8.4, 2.8, .2]],                              // the neck drawn back in an S, before the fire or when she's furious
@@ -23,13 +23,13 @@ export const SHAPES = {
 // lift: the orb is raised.   gesture: the free paw comes up.   turn: how fast her head comes round
 const ZERO = { waveX: .4, waveY: .3, rate: 1.1, long: 1.6, sway: 1.1, settle: .75, lift: 0, gesture: 0, turn: 2.0 };
 export const POSES = {
-  patrol: { waveX: 1.05, waveY: .75, rate: .85, long: 1.35, turn: 2.4 },
+  patrol: { waveX: 1.10, waveY: .80, rate: .62, long: 1.15, turn: 2.4 },
   sail:   { waveX: .60, waveY: .45, rate: 1.7, long: 1.1, turn: 3.2 },                                                       // faster: longer and flatter
   hover:  { waveX: .30, waveY: .22, sway: 1.25 },
   talk:   { waveX: .24, waveY: .20, sway: 1.0, gesture: .55, turn: 1.8 },
   rest:   { waveX: .07, waveY: .05, rate: .45, sway: .30, settle: .55, turn: .9 },
   work:   { waveX: .42, waveY: .55, rate: .9, long: 2.0, lift: 1, turn: 3 },
-  rear:   { waveX: .26, waveY: .2, rate: 1.5, sway: 1.5, settle: 1.1, lift: .4, turn: 2.8 },
+  rear:   { waveX: .26, waveY: .2, rate: .9, sway: 1.1, settle: 1.1, lift: .4, turn: 2.8 },
 };
 const EASE = { waveX: 1.4, waveY: 1.4, rate: 1.2, long: .6, sway: 1.2, lift: 2, gesture: 1.6, turn: 2 }, LEGS = { patrol: 'fly', sail: 'fly', hover: 'hover', talk: 'talk', rest: 'rest', work: 'work', rear: 'strike' };
 const UP = Vector3.Up();

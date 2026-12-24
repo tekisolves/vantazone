@@ -24,8 +24,17 @@ Sandbox only: `next/?hena`. Nothing in Explore, the campaign or Skree's page loa
 - The den is a workshop. Vanta is not a religion: no altar, no candles, nobody prays.
 - Only the Voice understands her work. The writing on the rings is random on purpose and rewrites itself.
 
+- The orb is gripped, never floating: its middle is worked out from the bend of the fingers (`Limbs.js`, `PAW`).
+- Gold is real metal (`gold()` in `skin.js`) and always flowing. Her tattoos (`tattoo()`, `beat()`) pulse from head to tail. Furious: the horns turn to solid gold cut with black.
+- The blaze is always vanta blue (`blaze` in `moods.js`). The mood only burns at its edge.
+- Before the blaze she charges: the light climbs her spine in steps (`charge` in `Hena.js`), diamonds are drawn into her mouth, the sky goes dark.
+- Her mother is never named. Somebody hums, somebody taught her to lie still. That is all.
+- Bones TURN towards a shape, they are never pulled by springs. That is what stops the tail rattling (`Serpent.js`, step 4).
+
 ## Cost (phone version, measured by `tests/hena.py`)
-86k to 140k triangles and 17 to 22 draws a frame. Limits: 150k and 60. The 140k is Speak, because the Runner is there too.
+96k to 149k triangles and 18 to 22 draws a frame. Limits: 150k and 60. The 149k is Speak, because the Runner is there too. **There is no room left in Speak**: anything new there has to replace something.
+
+Her size is one number: `GROW` in `skin.js`. She is 62 m long.
 
 ## Build and test
 - `python3 tools/beast/hena/sculpt.py public/hena.bin`

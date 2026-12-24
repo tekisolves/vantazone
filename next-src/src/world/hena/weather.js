@@ -29,7 +29,8 @@ uniform vec3 top,mid;
 uniform float t,sun;
 ${LIT}${NOISE}
 void main(){vec3 v=normalize(d);float y=v.y;vec3 c=mix(haze,mid,smoothstep(-.02,.22,y));c=mix(c,top,smoothstep(.14,.78,y));float s=max(dot(v,sunDir),0.);c+=vec3(1.,.86,.66)*(pow(s,700.)*3.+pow(s,42.)*.30+pow(s,5.)*.16)*sun;
- float a=atan(v.x,v.z);vec2 q=vec2(a*2.2,y*6.5);float w=fb(q*vec2(1.,1.7)+vec2(t*.006,0.)),k=smoothstep(.52,.70,w+.10*smoothstep(.35,.05,y))*smoothstep(-.02,.10,y)*smoothstep(.62,.22,y);float lit=smoothstep(.0,.16,w-fb(q*vec2(1.,1.7)+vec2(.10+t*.006,.16)));c=mix(c,mix(cloudB,cloudA,lit),k*.72);     // far clouds: flat paint, one lit side
+ float a=atan(v.x,v.z),seam=smoothstep(2.4,3.14159,a);vec2 q=vec2(a*2.2,y*6.5),q2=q-vec2(13.823,0.);                   // (behind the world the two ends of the sky meet: they melt into each other there)
+ float w=fb(q*vec2(1.,1.7)+vec2(t*.006,0.)),w2=fb(q*vec2(1.,1.7)+vec2(.10+t*.006,.16));if(seam>0.){w=mix(w,fb(q2*vec2(1.,1.7)+vec2(t*.006,0.)),seam);w2=mix(w2,fb(q2*vec2(1.,1.7)+vec2(.10+t*.006,.16)),seam);}float k=smoothstep(.52,.70,w+.10*smoothstep(.35,.05,y))*smoothstep(-.02,.10,y)*smoothstep(.62,.22,y);float lit=smoothstep(.0,.16,w-w2);c=mix(c,mix(cloudB,cloudA,lit),k*.72);     // far clouds: flat paint, one lit side
  c+=mood*flash*.5;gl_FragColor=vec4(pow(c,vec3(.4545)),1.);}`;
 S.henaSeaVertexShader = `precision highp float;
 attribute vec3 position;
