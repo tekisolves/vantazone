@@ -1,4 +1,4 @@
-# THE FIGHT IN THE OPEN WORLD (0.107): high and low, guard, parry, the stances and the Lance in Explore, against many, with guns, walls, slopes and roofs.
+# THE FIGHT IN THE OPEN WORLD (0.108): high and low, guard, parry, the stances and the Lance in Explore, against many, with guns, walls, slopes and roofs.
 # (The rules themselves are tested in ring.py and unit/duel.mjs.)      usage: python3 next-src/tests/duel_world.py [film]   (server on :8765 at the repo root)
 import os, sys, time
 from _studio import studio, shot, strip

@@ -180,7 +180,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // the gun put away draws it first (a quick draw, ~0.3 s); the first click only draws, holding fire shoots once it's out.
     const hol = ch.holster;
     if (input.view) { const f = P.fps.toggle(); input.toast?.(f ? 'FIRST PERSON' : 'THIRD PERSON'); }   // 0.69 T: through his eyes, or over his shoulder
-    if (input.holster && P.lockOn && P.meet && !hol?.inHand) { input.stance = true; input.holster = false; }   // 0.107 squared up to somebody the same button changes his stance (game/combat.js); firing or aiming still draws
+    if (input.holster && P.lockOn && P.meet && !hol?.inHand) { input.stance = true; input.holster = false; }   // 0.108 squared up to somebody the same button changes his stance (game/combat.js); firing or aiming still draws
     if (hol) { if (input.holster) hol.toggle(); if ((input.aim || input.fire || input.pending) && !hol.ready) { hol.draw(); input.pending = false; } }
     const onWall = P.mode === 'wall';   // 0.69 everything he can do on the ground he can do on a wall
     const canAim = input.aim && (P.mode === 'walk' || onWall || flight.on) && !(P.rollT > 0) && !(P.kneelT > 0) && (!hol || hol.ready);
@@ -487,8 +487,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.48 STEP-UP SMOOTHING (body only, never the physics): when the ground under him jumps up in one frame (a Rush starting in
     // the river lifts him from the riverbed onto the water at once, ~0.5-0.7 m; a kerb at a run), the body rises over ~0.1 s instead of popping
     { const dy = P.pos.y - (P.prevY ?? P.pos.y); P.prevY = P.pos.y;
-      if (P.ground && (P.wasGround ?? true) && dy > .2 && dy < 1.5 && !(P.rush && (P.rushK ?? 0) > .9)) P.snapY = (P.snapY ?? 0) - dy;   // (0.53: not mid-Rush: at 45 m/s up a hillside the ground rises 0.2+ m every frame, and smoothing each rise left his body sunk in the hill)
-      P.wasGround = P.ground; P.snapY = (P.snapY ?? 0) * Math.exp(-dt / .05); if (Math.abs(P.snapY) < 1e-3) P.snapY = 0; }
+      if (P.ground && (P.wasGround ?? true) && Math.abs(dy) > Math.max(.06, speed * dt * .45) && dy < 1.5 && dy > -.5 && !(P.rush && (P.rushK ?? 0) > .9)) P.snapY = (P.snapY ?? 0) - dy;   // (0.53: not mid-Rush: at 45 m/s up a hillside the ground rises 0.2+ m every frame, and smoothing each rise left his body sunk in the hill)
+      P.wasGround = P.ground; { const y = 2 * Math.LN2 / .06, e = Math.exp(-y * dt), x = P.snapY ?? 0, j = (P.snapV ?? 0) + x * y; P.snapY = e * (x + j * dt); P.snapV = e * ((P.snapV ?? 0) - j * y * dt); if (Math.abs(P.snapY) + Math.abs(P.snapV) * .02 < 1e-3) P.snapY = P.snapV = 0; } }   // (0.107: any step or kerb faster than a slope he could run up, up or down; and it starts softly: a spring)
     ch.root.position.y += P.dip + .05 * (P.rushK ?? 0) * (P.ground ? 1 : 0) + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
     flight.pose(ch, dt);   // 0.85 pitched down his path, banked into the turn, about his hips

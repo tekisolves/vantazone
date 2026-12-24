@@ -63,7 +63,7 @@ export class Lance {
     this.len = Math.min(LANCE.reach, this.len + LANCE.fast * dt); let end = a.from.add(D.scale(this.len)), hits = [], solid = false;
     if (this.meet) end = this.meet.clone(); else { const r = O.trace(a.from, D, this.len); hits = r.hits; solid = r.solid; if (r.len < this.len) { this.len = r.len; end = a.from.add(D.scale(r.len)); } }
     this.tip = end; fx.beamTo(a.from, end, this.power); fx.update(dt, foot, 'beam'); O.shake(.10 + .10 * this.power); O.running?.(end, solid || hits.length > 0 || !!this.meet, dt);
-    if (hits.length) { const first = !this.touched.has(hits[0]); if (first || (this.tickT -= dt) <= 0) { this.touched.add(hits[0]); this.tickT = LANCE.tick[0]; O.hit(hits, first ? lerp(LANCE.dmg[0], LANCE.dmg[1], this.power) : LANCE.tick[1], first, end); } }   // (0.107 everyone it reaches takes the full first touch, once: swept across a group it is worth it)
+    if (hits.length) { const first = !this.touched.has(hits[0]); if (first || (this.tickT -= dt) <= 0) { this.touched.add(hits[0]); this.tickT = LANCE.tick[0]; O.hit(hits, first ? lerp(LANCE.dmg[0], LANCE.dmg[1], this.power) : LANCE.tick[1], first, end); } }   // (0.108 everyone it reaches takes the full first touch, once: swept across a group it is worth it)
     const go = this.meet || (this.held ? keep && O.feed(LANCE.feed * dt) : this.t < this.end); if (!go) { const held = this.held; this.st = 'after'; this.left = held ? .40 : Math.max(.05, .82 - LANCE.snap - this.t); this.t = 0;   // (left: what remains of the strike's clip: he comes back to his stance on its last frame)
       this.held = false; fx.stop(); O.play('M_Art_Strike', false, held ? .46 : null); O.hush?.(); }
   }

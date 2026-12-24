@@ -120,7 +120,7 @@ export function makeInput(canvas, hud) {
   I.ringLayout = () => { I.ringed = true; Object.assign(LAYOUT, { melee: ['r', 84, 84, 96], reload: ['r', 184, 52, 70], jump: ['r', 156, 150, 60], roll: ['r', 68, 186, 60], crouch: ['r', 262, 44, 54], holster: ['r', 236, 118, 48] }); for (const [id, t] of [['reload', 'GUARD'], ['holster', 'STANCE']]) { const l = B[id]?.querySelector('i'); if (l) l.textContent = t; } placeButtons(); };
   function touchUI() {
     if (I.touch) return; I.touch = true; document.body.classList.add('touch'); showGate();
-    // 0.107 squared up to somebody the big button under the thumb is MELEE (tap, hold, slide down), so a fight is played where the thumb already is. The small
+    // 0.108 squared up to somebody the big button under the thumb is MELEE (tap, hold, slide down), so a fight is played where the thumb already is. The small
     // MELEE stays a MELEE too: no button ever jumps away from a finger. FIRE on the left (and AIM) still draw the gun
     const punch = on => { if (on) { tap.melee = 1; I.tmelee = true; I.meleeLow = false; } else I.tmelee = false; }, low = on => { if (on && I.tmelee) { I.meleeLow = true; I.tmelee = false; } };
     const fireB = button('fire', () => { if (I.brawl) { punch(true); return; } I.tfire = true; I.pending = true; }, () => { I.tfire = false; if (I.brawl) punch(false); }, true); slideDown(fireB, on => { if (I.brawl) low(on); });

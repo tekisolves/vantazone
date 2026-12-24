@@ -2,6 +2,7 @@
 // Each character: its own copy of the skeleton nodes, real colours from a scheme, the painted material, an inked
 // outline, and its own copies of the animation clips (retargeted by bone name), blended by weight.
 import { LOOKS } from './looks.js';
+import { SmoothHips } from './smooth.js';
 import { addBeat, beatDt } from './beat.js';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
@@ -193,7 +194,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     function locoWeights(dt) {
       const out = {}; if (state.L !== 'loco') return out;
       const G = state.lcrouch ? CROUCH_GAIT : GAIT, idle = state.lcrouch ? 'Crouch_Idle_Loop' : 'Idle_Loop', v = state.lv;
-      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])];
+      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])]; for (const [n] of pts) out[n] = 0;   // (0.107 every one of them has a weight, 0 too: a clip that was missing here, the idle as he sets off, was cut from 62% to 1% in one frame instead of fading)
       if (v > .7 && v < pts[1][1]) { out[pts[1][0]] = 1; } else if (v <= .7) { out[idle] = 1 - v / .7; out[pts[1][0]] = v / .7; }   // (0.44: a slow walk is a whole walk with small steps, not half a walk mixed with standing)
       else
       if (v >= pts[pts.length - 1][1]) out[pts[pts.length - 1][0]] = 1;
@@ -254,6 +255,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
         // so one-shot ends and key-pose stops land on the right frame even when the game clamps a slow frame's dt
         const adt = Math.min(.25, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1) * (this.slow ?? 1);
         const slowed = (this.slow ?? 1) !== 1 || this.wasSlow; this.wasSlow = (this.slow ?? 1) !== 1;   // 0.66 STILLNESS: his clips get only his share of time
+        const sumW = {};
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
           const c = layers[L][nm];
           if (c.poseAt != null) {                                  // playing into a key pose: read the clip's real frame, stop on the pose
@@ -279,14 +281,18 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
           else if (L === 'U' && upOn()) { let sum = 0; for (const n in GAIT) sum += lw[n] || 0; w = GAIT[nm] ? (lw[nm] || 0) * RECORDED : nm === 'Idle_Loop' ? 1 - sum * RECORDED : 0; }   // 0.63
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U') ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U' || state.wasLoco) ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
             // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           if (L === 'F' && c.fly) { const awake = state.F === 'fly' || c.w > .002; if (awake !== c.awake) { c.awake = awake; awake ? c.g.play(true) : c.g.pause(); } }   // 0.85
-          c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
+          c.g.weight = c.w < .002 ? 0 : c.w; (sumW[L] = sumW[L] || { s: 0, c: [] }).s += c.g.weight; if (c.g.weight) sumW[L].c.push(c);                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           if (slowed && c.g.animatables) for (const a of c.g.animatables) a.speedRatio = c.g.speedRatio * (this.slow ?? 1);
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }
+        // 0.107 THE SHARES ALWAYS ADD UP TO ONE. While clips fade they came to 132% one frame and 67% another; the engine makes up what is missing from the rest pose, and
+        // adds what is over: joints and hips jolted at every start and stop. (Not while a full-body move takes over: then the lower layers are meant to go.)
+        if (!state.F) for (const L of ['L', 'U']) { const S = sumW[L]; if (S && S.s > .05) for (const c of S.c) c.g.weight *= .9999 / S.s; }   // (.9999, not 1: at exactly 1 the engine divides 0 by 0 when the first two clips it meets have no share, and the pose is NaN)
+        state.wasLoco = state.L === 'loco' && !state.F;
         // 0.19: how fast the clips' planted foot slides back right now (m/s): sum over gait clips of weight x (k / clip
         // length) x play speed. The idle counts as 0. world/feet.js compares this with the real speed.
         if (state.L === 'loco') { const G = state.lcrouch ? CROUCH_GAIT : GAIT; let u = 0, wt = 0;
@@ -298,7 +304,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // the first two in its list both have weight 0 (their 0/0 share; seen on spine_02 right after loading). One bad frame is harmless
     // on its own, but every layer that remembers (inertia, cloth sway, coat strings) used to keep it for ever: clothes gone, the body
     // under them hidden. So: straight after the clips, any bad bone gets this bone's last good clip pose. Counted in ch.clipFixes.
-    // (0.107: it now runs BEFORE the layer that holds a pose, world/beat.js, and looks at every bone. On troopers it ran after, so a bad frame was
+    // (0.108: it now runs BEFORE the layer that holds a pose, world/beat.js, and looks at every bone. On troopers it ran after, so a bad frame was
     //  held and handed on: a shield trooper thrown while he was aiming lost his pose for a few frames)
     { const deep = n => { let d = 0; while ((n = n.parent)) d++; return d; }, watched = Object.values(nodes).filter(n => n?.rotationQuaternion).map(n => [deep(n), n]).sort((a, b) => a[0] - b[0]).map(a => a[1]), good = watched.map(n => ({ q: n.rotationQuaternion.clone(), p: n.position.clone(), s: n.scaling.clone() })), fine = v => Number.isFinite(v.x + v.y + v.z);
       ch.clipFixes = 0;
@@ -308,6 +314,8 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
         if (n0) { ch.clipFixes += n0; for (const n of watched) n.computeWorldMatrix(true); } }); }   // (and whatever was worked out from the bad ones is worked out again, parents first)
     addBeat(scene, ch, !!opts.npc, new Set(meshes.map(m => m.skeleton).filter(Boolean)));   // 0.87 on twos (world/beat.js)
     const inertia = makeInertia(scene, root, [...LOWER, ...UPPER].map(n => nodes[n + '_' + tag]).filter(n => n?.rotationQuaternion), () => state.L + (state.lcrouch ? 'c' : '') + '|' + state.U + '|' + state.F, opts.npc ? .12 : .075, ch);
+    if (!opts.npc && nodes['pelvis_' + tag]) { const hips = ch.hips = new SmoothHips(nodes['pelvis_' + tag]);   // 0.107 (world/smooth.js): after the inertia, before the style layer and the feet
+      scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const s = ch.limbs?.s, v = Math.min(1, (s?.speed ?? state.lv ?? 0) / 9); hips.update(beatDt(ch, scene), Math.max(v, s?.ground === false ? .6 : 0), !(state.F && /^M_|fly/.test(state.F)) && !(ch.clipHold > .02)); }); }
     // 0.57 CLIP HOLD. The style, feet and limbs layers were built for walking and shooting: they put the arms in the gun grip, lean
     // the body and plant the feet AFTER the clips. On a melee clip (M_...) that undid the punch: the arms hung while the legs kicked.
     // So the clip's pose (after the inertia blend) is kept here, and just before drawing (onBeforeRender runs after every
@@ -318,7 +326,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       ch.clipHold = 0; ch.clipFree = null;
       scene.onAfterAnimationsObservable.add(() => { if (ch.beat.skip) return; const dt = beatDt(ch, scene, .1), want = state.F && /^M_/.test(state.F) ? 1 : 0;
         hw += (want - hw) * (1 - Math.exp(-dt / (want ? .05 : .12))); ch.clipHold = hw < .003 ? 0 : hw;
-        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : state.F === 'M_Art_Draw' ? .11 : .075;   /* (0.107 into the Lance he winds, he doesn't flick) 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
+        if (want && state.F !== lastM) { slow = /^M_Stance/.test(state.F) && /^M_Stance/.test(lastM || '') ? .17 : state.F === 'M_Art_Draw' ? .11 : .075;   /* (0.108 into the Lance he winds, he doesn't flick) 0.106 one stance into another: he settles into it, he doesn't drop */ xf = 1; xfN = 0; hw = 1; ch.clipHold = 1; }   // into a move, or one move into the next: fade from what was drawn (a cut is a snap)
         if (want) lastM = state.F; else lastM = null;
         if (xf === 1 && xfN === 0) xfN = 1; else if (xf) { xfN++; xf = Math.max(xf * Math.exp(-dt / slow), 1 - xfN * .22); if (xf < .02) { xf = 0; xfN = 0; } }   // (~.15 s, never quicker than 5 frames on a slow phone: the Almighty cast turns the hips ~125 deg)
         if (!ch.clipHold || !want) return; for (let i = 0; i < held.length; i++) { snap[i].copyFrom(held[i].rotationQuaternion); if (xf) Quaternion.SlerpToRef(shown[i], snap[i], 1 - xf, snap[i]); } if (pel) { pelSnap.copyFrom(pel.position); if (xf) Vector3.LerpToRef(pelSnap, pelShown, xf, pelSnap); } });   /* 0.104 the hips' HEIGHT fades from one move into the next as well: only their turn did, so he jumped up to 9 cm in one frame between two blows */   // (clip over: the last clip pose is kept and faded out of, not snapped away)

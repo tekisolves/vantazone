@@ -83,7 +83,7 @@ export async function explore(engine, tier) {
   const skyDome = makeSky(scene, sun, tier);
   const env = makeWorldLight(scene, sun, { hemi: sky });   // 0.8.1: the sky lights the world (PBR kits get sky light, fill + haze take the sky's colours, water reflects it)
 
-  const kit = await loadCharKit(scene, ASSETS, tier, { duel: true });   // 0.107 duel: the low blows, the stances and the Lance come with him
+  const kit = await loadCharKit(scene, ASSETS, tier, { duel: true });   // 0.108 duel: the low blows, the stances and the Lance come with him
   const light = new URLSearchParams(location.search).get('skin') === 'light';   // (?skin=light: the lighter tone; a menu option later)
   const hero = new Hero(kit, { skin: light ? 'light' : 'dark' });   // 0.42: world/character.js
   await hero.arm();

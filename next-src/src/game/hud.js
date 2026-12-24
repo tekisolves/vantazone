@@ -62,7 +62,7 @@ const CSS = `
 #pro kbd{font:800 13px/1 ${TYPE.mono};color:${INK.vanta};background:${INK.bone};padding:5px 9px;clip-path:${slash(4)}}.touch #pro kbd{display:none}
 /* HURT: an arc on the side it came from; red ink in the corners when you're nearly gone */
 #dmg{position:absolute;left:50%;top:50%;width:0;height:0}#dmg svg{position:absolute;left:-110px;top:-110px;width:220px;height:220px;opacity:0}#dmg svg.on{animation:vzhit 1.1s ${MOTION.fade}}@keyframes vzhit{0%,25%{opacity:1}100%{opacity:0}}
-/* 0.107 HAND TO HAND: which way his blow is coming, small, over the fight, only while you are squared up */
+/* 0.108 HAND TO HAND: which way his blow is coming, small, over the fight, only while you are squared up */
 #tell{position:absolute;left:50%;top:21%;transform:translateX(-50%);font:800 21px/1 ${TYPE.display};letter-spacing:.12em;${E2};-webkit-text-stroke-width:4px;opacity:0}#tell.on{opacity:var(--ho)}#tell.hot{color:#ff5a4a}#tell.lowb{color:${INK.halo}}
 #low{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,transparent 52%,rgba(179,36,59,.55) 100%)}
 #mini{left:calc(16px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));transform:scale(var(--hs));transform-origin:0 0;width:112px;height:112px}#mini:empty{display:none}
@@ -137,7 +137,7 @@ export function makeHud(input, player) {
     cool(id, v, off) { const m = mv[id], q = Math.round(Math.min(1, Math.max(0, v)) * 40); if (m.v === q && m.o === off) return; if (q === 40 && m.v >= 0 && m.v < 40) { m.el.classList.remove('pop'); void m.el.offsetWidth; m.el.classList.add('pop'); } if (q < 40) wake('mov');
       m.v = q; m.o = off; m.f.setAttribute('stroke-dasharray', (off ? 0 : q / 40 * 84) + ' 200'); m.el.classList.toggle('rdy', q === 40 && !off); m.el.classList.toggle('off', !!off);
       const tb = document.querySelector('.vbtn.' + (id === 'slide' ? 'roll' : id)); if (tb) tb.style.setProperty('--f', q / 40 * 100); },
-    // 0.107 a button is called what it does right now: RELOAD is GUARD with the gun away, HOLSTER is STANCE while he is squared up
+    // 0.108 a button is called what it does right now: RELOAD is GUARD with the gun away, HOLSTER is STANCE while he is squared up
     names() { const fists = input.gunOut === false; for (const [q, t] of [['reload', fists ? 'GUARD' : H.rounds || ''], ['holster', player.lockOn && fists ? 'STANCE' : fists ? 'DRAW' : 'HOLSTER']]) { if (input.ringed && q === 'holster') continue; const b = document.querySelector('.vbtn.' + q + ' i'); if (b && b.textContent !== t) b.textContent = t; } },
     // his blow: 'HIGH' | 'LOW' | 'HEAVY' | 'LANCE' | anything else in red. '' = nothing coming
     tell(t) { set('tell', t || '', v => { if (v) { el.tell.textContent = v; el.tell.classList.toggle('lowb', v === 'LOW'); el.tell.classList.toggle('hot', v !== 'LOW' && v !== 'HIGH'); } el.tell.classList.toggle('on', !!v); }); },
@@ -165,7 +165,7 @@ export function makeHud(input, player) {
       set('dev', dev(), v => { lastDev = v; for (const k in mv) mv[k].k.textContent = k === 'magic' && !H.magicOn ? '' : key(k); });
       input.relabel?.(player.mode === 'fly' ? AIR : player.mode === 'glide' ? AIRG : null);   // 0.85
       H.names();
-      // 0.107 the first two fights: what your hands can do, one line at a time
+      // 0.108 the first two fights: what your hands can do, one line at a time
       if (player.lockOn && player.meet && S.hints && !input.ringed && (tips.duel || 0) < 2) { H._d = (H._d || 0) + step; const L = [['guard', 'HOLD. JUST IN TIME: PARRY'], ['melee', 'HOLD, LET GO: THE LANCE'], ['stance', 'CHANGE YOUR STANCE']], i = Math.floor(H._d / 3.6); if (i < L.length) H.duelTip = L[i]; else { H.duelTip = null; H._d = 0; tips.duel = (tips.duel || 0) + 1; try { localStorage.vz_tips = JSON.stringify(tips); } catch (e) {} } } else H.duelTip = null;
       // prompts, most urgent first
       const air = player.mode === 'walk' && !player.ground && player.air > .45 && player.glides;

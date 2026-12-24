@@ -24,6 +24,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
+import { Smooth } from './smooth.js';
 import { Anatomy } from './anatomy.js';
 import { Surf } from './surf.js';
 import { Alive } from './alive.js';
@@ -80,7 +81,7 @@ export class Limbs {
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
   // 0.50 forget all motion memory at once (world/guard.js, after a bad pose)
-  reset() { for (const b of [...(this._lim || []), ...(this._limL || [])]) b.q = null; for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.alive?.reset(); this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
+  reset() { this.smooth?.reset(); this.ch.hips?.reset(); for (const b of [...(this._lim || []), ...(this._limL || [])]) b.q = null; for (const a of [...this.arm.l, ...this.arm.r, ...this.torso]) { a.q = null; a.v.setAll(0); } this.effort = 0; this.alive?.reset(); this.hands.l.reset(); this.hands.r.reset(); for (const k in this.vel) this.vel[k] = 0; this.prevYaw = null; }
   // player.js, every frame (hero only): { ground, vy, height, speed, rush, dash, skid, slide, grass, aiming, carry, stow, yaw, world, pos }
   feel(s) { this.s = s; }
   // a shot: the trigger finger presses (combat.js / gun.fire())
@@ -147,7 +148,16 @@ export class Limbs {
     if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
     if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
-    if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net, truly last: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
+    if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
+    if (this.hero && !dead) this.noPops(Math.min(dt, .05));
+  }
+  // 0.107 truly last: a joint that is about to jump keeps its momentum instead (world/smooth.js)
+  noPops(dt) {
+    const ch = this.ch, st = ch.style, s = this.s || {}, n = b => ch.nodes[b + '_' + ch.tag], S = this.smooth || (this.smooth = new Smooth({ body: ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r'].map(n),
+      legs: ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(n), arms: ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(n) }));
+    const act = (ch.clipHold || 0) > .02 || ch.state.F === 'fly', gun = (st?.ads || 0) > .05 || (st?.supportW || 0) > .05 || (st?.push ?? -1) >= 0 || s.wardK >= 0 || s.coilK >= 0 || s.strikeT > 0 || (ch.holster && ch.holster.reach > .01), eyes = (this.fpK || 0) > .02;
+    this.quickT = s.dash ? .3 : Math.max(0, (this.quickT || 0) - dt); if (ch.feet) ch.feet.quick = this.quickT > 0 || s.ground === false;   // the flash step: his legs really are that fast there, and holding them back put both in front of him, as if he sat. In the air: a foot that kept its place in the world trailed under him on a straight leg
+    const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0), { body: !act && !gun && !eyes, legs: !act && !(this.quickT > 0), arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
   }
 
   // 0.52 ARM SPEED LIMIT (the idea of Unreal's inertialization / a max angular speed): layers that each make sense can still hand over

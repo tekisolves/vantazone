@@ -79,7 +79,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   else { for (const [x, z] of [[-2.2, 10], [3.4, 20], [-1.4, 32], [7.2, 16]]) { const r = ROLE_ORDER[foes.length % ROLE_ORDER.length]; add(x + OX, z + OZ, r === 'trooper' && foes.length % 2 === 0 && foes.length > 0, r); }
   add(OX, OZ + 24, false, ROLE_ORDER[foes.length % ROLE_ORDER.length]);
   for (const r of ['cantor', 'cantor', 'hollow']) add(OX, OZ - 30, false, r); }   // (0.73 parked by the mission until they come)
-  // 0.107 who knows the dark Lance: the Hollow, and one trooper of the pool (never the shield or the marksman, never a boss)
+  // 0.108 who knows the dark Lance: the Hollow, and one trooper of the pool (never the shield or the marksman, never a boss)
   if (opt.duel && !opt.only) { let first = true; for (const f of foes) { if (f.role === 'hollow') f.lancer = true; else if (f.role === 'trooper') { f.lancer = !first; first = false; } } }
   const zap = makeZap(scene, opt.tier || {}); zap.setGround((x, z) => world.groundAt(x, z));
   const chest = fo => fo.ch.root.position.add(new Vector3(0, 1.1 * (fo.k || 1), 0));
@@ -170,7 +170,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       // anyone who walks into the sphere is shoved back out of it
       if ((repelT -= dt) <= 0) { repelT = .35; for (const fo of foes) { if (fo.dead || fo.air) continue; const d = fo.ch.root.position.subtract(player.pos); d.y = 0; const l = d.length(); if (l < r + .45) { d.scaleInPlace(1 / (l || 1)); fo.throw(d.x, d.z, .35 + .3 * k); sound('reflect', .6); } } } }
     else if (c >= 0) { const r = MELEE.guard[0] + (MELEE.guard[1] - MELEE.guard[0]) * c; player.ward = { at: mid(1), r, cone: .15, k: c, F }; push.hold(null); }
-    else if (crowd && art.st && art.st !== 'after') { const D = art.dir; player.ward = { at: mid(1.1), r: .9 + .4 * art.k, cone: .35, k: .5, F: new Vector3(D.x, 0, D.z).normalize() }; push.hold(null); }   // 0.107 the turning wheel stops what is shot at it from in front, as the loaded fist always did: he is rooted, he has to be able to stand there
+    else if (crowd && art.st && art.st !== 'after') { const D = art.dir; player.ward = { at: mid(1.1), r: .9 + .4 * art.k, cone: .35, k: .5, F: new Vector3(D.x, 0, D.z).normalize() }; push.hold(null); }   // 0.108 the turning wheel stops what is shot at it from in front, as the loaded fist always did: he is rooted, he has to be able to stand there
     else { player.ward = null; push.hold(null); }
   }
   // a bolt the sphere or the fist sent back (game/brain.js) found a trooper
@@ -200,7 +200,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       const a = Math.abs(Math.atan2(Math.sin(Math.atan2(d.x, d.z) - look), Math.cos(Math.atan2(d.x, d.z) - look))); if (a > (l < 1.3 ? 1.6 : STEP.cone)) continue; const s = l + a * 1.6 - (fo === player.lastFoe ? .5 : 0); if (s < score) { score = s; best = fo; } }
     return best; }
   function stepIn(m, i, foe) { const from = i ? m.hits[i - 1] : m.from; player.warp = foe ? { foe, near: m.near ?? 1, t: Math.max(.03, (m.hits[i] - from) / m.speed), max: m.near && m.reach > 3.1 ? STEP.rush : STEP.speed } : null; }
-  // ---- 0.103 THE DUEL (opt.duel; the rules are game/duel.js). In the ring since 0.103, in Explore since 0.107.
+  // ---- 0.103 THE DUEL (opt.duel; the rules are game/duel.js). In the ring since 0.103, in Explore since 0.108.
   // crowd = the open world: many of them, with guns, walls and slopes, and a player who may want to leave. The ring is one man on a flat floor.
   const crowd = !!opt.duel && !opt.only;
   const duel = opt.duel ? { lock: makeLock(player, input, foes, crowd), turnT: 0, perfect: makePerfect(), ink: makeInkStrike(scene), dice: Math.random, last: null, guardAge: 9, away: 9, broken: 0, log: [] } : null;
@@ -219,7 +219,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // a trooper's blow arrives. True if it got through
   function takeBlow(fo, m, dmg, q) {
     if (player.dodgeT > 0) { player.vitals.hurt(dmg, q); return false; }
-    if (crowd && (player.mode !== 'walk' || !player.ground || player.rush || player.vitals.down)) { player.vitals.hurt(dmg, q); return true; }   // (0.107 in the air, on a wall or in the Rush it hurts, and he flies on)
+    if (crowd && (player.mode !== 'walk' || !player.ground || player.rush || player.vitals.down)) { player.vitals.hurt(dmg, q); return true; }   // (0.108 in the air, on a wall or in the Rush it hurts, and he flies on)
     if (crowd) duel.turnT = Math.max(duel.turnT, .7);   // (and nobody else piles in on top of it)
     const dx = player.pos.x - q.x, dz = player.pos.z - q.z, l = Math.hypot(dx, dz) || 1, facingHim = Math.cos(Math.atan2(-dx, -dz) - player.bodyYaw) > .1 || crowd && duel.lock.foe === fo;
     const g = player.blocking && facingHim ? (player.guardLow ? 'low' : 'high') : null, what = judge({ height: m.height, heavy: m.heavy }, g, duel.guardAge), low = m.height === 'low';
@@ -228,7 +228,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (what === 'block') { player.vitals.hurt(dmg, q); say('BLOCKED'); player.vx += dx / l * 3.2; player.vz += dz / l * 3.2; player.ch.limbs?.jolt?.(low ? 'hand_l' : 'hand_r', .7); glyphs.star(chestAt, .4, 'signal', .1); return false; }
     art?.cancel(); player.blocking = false; if (what === 'break') { say('GUARD BROKEN'); duel.broken = DUEL.broken; zap.shatter(chestAt, q, 5, .5); }
     glyphs.star(chestAt, m.heavy ? 1.2 : .75, '#D0122C', m.heavy ? .8 : .4); player.vitals.hurt(dmg, q); meleeHold = -1; player.coilK = -1; if (m.knock) return true;   /* (a charge throws him: player.knock is the reaction) */ hf.start(m.heavy ? 'ouchHeavy' : low ? 'ouchLow' : 'ouchHigh'); player.vx = dx / l * (m.heavy ? 6 : 2.6); player.vz = dz / l * (m.heavy ? 6 : 2.6); return true; }
-  if (duel) player.meet = takeBlow;   // 0.107 a lancer's charge and the Hollow's cut come through here as well (brain.js, choir.js): guard, break, parry
+  if (duel) player.meet = takeBlow;   // 0.108 a lancer's charge and the Hollow's cut come through here as well (brain.js, choir.js): guard, break, parry
   const hf = makeFighter(player.ch, SIGNAL_PATH, {
     onStart(m, n) {
       if (duel) duel.perfect.begin();
@@ -282,7 +282,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // read the combo and guard (a charged strike breaks a guard).
   const darkFx = new Map();   // foe -> flow (made for the few fighting up close)
   const darkFlow = fo => { let f = darkFx.get(fo); if (!f) { if (darkFx.size >= 4) { const [k0, f0] = darkFx.entries().next().value; f0.dispose(); darkFx.delete(k0); } f = makeFlow(scene, fo.ch, DARK.colour, { n: 12 }); darkFx.set(fo, f); } return f; };
-  // ---- 0.107 ROUND YOU. In the open world whoever is close enough to fight you puts his gun away, takes a stance and circles; at most DUEL.many of them,
+  // ---- 0.108 ROUND YOU. In the open world whoever is close enough to fight you puts his gun away, takes a stance and circles; at most DUEL.many of them,
   // one at a time striking (duel.turnT). Walk away, fly off or draw your gun and they go back to theirs.
   const circle = makeCircler(player, brain.free), ring3 = [];
   function putAway(fo, dt) { const want = fo.eng || fo.lance?.st ? 0 : 1, g = fo.gear?.root; if (fo.noGun !== !want && fo.clan !== 'choir') fo.noGun = !want; if (!g || fo.gunK === want || fo.gunK === undefined && want) return;   // (his gun: gone to his back in an eighth of a second, not in one frame)
@@ -299,7 +299,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (crowd) { duel.turnT = Math.max(0, duel.turnT - real); for (let i = ring3.length; i--;) if (!ring3[i].eng || ring3[i].dead || ring3[i].parked) ring3.splice(i, 1);   /* (nobody holds a place he isn't using) */
       for (const fo of foes) { if (!fo.gear && fo.clan !== 'choir' || !boxer(fo)) continue; if (fo.eng && (fo.dead || fo.parked || fo.off)) leave(fo); putAway(fo, real); } }
     for (const fo of foes) {
-      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || crowd && fo.mind === 'charge' || fo.fade > 0 ||   /* (0.107 charge: since 0.57 a lancer's charge stopped dead 2.4 m in front of you, because the fists took him over) */ fo.lance?.st) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
+      if (fo.dead || fo.parked || fo.off || fo.boss || fo.air || fo.down > 0 || fo.hitT > 0 || fo.role === 'seer' || fo.role === 'bulwark' || fo.role === 'cantor' || fo.role === 'voice' || crowd && fo.mind === 'charge' || fo.fade > 0 ||   /* (0.108 charge: since 0.57 a lancer's charge stopped dead 2.4 m in front of you, because the fists took him over) */ fo.lance?.st) { if (fo.fighter?.busy && (fo.air || fo.down > 0 || fo.hitT > 0)) fo.fighter.stop(); continue; }
       const p = fo.ch.root.position, dx = player.pos.x - p.x, dz = player.pos.z - p.z, d = Math.hypot(dx, dz), dt = real * (fo.slow ?? 1);
       if (!fo.fighter) fo.fighter = makeFighter(fo.ch, DARK, {
         onStart(m) { fo.meleeT = (m.end - m.from) / m.speed + .05; if (duel) fo.shove = { x: Math.sin(fo.yaw) * m.lunge * 1.2, z: Math.cos(fo.yaw) * m.lunge * 1.2 };   /* 0.104 he steps in over a fifth of a second; it used to be 24 cm in one frame */ else { fo.off2 += Math.sin(fo.yaw) * m.lunge * .12; fo.z += Math.cos(fo.yaw) * m.lunge * .12; } },
@@ -316,7 +316,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       if ((d < 2.4 || inIt) && Math.abs(player.pos.y - p.y) < 1.4 && !player.vitals.down) {
         fo.punchCd = (fo.punchCd ?? .6 + Math.random() * .8) - dt;
         fo.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - fo.yaw), Math.cos(Math.atan2(dx, dz) - fo.yaw)) * (1 - Math.exp(-dt * 8)); fo.meleeT = Math.max(fo.meleeT || 0, .2);   // squared up to you, not wandering off
-        if (fo.punchCd <= 0 && !(fo.blockT > 0) && d < 2.4 && !(crowd && fo.lancer && fo.artCd <= 0 && fo.artCd > -4 && fo.eng && duel.lock.foe === fo) && !(crowd && duel.turnT > 0)) { const r = Math.random(), S = duel && (fo.passive ? null : DARK.strings[Math.min(DARK.strings.length - 1, Math.floor(duel.dice() * DARK.strings.length))]), n = duel ? S?.[0] : d > 2.05 ? 'kick' : (fo.dark2 = !fo.dark2) ? 'jab' : r < .5 ? 'hook' : 'kick'; if (n) F.start(n); if (S?.[1]) F.queue(S[1]); if (crowd && n) duel.turnT = (S?.[1] ? 1.9 : 1.1) + DUEL.turn; fo.punchCd = (duel ? .9 : 1.1) + Math.random() * .9; fo.combo = 0; if (duel && !(crowd && duel.lock.foe)) duel.lock.take(fo); }   // (0.107 the view stays on the one you are fighting: your guard turns to the others, below)
+        if (fo.punchCd <= 0 && !(fo.blockT > 0) && d < 2.4 && !(crowd && fo.lancer && fo.artCd <= 0 && fo.artCd > -4 && fo.eng && duel.lock.foe === fo) && !(crowd && duel.turnT > 0)) { const r = Math.random(), S = duel && (fo.passive ? null : DARK.strings[Math.min(DARK.strings.length - 1, Math.floor(duel.dice() * DARK.strings.length))]), n = duel ? S?.[0] : d > 2.05 ? 'kick' : (fo.dark2 = !fo.dark2) ? 'jab' : r < .5 ? 'hook' : 'kick'; if (n) F.start(n); if (S?.[1]) F.queue(S[1]); if (crowd && n) duel.turnT = (S?.[1] ? 1.9 : 1.1) + DUEL.turn; fo.punchCd = (duel ? .9 : 1.1) + Math.random() * .9; fo.combo = 0; if (duel && !(crowd && duel.lock.foe)) duel.lock.take(fo); }   // (0.108 the view stays on the one you are fighting: your guard turns to the others, below)
        
       } else fo.punchCd = undefined;
     }
@@ -328,14 +328,14 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   // 0.104 squared up to somebody he stays in his fighting stance: every move starts from it and comes back to it. A sprint, a jump or a dash leaves it
   const isStance = F => /^M_Stance/.test(F || ''); let form = 0; try { form = (+localStorage.getItem('vz_form') || 0) % FORMS.length; } catch (e) {}   // (his way of standing is remembered on this device)
   if (duel) duel.form = n => { if (n !== undefined) { form = (n + FORMS.length) % FORMS.length; try { localStorage.setItem('vz_form', form); } catch (e) {} hud.feed?.(FORMS[form][0]); } return form; };
-  const onRoof = (x, z) => player.floorAt(x, z, player.pos.y);   // 0.107 on a roof or a platform his feet, the seal and the stones belong to IT, not to the street below
+  const onRoof = (x, z) => player.floorAt(x, z, player.pos.y);   // 0.108 on a roof or a platform his feet, the seal and the stones belong to IT, not to the street below
   function squareUp() { const P = player, ch = P.ch, on = !!P.lockOn && P.mode === 'walk' && P.ground && !P.rush && !(P.rollT > 0) && !(P.kneelT > 0) && !(P.skidT > 0) && !(P.knocked > 0) && !input.sprint && !P.vitals.down;
     P.stance = on || !!art.st; if (input.stance && duel.lock.foe) duel.form(form + 1); const want = FORMS[form][1]; ch.restF = on ? want : null; if (on && (!ch.state.F || isStance(ch.state.F) && ch.state.F !== want)) ch.clearFull(); else if (!on && isStance(ch.state.F)) ch.clearFull();
-    for (const fo of foes) { if (fo.dead || fo.parked || fo.air || fo.down > 0 || !P.ground || P.rollT > 0 || !fo.moveBy) continue; const q = fo.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || .01; if (l < DUEL.gap && Math.abs(q.y - P.pos.y) < 1) { const all = DUEL.gap - l, his = fo.boss || !brain.free(q.x + dx / l * all, q.z + dz / l * all, q.y) ? 0 : .5 * all, m = all - his; P.pos.x -= dx / l * m; P.pos.z -= dz / l * m; if (his) fo.moveBy(dx / l * his, dz / l * his); } }   // (0.107 a boss doesn't give way, and nobody is pushed into a wall)
+    for (const fo of foes) { if (fo.dead || fo.parked || fo.air || fo.down > 0 || !P.ground || P.rollT > 0 || !fo.moveBy) continue; const q = fo.root.position, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz) || .01; if (l < DUEL.gap && Math.abs(q.y - P.pos.y) < 1) { const all = DUEL.gap - l, his = fo.boss || !brain.free(q.x + dx / l * all, q.z + dz / l * all, q.y) ? 0 : .5 * all, m = all - his; P.pos.x -= dx / l * m; P.pos.z -= dz / l * m; if (his) fo.moveBy(dx / l * his, dz / l * his); } }   // (0.108 a boss doesn't give way, and nobody is pushed into a wall)
     if (ch.feet) ch.feet.floor = P.ground && P.mode === 'walk' && P.pos.y - world.groundAt(P.pos.x, P.pos.z) > .1 ? onRoof : null;
     for (const fo of foes) if (fo.feet && !fo.feet.groundAt) fo.feet.groundAt = world.groundAt; }
   // ---- 0.105 THE LANCE (game/art.js runs it, world/lancefx.js draws it). Here: whose hands, who is in the way, what it does to them.
-  const CH = 1.12, mids = f => f.root.position.add(new Vector3(0, CH * (f.k || 1), 0)), camera = () => {   // what the crosshair is on, as far as the beam reaches. (0.107 a man within ~5 degrees of it counts as on it: thumbs are not mice)
+  const CH = 1.12, mids = f => f.root.position.add(new Vector3(0, CH * (f.k || 1), 0)), camera = () => {   // what the crosshair is on, as far as the beam reaches. (0.108 a man within ~5 degrees of it counts as on it: thumbs are not mice)
     const c = player.cam.position, F = player.cam.getDirection(Vector3.Forward()), s0 = Math.max(.5, Vector3.Dot(player.pos.subtract(c), F)), a = c.add(F.scale(s0)); let best = null, bk = .996; if (art) art.mark = null;
     if (crowd) { for (const f of foes) { if (f.dead || f.parked || f.off || f.down > 0) continue; const m = mids(f), d = m.subtract(a), l = d.length(); if (l > LANCE.reach || l < 1) continue; const k = Vector3.Dot(m.subtract(c).normalize(), F); if (k > bk) { bk = k; best = f; } }
       if (!best) { let near = 1e9; for (const f of foes) { if (f.dead || f.parked || f.off || f.down > 0) continue; const q = f.root.position, dx = q.x - player.pos.x, dz = q.z - player.pos.z, l = Math.hypot(dx, dz); if (l > 22 || l > near || l < .5 || Math.abs(q.y - player.pos.y) > l * .5 || (dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / l < .996) continue; if (brain.clear(player.pos.add(new Vector3(0, 1.3, 0)), mids(f))) { near = l; best = f; } } }   // (straight ahead of him but up or down a slope: also who it is for)
@@ -352,7 +352,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     let hits = []; for (const f of who) { const c = f.at, dx = c.x - from.x, dy = c.y - from.y, dz = c.z - from.z, s = dx * dir.x + dy * dir.y + dz * dir.z; if (s < -.2 || s > len + .3) continue; const ox = dx - dir.x * s, oy = dy - dir.y * s, oz = dz - dir.z * s; if (Math.hypot(ox, oz) < LANCE.wide && Math.abs(oy) < 1.0) hits.push({ f: f.f, s: Math.max(.3, s - .25) }); }
     hits.sort((a, b) => a.s - b.s); if (hits.length) { len = Math.min(len, hits[0].s); solid = false; } return { len, solid, hits: hits.slice(0, 1).map(h => h.f) }; }
   const crackLine = { d: 0 }, sparks = (o, tint) => (end, on, dt) => { if ((o.spT = (o.spT ?? 0) - dt) <= 0) { o.spT = .08; sound('zap', .55); if (on) { glyphs.star(end, .8 + .7 * Math.random(), tint, .5); if (Math.random() < .5) zap.shatter(end, o.O.foot(), 2, .7); } }
-      if (crowd && o.solid && (o.brT = (o.brT ?? 0) - dt) <= 0) { const big = o.brT0 !== o.touched; o.brT0 = o.touched; o.brT = .24; const D = new Vector3(o.dir.x, 0, o.dir.z).normalize(), en = big ? .2 + .8 * o.power : .3; if (!world.damage?.hit?.(end, null, en, o.dir)) world.wreck?.blow(end.add(D.scale(.4)), 1.5, big ? .16 + o.power : .4, D); }   // 0.107 what it runs into breaks: hard at the first touch, then steadily (what the old charged blow did to walls and trees)
+      if (crowd && o.solid && (o.brT = (o.brT ?? 0) - dt) <= 0) { const big = o.brT0 !== o.touched; o.brT0 = o.touched; o.brT = .24; const D = new Vector3(o.dir.x, 0, o.dir.z).normalize(), en = big ? .2 + .8 * o.power : .3; if (!world.damage?.hit?.(end, null, en, o.dir)) world.wreck?.blow(end.add(D.scale(.4)), 1.5, big ? .16 + o.power : .4, D); }   // 0.108 what it runs into breaks: hard at the first touch, then steadily (what the old charged blow did to walls and trees)
      
       const f = o.O.foot(), l = Math.hypot(end.x - f.x, end.z - f.z); while ((o.laid ?? 1) < l && (o.laid ?? 1) < 16) { const d = o.laid ?? 1, x = f.x + o.dir.x * d, z = f.z + o.dir.z * d; if (f.y + 1.2 + o.dir.y * d - world.groundAt(x, z) < 2) world.cracks?.add(new Vector3(x, 0, z), .16 + .14 * Math.random(), Math.atan2(o.dir.x, o.dir.z)); o.laid = d + 1.5; } if (on && !crowd) world.damage?.hit?.(end, null, .12, o.dir); };
   const feetOf = c => () => ['l', 'r'].map(s => { const b = boneOf(c, 'ball_' + s), y = c.root.rotation.y, f = s === 'l' ? 1 : -1; return { at: new Vector3(b.x, world.groundAt(b.x, b.z), b.z), v: new Vector3(Math.sin(y) * f * 1.1, .25, Math.cos(y) * f * 1.1) }; });
@@ -361,19 +361,19 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     hands: () => [bladeOf(player.ch, 'l', .10), bladeOf(player.ch, 'r', .17)], foot: () => player.pos, feet: feetOf(player.ch),
     aim() { const from = bladeOf(player.ch, 'r', .17), L = duel.lock.foe; return { from: art.loading ? player.pos.add(new Vector3(0, 1.15, 0)) : from, dir: aimAt(from, L && !L.dead ? mids(L) : camera(), player.bodyYaw) }; },
     play(clip, loop, from) { if (from === null) return; if (loop) player.ch.full(clip); else player.ch.play(clip, from || 0, 1); }, done() { player.ch.clearFull(); if (crowd && art.power > .6) player.over = Math.max(0, (player.over ?? 0) - .5); art.mark = null; },   // (a big one spends the overcharge, as the charged blow did)
-    trace: (from, dir, max) => { const r = trace(from, dir, max, foes.filter(f => !f.dead && !f.parked && !f.off && !(f.down > 0) && !(f.wake > 0)).map(f => ({ f, at: mids(f) }))); { const L = duel.lock.foe; if (crowd && !r.hits.length && L && !L.dead && !L.air && !(L.down > 0) && !(L.wake > 0)) { const d = Vector3.Distance(L.root.position, player.pos); if (d < 2.4) { r.hits = [L]; r.len = Math.max(.3, d - .8); r.solid = false; } } }   // (0.107 at arm's length the hand itself reaches him: no lip of a crater comes between them)
+    trace: (from, dir, max) => { const r = trace(from, dir, max, foes.filter(f => !f.dead && !f.parked && !f.off && !(f.down > 0) && !(f.wake > 0)).map(f => ({ f, at: mids(f) }))); { const L = duel.lock.foe; if (crowd && !r.hits.length && L && !L.dead && !L.air && !(L.down > 0) && !(L.wake > 0)) { const d = Vector3.Distance(L.root.position, player.pos); if (d < 2.4) { r.hits = [L]; r.len = Math.max(.3, d - .8); r.solid = false; } } }   // (0.108 at arm's length the hand itself reaches him: no lip of a crater comes between them)
       art.solid = r.solid; return r; },
     feed: n => { player.rushIdle = 0; return (player.rushE = Math.max(0, (player.rushE ?? 1) - n)) > 0; },
     sound, shake: v => { player.shake = Math.max(player.shake ?? 0, v); },
     snap(k) { duel.perfect.begin(); duel.perfect.land(true); art.laid = 1; art.pushed = null; player.rushE = Math.max(0, (player.rushE ?? 1) - LANCE.cost); player.camPunch?.(1 + k); player.pushFov = 1; hitStop(.05 + .04 * k); player.shake = Math.max(player.shake ?? 0, .45 + .3 * k); sound('strike', .7 + .3 * k); if (k > LANCE.beamAt) sound('boom', .35 + .4 * k); else sound('punch', .8); },
-    hit(list, dmg, first, at) { for (const fo of list) { const d = fo.root.position.subtract(player.pos); d.y = 0; d.normalize(); hud.mark('on'); if (fo.kit2?.hp > 0 && facing(fo) && !shieldHit(fo, dmg * 1.3, at)) continue; art.pushed = fo;   // (0.107 a raised shield takes it, and a full one breaks it)
+    hit(list, dmg, first, at) { for (const fo of list) { const d = fo.root.position.subtract(player.pos); d.y = 0; d.normalize(); hud.mark('on'); if (fo.kit2?.hp > 0 && facing(fo) && !shieldHit(fo, dmg * 1.3, at)) continue; art.pushed = fo;   // (0.108 a raised shield takes it, and a full one breaks it)
         const hand = first && Vector3.Distance(fo.root.position, player.pos) < 2.2;   // (the hand itself gets there: nothing guards against that)
         if (!hand && fo.guarding?.(player.pos) && (fo.beamT = first ? 0 : (fo.beamT ?? 0) + LANCE.tick[0]) < .5) { fo.blockT = Math.max(fo.blockT, .3); dmg *= .2; if (first) say('HE BLOCKED IT'); fo.shove = { x: d.x * 3.5, z: d.z * 3.5 }; sound('reflect', .5, at); }   // (a guard holds it for half a second, sliding)
         else { if (fo.blockT > 0) { fo.blockT = 0; say('GUARD BROKEN'); } if (first || !(fo.hitT > .25)) fo.react?.('heavy', d.x, d.z); fo.shove = { x: d.x * 2.4, z: d.z * 2.4 }; }
         if (first) { sound('punch', 1); duel.last = { at, got: [[fo, d, Math.round(dmg)]], k: art.power }; } if (fo.hurt(Math.round(dmg * (1 + .5 * (player.over ?? 0))), 'chest', true)) { scored(); killFx(fo, at, 1.8); }
         if (crowd && first && art.power > MELEE.boom) for (const o of foes) { if (o === fo || o.dead || o.parked || o.off || o.air || o.down > 0) continue; const e = o.root.position.subtract(fo.root.position); e.y = 0; const l = e.length(); if (l > 3) continue; e.scaleInPlace(1 / (l || 1)); o.throw(e.x, e.z, .4); if (o.hurt(45, 'chest', true)) { scored(); killFx(o, at, 1.2); } } } },   // (whoever stands right beside him is thrown clear)
     running: null, hush() { const fo = art.pushed; if (fo && !fo.dead && !fo.air && !(fo.down > 0) && !(fo.blockT > 0)) { fo.throw(art.dir.x, art.dir.z, .35 + .75 * art.power); sound('boom', .5); } art.pushed = null;
-      if (crowd && art.power > .97 && player.ground) world.wreck?.carve(player.pos, art.dir, 15, .6); },   // 0.107 and when a full one is over the ground lets go along its path, as it did under the full charged blow (0.90). After, not during: its dust hid the beam
+      if (crowd && art.power > .97 && player.ground) world.wreck?.carve(player.pos, art.dir, 15, .6); },   // 0.108 and when a full one is over the ground lets go along its path, as it did under the full charged blow (0.90). After, not during: its dust hid the beam
   }, makeLanceFx(scene, { tint: LANCE_LOOK.hero, word: 'vanta', tier: opt.tier || {}, cracks: world.cracks, groundAt: (x, z) => player.ch.feet?.floor ? player.ch.feet.floor(x, z) : world.groundAt(x, z) })) : null;
   if (art) { art.O.running = sparks(art, LANCE_LOOK.hero); duel.art = art; duel.clash = null; }
   // theirs: the same strike in the dark path's violet. Only for one who is given it (fo.lancer = true). In the open world they share one set of pictures,
@@ -387,8 +387,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       hit(list, dmg, first, at) { if (art.st === 'strike') return; const q = fo.root.position; if (first) { const was = duel.log.length; if (!takeBlow(fo, { height: player.guardLow ? 'low' : 'high', heavy: !player.blocking }, 24, q) && duel.log.slice(was).includes('PARRY')) { L.cancel(); return; } } else player.vitals.hurt(3, q); const d = L.dir; player.vx += d.x * (player.blocking ? 1.4 : 2.4); player.vz += d.z * (player.blocking ? 1.4 : 2.4); sound('reflect', .3); } };
     const L = new Lance(O, darkOne || darkLook()); O.running = sparks(L, LANCE_LOOK.foe); return L; }
   function lances(dt) {
-    const T = dt * (scene.animationTimeScale ?? 1), P = player; art.offT = P.ground ? 0 : (art.offT ?? 0) + T;   /* (0.107 the ground settling a little under him doesn't break it; a jump or a fall does) */
-    if (art.st && (P.mode !== 'walk' || (crowd ? art.offT > .4 || input.jump : !P.ground) || P.rollT > 0 || P.rush || P.vitals.down || P.knocked > 0 || crowd && (input.fire || input.pending || input.aim || input.pulse || input.magic && input.magicOn))) art.cancel();   // (0.107 anything else he is asked to do comes first)
+    const T = dt * (scene.animationTimeScale ?? 1), P = player; art.offT = P.ground ? 0 : (art.offT ?? 0) + T;   /* (0.108 the ground settling a little under him doesn't break it; a jump or a fall does) */
+    if (art.st && (P.mode !== 'walk' || (crowd ? art.offT > .4 || input.jump : !P.ground) || P.rollT > 0 || P.rush || P.vitals.down || P.knocked > 0 || crowd && (input.fire || input.pending || input.aim || input.pulse || input.magic && input.magicOn))) art.cancel();   // (0.108 anything else he is asked to do comes first)
     if (art.loading && !P.lockOn && crowd && !art.sought && !P.ch.holster?.inHand) { art.sought = true; duel.lock.near(.7); } if (!art.st) art.sought = false;
     art.update(T, !!input.meleeHeld); P.artOn = !!art.st; P.artK = art.loading ? art.k : -1; P.artWant = art.loading ? -.55 * art.k : art.beaming ? .9 : 0; if (art.st && !art.loading) P.actT = Math.max(P.actT ?? 0, .08);
     const red = P.artOn ? 1 : 0; if (world.cracks && (red || !duel.redT)) world.cracks.red = red; duel.redT = red ? 1 : Math.max(0, (duel.redT || 0) - dt);
@@ -407,7 +407,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
         const A = art.O.aim().from, B = L.O.aim().from, at = Vector3.Lerp(A, B, C.s), out = C.step(T); at.y += .02 * Math.sin(C.t * 50); art.meet = L.meet = at; art.dir.copyFrom(B.subtract(A).normalize()); L.dir.copyFrom(art.dir).scaleInPlace(-1); P.shake = Math.max(P.shake ?? 0, .30); if ((C.fxT = (C.fxT ?? 0) - T) <= 0) { C.fxT = .10; glyphs.star(at, 1.3 + .8 * Math.random(), Math.random() < .5 ? LANCE_LOOK.hero : LANCE_LOOK.foe, .8); if (C.t > (C.crT ?? 0)) { C.crT = C.t + .55; world.cracks?.add(new Vector3(at.x, 0, at.z), .35 + .3 * Math.random()); } }
         if (out) { duel.clash = null; art.meet = L.meet = null; const w = out === 'won', lose = w ? q : P.pos, dx = (w ? 1 : -1) * art.dir.x, dz = (w ? 1 : -1) * art.dir.z, blast = new Vector3(lose.x, lose.y + 1, lose.z); glyphs.shell(blast, 3.2, w ? LANCE_LOOK.hero : LANCE_LOOK.foe, .4); duel.ink.strike(blast, 1.9); sound('boom', 1); sound('almighty', .8); hitStop(.14); P.shake = .8; world.cracks?.add(blast, 1);
           if (w) { say('YOU OVERPOWERED HIM'); L.cancel(); fo.throw(dx, dz, 1.3); if (fo.hurt(260, 'chest', true)) { scored(); killFx(fo, blast, 2); } art.pushed = null; } else { say('HE OVERPOWERED YOU'); art.cancel(); L.cancel(); P.vitals.hurt(38, q); P.knock(dx, dz, 9, 4.5); } } } } }
-  // 0.107 what is coming at you, on screen (the ring has its own: src/ring/ring.js)
+  // 0.108 what is coming at you, on screen (the ring has its own: src/ring/ring.js)
   function tells() { let t = ''; const key = input.touch ? 'MELEE' : input.device === 'pad' ? 'R3' : 'V'; if (duel.clash) t = 'TAP ' + key + '!'; else { for (const fo of foes) { if (fo.dead || fo.parked) continue; if (fo.lance?.loading) { t = 'LANCE'; break; } const m = fo.fighter?.move; if (m && fo.told) t = m.heavy ? 'HEAVY' : m.height === 'low' ? 'LOW' : 'HIGH'; } if (t && t !== 'LANCE' && !player.lockOn) t = ''; } hud.tell?.(t); }
   let brawlT = 0;
   function duelTick(dt) { if (crowd) { tells(); brawlT = player.lockOn ? 1.2 : brawlT - dt; input.setBrawl?.(brawlT > 0 && input.gunOut === false); }   /* (a second longer than the fight: the last tap of a combo must never fire a gun) */ squareUp(); lances(dt); duel.perfect.tick(scene.animationTimeScale < 1 ? 0 : dt); duel.broken = Math.max(0, duel.broken - dt); duel.ink.update(dt);
@@ -415,7 +415,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     for (const fo of foes) { if (fo.down > 0) fo.wake = .3; else if (fo.wake > 0 && !fo.air) { if (fo.wake === .3 && fo.passive !== 'still' && !fo.dead && !(crowd && (fo.readCombo === false || !boxer(fo)))) cover(fo); fo.wake -= dt; }
       fo.freeT = fo.hitT > 0 ? 0 : (fo.freeT ?? 0) + dt; if (fo.freeT > .4) fo.strung = 0; } }   // (the clock for 'just as it lands' stops in a hit-stop: the freeze doesn't eat your time)
   function melee(dt, busy) {
-    if (crowd && art?.st) busy = player.rollT > 0 || !onFeet();   // (0.107 a small drop's landing doesn't break the Lance either)
+    if (crowd && art?.st) busy = player.rollT > 0 || !onFeet();   // (0.108 a small drop's landing doesn't break the Lance either)
     const T = dt * (scene.animationTimeScale ?? 1);
     hf.update(T); flowFx.update(dt); darkMelee(dt); if (player.mode === 'wall') { const k = .35 + .5 * Math.min(1, (player.ww?.speed ?? 0) / 7); flowFx.pulse('foot_l', k); flowFx.pulse('foot_r', k); if (player.ww?.rush) flowFx.pulse('all', .5); }   // 0.58 the Signal holding his feet to the wall
     // 0.60 (switched off by accident in 0.58: this sat behind the comment above) the power runs down the arm into the loaded fist, and through
@@ -452,10 +452,10 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (duel && input.melee && duel.perfect.press(hf.toHit) === 'late' && duel.last) { const L = duel.last; duel.last = null; perfectStrike(L.at, L.got, 0, L.k); for (const [fo, , dm] of L.got) if (!fo.dead && fo.hurt(Math.round(dm * (DUEL.power - 1)), 'chest', true)) { scored(); killFx(fo, L.at, 1.6); } }
     if (meleeHold >= 0) {
       if ((input.meleeHeld || meleeHold < 1 / 30) && !busy) { meleeHold += dt;
-        if (duel && player.mode === 'walk' && player.coilK < 0) { if (meleeHold > MELEE.tap && player.ground && !art.st && (hf.open || !hf.busy)) { hf.stop(); if (hol?.inHand) hol.put(); art.begin(); duel.lock.near(crowd ? .7 : 1.4); } }   // (0.107 in the air and on a wall there is nothing to stand on: there it is still the loaded fist)
+        if (duel && player.mode === 'walk' && player.coilK < 0) { if (meleeHold > MELEE.tap && player.ground && !art.st && (hf.open || !hf.busy)) { hf.stop(); if (hol?.inHand) hol.put(); art.begin(); duel.lock.near(crowd ? .7 : 1.4); } }   // (0.108 in the air and on a wall there is nothing to stand on: there it is still the loaded fist)
         else if (meleeHold > MELEE.tap && hf.open) { if (player.coilK < 0) hf.stop();
           player.coilSide = 'r'; player.coilK = Math.min(1, (meleeHold - MELEE.tap) / MELEE.full); } }
-      else if (art?.loading) { meleeHold = -1; comboI = 0; if (busy) art.cancel(); else { if (crowd) duel.lock.near(.7); art.loose(); } }   // (0.107 whoever has come up in front of him meanwhile is who it is for)
+      else if (art?.loading) { meleeHold = -1; comboI = 0; if (busy) art.cancel(); else { if (crowd) duel.lock.near(.7); art.loose(); } }   // (0.108 whoever has come up in front of him meanwhile is who it is for)
       else { const k = player.coilK; meleeHold = -1; player.coilK = -1;
         if (!busy) { if (hol?.inHand) hol.snap?.(true);   // (a blow thrown with the gun still in hand: it goes to the holster now)
           if (k >= 0) { strikeK = Math.max(.08, k); hf.start('heavy'); sound('strike', .5 + .5 * strikeK); player.signalBurst = Math.max(player.signalBurst ?? 0, .4 + .6 * strikeK); comboI = 0; }

@@ -12,9 +12,14 @@ export function makeInertia(scene, root, nodes, signature, half = .075, ch = nul
   // a turn as an arrow: its direction is the axis, its length the angle. (Arrows can be added and damped, turns can't)
   const toArrow = (q, out) => { const s = q.w < 0 ? -1 : 1, l = Math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z), k = s * (l < 1e-5 ? 2 : 2 * Math.atan2(l, q.w * s) / l); out.set(q.x * k, q.y * k, q.z * k); };
   const toTurn = (v, out) => { const a = v.length(), k = a < 1e-5 ? .5 : Math.sin(a / 2) / a; out.set(v.x * k, v.y * k, v.z * k, Math.cos(a / 2)); };
-  let was = null, live = 0;
+  let was = null, live = 0, late = false;
   scene.onAfterAnimationsObservable.add(() => {
-    if (!root.isEnabled(false) || ch?.beat?.skip) return; const dt = Math.max(1e-3, ch ? beatDt(ch, scene) : Math.min(.05, scene.getEngine().getDeltaTime() / 1000)), now = signature(), hit = was !== null && now !== was; was = now;
+    if (!root.isEnabled(false) || ch?.beat?.skip) return; const dt = Math.max(1e-3, ch ? beatDt(ch, scene) : Math.min(.05, scene.getEngine().getDeltaTime() / 1000)), now = signature(), changed = was !== null && now !== was; was = now;
+    // 0.107 ONE FRAME LATE, ON PURPOSE. On the frame a move starts the engine still mixes the old clip in at full weight next to the new one: a pose that belongs to neither.
+    // Measuring against THAT sent every joint the wrong way for the next few frames (a leg flicked 80 degrees on landing). So on that frame he keeps the way he was
+    // moving, and the difference is measured on the next, against the real new pose. (A captured blow, M_..., is measured at once as before: its first frame counts.)
+    const blow = /\|M_/.test(now), hold = changed && !blow, hit = blow ? changed : late && !changed; late = hold || late && changed;
+    if (hold) { const k = Math.min(1.5, dt * 60); for (const b of bones) { const q = b.node.rotationQuaternion; Quaternion.InverseToRef(b.prev, qi); b.last.multiplyToRef(qi, qo); toArrow(qo, b.v); b.v.scaleInPlace(Math.min(1, k) * .85); toTurn(b.v, qo); b.prev.copyFrom(b.last); qo.multiplyToRef(b.last, q); q.normalize(); b.last.copyFrom(q); b.v.setAll(0); b.x.setAll(0); if (!Number.isFinite(q.w)) { q.copyFrom(b.prev); b.last.copyFrom(q); } } return; }
     if (hit) live = .7; else live -= dt; const e = Math.exp(-Y * dt);
     for (const b of bones) { const q = b.node.rotationQuaternion;
       if (hit) {                                                          // a new move: measure how far the old pose is from it, and how fast the bone was turning

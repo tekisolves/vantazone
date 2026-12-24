@@ -158,7 +158,7 @@ def bake(keys):
     for k in OPT:
         ks = [q for q in keys if k in q]
         if ks: t = [q['t'] for q in ks]; V = np.array([q[k] for q in ks], float); C[k] = PchipInterpolator(t, V)(T) if len(t) > 1 else np.repeat(V, len(T), 0)
-    # 0.107 a wrist goes from one turn to the next the short way round, evenly. (Easing the direction of the fingers and of the palm each on its own let the two
+    # 0.108 a wrist goes from one turn to the next the short way round, evenly. (Easing the direction of the fingers and of the palm each on its own let the two
     # cross on the way, and the hand whipped round 200 degrees in 80 ms: no wrist does that)
     HAND = {}
     for s, m in (('l', 1), ('r', -1)):

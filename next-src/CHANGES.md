@@ -1,6 +1,6 @@
 # VANTA ZONE NEXT: changes
 
-## 0.107.0 (24 Dec 2026): THE FIGHT COMES TO THE ISLAND
+## 0.108.0 (24 Dec 2026): THE FIGHT COMES TO THE ISLAND
 High and low, guard, parry, perfect strike, the three stances and the Lance, out of the ring and into Explore. On the ground they replace the old melee and the old held punch.
 
 | I want to change... | File |
@@ -20,6 +20,42 @@ High and low, guard, parry, perfect strike, the three stances and the Lance, out
 - **Anatomy.** Footwork, hips and stances came over whole, on slopes and on roofs too. In the draw both wrists used to whip round 200 degrees in 80 ms: they now take the short way.
 - **Old bugs found on the way.** A lancer's charge stopped dead 2.4 m from you (since 0.57). Two clips handing over with almost no weight gave joints numbers like 10^33, and a man's pose broke for a few frames (`chars.js`).
 - **Tests:** new `tests/duel_world.py`. `melee`, `almighty`, `contact`, `glyphs`, `sound`, `ring_input` now expect the Lance on the ground. Failing before this and still: parts of `rush`, `foes`, `guard`, `fps`, and EMBER in `sound`.
+
+## 0.107.0 (24 Dec 2026): NO JANK: standing still, and every change of move
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| how much of a jump in a joint, the hips or a foot is allowed before it is caught | `SMOOTH`, `HIPS`, `PATH` in `src/world/smooth.js` (`on: false` = off) |
+| how soft the knee gets near straight | `KNEE` in `src/world/feet.js` |
+| the little steps he takes to settle | `SETTLE_T`, `STEP_T`, `hop` in `src/world/feet.js` |
+
+Measured frame by frame (`tests/idle.py`, `tests/stops.py`): how much a joint's turning speed changes in one 60th of a second. The smaller, the smoother.
+
+| | before | now |
+|---|---|---|
+| standing still, 40 s | 1.8 deg | 0.6 deg |
+| turning on the spot | 34 | 6 |
+| stopping from a walk (typical / 9 in 10) | 17 / 21 | 9 / 12 |
+| stopping from a jog | 28 / 42 | 22 / 37 |
+| stopping from a sprint | 49 / 61 | 34 / 49 |
+| setting off at a walk / jog / sprint (typical) | 17 / 29 / 41 | 7 / 20 / 27 |
+| a jump from the hip pose | 88 to 115 | 14 |
+
+What was wrong, the biggest first:
+- **The clips' shares** (`world/chars.js`). Setting off, the idle was cut from 62% to 1% in one frame instead of fading, and the shares came to 132% one frame and 67% the next. That jolted every start, stop and turn. Now they fade and always add up to one.
+- **Every change of move** was measured against a broken frame, the one where the engine still mixes the old move in. Now that frame is skipped (`world/inertia.js`). Troopers too.
+- **A 90 cm flash:** for the same reason a standing jump lifted his whole body 90 cm for one frame.
+- **The hips' place** was never handed over smoothly from move to move, only their turn (`SmoothHips`).
+- **The shin trembled** while he stood: near straight, a millimetre at the hip is degrees at the knee. The knee is soft there now (soft IK).
+- **Little settling steps** left the ground 2 to 3 cm in one frame, and a foot let go was always given 0.07 s, however far it had to go.
+- **After a standing jump** one foot kicked up about 28 cm: the settle step started from where the foot had been before the jump, not from where it was.
+- **A foot meeting the ground** dropped whatever turn it still had left, up to 55 degrees, in one frame. Now it rolls down over its ball (`ROLL_IN` in `feet.js`).
+- **Kerbs** under 20 cm popped his whole body up.
+- What still jumps is caught by `world/smooth.js`: the joint keeps its momentum and melts into place (inertialization, Bollo, GDC 2018). While nothing jumps it does nothing, so no lag and nothing rubbery. Off while he aims, in first person and in captured blows.
+- **The grip comes first:** a leg that stands on the ground is never smoothed (that dragged the foot 10 to 20 cm). The leg in the air is, and its foot is pinned where it is seen to land. Slip when starting and stopping is as before.
+- **In the air and in the flash step it lets go of the legs:** they really are that fast there. Holding them back left them hanging straight on take-off.
+
+The roughest left is a hard stop from a full sprint. Not tried on the real Motorola.
 
 ## 0.106.0 (24 Dec 2026): THREE WAYS TO STAND (in the ring)
 | I want to change... | File |

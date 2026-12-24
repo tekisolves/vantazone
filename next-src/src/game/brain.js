@@ -17,7 +17,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
   const bolts = Array.from({ length: 14 }, () => ({ m: line('bolt', boltMat, .055), p: new Vector3(), d: new Vector3(), life: 0, dmg: 0, from: new Vector3(), speed: BOLT }));
   // 0.56 the hero's sphere (the Almighty) and loaded fist send bolts back: what they now hit is HALCYON (combat.js gives us the troopers)
   let allFoes = []; const mineMat = glow('boltMine', new Color3(.44, .95, .87));
-  const shooters = () => player.lockOn ? 1 : SHOOTERS;   // (0.107 while you are fighting one of them hand to hand only one other may shoot)
+  const shooters = () => player.lockOn ? 1 : SHOOTERS;   // (0.108 while you are fighting one of them hand to hand only one other may shoot)
   const ATTACK = ['peek', 'aim', 'fire', 'wind', 'charge'];   // (0.46 what counts toward 'only two attack at once')
 
   // ---- what is solid ----
@@ -157,7 +157,7 @@ export function makeBrain(scene, world, player, sound = () => {}) {
         f.lhit = true; f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); f.throw?.(-f.ldir.x, -f.ldir.z, .9); f.hurt?.(40, 'chest', true);
         player.onReflect?.(p.add(new Vector3(0, 1.1, 0)), W.k); return true; }
       if (!f.lhit && Math.hypot(hx, hz) < 1.15 && Math.abs(player.pos.y - p.y) < 1.6 && !(player.rollT > 0)) {   // (a flash step through him is safe)
-        f.lhit = true; if (player.meet ? player.meet(f, { height: 'high', heavy: true, knock: true }, LANCE.dmg, p) : (player.vitals?.hurt(LANCE.dmg, p), true)) { player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt'); }   // (0.107 met with a fresh guard he stops dead: game/combat.js takeBlow)
+        f.lhit = true; if (player.meet ? player.meet(f, { height: 'high', heavy: true, knock: true }, LANCE.dmg, p) : (player.vitals?.hurt(LANCE.dmg, p), true)) { player.knock?.(f.ldir.x, f.ldir.z, 10, 4.5); sound('hurt'); }   // (0.108 met with a fresh guard he stops dead: game/combat.js takeBlow)
        
         f.mind = 'move'; f.spot = null; f.lanceCd = LANCE.cd; f.kit2?.showPath(null); f.kit2?.glow(0); }
       return true; }

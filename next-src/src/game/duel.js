@@ -26,7 +26,7 @@ export const DUEL = {
   commit: .36, aim: .92,  // s before it lands that a trooper stops following you, and how square to you it must then be (cos): a sidestep beats all but the hook
   gap: .72,          // m: two bodies never get closer than this: they are solid, they push each other apart
   hold: .7,          // s he keeps a guard up
-  // 0.107 IN THE OPEN WORLD, where there are many of them and you may want to leave
+  // 0.108 IN THE OPEN WORLD, where there are many of them and you may want to leave
   keep: [1.95, 2.8], // m: how far off the one you are fighting stands, and the others round you, waiting their turn
   many: 3,           // at most this many fight hand to hand at once; the rest keep to their guns
   turn: .4,          // s of quiet between one man's blows and the next man's: they take turns, so every blow can be read and answered
@@ -71,7 +71,7 @@ export function makePerfect() {
 
 // THE FIGHT TAKES HOLD: his body and the camera stay on one opponent, so left and right walk round him, forward and back change the distance.
 // P: the player, foes: everybody. Look away quickly and it lets go, or takes the man you looked at.
-export function makeLock(P, input, foes, crowd = false) {   // crowd: the open world (0.107)
+export function makeLock(P, input, foes, crowd = false) {   // crowd: the open world (0.108)
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), at = f => f.ch.root.position;
   let foe = null, away = 0, rest = 0, quiet = 0, back = 0;
   const far = f => Math.hypot(at(f).x - P.pos.x, at(f).z - P.pos.z), bearing = f => Math.atan2(at(f).x - P.pos.x, at(f).z - P.pos.z);
@@ -85,7 +85,7 @@ export function makeLock(P, input, foes, crowd = false) {   // crowd: the open w
     // once a frame, from inside player.js, after the look has been read (dx: how far he looked) and before he moves
     steer(dt, dx) {
       rest = Math.max(0, rest - dt); P.lockOn = null; if (!foe) return;
-      // 0.107 he is down: the next one who is on you, if he is roughly in front. Nothing happening, or you back away from it: it is over
+      // 0.108 he is down: the next one who is on you, if he is roughly in front. Nothing happening, or you back away from it: it is over
       if (crowd) { if (foe.dead) { const n = foes.filter(f => f.eng && fit(f) && far(f) < DUEL.lock && Math.abs(wrap(bearing(f) - P.yaw)) < 1.2).sort((a, b) => far(a) - far(b))[0]; if (n) { foe = n; quiet = back = 0; } }
         quiet += dt; back = input.move.y < -.5 ? back + dt : 0; if (quiet > DUEL.idle || back > DUEL.leave[0] && far(foe) > DUEL.leave[1] || Math.abs(at(foe).y - P.pos.y) > 2.2) { const left = back > DUEL.leave[0]; L.drop(); back = 0; rest = left ? DUEL.free : .3; return; } }
       const h = P.ch.holster; if (!fit(foe) || far(foe) > DUEL.loose || P.mode !== 'walk' || P.rush || P.aiming || (h && h.inHand) || P.vitals.down) { L.drop(); return; }
@@ -98,7 +98,7 @@ export function makeLock(P, input, foes, crowd = false) {   // crowd: the open w
   return L;
 }
 
-// HOW A MAN WHO FIGHTS YOU MOVES (0.103 in the ring, 0.107 everywhere): he comes to arm's length and a step, and circles, now one way, now the other.
+// HOW A MAN WHO FIGHTS YOU MOVES (0.103 in the ring, 0.108 everywhere): he comes to arm's length and a step, and circles, now one way, now the other.
 // He gathers speed and loses it: nobody changes direction in a frame. free(x, z, y): may he stand there. o.keep: how far off he stays, o.others: who else is round you
 export function makeCircler(P, free = () => true) {
   return (f, dt, o = {}) => { const p = f.root.position, dx = P.pos.x - p.x, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || 1, keep = o.keep ?? DUEL.keep[0]; f.turn(Math.atan2(dx, dz), dt, 9);

@@ -1,7 +1,7 @@
 # CONTACT (0.64): does a blow land ON somebody? Fixed 60 FPS, one trooper, the whole combo.
 #   REACH   from 1.2, 2.0 and 2.6 m away the jab arrives with the fist at his chest (it used to be one fixed hop)
 #   SQUARE  a trooper 45 deg off to the side: he turns to him and hits him           CHAIN  every blow of the combo lands on the same man
-#   HEAVY   the Lance reaches 4.4 m (0.107)      ALONE  nobody there: a short lunge, no flight      PICK  the stick chooses who gets it
+#   HEAVY   the Lance reaches 4.4 m (0.108)      ALONE  nobody there: a short lunge, no flight      PICK  the stick chooses who gets it
 #   FEET    a planted shoe holds the ground (slides < 5 cm)      JOLT  the hit comes back up his arm      SMOOTH / ERRORS
 # usage: python3 next-src/tests/contact.py [film]
 import sys, math
