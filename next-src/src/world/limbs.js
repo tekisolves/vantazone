@@ -53,7 +53,7 @@ function springQ(q, v, goal, half, dt) {
 const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
 // 0.60 what the hands do in each captured clip (M_...)
-const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
+const CLIP_HANDS = [[/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low)/, 'fist'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
 export const clipHands = F => CLIP_HANDS.find(([r]) => r.test(F))?.[1] || null;
 
 export class Limbs {

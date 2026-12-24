@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## 0.103.0 (24 Dec 2026): THE RING, striking with choices
+Open `next/?ring`: one opponent, a floor and a sky. Also `&foe=calm` (he only guards) and `&foe=still` (a dummy).
+**Want to change something? Start here**
+| I want to change... | File |
+|---|---|
+| any timing: parry, perfect strike, how fast he learns, how far the fight holds you | `DUEL` in `src/game/duel.js` |
+| what a blow does (speed, damage, high or low) | `SIGNAL` (yours) and `DARK` (theirs) in `src/game/melee.js` |
+| which blows he strings together | `DARK.strings` in `src/game/melee.js` |
+| how a low move looks | the key poses in `tools/make_low_moves.py`, then run it |
+| the perfect strike's ink | `src/world/inkstrike.js` |
+| the ring, his footwork, the text on screen | `src/ring/ring.js` |
+
+- **The rules:** a high guard stops high blows, a low guard stops low ones, the wrong guard is no guard. A heavy breaks any guard. A guard raised in the last 0.17 s is a parry and leaves him open. A second press just as your blow lands is a perfect strike: twice as hard, through any guard, at most once every 2.5 s.
+- **High and low mix in one combo.** Low ones: a low round kick, then a spinning sweep that takes his feet away.
+- **He learns:** repeat a height and he waits for it. After 6 hits in a row he covers up; nobody is hit while he is down. (The first build had an endless combo at a steady beat; `NO TRAP` in `tests/ring.py` guards against it.)
+- **Lock-on:** starts with your first blow or guard within 4.5 m. Left and right walk round him; a sidestep beats everything but his hook. A quick look away, a sprint, or 8 m lets go.
+- **You feel it too:** head, leg and body reactions, a push back on a block, the heavy knocks your guard open.
+- **Four new clips** posed on our own skeleton (68 KB, only downloaded in the ring).
+- **Explore and Campaign play as before:** everything is behind `duel: true` (`game/combat.js`). To switch it on in Explore later: pass `duel: true` to `makeCombat` and `{ duel: true }` to `loadCharKit`.
+- **Fixed everywhere:** on a controller, holding X / Square to guard no longer pulls a gun out; it only changes guns with a gun in his hand.
+- Tests: `node next-src/tests/unit/duel.mjs`, `tests/run.sh ring ring_input`. `tests/fast.py` now skips drawing. Known and older than this: `fists.py` SPREAD (0.26, limit 0.25). Not tried on the real Motorola or a real controller; nobody has judged the feel by hand yet.
+
 ## 0.102.0 (23 Dec 2026): NATURAL HANDS
 **Want to change something? Start here**
 | I want to change... | File |

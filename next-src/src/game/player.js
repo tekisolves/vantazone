@@ -185,7 +185,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const AF = P.gunStat?.zoom ?? ADS_FOV;   // (0.71 how much closer: the sight on the gun decides, game/arsenal.js)
     P.ads = (P.ads ?? 0) + ((canAim ? 1 : 0) - (P.ads ?? 0)) * (1 - Math.exp(-dt / (P.gunStat?.ads ?? .07))); P.aiming = canAim;
     const sensK = 1 - (1 - Math.tan(AF / 2) / Math.tan(.5)) * P.ads;
-    P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK));
+    P.yaw += lk.dx * sensK; P.pitch = Math.max(-1.1, Math.min(1.2, P.pitch + lk.dy * sensK)); P.steer?.(dt, lk.dx * sensK);   // (0.103 squared up to one man: game/duel.js)
     fwd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
     // 0.43: no crouch-slide any more. The flash step (Q / RB / SLIDE button, below) IS this game's slide: same job as the one in
     // CoD or Fortnite, done our way. Crouching at a run just drops him into a crouch.
@@ -402,7 +402,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // turns and runs where you go (the camera is free). Aiming, or within 1.5 s of a shot, he strafes: the body stays
     // on the aim, the legs turn toward the move at most ~60 deg and the rest of the twist goes up the spine; past ~115
     // deg he back-pedals. (Before: always strafing, legs up to 75 deg one way and the chest 72 back: a corkscrew.)
-    const combat = P.fps?.k > .5 || !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0 || P.actT > 0 || !!P.blocking;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
+    const combat = P.fps?.k > .5 || !!P.aiming || (P.shotT ?? 9) < 1.5 || P.mode !== 'walk' || (P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || (P.hookT ?? 0) > 0 || P.actT > 0 || !!P.blocking || !!P.lockOn;   // (0.56 coiled or striking: square to the crosshair, the strike goes where you look)
     P.combatK = (P.combatK ?? 0) + ((combat ? 1 : 0) - (P.combatK ?? 0)) * (1 - Math.exp(-dt / .12));
     let dir = 1, legOff = 0;
     if (speed > .6) { const lx = P.vx * right.x + P.vz * right.z, ly = P.vx * fwd.x + P.vz * fwd.z; let a = Math.atan2(lx, ly);
@@ -711,11 +711,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
     P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);
-    const sideMax = (.8 - .2 * P.ads) * P.sh * (1 - .45 * flight.k * flight.h);                        // (0.23: aiming pulls the camera in over the shoulder)
+    // 0.103 squared up to one man, the camera steps out to the side and turns in, so his back doesn't hide the man he is fighting
+    P.duelK = (P.duelK ?? 0) + ((P.lockOn ? 1 : 0) - (P.duelK ?? 0)) * (1 - Math.exp(-dt / .28)); const dk = P.duelK < .002 ? 0 : P.duelK * (1 - fpK);
+    const sideMax = (.8 - .2 * P.ads + 1.15 * dk) * P.sh * (1 - .45 * flight.k * flight.h);                        // (0.23: aiming pulls the camera in over the shoulder)
     let side = sideMax; for (let k = 1; k <= 4; k++) if (solidAt(head.x + right.x * sideMax * k / 4, head.y, head.z + right.z * sideMax * k / 4)) { side = sideMax * (k - 1) / 4; break; }
     const pivot = head.addInPlace(right.scale(side));
     const look = new Vector3(fwd.x * cp, -sp2, fwd.z * cp);
-    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast;   // (0.52 up to 2.6 m further back at full Rush)
+    const armLen = 2.9 - 1.2 * P.ads + 2.6 * P.fast + .35 * dk;   // (0.52 up to 2.6 m further back at full Rush)
     let arm = armLen; for (let k = 1; k <= 12; k++) { const t = armLen * k / 12; if (solidAt(pivot.x - look.x * t, pivot.y - look.y * t, pivot.z - look.z * t)) { arm = Math.max(.4, armLen * (k - 1) / 12); break; } }
     P.arm = arm < (P.arm ?? 2.9) ? arm : (P.arm ?? 2.9) + (arm - (P.arm ?? 2.9)) * Math.min(1, dt * (P.aiming ? 14 : 4));
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm));
@@ -724,7 +726,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     { const gy = world.groundAt(cam.position.x, cam.position.z), need = Math.max(0, P.pos.y + .4 - cam.position.y, gy + .35 - cam.position.y);
       P.camLift = (P.camLift ?? 0) + (need - (P.camLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.camLift ?? 0) ? .05 : .25)));
       cam.position.y = Math.max(cam.position.y + P.camLift, gy + .12); }
-    cam.setTarget(pivot.add(look.scale(10)));
+    cam.setTarget(pivot.add(look.scale(10)).addInPlace(right.scale(-3.7 * dk * P.sh)));
     P.camRoll = (P.camRoll ?? 0) + (flight.bank * .085 * flight.h * flight.k * (1 - fpK) - (P.camRoll ?? 0)) * (1 - Math.exp(-dt / .18)); cam.rotation.z = P.camRoll;   // 0.85 a breath of bank in the horizon (5 degrees at most: felt, never sick)
     if (P.fps) { const f = P.fps, hands = (P.mode === 'walk' || onWall || flight.stand) && !(P.vaultT > 0) && !(P.knocked > 0);   // 0.69 what the first person arms may do this frame (world/style.js fpsArms)
       f.gunOK = hands && !P.vitals?.down; f.leftOK = !(ch.busy('Spell_Simple_Shoot') || (ch.style?.push >= 0 && ch.style.push < .9));

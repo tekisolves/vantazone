@@ -65,7 +65,7 @@ export const EARNED = {
 };
 export const HAS = [];   // what he has earned so far (Chapter 1: nothing)
 // who he is in each part of the game
-export const WEARS = { campaign: 'start', explore: 'coat', other: 'coat' };
+export const WEARS = { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' };
 const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero');
 for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape; }
-export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];
+export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('ring') ? 'ring' : Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];

@@ -74,9 +74,9 @@ const CROUCH_GAIT = { Crouch_Fwd_Loop: { v: 2.0, c: .27, k: 1.36 } };
 const HOLD = 1e-3;
 const HOLD_END = /Death01|Hit_Knockback|M_Knocked|M_Fall_Flat|Fly_Land/;   // 0.47 one-shots that stay on their last frame (on the ground) until the game moves on
 const ONCE = /Jump_Start|Jump_Land|Pistol_Shoot|Pistol_Reload|Death|Hit_|Roll|Spell_|Punch_|Fixing_|Fly_Land|^M_(?!.*_Loop$)/;
-const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
+const M_NPC = /^M_(Jab|Hook|Kick|Block|Hit_Head2|Hit_Body|Hit_Rib|Stunned|Low_Kick|Low_Block|Hit_Leg)$/;   // (0.57: what a trooper of the dark path fights and falls with)   // played once, then the layer falls back
 
-export async function loadCharKit(scene, assets, tier) {
+export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
   const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // 0.42: THE body, for hero and enemies alike (before, enemies had their own). Base body with a face (0.24; each new look gets a new file name so browsers can't show a cached old one)
   // THE RUNNER'S OWN BODY AND HEAD (tools/cloth/runner2_body.py): same skeleton, broader build, a new head. The troopers keep the old one
@@ -97,6 +97,8 @@ export async function loadCharKit(scene, assets, tier) {
   const animsX2 = await LoadAssetContainerAsync('./anims_x3.glb', scene);   // (0.47: + Hit_Knockback; new name so no browser keeps the old file)
   // 0.57: melee, power and hit-reaction clips (Mixamo, retargeted onto this rig by tools/retarget_mixamo.mjs; names start M_)
   const animsM = await LoadAssetContainerAsync('./anims_m.glb', scene);
+  // 0.103 the low kick, the sweep, the low guard and the leg giving way (tools/make_low_moves.py): only fetched where a duel can happen
+  if (extra.duel) animsM.animationGroups.push(...(await LoadAssetContainerAsync('./anims_low.glb', scene)).animationGroups);
   // 0.85: flight (Mesh2Motion CC0 + Mixamo 'Flying', tools/build_anims_fly.mjs; names start Fly_)
   const animsF = await LoadAssetContainerAsync('./anims_fly.glb', scene);
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups, ...animsF.animationGroups]) g.stop();
