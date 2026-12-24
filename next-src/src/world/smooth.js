@@ -14,8 +14,6 @@ export const SMOOTH = {
   on: true,
   //        standing, flat out: the biggest change in one 60th of a second (degrees)
   legs:  [2.5, 13], body: [1.2, 5], arms: [2.5, 9],
-  grip: .025,         // a leg whose foot holds the ground: what is left to melt is gone this fast (s)
-  hold: 20,           // and only a real snap is caught (degrees). The grip comes first, or he skates
   stop: 2.2,          // slowing down may be this much harder than speeding up
   melt: .05,          // half of a caught pop is gone after this long (s)
   give: 1.1,          // never carry a joint further than this from where it should be (rad)
@@ -29,17 +27,17 @@ export class Smooth {
   constructor(groups) { this.j = []; for (const kind in groups) for (const node of groups[kind]) if (node?.rotationQuaternion) this.j.push({ node, kind, side: kind === 'legs' ? (/_l_/.test(node.name) ? 'l' : 'r') : null, shown: null, was: new Quaternion(), v: new Vector3(), o: new Vector3(), ov: new Vector3() }); this.caught = 0; }
   reset() { for (const b of this.j) b.shown = null; }
   // pace: 0 standing .. 1 flat out. free: { legs, body, arms } = is this part his own right now
-  // pinned: { l, r } = how firmly each foot holds the ground (0..1)
+  // pinned: { l, r } true = this foot holds the ground: its leg is left exactly as world/feet.js solved it (or he skates)
   update(dt, pace, free, pinned = null) {
-    if (!SMOOTH.on || dt < 1e-4) return; const f = Math.min(3, dt * 60), y0 = 2 * Math.LN2 / SMOOTH.melt, y1 = 2 * Math.LN2 / SMOOTH.grip;
+    if (!SMOOTH.on || dt < 1e-4) return; const f = Math.min(3, dt * 60), y = 2 * Math.LN2 / SMOOTH.melt, e = Math.exp(-y * dt);
     for (const b of this.j) { const q = b.node.rotationQuaternion; if (!Number.isFinite(q.x + q.y + q.z + q.w)) { b.shown = null; continue; }
-      if (!b.shown || !free[b.kind]) { if (b.shown) between(q, b.shown, b.v); else b.v.setAll(0); b.shown = (b.shown || new Quaternion()).copyFrom(q); b.was.copyFrom(q); b.o.setAll(0); b.ov.setAll(0); continue; }
-      between(q, b.was, raw); b.was.copyFrom(q); const held = !!(pinned && b.side && pinned[b.side] > .3), y = held ? y1 / Math.max(1, Math.min(2.4, b.o.length() / .45)) : y0, e = Math.exp(-y * dt);   // (a big leftover takes a little longer: a planted leg must not snap straight either)
+      if (!b.shown || !free[b.kind] || pinned && b.side && pinned[b.side]) { if (b.shown) between(q, b.shown, b.v); else b.v.setAll(0); b.shown = (b.shown || new Quaternion()).copyFrom(q); b.was.copyFrom(q); b.o.setAll(0); b.ov.setAll(0); continue; }
+      between(q, b.was, raw); b.was.copyFrom(q);
       // what is still melting (critically damped, solved exactly)
       if (b.o.lengthSquared() > 1e-10 || b.ov.lengthSquared() > 1e-8) for (const a of ['x', 'y', 'z']) { const j = b.ov[a] + b.o[a] * y; b.o[a] = e * (b.o[a] + j * dt); b.ov[a] = e * (b.ov[a] - j * y * dt); }
       turn(b.o, qc); qc.multiplyToRef(q, qc); between(qc, b.shown, v1);
       const L = SMOOTH[b.kind], dx = v1.x - b.v.x, dy = v1.y - b.v.y, dz = v1.z - b.v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), slowing = v1.lengthSquared() < b.v.lengthSquared() && Vector3.Dot(v1, b.v) > 0;
-      const lim = held ? Math.min(.6, SMOOTH.hold / 57.3 * f * f) : Math.min(.75, (L[0] + (L[1] - L[0]) * pace) / 57.3 * f * f * (slowing ? SMOOTH.stop : 1));   // (never more than 43 degrees, however slow the phone)
+      const lim = Math.min(.75, (L[0] + (L[1] - L[0]) * pace) / 57.3 * f * f * (slowing ? SMOOTH.stop : 1));   // (never more than 43 degrees, however slow the phone)
       if (d > lim) { const k = lim / d; v1.set(b.v.x + dx * k, b.v.y + dy * k, b.v.z + dz * k);
         turn(v1, qc); qc.multiplyToRef(b.shown, qc); between(qc, q, b.o); const l = b.o.length(); if (l > SMOOTH.give) { b.o.scaleInPlace(SMOOTH.give / l); turn(b.o, qc); qc.multiplyToRef(q, qc); between(qc, b.shown, v1); }
         b.ov.set((v1.x - raw.x) / dt, (v1.y - raw.y) / dt, (v1.z - raw.z) / dt); this.caught++; }
@@ -66,4 +64,22 @@ export class SmoothHips {
     v1.copyFrom(q).addInPlace(o).subtractInPlace(this.x); const dx = v1.x - this.v.x, dy = v1.y - this.v.y, dz = v1.z - this.v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), lim = (HIPS.move[0] + (HIPS.move[1] - HIPS.move[0]) * pace) * f * f * (v1.lengthSquared() < this.v.lengthSquared() ? 1.6 : 1);
     if (d > lim) { const k = lim / d; v1.set(this.v.x + dx * k, this.v.y + dy * k, this.v.z + dz * k); o.copyFrom(this.x).addInPlace(v1).subtractInPlace(q); w.set((v1.x - raw.x) / dt, (v1.y - raw.y) / dt, (v1.z - raw.z) / dt); }
     this.v.copyFrom(v1); this.x.addInPlace(v1); q.copyFrom(this.x); }
+}
+
+// THE PATH OF A FOOT, caught before the leg is solved (world/feet.js). Smoothing the JOINTS of a leg that stands on the ground drags its foot 10-20 cm over it. So on the ground
+// it is the foot's way through the air that is smoothed, in the world: the same idea (keep the momentum, melt the difference), and when the foot touches down it is pinned
+// where it is SEEN to land, so nothing is left to slide.
+export const PATH = { still: .010, fast: .011, stop: 2.2, melt: .045 };   // the biggest change of a foot's speed in one 60th of a second (m): standing, and more for every m/s he runs
+export class FootPath {
+  constructor() { this.x = null; this.was = new Vector3(); this.v = new Vector3(); this.o = new Vector3(); this.ov = new Vector3(); }
+  reset() { this.x = null; this.o.setAll(0); this.ov.setAll(0); }
+  // T: where the foot is wanted (changed to where it is shown). pinned: it holds the ground: exact, always
+  update(T, dt, v, pinned) {
+    if (!SMOOTH.on || dt < 1e-4) return; if (!Number.isFinite(T.x + T.y + T.z)) { this.reset(); return; }
+    if (!this.x || pinned || Vector3.Distance(T, this.was) > 2) { if (this.x) T.subtractToRef(this.x, this.v); else this.v.setAll(0); this.x = (this.x || new Vector3()).copyFrom(T); this.was.copyFrom(T); this.o.setAll(0); this.ov.setAll(0); return; }
+    T.subtractToRef(this.was, raw); this.was.copyFrom(T); const f = Math.min(3, dt * 60), y = 2 * Math.LN2 / PATH.melt, e = Math.exp(-y * dt), o = this.o, w = this.ov;
+    for (const a of ['x', 'y', 'z']) { const j = w[a] + o[a] * y; o[a] = e * (o[a] + j * dt); w[a] = e * (w[a] - j * y * dt); }
+    v1.copyFrom(T).addInPlace(o).subtractInPlace(this.x); const dx = v1.x - this.v.x, dy = v1.y - this.v.y, dz = v1.z - this.v.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), lim = (PATH.still + PATH.fast * v) * f * f * (v1.lengthSquared() < this.v.lengthSquared() ? PATH.stop : 1);
+    if (d > lim) { const k = lim / d; v1.set(this.v.x + dx * k, this.v.y + dy * k, this.v.z + dz * k); o.copyFrom(this.x).addInPlace(v1).subtractInPlace(T); w.set((v1.x - raw.x) / dt, (v1.y - raw.y) / dt, (v1.z - raw.z) / dt); }
+    this.v.copyFrom(v1); this.x.addInPlace(v1); T.copyFrom(this.x); }
 }

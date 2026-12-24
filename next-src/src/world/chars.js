@@ -192,7 +192,7 @@ export async function loadCharKit(scene, assets, tier) {
     function locoWeights(dt) {
       const out = {}; if (state.L !== 'loco') return out;
       const G = state.lcrouch ? CROUCH_GAIT : GAIT, idle = state.lcrouch ? 'Crouch_Idle_Loop' : 'Idle_Loop', v = state.lv;
-      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])];
+      const pts = [[idle, 0], ...Object.entries(G).map(([n, g]) => [n, g.v])]; for (const [n] of pts) out[n] = 0;   // (0.104 every one of them has a weight, 0 too: a clip that was missing here, the idle as he sets off, was cut from 62% to 1% in one frame instead of fading)
       if (v > .7 && v < pts[1][1]) { out[pts[1][0]] = 1; } else if (v <= .7) { out[idle] = 1 - v / .7; out[pts[1][0]] = v / .7; }   // (0.44: a slow walk is a whole walk with small steps, not half a walk mixed with standing)
       else
       if (v >= pts[pts.length - 1][1]) out[pts[pts.length - 1][0]] = 1;
@@ -251,6 +251,7 @@ export async function loadCharKit(scene, assets, tier) {
         // so one-shot ends and key-pose stops land on the right frame even when the game clamps a slow frame's dt
         const adt = Math.min(.25, scene.getEngine().getDeltaTime() / 1000) * (scene.animationTimeScale ?? 1) * (this.slow ?? 1);
         const slowed = (this.slow ?? 1) !== 1 || this.wasSlow; this.wasSlow = (this.slow ?? 1) !== 1;   // 0.66 STILLNESS: his clips get only his share of time
+        const sumW = {};
         for (const L of ['L', 'U', 'F']) for (const nm in layers[L]) {
           const c = layers[L][nm];
           if (c.poseAt != null) {                                  // playing into a key pose: read the clip's real frame, stop on the pose
@@ -276,14 +277,18 @@ export async function loadCharKit(scene, assets, tier) {
           else if (L === 'L' && state.L === 'loco') w = lw[nm] || 0;
           else if (L === 'U' && upOn()) { let sum = 0; for (const n in GAIT) sum += lw[n] || 0; w = GAIT[nm] ? (lw[nm] || 0) * RECORDED : nm === 'Idle_Loop' ? 1 - sum * RECORDED : 0; }   // 0.63
           else w = nm === state[L] ? 1 : 0;
-          c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U') ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
+          c.w += (w - c.w) * (1 - Math.exp(-dt / (((L === 'L' && state.L === 'loco' && lw[nm] !== undefined) || (L === 'U' && upOn() && (GAIT[nm] || nm === 'Idle_Loop'))) && !state.F && (c.w > 0 || L === 'U' || state.wasLoco) ? .07 : .004)));   // 0.44: only the mix of walk / jog / sprint still fades; a change of move is instant and the inertia above smooths it
             // 0.12: cross-fades by TIME (0.20: ~0.15 s to settle, was ~0.25), the same on a 20 FPS phone as at 60 FPS
           if (L === 'F' && c.fly) { const awake = state.F === 'fly' || c.w > .002; if (awake !== c.awake) { c.awake = awake; awake ? c.g.play(true) : c.g.pause(); } }   // 0.85
-          c.g.weight = c.w < .002 ? 0 : c.w;                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
+          c.g.weight = c.w < .002 ? 0 : c.w; (sumW[L] = sumW[L] || { s: 0, c: [] }).s += c.g.weight; if (c.g.weight) sumW[L].c.push(c);                          // (0.7.0 bug: this line had slipped INTO the comment above, so no clip played: T-pose)
           if (slowed && c.g.animatables) for (const a of c.g.animatables) a.speedRatio = c.g.speedRatio * (this.slow ?? 1);
           // (finished one-shots just fade out underneath. Only the death pose is held: its clock is stopped once, at the end.
           //  Never jump a clip to a frame every frame: that applies the pose directly and freezes the whole body.)
         }
+        // 0.104 THE SHARES ALWAYS ADD UP TO ONE. While clips fade they came to 132% one frame and 67% another; the engine makes up what is missing from the rest pose, and
+        // adds what is over: joints and hips jolted at every start and stop. (Not while a full-body move takes over: then the lower layers are meant to go.)
+        if (!state.F) for (const L of ['L', 'U']) { const S = sumW[L]; if (S && S.s > .05 && Math.abs(S.s - 1) > .001) for (const c of S.c) c.g.weight /= S.s; }
+        state.wasLoco = state.L === 'loco' && !state.F;
         // 0.19: how fast the clips' planted foot slides back right now (m/s): sum over gait clips of weight x (k / clip
         // length) x play speed. The idle counts as 0. world/feet.js compares this with the real speed.
         if (state.L === 'loco') { const G = state.lcrouch ? CROUCH_GAIT : GAIT; let u = 0, wt = 0;
