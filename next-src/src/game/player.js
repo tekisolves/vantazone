@@ -1,6 +1,7 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { PALMS } from '../world/palms.js';
 import { PUSH_HIT } from '../world/style.js';
 import { Weight } from '../world/weight.js';
 import { Turner, TURN } from '../world/turn.js';
@@ -318,6 +319,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       if (P.mode === 'climb') P.wall = w;
       else if (P.rushClimb) { P.rushClimb = false; ch.gear?.dash(false); }   // (left the wall any other way: the smears stop)
     }
+    // UNARMED: with nothing in either hand both palms push (world/palms.js), so he is faster. Boosting on without a shot, the gun goes away by itself
+    P.handsFree = !(hol ? hol.inHand : ch.gear?.gun) && !P.aiming && (P.shotT ?? 9) > .5;
+    P.boostT = (flight.on && flight.boost || P.rush) && !input.fire && !input.aim ? (P.boostT ?? 0) + dt : 0; if (P.boostT > PALMS.stow && hol?.inHand && hol.auto) hol.put();
     flight.sync(P.bodyYaw ?? P.yaw); flight.update(dt, input, { fwd, right, jumpEdge: opt.traversal && jumpEdge, wall, T: scene.animationTimeScale ?? 1, floor: (x, z, y) => Math.max(floorAt(x, z, y), opt.waterY ?? -1e9) });   // 0.85
     if (P.ground && P.mode === 'walk') P.stam = Math.min(1, P.stam + dt * .45);
     if (opt.inWater && !flight.on && P.pos.y < (opt.waterY ?? 0) + .4 && opt.inWater(P.pos.x, P.pos.z)) {   // (0.85 only when he is IN it: jumping or flying over the river used to be slowed too)
@@ -369,8 +373,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const d = wrapA(want - P.rushYaw), rate = (P.ground ? RUSH.turn : RUSH.airTurn) * (Math.abs(d) > 2.2 ? 1.8 : 1) * dt, step = Math.max(-rate, Math.min(rate, d));
       P.rushYaw = wrapA(P.rushYaw + step); P.rushTurn = step / Math.max(dt, 1e-3);
       if (P.ground) {   // a hard turn costs some speed (you feel the carve), a straight line gets it back
-        const v = (P.cruiseV || RUSH.speed) * (1 - .28 * Math.min(1, Math.abs(d) / 2.4)) * (P.steep ? .8 : 1), k = P.rushV / RUSH.speed;
-        P.rushV = v < P.rushV ? v + (P.rushV - v) * Math.exp(-dt / .18) : Math.min(v, P.rushV + dt * (RUSH.speed - RUSH.from) / RUSH.build * (1.3 - .6 * k)); P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * (P.cruiseV ? RUSH.cruise : 1));
+        const pf = P.handsFree ? PALMS.free : null, v = (P.cruiseV || RUSH.speed * (pf?.dash ?? 1)) * (1 - .28 * Math.min(1, Math.abs(d) / 2.4)) * (P.steep ? .8 : 1), k = P.rushV / RUSH.speed;
+        P.rushV = v < P.rushV ? v + (P.rushV - v) * Math.exp(-dt / .18) : Math.min(v, P.rushV + dt * (RUSH.speed - RUSH.from) / RUSH.build * (pf?.build ?? 1) * (1.3 - .6 * k)); P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * (P.cruiseV ? RUSH.cruise : 1));
         P.vx = Math.sin(P.rushYaw) * P.rushV; P.vz = Math.cos(P.rushYaw) * P.rushV;
       } else { const h = Math.hypot(P.vx, P.vz); P.vx = Math.sin(P.rushYaw) * h; P.vz = Math.cos(P.rushYaw) * h; }
       P.rushIdle = 0;
@@ -683,7 +687,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
       ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: false, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
         wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: flight.on, flight: flight.k > .01 ? flight : null, knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
-        yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: ch.air && !P.airRun ? 0 : P.leapK ?? 0,   // (0.97 the air-run is for the big leaps; a plain running jump is world/air.js)
+        dashing: P.rush, yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed, leap: ch.air && !P.airRun ? 0 : P.leapK ?? 0,   // (0.97 the air-run is for the big leaps; a plain running jump is world/air.js)
         boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
     // upper body: aim, or (0.21) the relaxed base when the gun is carried: the clip's natural idle upper body, with the
     // arms then placed by the style layer's arm controller. Shooting and reloading are one-shots on top (combat.js).

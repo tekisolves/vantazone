@@ -19,6 +19,7 @@
 //      knife-hand sprint, spread in the air, flat on the ground), with the closing roll and finger drag done there.
 //
 // Used by world/character.js: every Character gets `this.limbs = new Limbs(this, { hero })`; player.js calls limbs.feel({...}).
+import { Palms } from './palms.js';
 import { beatDt } from './beat.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
@@ -77,6 +78,7 @@ export class Limbs {
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
     this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
     this.human = hero ? new Human(this) : null; this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
+    if (hero) this.palms = new Palms(this);        // his free hands push him along (world/palms.js)
     if (hero) this.surf = new Surf(this);          // 0.52 the Rush body: surf stance, carve lean, balancing arms, head on the crosshair (world/surf.js)
     this.scene.onAfterAnimationsObservable.add(() => { try { this.tick(); } catch (e) { this.err = e; throw e; } });
   }
@@ -241,7 +243,7 @@ export class Limbs {
     // legs answer the brakes: pulling up, the feet swing forward under him
     if (f.brake > .02) for (const [sd, k] of [['l', 1], ['r', .6]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, -SIGN_UP * .5 * k * f.brake * w, Space.WORLD);
     const T3 = (sd, out, u, fr) => this.arm[sd][0].node.getAbsolutePosition().add(R.scale(sgn[sd] * out)).addInPlace(up.scale(u)).addInPlace(front.scale(fr));
-    this.spring('lead', f.fly && f.boost ? 1 : 0, f.boost ? .13 : .16, dt); this.spring('wing', f.gl > .5 ? 1 - f.dive : 0, .14, dt); const gl = clamp(this.w.wing) * w, lead = clamp(this.w.lead) * f.h * (1 - gl) * w; this.flyGlide = gl; this.flyLead = lead; const ls = gunHand ? 'l' : 'r';
+    this.spring('lead', f.fly && f.boost && gunHand ? 1 : 0, f.boost ? .13 : .16, dt); this.spring('wing', f.gl > .5 ? 1 - f.dive : 0, .14, dt); const gl = clamp(this.w.wing) * w, lead = clamp(this.w.lead) * f.h * (1 - gl) * w; this.flyGlide = gl; this.flyLead = lead; const ls = gunHand ? 'l' : 'r';
     if (gl > .01) /* (never dead straight: a soft elbow is a wing, a locked one is a plank, and the shoulder layer needs to see which way it bends) */ for (const sd of ['l', 'r']) { const inside = turn * sgn[sd], br = f.brake, sw = clamp((f.v - 14) / 26) * (1 - br);   // (sw: the faster he goes the further the arms sweep back)
         // + = the inside of the turn: that arm dips and draws in, the outside one reaches
       this.sweep(sd, T3(sd, .43 - .07 * Math.max(0, inside) - .05 * br - .13 * sw, .06 - .16 * inside - .24 * sw + .02 * Math.sin(T * 2.1 + (sd === 'l' ? 0 : 1.3)) + .14 * br, -.05 + .10 * inside + .22 * br - .07 * sw), R.scale(-sgn[sd] * .1).addInPlace(up.scale(-1)).addInPlace(front.scale(-.25)).normalize(), gl * armW[sd]);
@@ -390,6 +392,7 @@ export class Limbs {
       this.reach('l', at('l', .36 - .42 * e, -.02 + .03 * Math.sin(e * 3.14), .12 + .2 * e), R.scale(sgn.l * .85).addInPlace(U.scale(.35)).addInPlace(F.scale(-.2)).normalize(), wh);   // (elbow out to the side at shoulder height, not up)
       this.orient('l', F.scale(.4 + .6 * e).addInPlace(R.scale(-sgn.l * (.8 - .5 * e))).normalize(), U.scale(-.3).addInPlace(F.scale(-.9)).normalize(), wh * .9);
       this.reach('r', at('r', .02, -.08, .26), pole('r', .7, -.4, .4), wh * free.r * .7); }
+    this.palms?.act(dt, s, { F, R, U, sgn, gunHand, gunUp, power: clamp(Math.max(this.w.ward, this.w.coil, this.w.strike, this.w.guard, this.w.hook, this.w.bolt, this.w.throw, this.ch.clipHold || 0, st.push >= 0 ? 1 : 0)) });
     this.human?.update(dt, s, { F, R, U, at, pole, sgn, free, gunUp });   // 0.92 the words' own gestures, and everything he does without being asked (world/human.js)
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
     this.spring('plant', (s.skid || s.kneel) && s.ground ? 1 : 0, (s.skid || s.kneel) ? .07 : .12, dt);
@@ -497,6 +500,7 @@ export class Limbs {
       // 0.102 loose = nothing in the hand and nothing being done with it: it hangs by its own weight and drifts slowly (world/hands.js HAND_LIFE)
       const F = ch.state.F && clipHands(ch.state.F) ? 1 : 0, busy = Math.max(F, this.w.coil || 0, this.w.strike || 0, this.w.guard || 0, this.w.hook || 0, this.w.ward || 0, this.w.plant || 0, this.w.clench || 0, this.force ? 1 : 0);
       const sup = st ? clamp((st.supportW || 0) * 1.25) : 0; H.l.loose = clamp(1 - Math.max(busy, sup)); H.r.loose = gunOn ? 0 : clamp(1 - busy); } else H.l.loose = H.r.loose = .5;
+    if (!dead) this.palms?.shape(H);
     H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
     H.l.update(dt); H.r.update(dt);
   }

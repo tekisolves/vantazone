@@ -265,6 +265,8 @@ export const SHAPES = {
   blade:   { thumb: [.24, .44, .28, .15],   index: [.10, .16, .07, -.03], middle: [.20, .24, .09, 0], ring: [.27, .30, .10, .03], pinky: [.30, .34, .12, .03] },
   // brushing the tall grass: open, soft, fingertips trailing (the stalks run through them)
   brush:   { thumb: [.05, .0, .22, .15],     index: [.16, .30, .14, .12], middle: [.24, .38, .16, .04], ring: [.28, .42, .16, -.04], pinky: [.24, .42, .2, -.14] },
+  // pushing with the palm (world/palms.js): the hand bent back, fingers open and curved a little away from the jet
+  push:    { thumb: [-.05, -.35, .12, .1], index: [.02, .20, .10, .12], middle: [.06, .26, .12, .02], ring: [.10, .30, .13, -.07], pinky: [.08, .28, .14, -.20] },
   // reaching for the ground in a slide: pressed flat, fingers spread to take the weight (this one IS flat: the ground makes it so)
   plant:   { thumb: [-.2, -.6, 0, 0],    index: [-.1, .05, .1, .22], middle: [-.1, .05, .1, .06], ring: [-.08, .06, .1, -.12], pinky: [-.05, .08, .1, -.3] },
 };

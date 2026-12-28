@@ -6,7 +6,7 @@
 #  - a Rush jump keeps the speed and goes higher than a sprint jump
 #  - the body is never broken: knees bend the right way, feet above the ground, no joint folded past what a person can do
 # Run from the repo root's server on :8765.
-import base64, math
+import os, base64, math
 from playwright.sync_api import sync_playwright
 src = open(__file__.replace('rush.py', 'stance.py')).read()
 HARNESS = src[src.index('HARNESS = """') + 13:src.index('"""', src.index('HARNESS = """') + 13)]
@@ -30,7 +30,7 @@ ST = """(()=>{const P=VZN.scene.player,ch=P.ch,b=n=>ch.nodes[n+'_'+ch.tag].getAb
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 480, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+    pg.goto(os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&q=low&tod=day' + ('&hero=' + os.environ['VZ_HERO'] if os.environ.get('VZ_HERO') else '')); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
     pg.evaluate(HARNESS); pg.evaluate('H.home()'); E = pg.evaluate
     def shot(name):
         d = E('H.shot()'); open(f'/home/claude/shots/rush_{name}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))

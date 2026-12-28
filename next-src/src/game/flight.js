@@ -13,6 +13,7 @@
 //   double tap jump      let go, back to a glide (Minecraft's own flight toggle)    dive at the ground boosting = a meteor landing
 //   every attack, the guns and the power-up work as on the ground; an attack out of a glide catches him in a hover
 // Under the stick everything is a spring, never a switch: speed, turn, lean, clip mix and camera all ease, so any input flows into any other.
+import { PALMS } from '../world/palms.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 export const FLIGHT = {
@@ -74,9 +75,9 @@ export function makeFlight(P, world, hooks) {
     if ((I.roll || press) && !P.blocking && !(P.actT > 0) && !P.aiming) { minBoost = .2; latch = false; ignite(x, y, up); }
     if (F.boost && (busy || I.aim || I.fire)) latch = true;
     F.boost = !latch && !busy && !I.aim && !I.fire && (I.rollHeld || minBoost > 0);
-    if (F.boost) P.yaw += x * FLIGHT.steer * dt;                                   // the stick banks him round: one thumb is enough on a phone
+    if (F.boost) P.yaw += x * FLIGHT.steer * (P.handsFree ? PALMS.free.turn : 1) * dt;                                   // the stick banks him round: one thumb is enough on a phone
     const cp = Math.cos(P.pitch); L.set(c.fwd.x * cp, -Math.sin(P.pitch), c.fwd.z * cp);
-    let sp = F.boost ? FLIGHT.boost : (I.sprint ? FLIGHT.sprint : FLIGHT.cruise) * m;
+    let sp = (F.boost ? FLIGHT.boost : (I.sprint ? FLIGHT.sprint : FLIGHT.cruise) * m) * (P.handsFree ? PALMS.free.air : 1);   // (two free palms push: world/palms.js)
     if (P.aiming) sp = Math.min(sp, 9); if (P.blocking) sp = Math.min(sp, 3); if ((P.wardK ?? -1) >= 0) sp = Math.min(sp, 7); if ((P.coilK ?? -1) >= 0) sp = Math.min(sp, 12); if (P.actT > 0) sp = 0;
     if (F.boost) { want.copyFrom(L); if (y < -.3) want.scaleInPlace(-1); want.x += c.right.x * x * .3; want.z += c.right.z * x * .3; }
     else if (m > .02) { const f = y / m, r = x / m; want.set((f < 0 ? c.fwd.x : L.x) * f + c.right.x * r, f > 0 ? L.y * f : 0, (f < 0 ? c.fwd.z : L.z) * f + c.right.z * r); }
