@@ -1,4 +1,25 @@
-# VANTA ZONE: art bible (v0.2, step 2 of the rebuild)
+# VANTA ZONE: art bible (v0.3, painted ink)
+
+## 0. PAINTED INK (chosen by Khaya, 28 Dec 2026, after the one-street test). Where this section and an older one disagree, this one wins.
+**One line:** a serious painted world in a low sun. Reference for the FEEL: Blue Eye Samurai, and only that. Nothing of theirs is copied.
+
+| Rule | How | Where |
+|---|---|---|
+| Two lights | low warm sun, cool grey-blue shade. Big shadow shapes, brushed edges, never black | `WASH` in `style/inkwash.js` |
+| Quiet colour | bone, ash, clay, ink-blue. Crimson = people and the Watch. Vanta blue = vanta. Lamp gold = home. Nothing else is bright | `PAL` |
+| One brush | every surface reads one brushwork picture: washes, dry brush, the pen | `public/wash.webp` |
+| Air | far things sink into haze: warm toward the sun, cool away from it | `WASH.air` |
+| Shape before detail | deep eaves, frames, banners, things on the ground. No big blank walls, no empty runway roads | `explore/dress.js` |
+| Rests | leave parts of a wall plain. A wall full of windows is a pattern, not a house | `wall()` in `dress.js` |
+| Realistic people | real proportions, painted light, thin ink | `style/painted.js` |
+
+- **Low poly is a budget, not the style.** Twelve times more triangles on the same street looked nearly the same.
+- **Detail goes where players look:** his face, hands and hair first.
+- **Phone limit:** 320k triangles and 260 draws in view (section 7 is the old limit). The town's shadow is drawn once, then only read.
+- **Status:** one street, sandbox only (`next/?street`, branch look-test). The island, people, enemies, effects and beasts still use the older rules below.
+
+---
+# Older rules (v0.2), still true for whatever has not been repainted yet
 
 **One line:** a painted city you can fight in. Fortnite's bold, readable shapes, CoD's real-world scale and weight,
 and Arcane's painted light, kept light enough for a low-end phone.
