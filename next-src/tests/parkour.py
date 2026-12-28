@@ -1,7 +1,7 @@
 # 0.46 PARKOUR AT SPEED: vault, wall run, Rush up a wall, rock faces, sliding off ground too steep to stand on.
 # Positions come from the Explore map (town crates and the tower on its east side, the high range in the north-west).
 # Screens in /home/claude/shots/pk_*.jpg. Run from the repo root's server on :8765.
-import base64, math
+import os, base64, math
 from playwright.sync_api import sync_playwright
 src = open(__file__.replace('parkour.py', 'stance.py')).read()
 HARNESS = src[src.index('HARNESS = """') + 13:src.index('"""', src.index('HARNESS = """') + 13)]
@@ -12,12 +12,13 @@ ok = True; errs = []
 def chk(c, msg):
     global ok
     print(('ok  ' if c else 'FAIL') + ' ' + msg); ok &= bool(c)
-ST = "(()=>{const P=VZN.scene.player;return {x:P.pos.x,y:P.pos.y,z:P.pos.z,sp:Math.hypot(P.vx,P.vz),g:P.ground,mode:P.mode,terr:!!(P.climbWall&&P.climbWall.terrain),vault:P.vaultT||0,wr:P.wallRun||0,sl:P.sliding||0,E:P.rushE,stam:P.stam,rush:!!P.rush}})()"
+ST = "(()=>{const P=VZN.scene.player;return {x:P.pos.x,y:P.pos.y,z:P.pos.z,sp:Math.hypot(P.vx,P.vz),g:P.ground,mode:P.mode,terr:!!(P.climbWall&&P.climbWall.terrain),vault:P.vaultT||0,wr:P.wallRun||(P.mode==='wall'&&(P.ww?.lean||0)>.4?1:0),sl:P.sliding||0,E:P.rushE,stam:P.stam,rush:!!P.rush}})()"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 480, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+    pg.goto(os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&q=low&tod=day' + ('&hero=' + os.environ['VZ_HERO'] if os.environ.get('VZ_HERO') else '')); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
     pg.evaluate(HARNESS); E = pg.evaluate
+    pg.evaluate("(()=>{const g=VZN.engine._gl;window.DRAW=false;for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){const o=g[k].bind(g);g[k]=(...a)=>{if(DRAW)o(...a)}}const sh=H.shot;H.shot=()=>{DRAW=true;try{return sh()}finally{DRAW=false}}})()")   # (draw only for a picture: as in _studio.py)
     E("VZN.scene.mission.update=()=>{};for(const f of VZN.scene.combat.foes){f.parked=true;f.dead=1e9;f.root.setEnabled(false);}")
     def shot(n): d = E('H.shot()'); open(f'/home/claude/shots/pk_{n}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))
     def put(x, z, yaw): E(f"(()=>{{const P=VZN.scene.player;P.pos.set({x},VZN.scene.worldGround({x},{z}),{z});P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw={yaw};P.mode='walk';P.rush=false;P.stam=1;P.rushE=1;H.inp.x=0;H.inp.y=0;H.inp.sprint=false;H.inp.hold=false;return 0}})()"); E('H.step(10)')
@@ -34,7 +35,8 @@ with sync_playwright() as p:
     chk(vt and past and min(x['sp'] for x in s[20:]) > 4.5, f"sprinting at a crate: vaulted ({len(vt)} frames in the vault), carried on past it, never below {min(x['sp'] for x in s[20:]):.1f} m/s")
     # 2. WALL RUN along the tower's east wall (x = 387.6): Rush beside it, jump, he runs on the wall
     put(389.3, 84, math.pi + .12); E('H.view.a=-2.2;H.view.d=5;H.inp.y=1;H.inp.tap=true;H.inp.hold=true'); s = run(14)
-    E('H.inp.jump=true'); s = run(50, 'wallrun', 4); wr = [x for x in s if x['wr'] > 0]
+    E('H.inp.jump=true'); s = run(3); E('H.inp.jump=false'); s += run(50, 'wallrun', 4);   # (in a dash the jump goes when you let go of it)
+    wr = [x for x in s if x['wr'] > 0]
     chk(len(wr) > 20 and max(x['y'] for x in wr) > s[0]['y'] + .8, f"wall run: {len(wr) / 60:.2f} s on the wall, up to {max([x['y'] for x in wr] or [0]) - s[0]['y']:.1f} m over the ground")
     # 3. RUSH UP A WALL: straight into the tower: he runs up it to the roof (28 m)
     put(392, 70, -math.pi / 2); E('H.view.a=-1.2;H.view.d=6;H.view.h=1.5;H.inp.y=1;H.inp.tap=true;H.inp.hold=true'); s = run(320, 'rushup', 20)

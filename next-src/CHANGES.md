@@ -23,6 +23,8 @@ A new version of the hero, next to the older ones. Early thirties, calm, far str
 | I want to change... | File |
 |---|---|
 | the size, knuckles and leather of his hands | `HAND_FIGHTER` in `src/world/hands.js` |
+| walls and ceilings: speeds, how he leans along a wall, when it breaks | `WALLWALK` in `src/game/wallwalk.js` |
+| being torn off, catching himself, the knockout | `TUMBLE` in `src/game/tumble.js` |
 | the dash: the load, how fast it builds, how slow the others get | `SKATE` in `src/game/skate.js` |
 | how he skates: how low, the push, the lean | `SURF` in `src/world/surf.js` |
 | the black outfit: cut, wraps, high tops, satchel, where the thread runs | `tools/cloth/runner4_kit.py` (1 minute to rebuild) |
@@ -31,6 +33,10 @@ A new version of the hero, next to the older ones. Early thirties, calm, far str
 | his palm jets, and what flying or dashing unarmed gives him | `PALMS` in `src/world/palms.js` |
 | how he plants and pushes off in a hard turn | `TURN.plant` in `src/world/turn.js` |
 
+- **Walls.** Jump beside a wall at a run and he runs ALONG it for as long as he likes, leaning back toward upright, the near hand catching the wall every other step; stop and he hangs there by that hand. Stick: on = along, toward the wall = up, away = down. Straight up and down stays straight. Strolling up to a wall takes him onto it in one easy step without a scratch; only faster than 11 m/s does it break and shake. Running on walls 9.5 m/s (was 6.8), dashing 27 (was 15).
+- **Ceilings.** He walks up under a roof and on along it upside down, or jumps and sticks if you hold the jump; its edge takes him round the outside. Works on any box with an underside (`bot`): today that is only what is left of broken buildings. The camera stays the player's.
+- **Torn loose.** Thrown, or 24 damage in quick succession, while on a wall, a ceiling or in the air: he tumbles. Dash, jump (glide) or both (fly) catches him at any moment. Press just before the ground and he rolls through it; press nothing and he is on one knee for 0.85 s at most, and any press ends that too. The hint shows three times, then never again.
+- Tests: `wallwalk`, `parkour`, `freerun`, `flight`, `dash3` pass (the first two now draw only for their pictures: 2 minutes, was over 10).
 - **The dash is skated.** He lays the Vanta down like ice and skates on it: low, pushing out to the side stroke after stroke, then gliding with a hand on his back; in turns the whole body goes over on its edge. **Hold it standing still** and he loads up; let go and he is thrown out (20 to 58 m/s). A tap is still the flash step. **The longer, the faster:** 34 m/s after 1.5 s (was 28), 62 after 4 s (was 45), and he steers just as sharply. Past 34 m/s the others get less and less time, down to 42%: enemies and their bolts only, never the game's clock (`SKATE.solo = false` turns it off for matches with real people). `turns`, `flight`, `dash3`, `runner3` pass; `rush` fails the checks it failed before (its road leads into a hill).
 - **v4, the black outfit** (`&hero=v4`, and now his page `next/?runner`): baggy hoodie and trousers, crimson velvet wraps, padded black high tops, v3's gear refitted, a hard-shell runner's satchel, streams in the gloves. One thread of Vanta runs from his chest to his hands and shoes; it drifts when he is calm and burns white when he draws power. 27,917 triangles, 1.06 MB (v3 with the jacket: 32,560 and 1.55 MB, still there as `&hero=v3`).
 - **Hands that push:** a free hand now steers him with a painted jet from the palm: low and flickering in a hover, slammed back to set off, the outside hand out in a turn, both palms out to brake. **Going unarmed pays:** flying 16% faster (87 m/s boosting, was 78), steering 15% sharper, dashing 12% faster and up to speed a third quicker. Boost for 0.9 s without a shot and the gun goes away by itself; aim or fire and it comes back. One mesh, 16 triangles, only while it is on. For every hero.

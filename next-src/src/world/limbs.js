@@ -392,6 +392,13 @@ export class Limbs {
       this.reach('l', at('l', .36 - .42 * e, -.02 + .03 * Math.sin(e * 3.14), .12 + .2 * e), R.scale(sgn.l * .85).addInPlace(U.scale(.35)).addInPlace(F.scale(-.2)).normalize(), wh);   // (elbow out to the side at shoulder height, not up)
       this.orient('l', F.scale(.4 + .6 * e).addInPlace(R.scale(-sgn.l * (.8 - .5 * e))).normalize(), U.scale(-.3).addInPlace(F.scale(-.9)).normalize(), wh * .9);
       this.reach('r', at('r', .02, -.08, .26), pole('r', .7, -.4, .4), wh * free.r * .7); }
+    // ---------- THE HAND ON THE WALL (28 Dec): running along a wall, the near hand goes up and along it for grip, letting go and catching again with every other step.
+    // Standing still there he holds on with it. (Prince of Persia; and what traceurs do when they run a wall)
+    { const on = s.wallN && s.wallLean > .3 && Math.abs(s.wallN.y) < .5; this.wallW = (this.wallW || 0) + ((on ? s.wallLean : 0) - (this.wallW || 0)) * (1 - Math.exp(-dt / .09));
+      if (this.wallW > .01 && (s.wallN || this.wallLast)) { const n = this.wallLast = (s.wallN || this.wallLast), into = n.scale(-1), up = Vector3.Up(), sd = Vector3.Dot(R, into) * sgn.l > 0 ? 'l' : 'r', run = clamp((s.speed ?? 0) / 5);
+        this.wallPh = ((this.wallPh || 0) + dt * (1.1 + .5 * run)) % 1; const ph = this.wallPh, hold = ph < .68, u = hold ? ph / .68 : (ph - .68) / .32, slide = run * (hold ? .24 - .46 * u : -.22 + .46 * (u * u * (3 - 2 * u))), off = run * (hold ? 0 : Math.sin(Math.PI * u) * .10);   // (caught in front, let go behind)
+        const sh = this.arm[sd][0].node.getAbsolutePosition(), dist = Math.max(.08, Vector3.Dot(sh.subtract(this.ch.root.position), n)), w = this.wallW * (sd === 'r' ? 1 - gunUp : 1) * (sd === 'r' && gunHand ? 0 : 1);
+        if (w > .01) { const at2 = sh.add(into.scale(dist - .045 - off)).addInPlace(up.scale(.30 - .06 * run)).addInPlace(F.scale(slide + .06)); this.sweep(sd, at2, up.scale(-.8).addInPlace(F.scale(-.45)).addInPlace(n.scale(.3)).normalize(), w); this.orient(sd, up.scale(.8).addInPlace(F.scale(.55)).normalize(), into, w * .95); this.wallHand = sd; this.wallGrip = w * (hold ? 1 : .3); } else this.wallGrip = 0; } else this.wallGrip = 0; }
     this.palms?.act(dt, s, { F, R, U, sgn, gunHand, gunUp, power: clamp(Math.max(this.w.ward, this.w.coil, this.w.strike, this.w.guard, this.w.hook, this.w.bolt, this.w.throw, this.ch.clipHold || 0, st.push >= 0 ? 1 : 0)) });
     this.human?.update(dt, s, { F, R, U, at, pole, sgn, free, gunUp });   // 0.92 the words' own gestures, and everything he does without being asked (world/human.js)
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
@@ -500,6 +507,7 @@ export class Limbs {
       // 0.102 loose = nothing in the hand and nothing being done with it: it hangs by its own weight and drifts slowly (world/hands.js HAND_LIFE)
       const F = ch.state.F && clipHands(ch.state.F) ? 1 : 0, busy = Math.max(F, this.w.coil || 0, this.w.strike || 0, this.w.guard || 0, this.w.hook || 0, this.w.ward || 0, this.w.plant || 0, this.w.clench || 0, this.force ? 1 : 0);
       const sup = st ? clamp((st.supportW || 0) * 1.25) : 0; H.l.loose = clamp(1 - Math.max(busy, sup)); H.r.loose = gunOn ? 0 : clamp(1 - busy); } else H.l.loose = H.r.loose = .5;
+    if (this.wallGrip > .05 && this.wallHand) H[this.wallHand].want('plant', this.wallGrip * 7);
     if (!dead) this.palms?.shape(H);
     H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
     H.l.update(dt); H.r.update(dt);

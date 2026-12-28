@@ -1,7 +1,7 @@
 # 0.58 WALL-WALK (was: 0.46 PARKOUR AT SPEED header): vault, wall run, Rush up a wall, rock faces, sliding off ground too steep to stand on.
 # Positions come from the Explore map (town crates and the tower on its east side, the high range in the north-west).
 # Screens in /home/claude/shots/pk_*.jpg. Run from the repo root's server on :8765.
-import base64, math
+import os, base64, math
 from playwright.sync_api import sync_playwright
 src = open(__file__.replace('wallwalk.py', 'stance.py')).read()
 HARNESS = src[src.index('HARNESS = """') + 13:src.index('"""', src.index('HARNESS = """') + 13)]
@@ -16,8 +16,9 @@ ST = "(()=>{const P=VZN.scene.player;return {x:P.pos.x,y:P.pos.y,z:P.pos.z,sp:Ma
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 480, 'height': 360}); pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
+    pg.goto(os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?explore&gun=pistol&q=low&tod=day' + ('&hero=' + os.environ['VZ_HERO'] if os.environ.get('VZ_HERO') else '')); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000)
     pg.evaluate(HARNESS); E = pg.evaluate
+    pg.evaluate("(()=>{const g=VZN.engine._gl;window.DRAW=false;for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements']){const o=g[k].bind(g);g[k]=(...a)=>{if(DRAW)o(...a)}}const sh=H.shot;H.shot=()=>{DRAW=true;try{return sh()}finally{DRAW=false}}})()")   # (draw only for a picture: as in _studio.py)
     E("VZN.scene.mission.update=()=>{};for(const f of VZN.scene.combat.foes){f.parked=true;f.dead=1e9;f.root.setEnabled(false);}")
     def shot(n): d = E('H.shot()'); open(f'/home/claude/shots/ww_{n}.jpg', 'wb').write(base64.b64decode(d.split(',')[1]))
     def put(x, z, yaw, y=None): E(f"(()=>{{const P=VZN.scene.player;P.pos.set({x},{y if y is not None else 'VZN.scene.worldGround('+str(x)+','+str(z)+')'},{z});P.vx=P.vz=P.vy=0;P.yaw=P.bodyYaw={yaw};P.mode='walk';P.rush=false;P.stam=1;P.rushE=1;H.inp.x=0;H.inp.y=0;H.inp.sprint=false;H.inp.hold=false;window.NOWATCH=true;return 0}})()"); E('H.step(10)'); E('window.NOWATCH=false')
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     chk(len(faces) >= 2 and all(x['mode'] == 'wall' for x in s), f"along the wall and round the corner: faces walked {faces}, stayed on the wall {all(x['mode'] == 'wall' for x in s)}")
     # 3. UP AND OVER THE TOP onto the roof
     E("window.SEC='top';H.inp.x=0;H.inp.y=1;H.inp.sprint=true"); s = run(320, 'top', 20)
-    roof = [x for x in s if x['mode'] == 'walk' and x['g'] and abs(x['y'] - tw[4]) < .1]
+    roof = [x for x in s if x['mode'] == 'walk' and x['g'] and x['y'] > tw[4] - .1]   # (his own roof, or the taller one next door: at the new running speed he gets round that far)
     chk(roof, f"up and over the top: on the roof {bool(roof)} (roof {tw[4]:.1f} m, highest {max(x['y'] for x in s):.1f})")
     # 4. OFF THE ROOF EDGE AT A WALK: over onto the wall, down it to the ground
     E("window.SEC='edge';H.inp.y=0;H.inp.sprint=false;H.step(20)")

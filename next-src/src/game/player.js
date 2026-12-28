@@ -1,6 +1,7 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { makeTumble } from './tumble.js';
 import { SKATE, built, topOf, timeForOthers } from './skate.js';
 import { PALMS } from '../world/palms.js';
 import { PUSH_HIT } from '../world/style.js';
@@ -60,7 +61,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   // 0.59 RUBBLE: a building's face breaks off in blocks where the Rush hits it, and the Signal heals it back
   const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!(opt.tier || window.VZN?.tier)?.phone, waterY: opt.waterY }); world.damage = rubble;   // 0.70 anything that hits the world tells it here (world/rubble.js)
   P.rubble = rubble;   // (test hook: chunk count)
-  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e),
+  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e), thud: k => { P.shake = Math.max(P.shake ?? 0, .1 + .3 * k); P.signalBurst = 1; opt.sound?.('fall', .4 + .5 * k); },
     look: () => cam.getDirection(Vector3.Forward()), side: x => Vector3.Dot(x, cam.getDirection(Vector3.Right())) < 0 ? -1 : 1, dash: on => { ch.gear?.dash(on); if (on) { opt.sound?.('dash', .9); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .12); } },   // 0.69
     burst: (p, n, k) => { rubble.hit(p, null, .35 + .5 * k); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .15 + .2 * k); opt.sound?.('rush', k); },
     enter: () => { ch.clearFull(); if ((P.shotT ?? 9) > 3 && !P.fps?.on) ch.holster?.put?.(); opt.sound?.('zap', .8); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
@@ -157,11 +158,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     try { ch.clearFull?.(); } catch (e) { }
     cam.position.set(good.x, good.y + 2, good.z - 3);
   };
-  P.knock = (dx, dz, h, v) => { if (P.rush) { P.rush = false; ch.gear?.dash(false); } if (flight.on) flight.leave(); if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
+  const tumble = P.tumble = makeTumble(P, { clear: () => ch.clearFull(), roll: () => { opt.sound?.('scuff', 1); }, crash: k => { ch.pose?.('Fixing_Kneeling', KNEEL); P.shake = Math.max(P.shake ?? 0, .3 + .4 * k); dust(); cracks.add(P.pos, .3 + .5 * k); opt.sound?.('fall', .9); } });   // (game/tumble.js)
+  P.knock = (dx, dz, h, v) => { const held = P.mode === 'wall' || P.mode === 'climb' || flight.on; if (P.rush) { P.rush = false; ch.gear?.dash(false); } if (flight.on) flight.leave(); if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
     P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
     // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
     // until he lands; then the landing dip takes over. You keep control the whole time (it is a hit, not a cutscene).
-    if (ch.pose && P.mode === 'walk') { ch.pose('Hit_Knockback', .18); P.knocked = .15; } };
+    if (ch.pose && P.mode === 'walk') { ch.pose('Hit_Knockback', .18); P.knocked = .15; }
+    if (held) { ww.cool = .5; tumble.start(); } };
   P.update = function (dt) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt); P.fdt = dt;
@@ -178,6 +181,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
         else { P.charging = false; P.chargeK = P.chargeT < CHARGE.min ? 0 : Math.min(1, (P.chargeT - CHARGE.min) / (CHARGE.full - CHARGE.min)); P.chargeK = P.chargeK * (2 - P.chargeK); P.jumpBuf = .15; P.chargeT = 0; } }
       P.jHeld = !!input.jump;
       P.charge = P.charging ? Math.min(1, Math.max(0, (P.chargeT - CHARGE.min) / (CHARGE.full - CHARGE.min))) : 0; }
+    tumble.update(dt, input);
     P.rollBuf = input.roll && !P.blocking ? .15 : Math.max(0, (P.rollBuf ?? 0) - dt);   // (0.57: blocking, the flash key is the dodge: combat.js)
     // THE LOAD (game/skate.js): the dash held while he stands still, with the stick at rest. Let go and he is thrown out along his look, or along the stick if you point it meanwhile
     { const can = P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.kneelT > 0) && !(P.actT > 0) && !P.rush && !P.blocking && !P.aiming && !input.jump && !input.fire;
@@ -411,9 +415,11 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.vx = along.x * v - P.wrN.x * 1.2; P.vz = along.z * v - P.wrN.z * 1.2;      // (a little into the wall, to keep touching it)
       P.vy = Math.max(P.vy, -1.2 + 2.4 * Math.max(0, P.wallRun - .5)); if (P.rush) P.rushE = Math.max(0, P.rushE - dt * RUSH.drain * .5);
       if (!wall || P.ground || P.mode !== 'walk' || P.wallRun <= 0 || (input.move.y < -.3)) { P.wallRun = 0; P.vx += P.wrN.x * 1.5; P.vz += P.wrN.z * 1.5; }
-    } else if (opt.traversal !== false && wall && !P.ground && P.mode === 'walk' && !(P.wrJump > 0) && !(P.rollT > 0) && !(P.vaultT > 0)) {
+    } else if (opt.traversal && !wall && !P.ground && P.mode === 'walk' && !(P.rollT > 0) && !(P.vaultT > 0) && !(P.knocked > 0) && P.air > .06 && P.vy > -6 && (input.jump || P.jumpedAir && P.air < .7) && Math.hypot(input.move.x, input.move.y) > .4 && Math.hypot(P.vx, P.vz) > 5.5 && P.pos.y - floorAt(P.pos.x, P.pos.z, P.pos.y) > .35
+      && ww.k < .05 && (w => w && ww.run(w, right))(ww.beside())) { P.airDashed = false; }   // (a jump beside a wall: his near hand finds it)
+    else if (opt.traversal !== false && wall && !P.ground && P.mode === 'walk' && !(P.wrJump > 0) && !(P.rollT > 0) && !(P.vaultT > 0)) {
       const w = wall, sp = Math.hypot(P.vx, P.vz), par = sp > 1e-3 ? Math.abs(P.vx * w.nx + P.vz * w.nz) / sp : 1, h = P.pos.y - floorAt(P.pos.x, P.pos.z, P.pos.y);
-      if (sp > 6 && par < .55 && h > .5 && w.c.top > P.pos.y + 1.6) { P.wallRun = 1.1; P.wrN = { x: w.nx, z: w.nz }; P.wrDir = Math.sign(-P.vx * w.nz + P.vz * w.nx) || 1; P.wrSide = P.wrDir; P.vy = Math.max(P.vy, 2.2); P.airDashed = false; }
+      if (sp > 6 && par < .55 && h > .5 && w.c.top > P.pos.y + 1.6) { P.wallRun = 1.1; P.wrN = { x: w.nx, z: w.nz }; P.wrDir = Math.sign(-P.vx * w.nz + P.vz * w.nx) || 1; P.wrSide = P.wrDir; if (opt.traversal && ww.run(w, right)) { P.wallRun = 0; P.airDashed = false; } else { P.vy = Math.max(P.vy, 2.2); P.airDashed = false; } }
     }
 
     // ---- 0.46 STEEP SLOPES: standing on ground too steep to stand on, he slides down it (feet first, a hand trailing)
@@ -528,7 +534,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.position.y += P.dip + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
     flight.pose(ch, dt);   // 0.85 pitched down his path, banked into the turn, about his hips
-    ww.pose(ch, dt);   // 0.58 the body onto the wall and back
+    tumble.pose(ch); ww.pose(ch, dt);   // 0.58 the body onto the wall and back
 
     // 3. Legs.
     const airRush = P.rush && !P.ground;   // 0.110 only these are held poses now: the step and the dash on the ground are RUN (world/gait.js)
@@ -698,7 +704,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.feet) ch.feet.sink = (ch.limbs?.human?.sink ?? 0) + ((P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0);   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
-      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: P.rush && P.ground, load: P.loadE ?? 0, turnRate: P.rushTurn ?? 0, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
+      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: P.rush && P.ground, load: P.loadE ?? 0, wallN: onWall ? ww.n : null, wallLean: onWall ? ww.lean : 0, wallStill: onWall && (ww.speed ?? 0) < .4, turnRate: P.rushTurn ?? 0, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
         wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: flight.on, flight: flight.k > .01 ? flight : null, knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
         dashing: P.rush, yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed * (1 + SKATE.more * .6), leap: ch.air && !P.airRun ? 0 : P.leapK ?? 0,   // (0.97 the air-run is for the big leaps; a plain running jump is world/air.js)
         boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }
@@ -752,7 +758,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       for (const c of trunks) if (y < c.top && (x - c.cx) ** 2 + (z - c.cz) ** 2 < (c.r + .15) ** 2) return true; return false; };   // (0.45: tree trunks and rocks too, not only walls)
     const trunks = world.circlesNear ? world.circlesNear(P.pos.x, P.pos.z) : [];
     const head = new Vector3(P.pos.x, P.pos.y + P.eye + 1.0 * P.fast * (1 - fpK), P.pos.z);
-    if (ww.k > 0 && ww.n) { const k = ww.k; head.x += ww.n.x * 1.05 * k; head.z += ww.n.z * 1.05 * k; head.y -= (P.eye - .55) * k; }   // (0.58 on a wall the body sticks out from it: follow the body)   // (0.52 up to 1 m higher at full Rush)
+    if (ww.k > 0 && ww.n) { const k = ww.k, a = ww.lean || 0; if (ww.n.y < -.5) head.y -= (P.eye + .75) * k; else { head.x += ww.n.x * (1.05 - .5 * a) * k; head.z += ww.n.z * (1.05 - .5 * a) * k; head.y -= (P.eye - .55) * (1 - .75 * a) * k; } }   // (0.58 on a wall the body sticks out from it: follow the body)   // (0.52 up to 1 m higher at full Rush)
     // 0.20 SHOULDER SWAP (X): the camera slides to the other shoulder (peek round the left side of cover)
     if (input.shoulder) P.shoulder = -(P.shoulder ?? 1);
     P.sh = (P.sh ?? 1) + ((P.shoulder ?? 1) - (P.sh ?? 1)) * Math.min(1, dt * 10);
@@ -769,7 +775,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     cam.position.copyFrom(pivot).subtractInPlace(look.scale(P.arm));
     // never under the hill. (0.52: eased up, not snapped: at Rush speed the hill behind him changes every frame and the snap read as a
     // shudder; a hard floor 12 cm over the ground still stops it ever going in)
-    { const gy = world.groundAt(cam.position.x, cam.position.z), need = Math.max(0, P.pos.y + .4 - cam.position.y, gy + .35 - cam.position.y);
+    { const gy = world.groundAt(cam.position.x, cam.position.z), need = Math.max(0, P.mode === 'wall' && ww.n?.y < -.5 ? 0 : P.pos.y + .4 - cam.position.y, gy + .35 - cam.position.y);
       P.camLift = (P.camLift ?? 0) + (need - (P.camLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.camLift ?? 0) ? .05 : .25)));
       cam.position.y = Math.max(cam.position.y + P.camLift, gy + .12); }
     cam.setTarget(pivot.add(look.scale(10)).addInPlace(right.scale(-3.7 * dk * P.sh)));
