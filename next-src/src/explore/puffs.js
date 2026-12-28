@@ -35,6 +35,7 @@ export const SIGNAL = {
   glow: new Vector3(0, 0, 0),      // x = how strongly veins glow now (day cycle), y = extra glow near an unfound signal
   beacon: new Vector3(0, -999, 0), // the nearest signal you haven't found (world position)
   pulse: new Vector3(0, -999, 0),  // where the last Signal pulse went off
+  right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0),   // which way the camera's right and up point (the leaves turn to it)
   clock: new Vector3(0, 99, 0),    // x = time (s), y = seconds since the last pulse
 };
 let DETAIL = 2;   // near-crown smoothness (icosphere subdivisions): 3 on laptops, 2 on phones (set by nature.js)
@@ -52,25 +53,44 @@ const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a
 // ---------- building blocks
 function puff(r, sub, cx, cy, cz, sy, seed, bump = .32) {   // a lumpy ball
   sub = sub || 2;   // (0.44 bug: 0 was meant as 'the simplest ball', but Babylon reads 0 as 'not given' and makes its default: 320 triangles. The FAR trees cost four times the near ones)
-  if (sub === 1 && r > 1.7) sub = 2;   // (a big ball with 20 sides reads as a hexagon, even on a phone)
+  if (sub === 1 && r > 1.7 && THIN > .6) sub = 2;   // (a big ball with 20 sides reads as a hexagon; 0.113: on a phone its leaves hide that now)
   const vd = CreateIcoSphereVertexData({ radius: r, subdivisions: sub, flat: false }), P = vd.positions;
   for (let i = 0; i < P.length; i += 3) {
     const x = P[i], y = P[i + 1], z = P[i + 2], k = 1 + (vnoise(x * 1.6 + seed, y * 1.6, z * 1.6) - .5) * bump;
     P[i] = cx + x * k; P[i + 1] = cy + y * k * sy; P[i + 2] = cz + z * k;
   }
-  return vd;
+  vd.ball = { r, sy, c: [cx, cy, cz] }; return vd;   // (kept for its coat of leaves)
 }
-function merge(list) {
-  const pos = [], idx = [], nor = [], col = [];
-  for (const vd of list) { const o = pos.length / 3;
-    pos.push(...vd.positions); nor.push(...(vd.normals || new Array(vd.positions.length).fill(0)));
-    for (const i of vd.indices) idx.push(i + o);
-    col.push(...(vd.colors || new Array(vd.positions.length / 3 * 4).fill(1))); }
-  const v = new VertexData(); v.positions = pos; v.indices = idx; v.normals = nor; v.colors = col; return v;
+function merge(list) {   // (plain loops: a leafy giant has too many numbers to hand over as arguments, `push(...all)` overflows)
+  const pos = [], idx = [], nor = [], col = [], lea = [], add = (to, from, n, fill) => { for (let i = 0; i < n; i++) to.push(from ? from[i] : fill); };
+  for (const vd of list) { const o = pos.length / 3, n = vd.positions.length;
+    add(pos, vd.positions, n); add(nor, vd.normals, n, 0); add(lea, vd.leaf, n, 0); add(col, vd.colors, n / 3 * 4, 1);
+    for (const i of vd.indices) idx.push(i + o); }
+  const v = new VertexData(); v.positions = pos; v.indices = idx; v.normals = nor; v.colors = col; v.leaf = lea; return v;
+}
+// 0.113 LEAVES. The crowns were bare balls: you could count their corners against the sky. Now every ball wears a coat of leaf clumps.
+// Each clump is a small ragged star of leaf tips that ALWAYS FACE THE CAMERA (the vertex shader opens them out, puffMaterial below), so the outline is
+// ragged from every side, for a handful of triangles. They are lit as part of the whole round crown, never one by one: that is what keeps
+// a stylised tree soft (the 'sphere normals' trick). Plain solid triangles, no see-through picture: on a phone those cost far more.
+// COAT, per level of detail (0 near, 1 middle, 2 far): how many clumps per metre of ball, leaf tips on each, size (m)
+const COAT = [{ n: 74, k: 6, size: .235 }, { n: 21, k: 4, size: .40 }, { n: 5, k: 4, size: .86 }];
+let THIN = 1; export const setLeafCoat = k => { THIN = k; };   // (phones: fewer, see nature.js)
+function coat(p, lod, seed, all = []) {
+  const hidden = q => all.some(b => (b.c[0] !== p.c[0] || b.c[1] !== p.c[1] || b.c[2] !== p.c[2]) && ((q[0] - b.c[0]) ** 2 + ((q[1] - b.c[1]) / b.sy) ** 2 + (q[2] - b.c[2]) ** 2) < (b.r * .86) ** 2);   // (inside the ball next door: nobody will ever see it)
+  const L = COAT[lod], n = Math.min(THIN < .6 ? (p.leaf > 1.2 ? [32, 8, 3] : [90, 24, 6])[lod] : 400, Math.max(3, Math.round(L.n * THIN * Math.pow(p.r, 1.25) / Math.pow(p.leaf || 1, 1.7)))), R = rng(seed * 31 + 7), pos = [], nor = [], idx = [], leaf = [], big = Math.min(1.5, .55 + p.r * .30) * (p.leaf || 1) * (lod ? 1 : Math.pow(THIN, -.3));
+  for (let i = 0; i < n; i++) {
+    // evenly spread over the ball (a sunflower spiral), then nudged, so there are no bald patches and no rows
+    const y = 1 - (i + .5) / n * 2 + (R() - .5) * .18, rr = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + R() * .7, d = [Math.cos(a) * rr, y, Math.sin(a) * rr];
+    const x = p.r * .97, at = [p.c[0] + d[0] * x, p.c[1] + d[1] * x * p.sy, p.c[2] + d[2] * x]; if (hidden(at)) continue; const s = L.size * big * (.75 + R() * .5), turn = R() * 6.283, tone = .15 + R() * .85;
+    // one clump: a ragged star, every point a leaf tip, the notches between them at about half way in (solid, so no sky shows through)
+    const o = pos.length / 3, put = (u, v, lit) => { pos.push(...at); nor.push(...d); leaf.push(u, v, Math.max(.02, tone + lit)); }; put(0, 0, -.30);   // (dark in its heart, light at the tips)
+    for (let k = 0; k < L.k * 2; k++) { const b = turn + k / (L.k * 2) * 6.283 + (R() - .5) * .34, q = s * (k % 2 ? (lod ? .56 : .66) + R() * .12 : .80 + R() * .40); put(Math.cos(b) * q, Math.sin(b) * q, k % 2 ? -.10 : .16); }
+    for (let k = 0; k < L.k * 2; k++) idx.push(o, o + 1 + k, o + 1 + (k + 1) % (L.k * 2)); }   // (wound to face the camera)
+  const v = new VertexData(); v.positions = pos; v.normals = nor; v.indices = idx; v.leaf = leaf; return v;
 }
 // the crown: puffs, then ONE-SHAPE normals (an ellipsoid round the whole crown, 85%) and colour by height
-function crown(puffs, colDeep, col, colTop) {
-  const vd = merge(puffs), P = vd.positions, N = vd.normals;
+function crown(puffs, colDeep, col, colTop, lod = 0, leaf = 1) {
+  const vd = merge([...puffs, ...puffs.filter(p => p.ball && (lod === 0 || p.ball.r > .8)).map((p, i, a) => coat({ ...p.ball, leaf }, lod, i + 1, a.map(b => b.ball)))]), P = vd.positions, N = vd.normals;
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i + k]); hi[k] = Math.max(hi[k], P[i + k]); }
   const c = lo.map((v, k) => (v + hi[k]) / 2), r = lo.map((v, k) => Math.max(.1, (hi[k] - v) / 2));
@@ -81,8 +101,11 @@ function crown(puffs, colDeep, col, colTop) {
     let nx = N[i] * .15 + ex * .85, ny = N[i + 1] * .15 + ey * .85, nz = N[i + 2] * .15 + ez * .85; l = Math.hypot(nx, ny, nz) || 1;
     N[i] = nx / l; N[i + 1] = ny / l; N[i + 2] = nz / l;
     const h = (P[i + 1] - lo[1]) / (hi[1] - lo[1]), t = h * h * (3 - 2 * h), v = .92 + hash3(P[i] * 3, P[i + 1] * 3, P[i + 2] * 3) * .14;
-    const cc = t < .5 ? mixC(colDeep, col, t * 2) : mixC(col, colTop, (t - .5) * 2);
-    vd.colors.push(cc[0] * v, cc[1] * v, cc[2] * v, 1);
+    // painted clumps: each leaf clump takes its own step up or down the crown's three greens, so light and dark sit in patches as a
+    // background painter dabs them, not in one smooth fade. The ball behind them is the deep green you see between the leaves
+    const tone = vd.leaf[i + 2], t2 = tone ? Math.max(0, Math.min(1, t * .72 + (tone - .5) * .62 + .10)) : t * .55;
+    const cc = t2 < .5 ? mixC(colDeep, col, t2 * 2) : mixC(col, colTop, (t2 - .5) * 2), v2 = tone ? .90 + tone * .18 : v * .92;
+    vd.colors.push(cc[0] * v2, cc[1] * v2, cc[2] * v2, 1);
   }
   return vd;
 }
@@ -152,7 +175,7 @@ const TEMPLATES = {
       parts.push(limb([ox * .3, y0, oz * .3], tip, .14 * C.tk, .06, 5, { twist: .6 * C.tw, seed: seed + i }));
       ps.push(puff(.6 + R() * .3, lod ? 0 : 1, tip[0] * 1.05, tip[1] + .2, tip[2] * 1.05, .8, seed + 40 + i)); }
     parts.push(limb([0, 0, 0], [ox * .7, C.cy - .6, oz * .7], .34 * C.tk, .2 * C.tk, lod ? 6 : 9, { twist: 1.4 * C.tw, roots: 1.3 * C.tk, vein, seed }));
-    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
+    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop, lod), ...parts]; },
   // 0.44 THE GIANTS of the woods (about 24 m; nature.js sets the height). You walk UNDER these: the crown starts ten metres up, the
   // trunk is as thick as a doorway is wide, and roots stand out like buttresses. v = 0 CATHEDRAL (wide flat roofs of leaves, light
   // falls between them), 1 ELDER (leaning, forked, crowded crown), 2 SPIRE (a giant conifer). lod 2 = far away: a handful of lumps
@@ -162,7 +185,7 @@ const TEMPLATES = {
         if (!lod) for (let k = 0; k < 4; k++) { const a = R() * 6.283; ps.push(puff(1.0 + R() * .5, 1, Math.cos(a) * r * .93, 9.0 + t * 13.5 - r * .16, Math.sin(a) * r * .93, .6, seed + i * 9 + k, .4)); } }
       ps.push(puff(1.1, sub, 0, 24.6, 0, 1.5, seed + 7));
       parts.push(limb([0, 0, 0], [0, 19, 0], .86, .34, tess, { twist: .5, roots: 1.2, vein, seed }));
-      return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop), ...parts]; }
+      return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop, lod, 1.6), ...parts]; }
     const elder = v % 3 === 1, la = R() * 6.283, lean = elder ? 2.6 : .7, ox = Math.cos(la) * lean, oz = Math.sin(la) * lean, cy = elder ? 15.2 : 16.4, W = elder ? 4.6 : 6.4, n = lod > 1 ? 4 : elder ? 7 : 6;
     ps.push(puff(elder ? 5.0 : 5.4, sub, ox, cy + 2.2, oz, elder ? .72 : .46, seed, .26));
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * .7, d = W * (.78 + R() * .34), up = elder ? (R() - .35) * 4.2 : (i % 2 ? 1.2 : -1.5) + R() * .8;
@@ -171,14 +194,14 @@ const TEMPLATES = {
     if (!lod) { fringe(R, ps, ox, cy, oz, W + 2.4, 2.2, 14, seed + 20);
       for (let i = 0; i < 5; i++) { const a = R() * 6.283, d = W * (.5 + R() * .5); ps.push(puff(.8 + R() * .5, 1, ox + Math.cos(a) * d, cy - 2.9 - R() * .9, oz + Math.sin(a) * d, 1.0, seed + 70 + i, .4)); } }   // leaves hanging under the roof
     parts.push(limb([0, 0, 0], [ox * .9, cy + 1.8, oz * .9], elder ? 1.05 : .92, .46, tess, { twist: elder ? 2.2 : 1.0, roots: 1.5, vein, seed }));
-    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop), ...parts]; },
+    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop, lod, 1.75), ...parts]; },
   pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .2;
     const tiers = lod ? 3 : 4 + (R() * 2 | 0);
     for (let i = 0; i < tiers; i++) { const t = i / (tiers - 1), r = 2.2 - t * 1.5 + (R() - .5) * .3;
       ps.push(puff(r, sub, (R() - .5) * .35, 2.4 + t * 6.8, (R() - .5) * .35, .55 + R() * .12, seed + i, .42));
       if (!lod) for (let k = 0; k < 3; k++) { const a = R() * 6.283; ps.push(puff(.4 + R() * .2, 0, Math.cos(a) * r * .95, 2.2 + t * 6.8 - r * .2, Math.sin(a) * r * .95, .7, seed + i * 9 + k, .5)); } }   // drooping tips
     ps.push(puff(.5, sub, 0, 10, 0, 1.4, seed + 7));
-    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop), limb([0, 0, 0], [0, 3.2, 0], .3, .17, lod ? 5 : 7, { twist: .5, roots: .9, vein, seed })]; },
+    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop, lod, .8), limb([0, 0, 0], [0, 3.2, 0], .3, .17, lod ? 5 : 7, { twist: .5, roots: .9, vein, seed })]; },
   grove: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], parts = [];
     const lean = [(R() - .5) * 3, 0, (R() - .5) * 3], top = [lean[0], 10.5, lean[2]];
     parts.push(limb([0, 0, 0], top, 1, .5, lod ? 6 : 10, { twist: 2.6, roots: 1.6, vein: true, seed }));   // the grove is old and full of Signal: every trunk has a vein
@@ -187,12 +210,12 @@ const TEMPLATES = {
       ps.push(puff(2.1 + R() * .7, sub, tip[0], tip[1] + 1, tip[2], .65, seed + 10 + k));
       if (!lod) fringe(R, ps, tip[0], tip[1] + 1, tip[2], 2.3, 1.3, 6, seed + 30 + k * 7); }
     ps.push(puff(2.6, sub, top[0], 13.6, top[2], .7, seed + 11));
-    return [crown(ps, PAL.groveDeep, PAL.grove, PAL.groveTop), ...parts]; },
+    return [crown(ps, PAL.groveDeep, PAL.grove, PAL.groveTop, lod), ...parts]; },
   bush: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [];
     const n = 3 + (R() * 3 | 0);
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R(), d = i ? .45 + R() * .3 : 0; ps.push(puff(.5 + R() * .35, sub, Math.cos(a) * d, .5 + R() * .3, Math.sin(a) * d, .75 + R() * .2, seed + i)); }
     if (!lod) fringe(R, ps, 0, .6, 0, .9, .45, 5, seed + 50);
-    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop)]; },
+    return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop, lod, .62)]; },
   // ROCK: a lumpy chiselled boulder + moss on top + pebbles; some carry Signal crystals and a seam
   rock: (seed, lod) => { const R = rng(seed), out = [];
     const vd = puff(1, lod ? 1 : 2, 0, .55, 0, .7 + R() * .25, seed, .55), P = vd.positions, I = vd.indices;
@@ -232,20 +255,27 @@ const TEMPLATES = {
 // one template mesh, ready for thin instances. Returns { mesh, lo, hi } (height range, for scaling)
 export function makePuffTree(scene, kind, seed, lod, material, v = 0) {
   const vd = merge(TEMPLATES[kind](seed, lod, v)), m = new Mesh(`puff_${kind}_${seed}_${lod}`, scene);
-  vd.applyToMesh(m); m.material = material; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true;
+  vd.applyToMesh(m); m.setVerticesData('leaf', vd.leaf, false, 3); m.material = material; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true;
   m.useVertexColors = true; m.hasVertexAlpha = true;   // (alpha = the Signal glow mask; the material stays opaque)
   let lo = 1e9, hi = -1e9; for (let i = 1; i < vd.positions.length; i += 3) { lo = Math.min(lo, vd.positions[i]); hi = Math.max(hi, vd.positions[i]); }
   return { mesh: m, lo, hi };
 }
 // the shared material: painted shader + wind sway + pulse shiver (vertex) + Signal glow (fragment)
 export function puffMaterial(scene) {
-  const m = painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .3 });
+  const m = painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .40 });
   m.transparencyMode = 0;                                       // OPAQUE, even though the mesh has vertex alpha (it's a glow mask, not see-through)
   m.AddUniform('sGlow', 'vec3', SIGNAL.glow); m.AddUniform('sBeacon', 'vec3', SIGNAL.beacon);
-  m.AddUniform('sPulse', 'vec3', SIGNAL.pulse); m.AddUniform('sClock', 'vec3', SIGNAL.clock);
+  m.AddUniform('sLift', 'float', .34); m.AddUniform('sRight', 'vec3', SIGNAL.right); m.AddUniform('sUp', 'vec3', SIGNAL.up); m.AddUniform('sPulse', 'vec3', SIGNAL.pulse); m.AddUniform('sClock', 'vec3', SIGNAL.clock);
+  scene.onBeforeCameraRenderObservable.add(c => { c.getDirectionToRef(Vector3.RightReadOnly, SIGNAL.right); c.getDirectionToRef(Vector3.UpReadOnly, SIGNAL.up); });
   // leaves are the green-ish vertices (green above red): only they sway / shiver; trunks and rocks stay put.
   // The higher on the tree (model height), the more it moves.
+  m.AddAttribute('leaf'); m.Vertex_Definitions('attribute vec3 leaf;varying float vLeaf;'); m.Fragment_Definitions((m.CustomParts?.Fragment_Definitions || '') + '\nvarying float vLeaf;');
   m.Vertex_After_WorldPosComputed(`
+  vLeaf=leaf.z;
+  if(leaf.z>0.){                                                        // open the clump out toward the camera, and let it flutter a little
+        float ls=length(finalWorld[1].xyz),fl=sin(sClock.x*2.1+worldPos.y*3.+worldPos.x*2.)*.10; vec2 lo=vec2(leaf.x-leaf.y*fl,leaf.y+leaf.x*fl)*ls;
+    worldPos.xyz+=sRight*lo.x+sUp*lo.y+cross(sUp,sRight)*sLift*ls;
+  }
   #ifdef VERTEXCOLOR
     float leafy=step(color.r+.03,color.g)*step(color.b,color.g+.2)*clamp(position.y*.12,0.,1.)*step(.99,color.a);
     float sway=sin(sClock.x*1.2+worldPos.x*.21+worldPos.z*.17)*.07+sin(sClock.x*2.3+worldPos.z*.4)*.03;

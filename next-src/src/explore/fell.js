@@ -26,6 +26,12 @@ export const NATURE = {
 };
 const WOOD = [.86, .68, .44], HEART = [.70, .47, .28];
 
+// 0.113 a standing tree's leaves turn to face the camera in the shader (puffs.js). A tree that falls turns every way, so here its leaves are
+// opened once and for all, each clump lying on the crown like a scale
+function openLeaves(vd, leaf) { if (!leaf) return; const P = vd.positions, N = vd.normals;
+  for (let i = 0; i < P.length; i += 3) { if (!(leaf[i + 2] > 0)) continue; const nx = N[i], ny = N[i + 1], nz = N[i + 2], q = Math.hypot(nx, nz) || 1, ax = -nz / q, az = nx / q, bx = ny * az, by = nz * ax - nx * az, bz = -ny * ax;
+    const u = leaf[i], v = leaf[i + 1], up = .12 * Math.hypot(u, v); P[i] += ax * u + bx * v + nx * up; P[i + 1] += by * v + ny * up; P[i + 2] += az * u + bz * v + nz * up; } }
+
 export function makeFell(scene, nature, world, tier, hooks = {}) {
   const phone = !!tier.phone, CAP = phone ? 7 : 18, down = [], cuts = new Map(), hinge = new Vector3(), axis = new Vector3(), q0 = new Quaternion(), q1 = new Quaternion(), up = Vector3.UpReadOnly;
   // ---- leaves: a painted leaf, thrown out and drifting down
@@ -36,10 +42,10 @@ export function makeFell(scene, nature, world, tier, hooks = {}) {
 
   // ---- one tree's two halves, cut once
   function halves(t, N) { const src = nature.source(t); if (!src) return null; const id = src.e.id; if (cuts.has(id)) return cuts.get(id);
-    const H = N.H / src.e.s, y0 = src.e.lo + H * N.at, parts = src.e.ps.map(m => { const vd = VertexData.ExtractFromMesh(m, true, true), k = H * .02;
+    const H = N.H / src.e.s, y0 = src.e.lo + H * N.at, parts = src.e.ps.map(m => { const vd = VertexData.ExtractFromMesh(m, true, true), k = H * .02; openLeaves(vd, m.getVerticesData('leaf'));
       // the break is splinters, not a saw cut: the plane jumps up and down round the trunk
       const two = slice(vd, (x, y, z) => y - y0 - Math.sin(Math.atan2(z, x) * 5 + 1) * k - Math.sin(Math.atan2(z, x) * 11) * k * .8, { near: (x, y, z) => Math.hypot(x, z) < H * .16 && Math.abs(y - y0) < H * .06, colour: WOOD, heart: HEART, spike: k * 3 }, v => vd.colors && vd.colors[v * 4 + 1] > vd.colors[v * 4] + .02 && y0 < vd.positions[v * 3 + 1] + H * .1 ? 1 : -1);   // (leaves are never cut: they go with the top)
-      const make = (v, n) => { const q = new Mesh(n + id, scene); v.applyToMesh(q); q.material = m.material; q.useVertexColors = m.useVertexColors; q.hasVertexAlpha = m.hasVertexAlpha; q.isPickable = false; q.receiveShadows = true; q.setEnabled(false); return q; };
+      const make = (v, n) => { const q = new Mesh(n + id, scene); v.applyToMesh(q); q.setVerticesData('leaf', new Float32Array(v.positions.length), false, 3); q.material = m.material; q.useVertexColors = m.useVertexColors; q.hasVertexAlpha = m.hasVertexAlpha; q.isPickable = false; q.receiveShadows = true; q.setEnabled(false); return q; };
       return { lo: two[0].indices.length ? make(two[0], 'stump') : null, hi: two[1].indices.length ? make(two[1], 'fallen') : null }; });
     const c = { parts, y0, lo: src.e.lo, s: src.e.s }; cuts.set(id, c); return c; }
 

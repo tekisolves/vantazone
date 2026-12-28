@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.113.0 (28 Dec 2026): TREES AND BUSHES WITH REAL LEAVES
+First of eight steps that bring the world up to the hero's level. The crowns were bare balls: you could count their corners against the sky.
+
+| I want to change... | File |
+|---|---|
+| how many clumps, how big, how many leaf tips, near / middle / far | `COAT` in `src/explore/puffs.js` |
+| how much of it a phone gets | `setLeafCoat` in `src/explore/nature.js`, the cap in `coat()` in `puffs.js` |
+| the three greens of each kind | `PAL` in `src/explore/puffs.js` |
+
+- **Every ball wears a coat of leaf clumps** that always face the camera, so the outline is ragged from every side. They are lit as one round crown, never one by one: that keeps it soft.
+- **Painted clumps:** each takes its own step up or down the crown's three greens, dark in its heart and light at the tips.
+- **Solid triangles, no see-through picture** (those are slow on phones). Clumps buried inside the ball next door are never made. Worst phone view: 297k triangles (limit 320k); the river is where it was, 262k.
+- **A tree that falls keeps its leaves** (`openLeaves` in `src/explore/fell.js`).
+- **Tests:** new `tests/leaves.py`.
+
 ## 0.112.0 (24 Dec 2026): THE WATCH FIGHTS BACK
 The Watch (the troopers) have their own Lance and their own dash. Same weight as the Runner's, nothing shared in look or feel: his are a bow and a river, theirs are a gate. In the ring, on the island and in the campaign. The violet Lance stays with the Choir.
 

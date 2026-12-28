@@ -13,7 +13,7 @@ import '@babylonjs/loaders/glTF';
 import { painterly } from '../style/painterly.js';
 import { loadKit } from '../style/packs.js';
 import { paintKit } from '../style/paintkit.js';
-import { makePuffTree, puffMaterial, setPuffDetail } from './puffs.js';
+import { makePuffTree, puffMaterial, setPuffDetail, setLeafCoat } from './puffs.js';
 import { PLACES } from './strongholds.js';
 import { T, EXW, X0, trailAt, WATER, heightM, roadD, polyD, rectD, inRect, RIVER, CITY, SOLAR, FARM, RELAY, GROVE, forestK, mountAt, vnoise } from './land.js';
 
@@ -83,7 +83,7 @@ export async function buildNature(scene, tier, world) {
     return fm; }
   // 0.17 BUBBLY TREES (puffs.js): round trees, pines, the grove and bushes are procedural puff crowns, near and far
   const PUFF = { giant: ['giant', 3], leaf: ['round', 5],   /* 0.35: 5 personalities (puffs.js round) */ pine: ['pine', 3], twisted: ['grove', 2], bush: ['bush', 3], fern: ['bush', 3], rock: ['rock', 6] };   // 0.18: rocks are procedural too (moss, pebbles, Signal crystals)
-  let pmat = null; setPuffDetail(tier.name === 'LOW' || tier.phone ? 2 : 3);
+  let pmat = null; setPuffDetail(2); setLeafCoat(tier.name === 'LOW' ? .55 : tier.phone ? .7 : 1);   // (0.113: the leaves draw the outline now, so the balls under them can be simpler: laptops 3 -> 2)
   // 0.48 give a kind its (one) GPU buffer (bounds are refitted by pick() itself, only when there are trees to fit)
   function bind(e) { for (const p of e.ps) { p.doNotSyncBoundingInfo = true; p.thinInstanceSetBuffer('matrix', e.buf, 16, false); p.thinInstanceCount = 0; p.isVisible = false; } e.bound = e.buf; e.was = 0; }
   function prepPuff(k, v, lod, target) {
