@@ -10,6 +10,10 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { WORLD_LIGHT, VIEW, updateCharacterLight } from './toon.js';
 // everybody shares one light: change it here (or per place) and all characters follow
+// how each cloth answers: hz = how quickly it swings back, calm = how soon it stops (1 = no swing at all), give = how far it may go (metres), per = metres for each m/s2
+const cloth = (hz, calm, give, per) => ({ hz, calm, give, per, x: new Vector3(), v: new Vector3() });
+export const CLOTHS = { velvet: cloth(1.5, .42, .034, .0016), jacket: cloth(3.1, .55, .012, .0006), trousers: cloth(2.3, .50, .017, .0009) };
+export function moveCloths(ax, ay, az, dt) { for (const c of Object.values(CLOTHS)) { const w = 6.283 * c.hz, k = w * w, tx = [-ax * c.per, -ay * c.per * .7, -az * c.per], q = ['x', 'y', 'z']; for (let i = 0; i < 3; i++) { const n = q[i], goal = Math.max(-c.give, Math.min(c.give, tx[i])); let t = dt; while (t > 0) { const h = Math.min(t, .012); c.v[n] += ((goal - c.x[n]) * k - c.v[n] * 2 * c.calm * w) * h; c.x[n] += c.v[n] * h; t -= h; } c.x[n] = Math.max(-c.give, Math.min(c.give, c.x[n])); } } }
 export const PAINT = { key: new Vector3(-.55, .72, .62).normalize(), rim: new Vector3(.55, .35, -.80).normalize(), warm: new Color3(1.62, 1.44, 1.24), cool: new Color3(.40, .50, .70), under: new Color3(.30, .27, .30), rimCol: new Color3(.62, .86, 1.25), power: 0, t: 0 };
 const LIGHT = `
 {vec3 alb=pow(max(baseColor.rgb,vec3(0.)),vec3(2.2)),N=normalize(normalW),G=normalize(vNormalW),V=viewDirectionW;vec3 mx=texture2D(mixTex,vMixUV).rgb;
@@ -26,16 +30,31 @@ const LIGHT = `
  vec3 H=normalize(pKey+V);float g=pow(max(dot(N,H),0.),mix(60.,10.,matte));c+=pWarm*g*a*mix(.16,.004,smoothstep(.40,.82,matte))*mix(1.,.45,skin);
  float f=1.-clamp(dot(N,V),0.,1.),r=max(dot(N,pRim),0.);c+=pRimC*pow(f,2.6)*r*(.05+alb*1.1)*ao*mix(1.,.8,skin);
  float way=abs(vHome.x)*1.1+abs(vHome.y-1.40),p=pow(.5+.5*sin(way*5.2-pTime*(1.5+3.*pPower)),4.);
- float glow=smoothstep(.16,.62,mx.b);vec3 van=mix(vec3(.05,.42,1.55),vec3(.55,1.1,1.9),clamp(p*.6+pPower*.5,0.,1.));
+ if(velvet>.5){vec2 q=vMixUV;float nap=texture2D(mixTex,q*7.).r;float edge=smoothstep(.030,.026,q.y),line=smoothstep(.0022,.0010,abs(q.y-.0325));                     // VELVET: dark where you look straight into the pile, light along every fold's shoulder. A satin hem, and one bronze thread along it
+  vec3 deep=vec3(.150,.0040,.0100)*(.72+.56*nap);deep*=mix(.50,1.12,pow(f,.8));vec3 v=deep*(amb*1.05+pWarm*k)+pWarm*vec3(.30,.020,.032)*pow(f,2.4)*(.25+.75*a)*ao+pCool*vec3(.10,.014,.030)*pow(f,3.);
+  vec3 sat=vec3(.075,.0030,.0070)*(amb+pWarm*k)+pWarm*vec3(.22,.05,.05)*pow(max(dot(N,H),0.),26.)*a;v=mix(v,sat,edge);v=mix(v,vec3(.36,.20,.085)*(amb+pWarm*k)+pWarm*vec3(.5,.34,.18)*pow(max(dot(N,H),0.),18.)*a*.6,line*smoothstep(.012,.004,fwidth(q.y)));c=v+pRimC*pow(f,3.)*r*vec3(.30,.05,.07)*ao;}
+ float glow=smoothstep(.16,.62,mx.b)*(1.-step(.5,velvet));vec3 van=mix(vec3(.05,.42,1.55),vec3(.55,1.1,1.9),clamp(p*.6+pPower*.5,0.,1.));
  c=c*(1.-.8*glow)+van*glow*(.55+.75*p+1.3*pPower);
+ // THE DRAWING (28 Dec 2026): what a pencil and a brush pen leave behind. Two layers of slanted strokes that sit ON him (they move with the cloth, they never swim over the screen),
+ // closest together where the shade is deepest; ink gathers in the folds. Strokes thinner than a pixel fade out by themselves, so far off he is clean
+ if(velvet<.5){vec3 q=vHome;float wob=sin(q.y*61.+q.x*37.)*.12+sin(q.x*23.-q.z*41.)*.16;float s1=(q.x*.62+q.y*.78+q.z*.35)*(skin>.5?330.:250.)+wob*2.,s2=(q.x*-.70+q.y*.60+q.z*.30)*230.+wob*2.;
+  float w1=fwidth(s1),w2=fwidth(s2);float l1=smoothstep(.30-w1*.6,.42+w1*.6,abs(fract(s1)-.5)),l2=smoothstep(.34-w2*.6,.45+w2*.6,abs(fract(s2)-.5));
+  float brk=smoothstep(.25,.6,.5+.5*sin(q.y*97.+q.x*53.+floor(s1)*2.4));float dk=1.-lit;
+  float ha=l1*brk*smoothstep(.35,.9,dk)*(1.-smoothstep(.45,1.1,w1)),hb=l2*smoothstep(.75,1.15,dk+(1.-ao)*.7)*(1.-smoothstep(.45,1.1,w2));
+  float bl=smoothstep(.10,.02,dot(alb,vec3(.33)));                                                     // (black cloth: the strokes are light, like chalk on black paper; skin and crimson: dark ink)
+  c=mix(c*(1.-(.34*ha+.26*hb)*(1.-.45*skin)),c+vec3(.0060,.0072,.0098)*(ha+.7*hb)*ao,bl);
+  c*=1.-.55*smoothstep(.55,.20,ao)*(1.-glow);}
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}
 `;
-export function painted(scene, name, { color, normal, mix, skin = 0, bump = 1, lining = 0, world = 0 }) {
+export function painted(scene, name, { color, normal, mix, skin = 0, bump = 1, lining = 0, world = 0, velvet = 0, sway = 0 }) {
   const m = new CustomMaterial(name, scene); m.diffuseTexture = color; if (normal) { m.bumpTexture = normal; normal.level = bump; } m.specularColor = new Color3(0, 0, 0); m.useAlphaFromDiffuseTexture = false;
   m.AddUniform('mixTex', 'sampler2D', mix); const P = world ? inWorld(scene) : PAINT; for (const [n, v] of [['pKey', P.key], ['pRim', P.rim], ['pWarm', P.warm], ['pCool', P.cool], ['pUnder', P.under], ['pRimC', P.rimCol]]) m.AddUniform(n, 'vec3', v);
-  for (const n of ['pPower', 'pTime', 'isSkin', 'lining', 'inWorld']) m.AddUniform(n, 'float', 0);
+  for (const n of ['pPower', 'pTime', 'isSkin', 'lining', 'inWorld', 'velvet']) m.AddUniform(n, 'float', 0);
   m.Vertex_Definitions('varying vec3 vHome;varying vec2 vMixUV;'); m.Vertex_MainEnd('vHome=position;vMixUV=uv;'); m.Fragment_Definitions('varying vec3 vHome;varying vec2 vMixUV;');
-  m.Fragment_Before_Fog(LIGHT); m.onBindObservable.add(() => { const e = m.getEffect(); e.setFloat('pPower', PAINT.power); e.setFloat('pTime', PAINT.t); e.setFloat('isSkin', skin); e.setFloat('lining', lining); e.setFloat('inWorld', world); });
+  m.Fragment_Before_Fog(LIGHT); m.onBindObservable.add(() => { const e = m.getEffect(); e.setFloat('pPower', PAINT.power); e.setFloat('pTime', PAINT.t); e.setFloat('isSkin', skin); e.setFloat('lining', lining); e.setFloat('inWorld', world); e.setFloat('velvet', velvet); });
+  // HIS CLOTHES HAVE WEIGHT: when he starts, stops, turns or lands, each cloth is left behind a little and settles, at its own pace (CLOTHS, updated in world/wholebody.js)
+  if (sway) { m.AddUniform('swayA', 'vec3', new Vector3()); m.AddUniform('swayB', 'vec3', new Vector3()); m.onBindObservable.add(() => { const e = m.getEffect(), a = sway === 2 ? CLOTHS.velvet.x : CLOTHS.jacket.x, b = CLOTHS.trousers.x; e.setVector3('swayA', a); e.setVector3('swayB', b); });
+    m.Vertex_Before_PositionUpdated(sway === 2 ? 'positionUpdated+=swayA*smoothstep(1.58,1.34,positionUpdated.y);' : 'float hy=positionUpdated.y,hx=abs(positionUpdated.x);positionUpdated+=swayA*(smoothstep(1.32,1.02,hy)*step(.93,hy)*step(hx,.27)*.8+smoothstep(.30,.42,hx)*smoothstep(1.12,1.30,hy)*.5)+swayB*smoothstep(.31,.45,hy)*smoothstep(.93,.62,hy)*step(hx,.30);'); }
   return m;
 }
 // in the game his light is the place's own sun, sky and ground (toon.js works them out once a frame), in the same painted tones. The edge light comes from behind whatever you look from

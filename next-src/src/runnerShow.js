@@ -41,6 +41,7 @@ export const WEAR = {
   tools:  { say: 'Gadgets', slots: ['waist', 'lights', 'thighR'], start: true },
   rifle:  { say: 'Rifle', set() {} },
   night:  { say: 'Night', set(ch, on) { ch.scene.arena?.hour(on ? 'night' : 'dusk'); } },
+  scarf:  { say: 'Scarf', start: true, set(ch, on) { ch.whole?.scarfOn?.(on); } },
   shades: { say: 'Glasses', start: !NOW.whole, set(ch, on) { if (ch.whole) ch.whole.shadesOn(on); else ch.scene.getTransformNodeByName('shades')?.setEnabled(on); } },
 };
 

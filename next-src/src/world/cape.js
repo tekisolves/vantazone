@@ -14,6 +14,8 @@ import { wind } from './coat.js';
 
 export const FABRIC = {
   silk: { drag: 3.2, gravity: 8, damp: .025, bend: .05, gust: .8, flutter: .9, push: 14 },
+  // thick silk velvet: heavy, so it falls in a few deep folds, starts late, swings once and comes to rest. The air barely lifts it; only his own speed does
+  velvet: { drag: 1.05, gravity: 9.8, damp: .034, bend: .42, gust: .22, flutter: .10, push: 9 },
   wool: { drag: 1.4, gravity: 9.8, damp: .055, bend: .3, gust: .45, flutter: .25, push: 8 },
 };
 const STEP = 1 / 60;
@@ -29,7 +31,8 @@ export function makeCape(ch, spec) {
   const rest = new Float32Array(N * 3), p = new Float32Array(N * 3), o = new Float32Array(N * 3), nor = new Float32Array(N * 3);
   const mid = spec.top.reduce((s, q) => s + q[0], 0) / cols;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const t = spec.top[c], v = r / (rows - 1), i = (r * cols + c) * 3, hem = spec.ragged && r === rows - 1 ? (c % 2 ? -.09 : .03) : 0;
-    rest[i] = mid + (t[0] - mid) * (1 + (spec.widen - 1) * v) + (spec.slant || 0) * v * c / (cols - 1); rest[i + 1] = t[1] - spec.length * v * (spec.lengths ? spec.lengths(c / (cols - 1)) : 1) + hem; rest[i + 2] = t[2] - (spec.z ? spec.z(c / (cols - 1), v) : .05 * v); }
+    rest[i] = mid + (t[0] - mid) * (1 + (spec.widen - 1) * v) + (spec.slant || 0) * v * c / (cols - 1); rest[i + 1] = t[1] - spec.length * v * (spec.lengths ? spec.lengths(c / (cols - 1)) : 1) + hem; if (spec.flare) { const out = 1 + spec.flare * v, l = Math.hypot(t[0], t[2]) || 1, pl = (spec.pleat || 0) * Math.min(1, v * 2.2) * Math.sin(c / (cols - 1) * Math.PI * 2 * spec.pleats); rest[i] = t[0] * out + t[0] / l * pl; rest[i + 2] = t[2] * out + t[2] / l * pl; continue; }
+    rest[i + 2] = t[2] - (spec.z ? spec.z(c / (cols - 1), v) : .05 * v); }
   // links: along, across (keep the length), diagonals (keep the shape), every second point (resist folding)
   const links = [], add = (a, b, k) => links.push([a, b, k, Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2])]);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = r * cols + c;
@@ -49,9 +52,10 @@ export function makeCape(ch, spec) {
   const NT = threads.length * 3; for (let t = 0; t < threads.length; t++) { const a = N * 2 + t * 3; idx.push(a, a + 1, a + 2); back.push(a, a + 2, a + 1); for (let k = 0; k < 3; k++) col.push(out.r * .72, out.g * .72, out.b * .72, .45); }
   const positions = new Float32Array(N * 6 + NT * 3), normals = new Float32Array(N * 6 + NT * 3);
   const m = new Mesh('cape' + ch.tag, scene), vd = new VertexData(); vd.positions = positions; vd.indices = idx.concat(back); vd.normals = normals; vd.colors = col; vd.applyToMesh(m, true);
-  m.setVerticesData('lightN', new Float32Array(N * 8 + NT * 4), false, 4);
-  if (!mats.has(scene)) mats.set(scene, toon(scene, 'capeMat'));
-  m.material = mats.get(scene); m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.hasVertexAlpha = true; m.receiveShadows = true; ch.meshes.push(m);
+  const fine = spec.material ? smoothCloth(m, spec, cols, rows, rest) : null;
+  if (!fine) m.setVerticesData('lightN', new Float32Array(N * 8 + NT * 4), false, 4);
+  if (!fine) { if (!mats.has(scene)) mats.set(scene, toon(scene, 'capeMat')); m.material = mats.get(scene); m.hasVertexAlpha = true; } else m.material = spec.material;
+  m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.receiveShadows = true; ch.meshes.push(m);
 
   const W = new Matrix(), v = new Vector3(), anchor = Array.from({ length: HELD }, () => new Vector3()), last = new Vector3(1e9, 0, 0);
   let acc = 0, time = Math.random() * 9, ready = false; const behind = spec.over ? new Vector3() : null;
@@ -96,7 +100,7 @@ export function makeCape(ch, spec) {
   }
   // (0.99 right before the camera draws, after he has moved and his bones are posed. It ran before that, so at 45 m/s the cloth hung most of a metre behind his shoulders)
   const tick = scene.onBeforeCameraRenderObservable.add(() => {
-    const cam = scene.activeCamera, far = !cam || Vector3.DistanceSquared(cam.globalPosition, ch.root.position) > 48 * 48, off = far || !ch.root.isEnabled();
+    const cam = scene.activeCamera, far = !cam || Vector3.DistanceSquared(cam.globalPosition, ch.root.position) > 48 * 48, off = far || !ch.root.isEnabled() || m.vzOff;
     m.setEnabled(!off); if (off) { ready = false; return; }
     node.computeWorldMatrix(true); bone.getAbsoluteInverseBindMatrix().multiplyToRef(node.getWorldMatrix(), W);
     const k = ch.root.scaling.y;
@@ -105,6 +109,7 @@ export function makeCape(ch, spec) {
       const L = n('upperarm_l').getAbsolutePosition().subtract(n('upperarm_r').getAbsolutePosition()), U = n('neck_01').getAbsolutePosition().subtract(n('spine_03').getAbsolutePosition()); behind.addInPlace(Vector3.Cross(L, U).normalize()).normalize(); }
     anchor.forEach((_, c) => { v.set(rest[c * 3], rest[c * 3 + 1], rest[c * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, anchor[c]); });
     for (const C of caps) if (C.a) { C.a.computeWorldMatrix(true); C.b.computeWorldMatrix(true); C.A.copyFrom(C.a.getAbsolutePosition()); C.B.copyFrom(C.b.getAbsolutePosition()); }
+    spec.under?.(caps, ch);
     if (!ready || Vector3.DistanceSquared(last, anchor[0]) > 36) {      // just arrived: hang it the way it was cut
       for (let j = 0; j < N; j++) { v.set(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, v); p[j * 3] = o[j * 3] = v.x; p[j * 3 + 1] = o[j * 3 + 1] = v.y; p[j * 3 + 2] = o[j * 3 + 2] = v.z; } ready = true; acc = 0; }
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000); acc = Math.min(acc + dt, STEP * 3);
@@ -112,6 +117,7 @@ export function makeCape(ch, spec) {
     for (let s = 1; s <= steps; s++) { anchor.forEach((a, c) => { const f = s / steps; p[c * 3] = from[c].x + (a.x - from[c].x) * f; p[c * 3 + 1] = from[c].y + (a.y - from[c].y) * f; p[c * 3 + 2] = from[c].z + (a.z - from[c].z) * f; }); step(STEP, k); }
     acc -= steps * STEP; last.copyFrom(anchor[0]);
     if (!Number.isFinite(p[N * 3 - 1] + p[HELD * 3 - 1])) { ready = false; return; }        // (the very first frame, before the bones are posed)
+    if (fine) { fine(p); return; }
     positions.set(p); positions.set(p, N * 3); VertexData.ComputeNormals(positions.subarray(0, N * 3), idx, normals.subarray(0, N * 3)); for (let i = 0; i < N * 3; i++) normals[N * 3 + i] = -normals[i];
     for (let t = 0; t < threads.length; t++) { const [j, u, w, len, lean] = threads[t], a = j * 3, b = a + 3, up = a - cols * 3, o3 = N * 6 + t * 9; let dx = p[a] - p[up], dy = p[a + 1] - p[up + 1], dz = p[a + 2] - p[up + 2]; const d = len * k / (Math.hypot(dx, dy, dz) || 1); dx *= d; dy *= d; dz *= d;
       for (let q = 0; q < 3; q++) { const e = p[b + q] - p[a + q], m0 = p[a + q] + e * u; positions[o3 + q] = m0 - e * w; positions[o3 + 3 + q] = m0 + e * w; positions[o3 + 6 + q] = m0 + (q ? q > 1 ? dz : dy : dx) + e * lean * .3; for (let s = 0; s < 3; s++) normals[o3 + s * 3 + q] = normals[N * 3 + a + q]; } }
@@ -120,6 +126,27 @@ export function makeCape(ch, spec) {
   m.onDisposeObservable.add(() => scene.onBeforeCameraRenderObservable.remove(tick));
   return m;
 }
+// THICK CLOTH: the simulated points are few (a phone has to move them), so what you see is a smooth sheet laid through them, twice as fine each way, with real thickness and a rolled hem
+function smoothCloth(m, spec, cols, rows, rest) {
+  const C = cols * 2 - 1, R = rows * 2 - 1, n = C * R, th = (spec.thick || .008) / 2, g = new Float32Array(n * 3), a = new Float32Array(cols * R * 3), nr = new Float32Array(n * 3), idx = [], uv = [], one = [];
+  const row = (r, c) => r * C + c; for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) { const i = row(r, c); one.push(i, i + C, i + 1, i + 1, i + C, i + C + 1); }
+  for (const i of one) idx.push(i); for (let t = 0; t < one.length; t += 3) idx.push(one[t] + n, one[t + 2] + n, one[t + 1] + n);
+  const rim = []; for (let r = 0; r < R; r++) rim.push(row(r, 0)); for (let c = 1; c < C; c++) rim.push(row(R - 1, c)); for (let r = R - 2; r >= 0; r--) rim.push(row(r, C - 1)); for (let k = 0; k < rim.length - 1; k++) { const i = rim[k], j = rim[k + 1]; idx.push(i, i + n, j, j, i + n, j + n); }
+  let wide = 0; for (let c = 1; c < cols; c++) wide += Math.hypot(rest[c * 3] - rest[c * 3 - 3], rest[c * 3 + 2] - rest[c * 3 - 1]); wide *= 1.2;
+  for (let s = 0; s < 2; s++) for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const u = c / (C - 1), l = spec.length * (spec.lengths ? spec.lengths(u) : 1); uv.push(u * wide, Math.min((1 - r / (R - 1)) * l, .001 + Math.min(u, 1 - u) * wide)); }      // (in metres: round him, and up from the nearest edge)
+  const P = new Float32Array(n * 6), Nn = new Float32Array(n * 6), v = new VertexData(); v.positions = P; v.normals = Nn; v.uvs = uv; v.indices = idx; m.setVerticesData?.('color', null); v.applyToMesh(m, true); m.useVertexColors = false;
+  const at = (A, i, w, q, k, s, last) => k & 1 ? (() => { const j = k >> 1, b = A[i + j * s + q], d = A[i + (j + 1) * s + q], a0 = j ? A[i + (j - 1) * s + q] : 2 * b - d, e = j + 2 <= last ? A[i + (j + 2) * s + q] : 2 * d - b; return (9 * (b + d) - a0 - e) / 16; })() : A[i + (k >> 1) * s + q];
+  return p => { for (let c = 0; c < cols; c++) for (let r = 0; r < R; r++) for (let q = 0; q < 3; q++) a[(r * cols + c) * 3 + q] = at(p, c * 3, 0, q, r, cols * 3, rows - 1);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (let q = 0; q < 3; q++) g[(r * C + c) * 3 + q] = at(a, r * cols * 3, 0, q, c, 3, cols - 1);
+    VertexData.ComputeNormals(g, one, nr); const S = spec.side || 1; for (let i = 0; i < n * 3; i++) { P[i] = g[i] + nr[i] * th; P[n * 3 + i] = g[i] - nr[i] * th; Nn[i] = nr[i]; Nn[n * 3 + i] = -nr[i]; }
+    m.updateVerticesData(VertexBuffer.PositionKind, P); m.updateVerticesData(VertexBuffer.NormalKind, Nn); };
+}
+// THE LONG END OF THE CRIMSON SCARF (Runner v5): comes out from under the winding, over his left shoulder: covers that arm whole, and the emblem on his back. Weight first: see FABRIC.velvet
+export const runnerScarf = (ch, top, material) => { const A = [new Vector3(), new Vector3()], n = k => ch.nodes[k + '_' + ch.tag];
+  return makeCape(ch, { bone: 'spine_03', top, length: .80, lengths: u => .80 + .26 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .5) * (1 - .12 * u), widen: 1, flare: .30, pleat: .021, pleats: 5.5, rows: 11, hold: 2, fabric: 'velvet', outer: '#7a0f1c', inner: '#5a0c16', torso: .195, material, thick: .009,
+    under(caps, me) { if (!caps.mine) { caps.mine = caps.length; caps.push({ a: n('upperarm_l'), b: n('lowerarm_l'), r: .082, A: new Vector3(), B: new Vector3() }, { a: n('lowerarm_l'), b: n('hand_l'), r: .066, A: new Vector3(), B: new Vector3() }, { r: .088, A: new Vector3(), B: new Vector3() }, { r: .06, A: new Vector3(), B: new Vector3() }); for (const C of caps.slice(caps.mine, caps.mine + 2)) { C.A.copyFrom(C.a.getAbsolutePosition()); C.B.copyFrom(C.b.getAbsolutePosition()); } }
+      const S = caps[caps.mine + 2], H = caps[caps.mine + 3], P = n('pelvis').getAbsolutePosition(), f = me.root.getDirection(Vector3.Forward()), l = Vector3.Cross(f, Vector3.Up()).scaleInPlace(-1);      // the satchel on his hip, and the open hand
+      S.A.copyFrom(P).addInPlace(f.scale(-.15)).addInPlace(l.scale(.20)); S.B.copyFrom(S.A); S.A.y += .02; S.B.y -= .16; const h = n('hand_l').getAbsolutePosition(), e = n('lowerarm_l').getAbsolutePosition(); H.A.copyFrom(h); H.B.copyFrom(h).addInPlace(h.subtract(e).normalize().scaleInPlace(.12)); } }); };
 // who wears what. The hero: two light silk scarf tails, his crimson. The Warden: a long heavy cape, torn at the hem
 const row = (x0, x1, n, y, z, bow = 0) => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return [x0 + (x1 - x0) * u, y, z + bow * Math.pow(u * 2 - 1, 2)]; });
 export const heroScarf = ch => [
