@@ -10,6 +10,7 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { COMIC } from './ink.js';
 import { CAPS } from './caps.js';
+import { shade } from '../world/shade.js';
 
 const DEFS = `
 // small value noise (no texture needed)
@@ -71,6 +72,10 @@ const REPAINT = `
  /*INK*/
  /*HATCH*/}
 `;
+// 0.114 the painted shadows of phones (world/shade.js): what lies in the shade loses the sun and keeps the cool light of the sky. Only things
+// that face up and lie no higher than `top` wear them (a street does, the roof above it doesn't)
+const SHADE_IN = top => ` {vec2 su=(vPositionW.xz-shBox.xy)*shBox.z,se=abs(su-.5);float sh=texture2D(shMap,su).r*(1.-smoothstep(.40,.495,max(se.x,se.y)))*smoothstep(.35,.6,abs(normalize(vNormalW).y))*shBox.w${top === true ? '' : `*step(vPositionW.y,${top.toFixed(2)})`};db=mix(db,max(db*vec3(.32,.38,.46),vec3(.22,.28,.33)*pAmb.x),sh);}   // (never black: the art bible's cool shade is the floor)
+`;
 // pixel footprint shared by every painted material: 2*tan(fov/2) / rendered screen height (pixels)
 const PX = { v: .002, mats: [] };
 export function setPixelFootprint(fov, heightPx) { PX.v = 2 * Math.tan(fov / 2) / Math.max(200, heightPx);
@@ -98,7 +103,8 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
   m.Fragment_Definitions((LITE ? DEFS_LITE : DEFS) + COMIC); const hatch = CAPS.lowp ? 0 : opts.hatch ?? (inked && !opts.ground ? 1 : 0);   // 0.49 comic hatching deep in the shade (style/ink.js COMIC); not on the ground or grass
-  const PAINT = REPAINT.replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
+  const sm = opts.shade && shade(); if (sm) { m.AddUniform('shMap', 'sampler2D', sm.tex); m.AddUniform('shBox', 'vec4', sm.box); }
+  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

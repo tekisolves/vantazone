@@ -20,7 +20,7 @@ const WOODLIGHT = `{vec2 q=(w.xz/${T.toFixed(1)}-${G(WOODS.x, WOODS.y)})/${G(WOO
 // 0.44 MOUNTAIN PAINT: carved planes (each face catches the light as one facet, softened), and its own air: the haze never hides it, it
 // turns the far side blue and lets the snow stand out over it, the way painters push a mountain back
 function mountainMaterial(scene) {
-  const m = painterly(scene, 'mountain', null, { stroke: .10, real: .5, ink: 0 }); const c = { x: 0, y: 0, z: 0 };
+  const m = painterly(scene, 'mountain', null, { stroke: .10, real: .5, ink: 0, shade: true }); const c = { x: 0, y: 0, z: 0 };
   m.AddUniform('mHaze', 'vec3', null); m.AddUniform('mFog', 'vec3', null);
   m.Fragment_Before_Lights?.('vec3 fN=normalize(cross(dFdx(vPositionW),dFdy(vPositionW)));if(dot(fN,normalW)<0.)fN=-fN;normalW=normalize(mix(normalW,fN,.38));');
   m.Fragment_Before_FragColor('{float md=distance(vPositionW,vEyePosition.xyz);float a=smoothstep(mFog.x,mFog.y*2.6,md)*mix(.86,.42,smoothstep(6.,95.,vPositionW.y));color.rgb=mix(color.rgb,mHaze,a);}');
@@ -30,12 +30,12 @@ function mountainMaterial(scene) {
 
 export function buildTerrain(scene, tier) {
   const CH = 32;   // chunk = 32 x 32 tiles (86 m)
-  const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, woods: WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
+  const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
   const mmat = mountainMaterial(scene), chunks = [];
   // 0.88 the same two materials with round windows in them, for the pieces of ground that have a crater (explore/scars.js)
   const holes = Array.from({ length: 8 }, () => new Vector4(0, 0, -1, 0)), cutter = m => { for (let i = 0; i < 8; i++) m.AddUniform('hole' + i, 'vec4', holes[i]);
     m.Fragment_MainBegin(Array.from({ length: 8 }, (_, i) => `{vec2 hd=vPositionW.xz-hole${i}.xy;if(hole${i}.z>0.&&dot(hd,hd)<hole${i}.z*hole${i}.z)discard;}`).join('')); return m; };
-  const cmat = cutter(painterly(scene, 'landCut', null, { stroke: .14, ground: 1, real: .55, woods: WOODLIGHT })), cmmat = cutter(mountainMaterial(scene)); cmat.AddUniform('wTime', 'float', 0);
+  const cmat = cutter(painterly(scene, 'landCut', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: WOODLIGHT })), cmmat = cutter(mountainMaterial(scene)); cmat.AddUniform('wTime', 'float', 0);
   const tall = (cx, cy) => { let h = 0; for (let y = cy; y <= cy + CH; y += 2) for (let x = cx; x <= cx + CH; x += 2) h = Math.max(h, mountAt(x, y)); return h > 3; };
   // one chunk at a given grid step (1 = every tile corner)
   function chunk(cx, cy, step, name) {

@@ -32,7 +32,7 @@ export async function buildTown(scene, world, tier = {}) {
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
-  paintKit(scene, kit.materials, { walls: true, gain: { Asphalt: 2.6 }, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
+  paintKit(scene, kit.materials, { walls: true, shade: H + .7, gain: { Asphalt: 2.6 }, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
   const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }
@@ -91,7 +91,7 @@ export async function buildTown(scene, world, tier = {}) {
   const skyline = buildSkyline(scene, blocks.map(b => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: H - .2, top: b.top })), { near: NEAR });
   // courtyards: worn paving at asphalt level (the terrain is sunk under the town)
   const yard = CreateGround('yard', { width: X1 - X0, height: Z1 - Z0 }, scene); yard.position.set((X0 + X1) / 2, H - .16, (Z0 + Z1) / 2);
-  yard.material = painterly(scene, 'yard', Color3.FromHexString('#504b45')); yard.receiveShadows = true; yard.freezeWorldMatrix();
+  yard.material = painterly(scene, 'yard', Color3.FromHexString('#504b45'), { shade: true, hatch: 0 }); yard.receiveShadows = true; yard.freezeWorldMatrix();
   // ground on the plateau: sidewalks and plaza at H, asphalt and courtyards 15 cm lower
   const inTown = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1;
   const plaza = (x, z) => Math.abs(x - CX) < PLAZA && Math.abs(z - CZ) < PLAZA;

@@ -27,6 +27,7 @@ import { makeTitle } from '../game/title.js';
 import { makeDayCycle } from '../style/daycycle.js';
 import { blow } from '../world/coat.js';
 import { makeBlobs } from '../world/blob.js';
+import { openShade, makeShade } from '../world/shade.js';
 import { setupPost } from '../style/post.js';
 import { makeWorldLight } from '../style/light.js';
 import { buildTerrain } from './terrain.js';
@@ -54,6 +55,7 @@ export async function explore(engine, tier) {
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = tier.name === 'LOW' ? 55 : tier.name === 'MID' ? 95 : 110; scene.fogEnd = tier.name === 'LOW' ? 180 : tier.name === 'MID' ? 300 : 360;   // (0.8.1: starts further out: the brighter sky-coloured haze was washing out the town)   // the haze hides the draw distance (and gives depth: far = paler)
   scene.skipPointerMovePicking = true;
+  if (!tier.shadows) openShade(scene);   // 0.114 phones: the painted shadows (before any ground is made: it reads them)
   await tryPacks(scene, tier);   // 0.93 can this device read packed textures? (style/packs.js)
 
   // light: warm low sun + cool sky fill (golden-hour read, like the slice)
@@ -97,6 +99,7 @@ export async function explore(engine, tier) {
   const audio = makeAudio();
   const combat = makeCombat(scene, world, kit, player, input, hud, { tier, duel: true, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
+  const shade = tier.shadows ? null : makeShade(scene, { nature, world, player, sun });   // 0.114 trees and houses cast shadows on a phone too (world/shade.js)
   setupPost(scene, player.cam, tier);
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
   const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier });
@@ -122,7 +125,7 @@ export async function explore(engine, tier) {
     // 0.45 PAUSE: the title, the options or the click-to-play screen is up: the island keeps breathing, the fight holds still
     title.poll(); if (title.open || hud.open) book.want = input.bookTap = false; const reading = book.update(dt); input.mute = book.trying; const hold = title.open || hud.open || reading || (!book.trying && gate?.style.display === 'flex');
     if (hold !== paused) { paused = hold; scene.animationTimeScale = hold ? .25 : 1; }
-    blow(dt); blobs?.update(); day.update(dt); hud.update(dt);
+    blow(dt); blobs?.update(); day.update(dt); guard('shade', () => shade?.update(dt)); hud.update(dt);
     if (title.open) { const c = scene.activeCamera, a = (titleA += dt * .03), h = player.pos;   // (the island turns slowly behind the name, seen from high up)
       c.position.set(h.x + Math.sin(a) * 60, h.y + 62, h.z + Math.cos(a) * 60); c.setTarget(new Vector3(h.x - Math.sin(a) * 60, h.y + 20, h.z - Math.cos(a) * 60)); }
     if (hold) { input.poll(dt); input.consumeLook(); }
@@ -152,5 +155,5 @@ export async function explore(engine, tier) {
     guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { shade, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

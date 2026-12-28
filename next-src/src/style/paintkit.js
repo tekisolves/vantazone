@@ -46,7 +46,7 @@ export function paintKit(scene, materials, opts = {}) {
     if (/Glass/i.test(src.name)) continue;                                  // glass stays glossy PBR (blended)
     const leaf = /Leaves|Flower|Fern|Grass|Plant/i.test(src.name), decal = /Decal/i.test(src.name);
     const m = painterly(scene, 'paint_' + src.name, src.albedoColor ? src.albedoColor.clone() : new Color3(1, 1, 1),
-      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
+      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shade: leaf ? 0 : opts.shade, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
     m.diffuseTexture = src.albedoTexture;
     m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? WALL : '') + (/Fake/i.test(src.name) ? LIT : ''));
     const gain = (opts.gain || {})[Object.keys(opts.gain || {}).find(k => src.name.includes(k))] || 1;   // per-material brightness (dark source textures)

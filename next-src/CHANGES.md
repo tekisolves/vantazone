@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.114.0 (28 Dec 2026): PHONE SHADOWS FOR TREES AND HOUSES
+Trees, rocks, stalls and houses cast shadows on a phone too. Before, only people had one, so everything else floated. Laptops keep their real shadows; nothing changes there.
+
+| I want to change... | File |
+|---|---|
+| how far it reaches, how often it is repainted, the longest a shadow gets | `SIZE`, `STEP`, `LONG` at the top of `src/world/shade.js` |
+| the shape each kind of tree throws | `SHAPE` in `src/world/shade.js` |
+| how dark, what colour the shade is | `SHADE_IN` in `src/style/painterly.js` |
+
+- **One small picture of the ground around you, seen from above.** Every tree paints a leafy shape in it, every wall a hard-edged one, pushed away from the sun. Grass, ground and streets read that picture, so a shadow follows any slope and can't float or flicker.
+- **It turns and stretches with the sun**, fades by moonlight, and a tree that falls takes its shadow with it.
+- **Never black:** the shade is the art bible's cool teal.
+- **Cost:** one read per ground pixel, no extra draws, under a millisecond to repaint (here), about once every 9 m walked.
+- **Tests:** new `tests/shade.py`.
+
 ## 0.113.0 (28 Dec 2026): TREES AND BUSHES WITH REAL LEAVES
 First of eight steps that bring the world up to the hero's level. The crowns were bare balls: you could count their corners against the sky.
 
