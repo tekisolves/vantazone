@@ -13,7 +13,7 @@ const V = (x, y, z) => new Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a, b
 export const MOVES = {
   stand:  { say: 'Stand',  cam: [24, 1.35, 3.1, .98], press() {} },
   face:   { say: 'Face',   cam: [22, 1.70, .92, 1.63], press() {} },
-  shoes:  { say: 'Trainers', cam: [58, .34, 1.15, .13], press() {} },
+  shoes:  { say: 'Shoes', cam: [58, .34, 1.15, .13], press() {} },
   walk:   { say: 'Walk',   cam: [38, 1.2, 3.5, .95], round: 9, press(t, i) { i.move.y = .4; } },
   run:    { say: 'Run',    cam: [52, 1.2, 4.2, .95], round: 22, press(t, i) { i.move.y = 1; } },
   dash:   { say: 'Dash',   cam: [128, 1.5, 5.4, .95], round: 52, press(t, i) { i.move.y = 1; i.sprint = true; i.rollHeld = t > .5; i.roll = t > .5 && !this.done; if (i.roll) this.done = true; } },
@@ -23,20 +23,24 @@ export const MOVES = {
   power:  { say: 'Power',  cam: [30, 1.1, 4.6, 1.05], at: [12, 14], press(t, i) { const u = t % 6; if (u > .5 && u < 2.6) { i.pulseHeld = true; if (!this.was) i.pulse = true; this.was = true; } else this.was = false; } },
   fly:    { say: 'Fly',    cam: [140, 1.2, 6.0, .8], round: 60, air: 34, press(t, i, P) { const m = P.mode; if (m === 'walk') { i.jump = t % .3 > .2; this.up = t; } else if (m === 'glide') i.roll = t % .3 > .2; else { i.move.y = t > this.up + 1.2 ? 1 : 0; i.rollHeld = t > this.up + 2.6; } P.rushE = 1; } },
 };
+const NOW = HEROES[HERO];                                              // (whoever is on the page: only what he owns gets a button)
 export const WEAR = {
-  hoodup: { say: 'Hood up', off: { hood: HEROES.v3.wears.hood }, on: { hood: { item: 'r3_hoodup', base: '#2f2f35', second: '#141417' } } },
+  hoodup: { say: 'Hood up', off: { hood: NOW.wears.hood }, on: { hood: { ...NOW.wears.hood, item: (NOW.wears.hood?.item || 'r4_hood') + 'up' } } },
   jacket: { say: 'Jacket', slots: ['outer', 'zip'], start: true },
   fur:    { say: 'Fur', slots: ['collar'], start: true },
+  satchel:{ say: 'Satchel', slots: ['bag'], start: true },
   tools:  { say: 'Gadgets', slots: ['waist', 'lights', 'thighR'], start: true },
   rifle:  { say: 'Rifle', set() {} },
   shades: { say: 'Glasses', start: true, set(ch, on) { ch.scene.getTransformNodeByName('shades')?.setEnabled(on); } },
 };
 
+for (const k in WEAR) if (WEAR[k].slots && !WEAR[k].slots.some(x => NOW.wears[x])) delete WEAR[k];
+
 export async function runnerShow(engine, tier) {
   const scene = await arena(engine, tier), { player: P, hero, input, combat } = scene, canvas = engine.getRenderingCanvas(), S = { move: 'stand', t: 0, play: false, clean: false, yaw: 0, tilt: 0, zoom: 1, cut: true };
   const real = { poll: input.poll, look: input.consumeLook }, FLAGS = ['jump', 'roll', 'rollHeld', 'sprint', 'fire', 'aim', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'magic', 'magicHeld', 'magicNext', 'crouch', 'crouchHeld', 'crouchTap', 'reload', 'shoulder', 'holster', 'gun', 'bookTap', 'pending', 'walk'];
   hero.holster?.snap?.(true); if (hero.holster) hero.holster.auto = false; scene.arena.set.endless = true;
-  const worn = Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, !!w.start])), kept = { ...HEROES.v3.wears };
+  const worn = Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, !!w.start])), kept = { ...NOW.wears };
   let run = {}; const light = scene.lights.find(l => l.name === 'sun').direction, FACE = Math.atan2(-light.x, -light.z) + .45;   // (he stands with the light on his face)
   // somebody else presses his buttons
   input.poll = function (dt) { if (S.play) return real.poll.call(input, dt); for (const k of FLAGS) input[k] = false; input.move.x = 0; input.move.y = 0; S.t += dt; if (S.next) { if ((S.wait -= dt) <= 0) start(S.next, true); input.mag = 0; return; } const M = MOVES[S.move]; M.press.call(run, S.t, input, P); input.mag = Math.min(1, Math.hypot(input.move.x, input.move.y));

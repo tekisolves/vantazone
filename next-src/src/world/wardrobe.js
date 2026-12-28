@@ -81,7 +81,7 @@ export async function loadWardrobe(scene, tier) {
   box.dispose();
   // 0.99 MADE-TO-MEASURE CLOTHES (tools/cloth/runner_kit.py, runner2_kit.py): more boxes of pieces in the same format. The start of a piece's name says which
   // box it's in, and only the boxes somebody in LOOKS wears from are loaded
-  const KITS = { r_: './runner_kit.glb', r2_: './runner2_kit.glb', r2s_: './runner2_start.glb', r3_: './runner3_kit.glb', r3a_: './runner3a_kit.glb' }, worn = new Set(Object.values(LOOKS).flatMap(l => Object.values(l.wears).map(w => w.item)));
+  const KITS = { r_: './runner_kit.glb', r2_: './runner2_kit.glb', r2s_: './runner2_start.glb', r3_: './runner3_kit.glb', r4_: './runner4_kit.glb', r3a_: './runner3a_kit.glb' }, worn = new Set(Object.values(LOOKS).flatMap(l => Object.values(l.wears).map(w => w.item)));
   for (const [start, file] of Object.entries(KITS)) { if (![...worn].some(n => n.startsWith(start))) continue; const kit = await LoadAssetContainerAsync(file, scene);
   for (const m of kit.meshes) { if (!m.getTotalVertices()) continue; const x = m.metadata.gltf.extras, bits = Uint8Array.from(atob(x.cover), c => c.charCodeAt(0)), idx = Array.from(m.getIndices());
     items[m.name] = { lo: idx, covers: v => bits[v >> 3] >> (v & 7) & 1, idx, ...Object.fromEntries(K.map(k => [k, Array.from(m.getVerticesData(k))])) }; }
@@ -211,7 +211,7 @@ export async function loadWardrobe(scene, tier) {
     // a coat or a half-skirt gets its strings (world/coat.js), once per person
     const long = Object.values(look.wears).map(w => ITEMS[w.item].hangs || w.item).find(n => ROWS[n]); if (long && ch.tails?.kind !== long) { ch.tails = makeTails(ch, body.skeleton, body, long); ch.tails.kind = long; }
     // springs: each follows one bone, pulled back by a soft spring (about 3 swings a second, settling quickly)
-    const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), H: spring('Head'), head: new Vector3(), anchor: ch.root.position, hairGlow: look.hairGlow }; for (const x of m.extra) x.worn = w; let isFar = false; if (far) CROWD.push(w);   // (0.50 H: the head's spring, for the hair; head: centre of the skull)
+    const spring = bone => ({ node: ch.nodes[bone + '_' + ch.tag], at: null, v: Vector3.Zero(), lag: Vector3.Zero() }), w = m.worn = { T: spring('spine_02'), L: spring('calf_l'), R: spring('calf_r'), H: spring('Head'), head: new Vector3(), anchor: ch.root.position, hairGlow: look.hairGlow, flow: look.flow }; for (const x of m.extra) x.worn = w; let isFar = false; if (far) CROWD.push(w);   // (0.50 H: the head's spring, for the hair; head: centre of the skull)
     const zero = [w.T, w.L, w.R, w.H], s0 = () => { for (const s of zero) { s.lag.setAll(0); s.at = null; } };   // (nobody sees a sleeve swing at 30 m)
     w.reset = s0; w.on = () => m.isEnabled(); w.tick = scene.onBeforeCameraRenderObservable.add(() => { if (!m.isEnabled()) return;
       if (far) { const d = Vector3.Distance(scene.activeCamera.globalPosition, ch.root.position), f = d > FAR + (isFar ? -1.5 : 0) || (w.rank ?? 0) >= FULL; w.d = d; if (f !== isFar) { isFar = f; far.isVisible = f; m.isVisible = !f; } pen.isVisible = d < FAR * (phone ? 1.6 : 2.2); if (isFar && d > FAR) { s0(w); return; } }

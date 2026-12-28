@@ -86,6 +86,22 @@ HEROES.v3 = { ...HEROES.v3a, bodyFile: 'hero_r3.glb', broad: .03, hand: 'fighter
   collar: { item: 'r3_fur', base: '#b5ab98', second: '#877d6b', third: '#cdc5b4' },
   ear: { item: 'r3_ear', base: '#1b1b1f' },
 } };
+// v4 (28 Dec 2026, Khaya): the jacket goes, everything is black and loose, and one thread of Vanta runs through him from the chest to the hands and shoes. It drifts when he is
+// calm and burns when he draws on the power (flow). Crimson velvet round the shins is the only colour. v3 with the blue jacket stays as it is. Tools: tools/cloth/runner4_kit.py
+HEROES.v4 = { ...HEROES.v3, flow: 1, wears: {
+  hair: { item: 'r4_crop' }, ear: { item: 'r4_ear', base: '#1b1b1f' },
+  legs: { item: 'r4_trousers', base: '#3d3b3d', second: '#2d2b2d', third: '#141416' },
+  top: { item: 'r4_hoodie', base: '#3a383a', second: '#262527', third: '#121214' },
+  hood: { item: 'r4_hood', base: '#424043', second: '#262527', third: '#8f9092' },
+  shins: { item: 'r4_wraps', base: '#8a1a2c', second: '#6c1222' },
+  feet: { item: 'r4_shoes', base: '#302f31', second: '#4b4a4e', third: '#6b6a70' },
+  waist: { item: 'r4_gear', base: '#2a2a2d', second: '#46464c', third: '#8f949c' },
+  lights: { item: 'r4_lights', third: VANTA_BLUE, glow: ['third'] },
+  thighR: { item: 'r4_holster', base: '#1d1d21', second: '#2e2f36', third: '#8f949c' },
+  bag: { item: 'r4_satchel', base: '#2c2c30', second: '#4b4b52', third: '#8a1a2c' },
+  hands: { item: 'r4_gloves', base: '#efebe2', second: '#26262b', third: '#8f949c' },
+  lines: { item: 'r4_lines', third: VANTA_BLUE, glow: ['third'] },
+} };
 // THE STORY'S START: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.
 // stow: he has no holster, so any gun is put away out of sight and his hands are empty (without it the game would put one in his hand)
 HEROES.start = { ...HEROES.v2, cape: null, scarf: false, stow: true, wears: {
@@ -105,6 +121,6 @@ export const EARNED = {
 export const HAS = [];   // what he has earned so far (Chapter 1: nothing)
 // who he is in each part of the game
 export const WEARS = { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' };
-const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || globalThis.VZ_RUNNER ? 'v3' : null);   // (next/?runner = his own page: src/runnerShow.js)
+const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || globalThis.VZ_RUNNER ? 'v4' : null);   // (next/?runner = his own page: src/runnerShow.js)
 for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape; }
 export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('ring') ? 'ring' : Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];

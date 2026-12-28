@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day&hero=' + HERO); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false;window.SH=0;const g=VZN.scene.player.ch.gear,f=g.fire.bind(g);g.fire=()=>{SH++;f()}")
     E("VZN.scene.onBeforeRenderObservable.add(()=>{const P=VZN.scene.player;P.glance=0;P.glanceT=1e9},-1,true)")
-    L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short||/^r3/.test(w.hands.item||''),c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
+    L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short||/^r[34]/.test(w.hands.item||''),c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
     check('LOOK', (str(L[1]).endswith('_gear') and str(L[2]).endswith('_holster') if V2 else L[1] == 'r_leather' and not L[2]) and L[4], f'{HERO}: waist {L[1]}, holster on show (thigh {L[2]}), short gloves {L[4]}')
     # (keep him from folding his arms on his own until FOLD)
     E("VZN.scene.onBeforeRenderObservable.add(()=>{if(!window.letFold)VZN.scene.player.stillT=0},-1,true)")

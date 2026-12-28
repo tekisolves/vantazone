@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'; import fs from 'fs'; import path from 'path
 const here = import.meta.dirname, pub = path.join(here, '../../../public'), out = path.join(here, 'dist'), read = f => fs.readFileSync(f), walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const P = f => path.join(pub, f);
 const FILES = { 'anims.glb': P('../../assets/anims.glb'), 'rifle.webp': path.join(here, 'rifle.webp') };                      // (the rifle's picture at 640 px: it is on his back)
-for (const f of ['wardrobe.glb', 'runner3_kit.glb', 'hero_tee.glb', 'hero_r3.glb', 'anims_x.glb', 'anims_x3.glb', 'anims_m.glb', 'anims_low.glb', 'anims_fly.glb', 'pistol.glb', 'rifle.glb', 'pistol.webp', 'cloth_pattern.webp', 'cloth_paint_s.webp', 'cloth_normal_s.webp', 'face3_paint.webp', 'fonts/display-600.woff2', 'fonts/display-800.woff2', 'fonts/mono-500.woff2', 'fonts/vantic.woff2']) FILES[path.basename(f)] = P(f);
+for (const f of ['wardrobe.glb', 'runner4_kit.glb', 'hero_tee.glb', 'hero_r3.glb', 'anims_x.glb', 'anims_x3.glb', 'anims_m.glb', 'anims_low.glb', 'anims_fly.glb', 'pistol.glb', 'rifle.glb', 'pistol.webp', 'cloth_pattern.webp', 'cloth_paint_s.webp', 'cloth_normal_s.webp', 'face3_paint.webp', 'fonts/display-600.woff2', 'fonts/display-800.woff2', 'fonts/mono-500.woff2', 'fonts/vantic.woff2']) FILES[path.basename(f)] = P(f);
 const LATER = Object.fromEntries(walk(P('sfx')).filter(f => f.endsWith('.mp3')).map(f => [path.basename(f), f])), PIECE = 420000;      // letters in one piece
 // the rest of the game (island, campaign, old scenes) stays out of this page
 const NOT_HERE = /\/src\/(explore\/explore|slice|testScene|lookScene|campaign\/campaign|ring\/ring)\.js$/;
