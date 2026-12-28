@@ -1,0 +1,47 @@
+// PRESENCE (28 Dec 2026): what he does with his arms and hands when he does "nothing". Khaya: "Have his arms do more ... his fingers too. Without looking alien."
+// Two rules from people who do this well (David Gibson on Overwatch's idles): a stance has to say who he is before he moves, and the two arms never do the same thing at the same time.
+//   THE STANCE   right side to the world: hand open and low by the holster, fingers curved like a man who draws fast. Left arm up under the half cape, thumb in his belt. That's all you see of it
+//   THE ACTS     now and then, one of six small things only he would do. Each has a beginning (the hand gathers), a middle that holds, and an end that settles. Never the same one twice in a row
+// Every hand is a place measured from his chest: [toward his right, up, forward] in metres; f = where the fingers point, t = where the thumb points, e = where the elbow goes, h = shape (world/hands.js), k = how strongly
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+const S = (t, r, l, o = {}) => ({ t, r, l, ...o });
+const R0 = { p: [.325, -.462, .085], f: [.10, -.96, .22], th: [-.25, .05, .96], e: [.75, .05, -.65], h: 'ready' }, L0 = { p: [-.105, -.248, .192], f: [.86, -.36, .22], th: [.12, .92, .30], e: [-.85, -.25, -.35], h: 'hook' };
+export const STANCE = { r: R0, l: L0 };
+export const ACTS = {
+  // the Vanta answers: he turns his palm up, opens it finger by finger, looks at the light run through him, and closes his hand on it
+  thread: { len: 5.6, keys: [S(0), S(.8, { p: [.165, -.225, .330], f: [-.38, .10, .92], th: [.90, .30, .28], e: [.70, -.62, -.30], h: 'open' }, null, { look: [.18, .30] }), S(1.7, { p: [.150, -.165, .345], f: [-.40, .30, .86], th: [.92, .25, .25], e: [.72, -.60, -.30], h: 'fan', wave: 1 }, null, { look: [.14, .32], glow: .75 }), S(3.4, { p: [.150, -.155, .345], f: [-.36, .36, .86], th: [.92, .22, .25], e: [.72, -.60, -.30], h: 'fan', wave: 1 }, null, { look: [.14, .30], glow: 1 }), S(3.75, { p: [.165, -.170, .325], f: [-.30, .30, .90], th: [.70, .66, .20], e: [.72, -.60, -.30], h: 'fist' }, null, { look: [.10, .12], glow: .15 }), S(4.5, { p: [.200, -.235, .300], f: [-.20, .05, .97], th: [.30, .93, .10], e: [.72, -.60, -.30], h: 'fist' }, null, { look: [0, 0] }), S(5.6)] },
+  // he settles the collar with two fingers
+  collar: { len: 3.4, keys: [S(0), S(.75, { p: [.115, .085, .215], f: [-.46, .86, -.10], th: [-.55, -.10, -.80], e: [.86, -.45, -.10], h: 'pinch' }, null, { look: [-.20, -.04], lean: .03 }), S(1.35, { p: [.120, .060, .235], f: [-.44, .87, -.05], th: [-.55, -.10, -.80], e: [.88, -.42, -.10], h: 'pinch' }, null, { look: [-.26, -.07], lean: .03 }), S(1.9, { p: [.135, .070, .225], f: [-.40, .90, 0], th: [-.55, -.10, -.80], e: [.88, -.42, -.10], h: 'open' }, null, { look: [-.10, 0] }), S(3.4)] },
+  // pulls the left glove tight, tries the fingers one by one, makes a fist
+  glove: { len: 5.0, keys: [S(0), S(.9, { p: [.030, -.175, .325], f: [-.92, -.05, .30], th: [.15, .80, .55], e: [.90, -.30, -.10], h: 'grip' }, { p: [-.145, -.180, .330], f: [.62, .52, .58], th: [.50, .30, -.80], e: [-.88, -.40, -.10], h: 'open' }, { look: [-.10, .30] }), S(1.45, { p: [.005, -.200, .320], f: [-.92, -.10, .30], th: [.15, .80, .55], e: [.90, -.30, -.10], h: 'grip' }, { p: [-.140, -.160, .335], f: [.52, .68, .52], th: [.50, .30, -.80], e: [-.88, -.40, -.10], h: 'fan' }, { look: [-.12, .30] }), S(2.2, { p: [.205, -.330, .235], f: [-.30, -.70, .62], th: [-.30, .55, .78], e: [.86, -.10, -.45], h: 'relaxed' }, { p: [-.140, -.120, .345], f: [.40, .82, .42], th: [.55, .10, -.82], e: [-.88, -.45, -.10], h: 'fan', wave: 1 }, { look: [-.14, .26] }), S(3.3, R0, { p: [-.140, -.120, .345], f: [.40, .82, .42], th: [.55, .10, -.82], e: [-.88, -.45, -.10], h: 'fist' }, { look: [-.10, .18], glow: .35 }), S(5.0)] },
+  // checks the holster without looking at it: his eyes stay on the horizon
+  draw: { len: 4.2, keys: [S(0), S(.6, { p: [.255, -.585, .020], f: [.02, -.97, .22], th: [-.35, .10, .93], e: [.70, .10, -.70], h: 'open' }, null, { look: [.42, -.03], turn: .10 }), S(1.2, { p: [.245, -.600, .005], f: [0, -.98, .18], th: [-.35, .10, .93], e: [.70, .10, -.70], h: 'drum', wave: 1 }, null, { look: [.50, -.04], turn: .14 }), S(2.8, { p: [.245, -.600, .005], f: [0, -.98, .18], th: [-.35, .10, .93], e: [.70, .10, -.70], h: 'drum', wave: 1 }, null, { look: [-.30, -.02], turn: -.05 }), S(4.2)] },
+  // fist into palm, once, and a slow turn of the neck: ready when you are
+  palm: { len: 4.2, keys: [S(0), S(.7, { p: [.110, -.120, .300], f: [-.55, .30, .78], th: [-.10, .92, -.35], e: [.90, -.38, -.10], h: 'fist' }, { p: [-.125, -.135, .300], f: [.42, .72, .55], th: [-.10, .60, -.78], e: [-.90, -.38, -.10], h: 'open' }, { look: [.05, .10] }), S(.98, { p: [.042, -.120, .318], f: [-.62, .30, .72], th: [-.10, .92, -.35], e: [.92, -.36, -.08], h: 'fist' }, { p: [-.075, -.130, .318], f: [.44, .74, .50], th: [-.10, .60, -.78], e: [-.92, -.36, -.08], h: 'hold' }, { look: [0, .05], glow: .45, hit: 1 }), S(2.7, { p: [.042, -.135, .312], f: [-.62, .28, .72], th: [-.10, .92, -.35], e: [.92, -.36, -.08], h: 'fist' }, { p: [-.075, -.145, .312], f: [.44, .74, .50], th: [-.10, .60, -.78], e: [-.92, -.36, -.08], h: 'hold' }, { look: [-.16, -.02], tilt: .16 }), S(4.2)] },
+  // the sign: two fingers up before his chest, the old way to call a power, and the air goes quiet
+  sign: { len: 4.4, keys: [S(0), S(.8, { p: [.105, -.010, .270], f: [-.26, .95, .14], th: [-.72, -.10, -.66], e: [.62, -.78, .02], h: 'sign' }, null, { look: [0, .16] }), S(2.6, { p: [.100, .010, .270], f: [-.24, .96, .12], th: [-.72, -.10, -.66], e: [.62, -.78, .02], h: 'sign' }, null, { look: [0, .10], glow: .9 }), S(3.0, { p: [.200, -.120, .345], f: [.28, .55, .78], th: [-.80, .45, .20], e: [.88, -.46, -.05], h: 'open' }, null, { look: [.06, -.03], glow: .1 }), S(4.4)] },
+};
+const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }, V = new Vector3(), lerp = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+
+export function makePresence() {
+  const P = { act: null, t: 0, wait: 2.2, last: '', k: 0, glow: 0, look: [0, 0], turn: 0, tilt: 0, hands: null, force: null };
+  // one side of a key: what the key says, or the stance
+  const side = (key, s) => key[s] || STANCE[s];
+  // the hand at time t: between two keys it moves on a small arc (out from the body), never on a straight line
+  function hand(A, t, s) { if (!A) return { ...STANCE[s], p: [...STANCE[s].p], a: STANCE[s].h, b: STANCE[s].h, m: 0, wave: 0 }; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = side(K[i], s), b = side(K[i + 1], s), u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)), arc = Math.sin(u * Math.PI) * Math.min(.05, Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) * .22), p = mix3(a.p, b.p, u); p[0] += (s === 'r' ? 1 : -1) * arc; p[2] += arc * .6;
+    return { p, f: mix3(a.f, b.f, u), th: mix3(a.th, b.th, u), e: mix3(a.e, b.e, u), a: a.h, b: b.h, m: u, wave: lerp(a.wave || 0, b.wave || 0, u) }; }
+  const soft = (A, t, n, d) => { if (!A) return d; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = K[i][n] ?? d, b = K[i + 1][n] ?? d, u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)); return Array.isArray(d) ? [lerp(a[0], b[0], u), lerp(a[1], b[1], u)] : lerp(a, b, u); };
+  // on: he stands at rest with free hands. ctx: the style layer's own tools (world/style.js)
+  P.update = (dt, on, breath, { C, R, U, F, armIK, orient, HAND, rot, spine, neck, head, refresh, hands }) => {
+    P.k += ((on ? 1 : 0) - P.k) * (1 - Math.exp(-dt / (on ? .20 : .07))); if (!on) { if (P.act) { P.act = null; P.wait = 1.6; } P.glow *= Math.exp(-dt / .1); P.hands = null; if (P.k < .004) { P.k = 0; return 0; } }
+    if (on) { if (P.act) { P.t += dt; if (P.t >= ACTS[P.act].len) { P.last = P.act; P.act = null; P.wait = 2.4 + Math.random() * 3.2; } } else if ((P.wait -= dt) <= 0 || P.force) { const all = Object.keys(ACTS).filter(n => n !== P.last); P.act = P.force || all[Math.floor(Math.random() * all.length)]; P.force = null; P.t = 0; } }
+    const A = P.act && ACTS[P.act], e = P.k * P.k * (3 - 2 * P.k), b = Math.sin(breath), r = hand(A, P.t, 'r'), l = hand(A, Math.max(0, P.t - .07), 'l'), dir = q => R.scale(q[0]).addInPlace(U.scale(q[1])).addInPlace(F.scale(q[2])).normalize(), at = q => C.add(R.scale(q[0])).addInPlace(U.scale(q[1])).addInPlace(F.scale(q[2]));
+    const look = soft(A, P.t, 'look', [0, 0]), turn = soft(A, P.t, 'turn', 0), tilt = soft(A, P.t, 'tilt', 0); P.glow = soft(A, P.t, 'glow', 0) * e;
+    // the body goes with the hand: a turn of the chest, a tilt of the head. He stands three-quarters on, never square like a doll
+    for (const s of spine) rot(s, U, (turn - .035) * e / spine.length); rot(neck, U, look[0] * .4 * e); rot(head, U, look[0] * .6 * e); rot(neck, R, look[1] * .35 * e); rot(head, R, look[1] * .65 * e); rot(head, F, tilt * e); refresh(neck);
+    r.p[1] += b * .006; l.p[1] += Math.sin(breath - .5) * .005; r.p[0] += Math.sin(breath * .37) * .004;
+    armIK('r', at(r.p), dir(r.e), e); armIK('l', at(l.p), dir(l.e), e);
+    orient(hands.r, HAND.fingers, dir(r.f), e); orient(hands.r, HAND.thumb, dir(r.th), e * .9); orient(hands.l, HAND.fingers, dir(l.f), e); orient(hands.l, HAND.thumb, dir(l.th), e * .9);
+    P.hands = { r, l, e }; return e; };
+  return P;
+}

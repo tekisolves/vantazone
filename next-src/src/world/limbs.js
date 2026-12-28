@@ -194,7 +194,7 @@ export class Limbs {
     const ch = this.ch, st = ch.style, s = this.s || {}, w = this.w, clip = ch.clipHold || (ch.state.F ? 1 : 0);
     if (!this.hero) { const v = ch.state.L === 'Jog_Fwd_Loop' ? 4.4 : ch.state.L === 'Walk_Loop' ? 1.6 : 0, up = ch.state.U === 'aim' || ch.state.U === 'Pistol_Shoot' ? 1 : 0; return { v, free: (1 - clip) * (up ? .35 : .8), moving: false, loose: { l: up ? 0 : .7, r: up ? 0 : .35 } }; }
     const up = clamp((st.supportW || 0) * 1.4), power = clamp(Math.max(w.ward, w.coil, w.strike, w.guard, w.bolt, w.throw)), walk = ch.state.L === 'loco' && s.ground;
-    const free = (1 - clip) * (1 - .9 * up) * (1 - power) * (walk ? 1 : .0) * (1 - clamp(w.rush * 1.2)), gun = ch.gear?.gun && (!ch.holster || ch.holster.inHand), busy = clamp(Math.max(w.plant, power, st.easeH || 0, st.push >= 0 ? 1 : 0, ch.holster?.reach || 0));
+    const free = (1 - clip) * (1 - .9 * up) * (1 - power) * (walk ? 1 : .0) * (1 - clamp(w.rush * 1.2)), gun = ch.gear?.gun && (!ch.holster || ch.holster.inHand), busy = clamp(Math.max(w.plant, power, (st.present || 0) * .8, st.easeH || 0, st.push >= 0 ? 1 : 0, ch.holster?.reach || 0));
     return { v: s.speed ?? 0, free, moving: (s.speed ?? 0) > .25, loose: { l: (1 - busy) * (1 - w.grass) * (1 - up), r: (1 - busy) * (1 - up) * (gun ? .3 : 1) } };
   }
 
@@ -507,6 +507,7 @@ export class Limbs {
       // 0.102 loose = nothing in the hand and nothing being done with it: it hangs by its own weight and drifts slowly (world/hands.js HAND_LIFE)
       const F = ch.state.F && clipHands(ch.state.F) ? 1 : 0, busy = Math.max(F, this.w.coil || 0, this.w.strike || 0, this.w.guard || 0, this.w.hook || 0, this.w.ward || 0, this.w.plant || 0, this.w.clench || 0, this.force ? 1 : 0);
       const sup = st ? clamp((st.supportW || 0) * 1.25) : 0; H.l.loose = clamp(1 - Math.max(busy, sup)); H.r.loose = gunOn ? 0 : clamp(1 - busy); } else H.l.loose = H.r.loose = .5;
+    { const pr = st?.presence?.hands; if (this.hero && !dead && pr && pr.e > .02) for (const sd of ['l', 'r']) { const q = pr[sd], h = H[sd], w = 30 * pr.e; h.want(q.a, w * (1 - q.m)); h.want(q.b, w * q.m); h.wave = q.wave * pr.e; h.loose *= .45; } }
     if (this.wallGrip > .05 && this.wallHand) H[this.wallHand].want('plant', this.wallGrip * 7);
     if (!dead) this.palms?.shape(H);
     H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)

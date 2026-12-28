@@ -267,6 +267,16 @@ export const SHAPES = {
   brush:   { thumb: [.05, .0, .22, .15],     index: [.16, .30, .14, .12], middle: [.24, .38, .16, .04], ring: [.28, .42, .16, -.04], pinky: [.24, .42, .2, -.14] },
   // pushing with the palm (world/palms.js): the hand bent back, fingers open and curved a little away from the jet
   push:    { thumb: [-.05, -.35, .12, .1], index: [.02, .20, .10, .12], middle: [.06, .26, .12, .02], ring: [.10, .30, .13, -.07], pinky: [.08, .28, .14, -.20] },
+  // THE RUNNER v5's HANDS (world/presence.js). ready: a man who draws fast, every finger already half way there. hook: thumb over the belt, fingers lying on it. fan: the open hand a power sits in.
+  // pinch: cloth between thumb and two fingers. grip: round a wrist. hold: a palm that takes a fist. drum: fingertips on leather. sign: two fingers up, the rest folded under the thumb
+  ready:   { thumb: [.10, .12, .30, .2],  index: [.24, .46, .20, .05],  middle: [.42, .62, .24, .01], ring: [.56, .74, .26, -.02], pinky: [.46, .70, .28, -.12] },
+  hook:    { thumb: [-.05, -.15, .35, .3], index: [.52, .58, .22, .03], middle: [.60, .66, .24, 0], ring: [.68, .74, .26, 0], pinky: [.72, .80, .30, -.04] },
+  fan:     { thumb: [-.12, -.42, .20, .15], index: [.06, .30, .16, .20], middle: [.16, .40, .20, .04], ring: [.28, .50, .22, -.10], pinky: [.22, .46, .24, -.30] },
+  pinch:   { thumb: [.36, .62, .42, .25], index: [.78, .82, .30, 0], middle: [.88, .92, .34, 0], ring: [1.10, 1.10, .45, 0], pinky: [1.16, 1.16, .5, -.05] },
+  grip:    { thumb: [.30, .55, .45, .3],  index: [.92, 1.05, .45, .02], middle: [.98, 1.10, .48, 0], ring: [1.02, 1.14, .50, 0], pinky: [1.02, 1.16, .52, -.03] },
+  hold:    { thumb: [.12, .20, .30, .2],  index: [.42, .60, .28, .06], middle: [.48, .68, .30, .01], ring: [.54, .74, .32, -.04], pinky: [.50, .74, .34, -.12] },
+  drum:    { thumb: [.05, .05, .25, .15], index: [.30, .40, .20, .06], middle: [.36, .46, .22, .01], ring: [.40, .50, .24, -.04], pinky: [.36, .50, .26, -.12] },
+  sign:    { thumb: [.62, .95, .55, .4],  index: [.02, .04, .03, .03], middle: [.03, .05, .03, -.03], ring: [1.45, 1.55, .85, 0], pinky: [1.50, 1.60, .9, 0] },
   // reaching for the ground in a slide: pressed flat, fingers spread to take the weight (this one IS flat: the ground makes it so)
   plant:   { thumb: [-.2, -.6, 0, 0],    index: [-.1, .05, .1, .22], middle: [-.1, .05, .1, .06], ring: [-.08, .06, .1, -.12], pinky: [-.05, .08, .1, -.3] },
 };
@@ -352,6 +362,7 @@ export class Hand {
         if (this.flutter > 0 && i < 3) target += this.flutter * .12 * Math.sin(this.T * 13 + FINGER_NAMES.indexOf(f) * 1.7 + i);
         if (K > .01 && i < 3) { const n = FINGER_NAMES.indexOf(f), w = f === 'thumb' ? .4 : 1;
           target += K * w * (this.own[f] * (i === 2 ? .4 : 1) + (i === 1 ? HAND_LIFE.turnUp * this.turn : 0) + HAND_LIFE.drift * (i === 2 ? .3 : 1) * (Math.sin(this.T * (1.05 + .17 * n) + n * 1.9) * .6 + Math.sin(this.T * (.43 + .07 * n) + n * 2.7) * .4)); }
+        if (this.wave > .01 && i < 2) { const n = FINGER_NAMES.indexOf(f); target += this.wave * (i ? .26 : .20) * Math.sin(this.T * 5.2 - n * .85); }      // one after the other, like a hand on a table
         if (this.squeeze > 0 && f === 'index' && i > 0) target += this.squeeze * .32;   // the trigger finger presses on a shot
         // critically damped spring (exact): no overshoot, no jitter, same feel at any frame rate
         const j0 = this.cur[f][i] - target, j1 = this.vel[f][i] + j0 * y;
@@ -360,7 +371,7 @@ export class Hand {
       }
       this.write(f);
     }
-    this.flutter = 0; this.squeeze = Math.max(0, this.squeeze - dt * 9);
+    this.flutter = 0; this.wave = 0; this.squeeze = Math.max(0, this.squeeze - dt * 9);
   }
   // set one finger's three joints from its angles
   write(f) {

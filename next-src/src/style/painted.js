@@ -31,7 +31,7 @@ const LIGHT = `
  float f=1.-clamp(dot(N,V),0.,1.),r=max(dot(N,pRim),0.);c+=pRimC*pow(f,2.6)*r*(.05+alb*1.1)*ao*mix(1.,.8,skin);
  float way=abs(vHome.x)*1.1+abs(vHome.y-1.40),p=pow(.5+.5*sin(way*5.2-pTime*(1.5+3.*pPower)),4.);
  if(velvet>.5){vec2 q=vMixUV;float nap=texture2D(mixTex,q*7.).r;float edge=smoothstep(.030,.026,q.y),line=smoothstep(.0022,.0010,abs(q.y-.0325));                     // VELVET: dark where you look straight into the pile, light along every fold's shoulder. A satin hem, and one bronze thread along it
-  vec3 deep=vec3(.150,.0040,.0100)*(.72+.56*nap);deep*=mix(.50,1.12,pow(f,.8));vec3 v=deep*(amb*1.05+pWarm*k)+pWarm*vec3(.30,.020,.032)*pow(f,2.4)*(.25+.75*a)*ao+pCool*vec3(.10,.014,.030)*pow(f,3.);
+  vec3 deep=vec3(.118,.0032,.0085)*(.72+.56*nap);deep*=mix(.50,1.12,pow(f,.8));vec3 v=deep*(amb*1.05+pWarm*k)+pWarm*vec3(.17,.012,.022)*pow(f,2.6)*(.25+.75*a)*ao+pCool*vec3(.10,.014,.030)*pow(f,3.);
   vec3 sat=vec3(.075,.0030,.0070)*(amb+pWarm*k)+pWarm*vec3(.22,.05,.05)*pow(max(dot(N,H),0.),26.)*a;v=mix(v,sat,edge);v=mix(v,vec3(.36,.20,.085)*(amb+pWarm*k)+pWarm*vec3(.5,.34,.18)*pow(max(dot(N,H),0.),18.)*a*.6,line*smoothstep(.012,.004,fwidth(q.y)));c=v+pRimC*pow(f,3.)*r*vec3(.30,.05,.07)*ao;}
  float glow=smoothstep(.16,.62,mx.b)*(1.-step(.5,velvet));vec3 van=mix(vec3(.05,.42,1.55),vec3(.55,1.1,1.9),clamp(p*.6+pPower*.5,0.,1.));
  c=c*(1.-.8*glow)+van*glow*(.55+.75*p+1.3*pPower);
@@ -45,7 +45,7 @@ const LIGHT = `
   c=mix(c*(1.-(.34*ha+.26*hb)*(1.-.45*skin)),c+vec3(.0060,.0072,.0098)*(ha+.7*hb)*ao,bl);
   c*=1.-.55*smoothstep(.55,.20,ao)*(1.-glow);}
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}
-`;
+`.replace(/\/\/.*$/gm, '');      // (the notes are for people: a ; inside one would cut the shader in two)
 export function painted(scene, name, { color, normal, mix, skin = 0, bump = 1, lining = 0, world = 0, velvet = 0, sway = 0 }) {
   const m = new CustomMaterial(name, scene); m.diffuseTexture = color; if (normal) { m.bumpTexture = normal; normal.level = bump; } m.specularColor = new Color3(0, 0, 0); m.useAlphaFromDiffuseTexture = false;
   m.AddUniform('mixTex', 'sampler2D', mix); const P = world ? inWorld(scene) : PAINT; for (const [n, v] of [['pKey', P.key], ['pRim', P.rim], ['pWarm', P.warm], ['pCool', P.cool], ['pUnder', P.under], ['pRimC', P.rimCol]]) m.AddUniform(n, 'vec3', v);

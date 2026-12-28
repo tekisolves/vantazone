@@ -4,14 +4,16 @@ def act(*o):
     bpy.ops.object.select_all(action='DESELECT')
     for x in o:x.hide_set(False);x.select_set(True)
     bpy.context.view_layer.objects.active=o[0]
-body=[O['LOW_'+g] for g in 'ABCD'];act(*body);bpy.ops.object.join();b=O['LOW_A'];b.name='outfit';O['LOW_S'].name='shades';O['LOW_H'].name='head';O['LOCS'].name='locs'
+body=[O['LOW_'+g] for g in 'ABCDEFGI'];act(*body);bpy.ops.object.join();b=O['LOW_A'];b.name='outfit'
+with bpy.data.libraries.load(W+'scarf.blend') as (f_,t_):t_.objects=['scarf']
+S.collection.objects.link(t_.objects[0]);O['scarf'].parent=None;O['LOW_S'].name='shades';O['LOW_H'].name='head';O['LOCS'].name='locs';O['CREST'].name='crest'
 FACE=('Eye','Lip','Jaw','Mouth','Cheek','brow','Nose','Cani','Mass','Tong')
 kill=[x.name for x in rig.data.bones if any(k in x.name for k in FACE)]
 def par(n):
     x=rig.data.bones[n]
     while x.name in kill:x=x.parent
     return x.name
-for n in('outfit','shades','head','locs'):
+for n in('outfit','shades','head','locs','scarf','crest'):
     o=O[n];G={g.index:g.name for g in o.vertex_groups};new={}
     for v in o.data.vertices:
         w={}

@@ -18,7 +18,7 @@ export async function loadWhole(scene, name, tier) {
   function velvet(lie, sway) { const c = pic('s_color', 1), n = pic('s_normal', 1), x = pic('s_mix', 1); for (const t of [c, n]) t.uScale = t.vScale = 7; return painted(scene, lie ? 'v5scarf' : 'v5cape', { color: c, normal: n, mix: x, bump: .55, world: 1, velvet: 1, sway }); }
   const M = { outfit: painted(scene, 'v5cloth', { ...cloth, skin: 1, lining: 2, world: 1, sway: 1 }), head: painted(scene, 'v5skin', { ...face, skin: 1, world: 1 }), locs: painted(scene, 'v5hair', { ...locs, world: 1 }), shades: painted(scene, 'v5glass', { ...cloth, world: 1 }), crest: painted(scene, 'v5crest', { color: pic('crest'), mix: pic('crest_mix'), world: 1, sway: 1 }), scarf: velvet(1, 2), cape: velvet(0, 0) };
   M.cape.vzCull = true;
-  for (const m of Object.values(M)) { m.backFaceCulling = !!m.vzCull; m.twoSidedLighting = !m.vzCull; }
+  for (const m of Object.values(M)) { m.backFaceCulling = !!m.vzCull; m.twoSidedLighting = !m.vzCull && m !== M.scarf; }
   const LINE = { outfit: .0019, head: .0011, locs: .0009, shades: .0007, crest: .0005, scarf: .0021 }, parts = [];
   for (const a of box.animationGroups) a.stop();
   for (const m of box.meshes) if (m.getTotalVertices()) { const g = k => m.getVerticesData(k), names = m.skeleton.bones.reduce((o, b) => { o[b._index ?? m.skeleton.bones.indexOf(b)] = fit.names[b.name] || 'Head'; return o; }, []);
@@ -43,7 +43,7 @@ export async function loadWhole(scene, name, tier) {
       acc.set((vel.x - ox) / dt + vel.x * .9, (vel.y - oy) / dt + vel.y * .9, (vel.z - oz) / dt + vel.z * .9);      // (how hard he is pushed, and the air he runs into)
       const f = ch.root.getDirection(Vector3.Forward()), u = ch.root.getDirection(Vector3.Up()), r = ch.root.getDirection(Vector3.Right()); moveCloths(Vector3.Dot(acc, r), Vector3.Dot(acc, u), Vector3.Dot(acc, f), dt); });
     // the power he draws on lights the thread that runs through him
-    scene.onBeforeRenderObservable.add(() => { const w = ch.outfit?.worn, dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), want = Math.min(1, Math.max(w?.charge || 0, w?.vanta || 0)); PAINT.t += dt; PAINT.power += (want - PAINT.power) * (1 - Math.exp(-dt / .09)); });
+    scene.onBeforeRenderObservable.add(() => { const w = ch.outfit?.worn, dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000), want = Math.min(1, Math.max(w?.charge || 0, w?.vanta || 0, ch.whole?.idleGlow || 0)); PAINT.t += dt; PAINT.power += (want - PAINT.power) * (1 - Math.exp(-dt / .09)); });
     hide();
     function hide() { for (const m of ch.meshes) if (!m.name.startsWith('whole_') && m.skeleton) m.isVisible = false; for (const m of ch.outfit?.extra || []) m.isVisible = false; }
   };

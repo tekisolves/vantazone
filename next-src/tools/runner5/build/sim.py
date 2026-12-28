@@ -1,6 +1,6 @@
 from kit import *
 import time
-GH,BH,GP,BP,STEPS=1.055,.12,1.06,.10,420
+GH,BH,GP,BP,STEPS=1.050,.34,1.050,.32,420      # heavy canvas: stiff to bend, so few folds, and big ones
 bpy.ops.wm.open_mainfile(filepath='/home/claude/base/w/parts.blend')
 O=bpy.data.objects;S=bpy.context.scene
 def act(*o):
@@ -43,12 +43,12 @@ def armfr(p):
 q,c,t=armfr(v)
 sl=ss(.17,.25,ax)*ss(.0,.12,t)                    # how much of a point is sleeve
 cuff=ss(.90,.955,t)
-r=q-c;k=1+sl*((.17-.11*ss(.45,.92,t))*(1-cuff)+.03*np.sin(np.pi*np.clip(t,0,1)))
+r=q-c;k=1+sl*((.085-.045*ss(.45,.92,t))*(1-cuff)+.03*np.sin(np.pi*np.clip(t,0,1)))
 q2=c+r*k[:,None];q2[:,2]-=sl*(1-cuff)*.012
 new=q2.copy();new[:,0]*=np.where(s==0,1,s)
 body=1-sl;hem=ss(.955,.90,z)
 f=body*ss(1.50,1.36,z)
-new[:,0]*=1+f*(.045-.01*hem);cy=-.015;new[:,1]=cy+(new[:,1]-cy)*(1+f*(.095-.03*hem))
+new[:,0]*=1+f*(.018-.004*hem);cy=-.015;new[:,1]=cy+(new[:,1]-cy)*(1+f*(.045-.012*hem))
 new[:,2]-=body*ss(1.2,.92,z)*.025                  # longer body
 new[:,2]+=body*0
 setV(hood,new)
@@ -61,8 +61,8 @@ arm=(wr-el)/np.linalg.norm(wr-el);m=cf>.02;ct=q[m]-c[m];tq=c[m]+arm*.012+ct*1.03
 TG={'hoodie':tg-new}
 v=V(pants);x,y,z=v.T.copy();s=np.sign(x);lx=.105;ly=-.005
 u=ss(.95,.74,z);low=ss(.56,.22,z)                  # leg fullness, gathered hem
-kx=1+u*(.20-.15*low);ky=1+u*(.18-.13*low)
-new=v.copy();cx=s*(lx+.028*u);new[:,0]=np.where(abs(x)<.004,0,cx+(x-s*lx)*kx);new[:,1]=ly+(y-ly)*ky
+kx=1+u*(.065-.045*low);ky=1+u*(.060-.040*low)
+new=v.copy();cx=s*(lx+.012*u);new[:,0]=np.where(abs(x)<.004,0,cx+(x-s*lx)*kx);new[:,1]=ly+(y-ly)*ky
 new[:,2]=np.where(z<.9,.9-(.9-z)*(.9-.205)/(.9-.20),z)   # hem finishes on the shin
 setV(pants,new);h=np.maximum(ss(.285,.245,z),0);grp(pants,'PIN',np.maximum(ss(.93,.97,z),h))
 tg=new.copy();m=h>.02;tg[m,0]=s[m]*(.112+(x[m]*s[m]-.112)*.74);tg[m,1]=.012+(y[m]-.012)*.70;tg[m,2]=new[m,2]*.6+.142

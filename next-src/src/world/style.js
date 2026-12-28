@@ -17,6 +17,7 @@
 //             player asks for, as ONE line (no hunch). The lean itself comes from the ankles (player.js tilts the body)
 //   arms      both arms placed by angle (upper arm swing + elbow bend) and 2-bone aim, swinging with the stride
 // Cost: about 10 bone rotations + 4 bone aims per frame for the hero only. Troopers don't get it.
+import { makePresence } from './presence.js';
 import { beatDt } from './beat.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
@@ -430,7 +431,9 @@ export function makeStyle(scene, ch) {
     // elbow soft, hand by the thigh. The head keeps its slow look around (player.js glances); the chest turns a little with it. Measured
     // from his chest, so breathing and the weight shift carry it.
     { const inH = !ch.holster || ch.holster.state === 'in'; p.easeH = (p.easeH ?? 0) + ((p.fold && inH ? 1 : 0) - (p.easeH ?? 0)) * (1 - Math.exp(-dt / (p.fold && inH ? .22 : .08)));
-      const t = Math.min(p.foldW, p.easeH);
+      // the Runner v5 has his own way of standing (world/presence.js), from the moment he stops
+      if (ch.whole) { const Pr = p.presence || (p.presence = makePresence()); refresh(neck); p.present = Pr.update(dt, !!p.rest && inH && !ch.state.F && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1), breath, { C: spine[2].getAbsolutePosition(), R, U, F, armIK, orient: orientBone, HAND, rot, spine, neck, head, refresh, hands: { r: ARM.r[2], l: ARM.l[2] } }); ch.whole.idleGlow = Pr.glow; p.easeH = 0; }
+      const t = ch.whole ? 0 : Math.min(p.foldW, p.easeH);
       if (t > .002) { refresh(neck); const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), b = Math.sin(breath) * .005, e = t * t * (3 - 2 * t);
         if (head && p.look) rot(spine[2], U, p.look * .18 * e);                                                                          // (the chest follows the glance a little)
         armIK('r', at(.215, -.455 + b, -.035), R.scale(1).addInPlace(F.scale(-.45)).addInPlace(U.scale(.1)).normalize(), e);           // right hand on the hip, elbow out and back

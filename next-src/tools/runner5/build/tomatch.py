@@ -53,4 +53,4 @@ for s,S in(('l','L'),('r','R')):
     for a,b in(('Clavicle','clavicle'),('UpperArm','upperarm'),('Forearm','lowerarm'),('Hand','hand'),('Thigh','thigh'),('Calf','calf'),('Foot','foot'),('Toe0','ball')):MAP[S+' '+a]=b+'_'+s
     for f,n in(('0','thumb'),('1','index'),('2','middle'),('3','ring'),('4','pinky')):
         for i in range(3):MAP[S+' Finger'+f+(str(i) if i else '')]='fh_%s%d_%s'%(n,i+1,s)
-d_=json.load(open('match.json'));d_['names']={'Bip01 '+k:v for k,v in MAP.items()};import json as j_;j_.dump(d_,open('/home/claude/vantazone/next-src/public/runner5/match.json','w'),separators=(',',':'))
+d_=json.load(open('match.json'));d_['scarfTop']=[[round(x,4) for x in p] for p in json.load(open('scarf_top.json'))];d_['names']={'Bip01 '+k:v for k,v in MAP.items()};import json as j_;j_.dump(d_,open('/home/claude/vantazone/next-src/public/runner5/match.json','w'),separators=(',',':'))

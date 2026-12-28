@@ -9,7 +9,7 @@ add('Adults/Male_Adult_12',{'head':('head',None)},True)
 add('Adults/Male_Adult_20',{'torso':('body',[0,2,3]),'hood':('body',[1]),'cords':('body',[2,3]),'tee':('body',[14]),'torsoSl':('body',[4,5])})
 add('Adults/Male_Adult_18',{'sl18':('body',[3,4,8,23]),'legs18':('body',[9,10])})
 add('Adults/Male_Adult_04',{'sl04':('body',[3,13]),'shoe':('body',[24,25,26,27,28]),'shoeR':('body',[21,22,20])})
-add('Professions/Police_Male_02',{'glove':('body',list(range(9,20))+list(range(21,32))),'slP':('body',[8,20]),'legR':('body',[0]),'legL':('body',[1,2,32]),'thigh':('equipment',[5,6,7,8,9,10]),'pouch':('equipment',[13,14,15]),'pouch2':('equipment',[16,17,18]),'belt':('body',[4,5])})
+add('Professions/Police_Male_02',{'glove':('body',list(range(9,20))+list(range(21,32))),'slP':('body',[8,20]),'legR':('body',[0]),'legL':('body',[1,2,32]),'thigh':('equipment',[5,6,7,8,9,10]),'pouch':('equipment',[13,14,15]),'pouch2':('equipment',[16,17,18]),'belt':('body',[4,5]),'boot':('body',[34,35,36])})
 add('Professions/Sports_Male_01',{'body':('body',None)})
 relink()
 from scipy.spatial import cKDTree
