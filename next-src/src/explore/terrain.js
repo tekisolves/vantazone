@@ -27,6 +27,9 @@ function groundMap(scene) { const W = SPAN + 1, d = new Uint8Array(W * W * 4), b
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = i + X0, y = j + X0, o = (j * W + i) * 4, rd = roadD(x, y), wd = polyD(x, y, RIVER);
     d[o] = b(rd / RD); d[o + 1] = b(wd / WD); d[o + 2] = b(Math.min(1, Math.max(0, rectD(x, y, CITY) / 3)) * (inRect(x, y, FARM, 0) ? 0 : 1) * Math.min(1, Math.max(0, (wd - 5.5) / 2)) * (TILE_TH(x, y) > .4 ? 1 : 0)); d[o + 3] = 255; }
   const t = RawTexture.CreateRGBATexture(d, W, W, scene, false, false, 2); t.wrapU = t.wrapV = 0; return t; }
+// 0.120 how high the land stands over the water, one pixel per tile, -3 m to +3 m (water.js: shallows, foam, waves)
+function depthMap(scene) { const W = SPAN + 1, d = new Uint8Array(W * W * 4); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 4, h = TILE_TH(i + X0, j + X0) * T - WATER; d[o] = d[o + 1] = d[o + 2] = Math.max(0, Math.min(255, Math.round((h / 6 + .5) * 255))); d[o + 3] = 255; }
+  const t = RawTexture.CreateRGBATexture(d, W, W, scene, false, false, 2); t.wrapU = t.wrapV = 0; return { tex: t, x: (X0 - .5) * T, z: (X0 - .5) * T, size: W * T }; }
 const PATHS = `{vec4 gm=texture2D(gMap,(w.xz/${T.toFixed(1)}+${(.5 - X0).toFixed(1)})/${(SPAN + 1).toFixed(1)});float px=.02+pD*pPx*.8;
  float rd=gm.r*${RD.toFixed(1)}+(da.y-.5)*.62+(db1.y-.5)*.30;                                      // tiles to the middle of the road, with a hand's wobble
  float on=1.-smoothstep(1.22-px,1.22+px,rd),lip=(1.-smoothstep(1.40-px,1.40+px,rd))*(1.-on),near=1.-smoothstep(2.2,3.6,gm.r*${RD.toFixed(1)});
@@ -104,7 +107,7 @@ export function buildTerrain(scene, tier) {
   // the river: one plane at water height (the valley floor is below it, the banks above)
   const water = CreateGround('water', { width: 2400, height: 2400 }, scene);
   water.position.set(tileToM((EXW + X0) / 2), WATER, tileToM((EXW + X0) / 2));
-  water.material = waterMaterial(scene); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
+  water.material = waterMaterial(scene, depthMap(scene)); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
   let t = 0; for (const m of [mat, cmat]) m.onBindObservable.add(() => m.getEffect()?.setFloat('wTime', t)); scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });
   // the ground exactly as it is drawn here: height (m) and colour, on the same triangles
   const colAt = (x, y) => { const h = TILE_TH(x, y), hl = TILE_TH(x - 1, y), hr = TILE_TH(x + 1, y), hu = TILE_TH(x, y - 1), hd = TILE_TH(x, y + 1), slope = Math.hypot(hr - hl, hd - hu) / 2, cav = Math.max(-1, Math.min(1, ((hl + hr + hu + hd) / 4 - h) * 1.6)), c = groundCol(x, y, h, slope), k = 1 - cav * .14 - Math.min(.12, slope * .1); return [h * T, c[0] * k, c[1] * k, c[2] * k]; };

@@ -1,5 +1,16 @@
 # VANTA ZONE NEXT: changes
 
+## 0.120.0 (28 Dec 2026): A SHORE, AND LIGHT ON THE WATER
+| I want to change... | File |
+|---|---|
+| foam, the waves that run in, the pale shallows | `THE SHORE` in `src/explore/water.js` |
+| the road of light under the sun, the sparks | `GLINTS` in `src/explore/water.js` |
+
+- **The water knows how deep it is** (one small map of the island's heights), so it goes pale green over the shallows, has a white lip where it meets the land, and a small wave runs in about every nine seconds.
+- **A low sun draws a road of broken light** across the sea, straight to your feet. Best seen from the south beach at dusk: `?explore&tod=dusk`.
+- **Bug fixed, there for a long time:** three things asked for "the first light with a direction" and got the sky instead of the sun. So on a phone people's own shadows never leaned with the sun (0.83 meant them to), and the far city had no lit side. Both follow the sun now.
+- **Cost:** three reads more per water pixel, no extra draws. **Tests:** new `tests/water.py`.
+
 ## 0.119.0 (28 Dec 2026): NEAR, MIDDLE AND FAR
 | I want to change... | File |
 |---|---|

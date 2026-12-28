@@ -61,7 +61,7 @@ export function buildSkyline(scene, blocks, { near = 90, floor = 3.4, bay = 3.2 
   }
   const m = new Mesh('skyline', scene), vd = new VertexData(); vd.positions = P; vd.normals = N; vd.indices = I; vd.uvs = U; vd.applyToMesh(m); m.setVerticesData('center', C, false, 3); m.setVerticesData('top', TP, false, 1); m.setVerticesData('coat', CO, false, 3);
   const mat = new ShaderMaterial('monolith', scene, { vertex: 'mono', fragment: 'mono' }, { attributes: ['position', 'normal', 'center', 'uv', 'top', 'coat'], uniforms: ['viewProjection', 'eye', 'near', 'haze', 'fog', 'sunDir', 'night', 'stone'] });
-  const sun = scene.lights.find(l => l.direction);
+  const sun = scene.lights.find(l => l.getClassName() === 'DirectionalLight');
   mat.onBindObservable.add(() => { const e = mat.getEffect(), cam = scene.activeCamera, f = scene.fogColor; if (!e || !cam) return;
     e.setVector3('eye', cam.globalPosition); e.setFloat('near', near); e.setFloat3('haze', f.r, f.g, f.b); e.setFloat2('fog', scene.fogStart, scene.fogEnd);
     const s = sun?.direction; e.setFloat3('sunDir', s ? s.x : 0, s ? s.y : -1, s ? s.z : 0);

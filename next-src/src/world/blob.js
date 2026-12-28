@@ -16,7 +16,7 @@ export function makeBlobs(scene, world, player, foes) {
   const g = CreateGround('blobs', { width: 1, height: 1 }, scene); g.material = m; g.isPickable = false; g.alwaysSelectAsActiveMesh = true; g.doNotSyncBoundingInfo = true;
   let buf = new Float32Array((foes.length + 1) * 16); g.thinInstanceSetBuffer('matrix', buf, 16, false);
   const M = new Matrix(), S = new Vector3(), P = new Vector3(), U = new Vector3(), Q = new Quaternion(), Y = new Quaternion(), UP = Vector3.Up();
-  const sun = scene.lights.find(l => l.direction); let len = 1, ox = 0, oz = 0, yaw = 0;
+  const sun = scene.lights.find(l => l.getClassName() === 'DirectionalLight'); let len = 1, ox = 0, oz = 0, yaw = 0;
   const put = (i, p, on) => { const h = world.groundAt(p.x, p.z), up = p.y - h, k = on && up > -.6 ? Math.max(0, 1 - Math.max(0, up) / 5) : 0;
     const e = .35; U.set(world.groundAt(p.x - e, p.z) - world.groundAt(p.x + e, p.z), 2 * e, world.groundAt(p.x, p.z - e) - world.groundAt(p.x, p.z + e)).normalize(); Quaternion.FromUnitVectorsToRef(UP, U, Q);
     Quaternion.RotationAxisToRef(UP, yaw, Y); Q.multiplyInPlace(Y);
