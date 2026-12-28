@@ -24,7 +24,7 @@
 // streak as a cousin of the Flash's lightning trail. Shockwave timing: fast out, slow settle (the same ease as a dropped stone's ripple).
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { jagged, strip, puffTexture, ARC_LIGHT } from '../style/brush.js';
+import { jagged, strip, puffTexture, brushTexture, ARC_LIGHT } from '../style/brush.js';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Effect } from '@babylonjs/core/Materials/effect';
@@ -39,9 +39,13 @@ const S = Effect.ShadersStore;
 // lane: uv.x = when this sample was laid (s), uv.y = across (-1..1). A hot core and a soft edge, fading with age.
 // (0.86 near: it fades out just before the lens, so flying with the camera behind him never puts a bar of light across the screen)
 S.rushStreakVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 viewProjection;varying vec2 q;varying float near;void main(){q=uv;gl_Position=viewProjection*vec4(position,1.);near=clamp((gl_Position.w-1.2)/2.4,0.,1.);}';
-S.rushStreakFragmentShader = `precision highp float;varying vec2 q;varying float near;uniform float now,life;void main(){float age=(now-q.x)/life;if(age<0.||age>1.)discard;
+S.rushStreakFragmentShader = `precision highp float;varying vec2 q;varying float near;uniform float now,life,ice;uniform sampler2D brush;void main(){float age=(now-q.x)/life;if(age<0.||age>1.)discard;
  float x=abs(q.y),core=1.-smoothstep(.0,.18,x),edge=1.-smoothstep(.15,1.,x);float fl=.9+.1*sin(q.x*90.+now*26.);
- float f=pow(1.-age,2.);vec3 c=mix(vec3(.12,.78,.84),vec3(.92,1.,.98),core*(1.-age*.7));gl_FragColor=vec4(c*(core*1.1+edge*.32)*f*fl*near,1.);}`;
+ float f=pow(1.-age,2.);vec3 c=mix(vec3(.12,.78,.84),vec3(.92,1.,.98),core*(1.-age*.7));vec4 air=vec4(c*(core*1.1+edge*.32)*f*fl*near,0.);
+ // the sheet he skates on: a pale slab with an edge the brush tore, streaks along it, and the two cuts his blades leave. It thaws from the sides in
+ vec3 n=texture2D(brush,vec2(q.x*1.7,q.y*.33)).rgb,m=texture2D(brush,vec2(q.x*.45,q.y*.9+.3)).rgb;float w=(.97-.62*age*age)*(.66+.62*(n.r-.2)+.22*(n.b-.5)),on=1.-smoothstep(w-.07,w,x),rim=smoothstep(w-.24,w-.05,x)*on;
+ float cut=1.-smoothstep(.012,.045,abs(x-.27+.03*(m.r-.5))),gl=smoothstep(.55,.72,m.g);vec3 s=mix(vec3(.20,.53,.62),vec3(.62,.86,.90),gl*.7+rim*.8);s=mix(s,vec3(.95,1.,1.),cut*(1.-age));
+ float a=on*(.62+.25*rim+.3*cut)*(1.-smoothstep(.62,1.,age))*near;gl_FragColor=mix(air,vec4(s*a,a),ice);}`;
 // arcs: uv.y across the strip, uv.x = brightness of that arc
 S.rushArcVertexShader = 'precision highp float;attribute vec3 position;attribute vec2 uv;uniform mat4 worldViewProjection;varying vec2 q;void main(){q=uv;gl_Position=worldViewProjection*vec4(position,1.);}';   // (0.86 the points are measured from his hips and the mesh rides on them: between two redraws the lightning stays ON him)
 S.rushArcFragmentShader = 'precision highp float;varying vec2 q;void main(){' + ARC_LIGHT + '}';
@@ -84,20 +88,20 @@ const C = (r, g, b, a) => new Color4(r, g, b, a);
 
 export function makeRushFx(scene, ch, groundAt, tier = {}) {
   const phone = !!tier.phone;
-  const mat = (n, vs, fs, u) => { const m = new ShaderMaterial(n, scene, { vertex: vs, fragment: fs }, { attributes: ['position', 'uv'], uniforms: u, needAlphaBlending: true });
+  const mat = (n, vs, fs, u, samplers = []) => { const m = new ShaderMaterial(n, scene, { vertex: vs, fragment: fs }, { attributes: ['position', 'uv'], uniforms: u, samplers, needAlphaBlending: true });
     m.alphaMode = 1; m.backFaceCulling = false; m.disableDepthWrite = true; return m; };   // (additive light: it glows on anything, never darkens)
   const node = n => ch.nodes[n + '_' + ch.tag];
 
   // ---- 3. LANE: the ground streak
-  const N = phone ? 72 : 120, LIFE = 1.6, W = .32;
+  const N = phone ? 72 : 120, LIFE = 1.6, WIDE = .55;
   const sp = new Float32Array(N * 2 * 3), su = new Float32Array(N * 2 * 2), idx = [];
   for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   for (let i = 0; i < N * 2; i++) { su[i * 2] = -99; su[i * 2 + 1] = i % 2 ? 1 : -1; }
   const streak = new Mesh('rushStreak', scene), vd = new VertexData(); vd.positions = sp; vd.uvs = su; vd.indices = idx; vd.applyToMesh(streak, true);
-  const sm = mat('rushStreak', 'rushStreak', 'rushStreak', ['viewProjection', 'now', 'life']); streak.material = sm; sm.zOffset = -4;
+  const sm = mat('rushStreak', 'rushStreak', 'rushStreak', ['viewProjection', 'now', 'life', 'ice'], ['brush']); streak.material = sm; sm.zOffset = -4; sm.alphaMode = 7; sm.setTexture('brush', brushTexture(scene)); let iceK = 1;   // (painted over the ground, not only added to it. In the air it is still a ribbon of light)
   streak.isPickable = false; streak.alwaysSelectAsActiveMesh = true; streak.alphaIndex = 28;
   const ring = []; let head = null, now = 0, broken = true, dirty = false;
-  sm.onBindObservable.add(() => { const e = sm.getEffect(); if (e) { e.setFloat('now', now); e.setFloat('life', LIFE); } });
+  sm.onBindObservable.add(() => { const e = sm.getEffect(); if (e) { e.setFloat('now', now); e.setFloat('life', LIFE); e.setFloat('ice', iceK); } });
 
   // ---- 6. ARCS
   const K = phone ? 4 : 6, SEG = phone ? 9 : 17, ap = new Float32Array(K * SEG * 2 * 3), au = new Float32Array(K * SEG * 2 * 2), ai = [];
@@ -153,7 +157,7 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
   function writeStreak() {
     const off = ring.length - N;
     for (let i = 0; i < N; i++) {
-      const s = ring[off + i], a = i * 2;
+      const s = ring[off + i], a = i * 2, W = WIDE * (iceK > .5 ? Math.min(1, .45 + (N - 1 - i) * .2) : .6);   // (its front runs out to a point)
       if (!s) { const f = ring[Math.max(0, off)] || { x: 0, y: -50, z: 0 };   // (no sample yet: fold the strip onto its oldest point)
         for (const v of [a, a + 1]) { sp[v * 3] = f.x; sp[v * 3 + 1] = f.y; sp[v * 3 + 2] = f.z; su[v * 2] = -99; } continue; }
       sp[a * 3] = s.x + s.nx * W; sp[a * 3 + 1] = s.y + s.ny * W; sp[a * 3 + 2] = s.z + s.nz * W;
@@ -178,11 +182,12 @@ export function makeRushFx(scene, ch, groundAt, tier = {}) {
       now += dt; const vy = air ? air.vy : 0;
       if (A > .02 || arcOn > .02) for (const n of ENDS) ch.limbs?.refresh(n);   // (this frame's body, not the last one's)
       // 3 LANE: lay a sample every 22 cm while he rushes on the ground, or (0.86) goes hard through the air
+      iceK += ((air ? 0 : 1) - iceK) * (1 - Math.exp(-dt / .12));
       if (k > .35 && (ground || air)) {
         const fl = node('foot_l')?.getAbsolutePosition(), fr = node('foot_r')?.getAbsolutePosition();
         const x = fl && fr ? (fl.x + fr.x) / 2 : pos.x, z = fl && fr ? (fl.z + fr.z) / 2 : pos.z, sp2 = Math.hypot(vx, vz) || 1, ya = air ? (fl && fr ? (fl.y + fr.y) / 2 : pos.y) : 0;
         if (!head || broken || Math.hypot(x - head.x, air ? ya - head.y : 0, z - head.z) > .22) {
-          const s = { x, z, y: groundAt(x, z) + .035, nx: vz / sp2, ny: 0, nz: -vx / sp2, t: now };
+          const ah = air ? 0 : .75, s = { x: x + vx / sp2 * ah, z: z + vz / sp2 * ah, y: groundAt(x + vx / sp2 * ah, z + vz / sp2 * ah) + .035,   /* (the sheet grows out a step ahead of him) */ nx: vz / sp2, ny: 0, nz: -vx / sp2, t: now };
           if (air) { const c = scene.activeCamera.globalPosition, l = Math.hypot(vx, vy, vz) || 1; n3.set(vx / l, vy / l, vz / l); back3.set(c.x - x, c.y - ya, c.z - z); Vector3.CrossToRef(n3, back3, n3);   // (a ribbon that faces the camera)
             const m = n3.length() || 1; s.y = ya; s.nx = n3.x / m * .55; s.ny = n3.y / m * .55; s.nz = n3.z / m * .55; }
           if (broken && ring.length) ring.push({ ...ring[ring.length - 1], t: -99 }, { ...s, t: -99 });

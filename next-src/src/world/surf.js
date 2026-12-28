@@ -15,6 +15,11 @@
 //   HEAD   up, eyes on the crosshair (where the camera looks, which is where he is going): the chest takes a little of the turn,
 //          the neck more, the head the rest. Holding the head on target while the body leans is what makes a fast body read as
 //          in control (every skater, every Naruto run).
+// SKATED (28 Dec 2026): the stance is a speed skater's now, on a sheet of Vanta he lays down himself. From what skating coaches and the studies of the skating push agree on: he sits
+//   deep and folds forward till his back is nearly flat, all his weight over ONE foot; the other pushes out to the SIDE, not behind, runs out to a long straight leg, and comes back
+//   low past the heel. Getting up to speed he pushes stroke after stroke, arms swinging against the legs; fast enough he stops pushing and just glides, still and low, one hand
+//   on the small of his back. In a turn the whole body goes over, the outside leg holds him out on its edge, and the inside hand runs along the ice.
+//   LOAD (game/skate.js): the start. Low, one foot turned out behind him, weight forward, both hands drawn back.
 // References: Silver Surfer (Marvel) for the stance; Naruto's ninja run for the arms; Marvel's Spider-Man and Sonic Frontiers for
 // "speed reads through lean, not legs"; Ghost of Tsushima / Uncharted's look-at layering (spine -> neck -> head) for the head.
 // Called by world/limbs.js (act()), hero only. All of it is a few IK solves a frame: nothing measurable on a phone.
@@ -23,10 +28,12 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const SURF = {
-  drop: .13, dropFast: .06, dropCharge: .08,   // hips lower (m): always, more at full speed, more while a jump charges
+  fold: .46, foldFast: .12,                      // the back: how far he folds forward (rad), and how much more at full speed
+  stroke: { hz: [1.55, .95], out: .46, back: .20, lift: .05, over: .10, until: [.45, .85] },   // the push: strokes a second (setting off, at speed); how far out and back the pushing foot runs, how high it comes home (m); hips over the gliding foot (m); from this share of full speed to this one it fades into a glide
+  drop: .15, dropFast: .06, dropCharge: .06,   // hips lower (m): always, more at full speed, more while a jump charges
   lead: .30, back: .32, width: .11,             // feet: lead forward, back behind, apart sideways (m)
   hover: .06,                                    // skim height (m)
-  leanMax: .62, leanK: .85,                      // body lean into a turn (rad max; share of the real physics angle)
+  leanMax: .92, leanK: .30,                      // body lean into a turn (rad max; share of the real physics angle)
   hips: .34,                                     // hips turned side-on (rad); the chest turns back to face the way he goes
   armDown: .30, armOut: .22,                     // arms behind: angle below the horizontal, angle out from the body (rad)
   look: 1.25,                                    // the most the head turns off the chest's line to hold the crosshair (rad)
@@ -65,7 +72,7 @@ export class Surf {
     const vx = (p.x - this.prev.x) / dt, vz = (p.z - this.prev.z) / dt, kv = 1 - Math.exp(-dt / .05), ka = 1 - Math.exp(-dt / .12);
     const ax = (vx - this.v.x) / dt, az = (vz - this.v.z) / dt;
     this.v.x += (vx - this.v.x) * kv; this.v.z += (vz - this.v.z) * kv;
-    if (Number.isFinite(ax + az)) { this.a.x += (clamp(ax, -60, 60) - this.a.x) * ka; this.a.z += (clamp(az, -60, 60) - this.a.z) * ka; }
+    if (Number.isFinite(ax + az)) { this.a.x += (clamp(ax, -140, 140) - this.a.x) * ka; this.a.z += (clamp(az, -140, 140) - this.a.z) * ka; }
     this.prev.copyFrom(p);
   }
 
@@ -73,20 +80,25 @@ export class Surf {
   update(dt, s, F, R, U) {
     this.dt = dt;
     this.T += dt; this.sense(dt, s);
-    const rushing = (!!s.rush || (!!s.skid && s.ground)) && !s.climb && !s.wall && !s.knocked;   // (the skid stop too: he carves to a halt in the stance)
+    this.loadE = (this.loadE ?? 0) + ((s.load || 0) - (this.loadE ?? 0)) * (1 - Math.exp(-dt / .05));
+    const rushing = (!!s.rush || (s.load || 0) > .05 || (!!s.skid && s.ground)) && !s.climb && !s.wall && !s.knocked;   // (the skid stop too: he carves to a halt in the stance)
     // (a move that brings its own whole-body clip - climb, wall run, knocked down, the skid on one knee - takes over at once: easing
     //  the stance out over it would bend his legs through the clip's pose)
     const cut = s.climb || s.wall || s.knocked || s.glide;
     this.spring('w', 'wv', rushing ? 1 : 0, rushing ? .09 : cut ? .025 : .13, dt); this.w = clamp(this.w, 0, 1);
-    this.spring('sw', 'swv', (s.rush || s.dash || (s.skid && s.ground)) && !cut ? 1 : 0, s.rush || s.dash ? .05 : cut ? .03 : .14, dt);   // (through the skid stop too: the trailing arm stays back, the other goes to the ground) this.sw = clamp(this.sw, 0, 1.05);
+    this.spring('sw', 'swv', (s.rush || (s.load || 0) > .05 || s.dash || (s.skid && s.ground)) && !cut ? 1 : 0, s.rush || (s.load || 0) > .05 || s.dash ? .05 : cut ? .03 : .14, dt);   // (through the skid stop too: the trailing arm stays back, the other goes to the ground) this.sw = clamp(this.sw, 0, 1.05);
     const sp = Math.hypot(this.v.x, this.v.z); this.speedK = clamp(sp / (s.rushTop || 45));
     // lean: the real angle a body takes to hold a turn or a speed change (atan(a / g)), a share of it, capped; eased
-    const g = 9.81; let tx = this.a.x / g * SURF.leanK, tz = this.a.z / g * SURF.leanK; const tl = Math.hypot(tx, tz); if (tl > SURF.leanMax) { tx *= SURF.leanMax / tl; tz *= SURF.leanMax / tl; }
+    const g = 9.81; let tx = this.a.x / g * SURF.leanK, tz = this.a.z / g * SURF.leanK; const tl = Math.hypot(tx, tz); if (tl > 1e-4) { const k = SURF.leanMax * Math.tanh(tl / SURF.leanMax) / tl; tx *= k; tz *= k; }   // (runs softly up to the most a body can lean, never into a stop)
     const kl = 1 - Math.exp(-dt / .1);
     this.lean.x += (tx - this.lean.x) * kl; this.lean.z += (tz - this.lean.z) * kl; this.lean.y = 0;
+    { const f = Vector3.Dot(this.lean, F); if (f > .14) this.lean.subtractInPlace(F.scale((f - .14) * .6)); }   // (speeding up he is folded forward already: tipping the whole of him as well would lay him on the ground)
     const side = Vector3.Dot(this.lean, R), fwd = Vector3.Dot(this.lean, F);   // + = leaning to his right / forward
     this.side = side; this.fwd = fwd;
     const ka = 1 - Math.exp(-dt / .12); this.sideA = (this.sideA ?? 0) + (side - (this.sideA ?? 0)) * ka; this.fwdA = (this.fwdA ?? 0) + (fwd - (this.fwdA ?? 0)) * ka;   // (the arms answer a beat later: smoother)
+    // the stroke: which foot is pushing now, and how much he pushes at all
+    { const K = SURF.stroke, [a, b] = K.until, gl = clamp((this.speedK - a) / (b - a)), want = s.rush && s.ground ? (1 - .88 * gl) * (1 - clamp(Math.abs(side) * 1.9)) : 0; this.str = (this.str ?? 0) + (want - (this.str ?? 0)) * (1 - Math.exp(-dt / .16));
+      if (!s.rush) this.ph = .25; else this.ph = ((this.ph ?? .25) + dt * (K.hz[0] + (K.hz[1] - K.hz[0]) * this.speedK) / 1) % 1; this.glide = gl; }
     this.effort = clamp(Math.abs(side) * 1.6 + Math.max(0, -fwd) * 2);       // how hard he works to stay up (arms and fingers show it)
     if (!this.hf && this.head && s.ground && (s.speed ?? 9) < .3 && !s.rush && !s.dash) {   // (the face's own forward, in head space: once, standing facing ahead)
       this.L.refresh(this.head); this.head.getWorldMatrix().invertToRef(SM); this.hf = Vector3.TransformNormal(F, SM).normalize(); }
@@ -99,17 +111,23 @@ export class Surf {
     const L = this.L, w = Math.min(1, this.w), root = L.ch.root.position, T = this.T;
     // 1. hips low, turned side-on (surfer's stance), then the lean: the whole body tips about the point between his feet
     this.stop = (this.stop ?? 0) + ((s.skid ? 1 : 0) - (this.stop ?? 0)) * (1 - Math.exp(-dt / .08));   // the skid stop: turned side-on, sat low, heels dug in (a hockey stop)
-    const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + .24 * this.stop) * w;
+    const load = this.loadE, sw_ = Math.sin(this.ph * Math.PI * 2), over = SURF.stroke.over * sw_ * this.str * w;   // (sw_ > 0: gliding on the left foot, pushing with the right)
+    const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + .24 * this.stop + .10 * load + .03 * this.str * Math.abs(sw_)) * w;
     // (where the clip and the feet layer put each ankle, before anything here moves: while the stance eases in or out the foot goes
     //  between THAT spot and the stance spot, so it never sinks into the ground when the hips are partly lowered)
     for (const sd of ['l', 'r']) { L.refresh(this.leg[sd].ft); (this.leg[sd].was || (this.leg[sd].was = new Vector3())).copyFrom(this.leg[sd].ft.getAbsolutePosition()); }
     L.refresh(this.pel); const P0 = this.pel.getAbsolutePosition().clone();
-    this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)));
+    const lSide = Math.sign(Vector3.Dot(this.leg.l.up.getAbsolutePosition().subtract(this.leg.r.up.getAbsolutePosition()), R)) || -1;
+    this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)).addInPlace(R.scale(lSide * over)).addInPlace(F.scale(.10 * load * w - .05 * w)));
     if (!this.hipSign) {   // (which way is 'lead hip forward' on this rig: try it, keep the answer)
       const a0 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, .2, Space.WORLD); L.refresh(this.leg.l.up);
       const a1 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, -.2, Space.WORLD); this.hipSign = a1 > a0 ? 1 : -1; }
     const hip = (SURF.hips + .75 * this.stop) * w * this.hipSign; this.pel.rotate(U, hip, Space.WORLD);
     for (const sp of this.spine) sp?.rotate(U, -hip / 3, Space.WORLD);           // (the chest turns back to face the way he goes)
+    // the fold: from the hips first, the rest along the spine, so the back stays one long line; and the shoulders rock over the gliding foot
+    { const fold = (SURF.fold + SURF.foldFast * this.speedK + .10 * load) * (1 - .8 * this.stop) * (1 - .35 * clamp(-fwd * 2)) * w; if (!this.foldSign) { L.refresh(this.spine[2]); const a0 = Vector3.Dot(this.spine[2].getAbsolutePosition(), F); this.pel.rotate(R, .15, Space.WORLD); L.refresh(this.spine[2]); this.foldSign = Vector3.Dot(this.spine[2].getAbsolutePosition(), F) > a0 ? 1 : -1; this.pel.rotate(R, -.15, Space.WORLD); }
+      this.pel.rotate(R, this.foldSign * fold * .62, Space.WORLD); for (const sp of this.spine) sp?.rotate(R, this.foldSign * fold * .38 / 3, Space.WORLD);
+      const rock = .16 * sw_ * this.str * w * lSide; for (const sp of this.spine) { sp?.rotate(F, -rock / 3, Space.WORLD); sp?.rotate(U, rock * .5, Space.WORLD); } }
     const tilt = this.lean.scale(w), ang = tilt.length();
     if (ang > 1e-4) {
       const axis = Vector3.Cross(U, tilt).normalize(), pivot = new Vector3(root.x, root.y, root.z);
@@ -122,8 +140,10 @@ export class Surf {
     const sgn = { l: Math.sign(Vector3.Dot(this.leg.l.up.getAbsolutePosition().subtract(this.leg.r.up.getAbsolutePosition()), R)) || -1 }; sgn.r = -sgn.l;
     const edge = U.add(this.lean.scale(.6)).normalize();
     for (const sd of ['l', 'r']) {
-      const lead = sd === 'l', f = (lead ? SURF.lead : -SURF.back) * (1 + .2 * this.speedK), lat = sgn[sd] * SURF.width * wide;
-      const hover = SURF.hover + (lead ? sway : -sway * .7) + (s.ground ? 0 : .08);
+      const lead = sd === 'l', K = SURF.stroke, q = lead ? this.ph + .5 : this.ph, t = ((q % 1) + 1) % 1, push = t < .5 ? Math.sin(Math.PI * t) ** 1.3 : 0, home = t > .30 && t < .75 ? Math.sin(Math.PI * (t - .30) / .45) : 0;   // (push: out to the side and back again; home: the foot off the ice on its way in)
+      const outside = clamp(-side * sgn[sd] * 1.6), inside = clamp(side * sgn[sd] * 1.6), g1 = 1 - .55 * this.str;                       // (in a turn the outside leg goes long, the inside one folds under him)
+      const f = (lead ? SURF.lead : -SURF.back) * (1 + .1 * this.speedK) * g1 * (1 - .4 * outside) - K.back * push * this.str - (lead ? 0 : .12 * load), lat = sgn[sd] * (SURF.width * wide * (1 - .55 * this.str) + K.out * push * this.str + .30 * outside - .05 * inside + (lead ? 0 : .10 * load));
+      const hover = (SURF.hover + (lead ? sway : -sway * .7)) * (1 - .8 * load) + (s.ground ? 0 : .08) + K.lift * home * this.str * 1.6;
       const Tg = root.add(F.scale(f)).addInPlace(R.scale(lat)).addInPlace(U.scale(this.ankle + hover));
       // over rolling ground each foot skims ITS ground (a rise under the lead foot lifts it); over water or off a ledge the land is far
       // below: then his own level. Kept within what a leg can reach from the hips
@@ -199,13 +219,18 @@ export class Surf {
       const k = sd === 'l' ? 0 : 1.9, wob = .05 * Math.sin(T * 1.7 + k) + .03 * Math.sin(T * 4.3 + k * 2);
       let down = SURF.armDown + .4 * Math.max(0, inside) - .32 * Math.max(0, -inside) + wob - .25 * Math.max(0, fwd) * this.speedK;
       let out = SURF.armOut + .28 * Math.max(0, -inside) + .4 * Math.max(0, -fwd) + .03 * Math.sin(T * 2.6 + k);
+      // the stroke swings them: the arm on the side that pushes goes forward and across, the other one flies back and up. Loading, both are drawn back and low
+      const sg = Math.sin(this.ph * Math.PI * 2) * (sd === 'l' ? -1 : 1), swing = (this.str || 0) * sg, fore = clamp(swing); down += .55 * clamp(swing) - .45 * clamp(-swing); out += .22 * Math.abs(swing); down += .30 * (this.loadE || 0); out += .10 * (this.loadE || 0);
       const ch = s.charge || 0; down -= .45 * ch; out += .15 * ch;   // (0.54 a charging Rush jump: the arms load up and back behind him, ready to throw him up)
       down = clamp(down, -.5, 1.1); out = clamp(out, .05, 1.2);
       const dir = F.scale(-Math.cos(down) * Math.cos(out)).addInPlace(U.scale(-Math.sin(down))).addInPlace(R.scale(sgn[sd] * Math.sin(out) * Math.cos(down))).normalize();
       const arm = L.arm[sd], S = arm[0].node.getAbsolutePosition(), len = (Vector3.Distance(S, arm[1].node.getAbsolutePosition()) + Vector3.Distance(arm[1].node.getAbsolutePosition(), arm[2].node.getAbsolutePosition())) * .95;
       const A = this.armRest[sd]; if (A.B.some(b => !b?.rotationQuaternion)) continue;
       A.B.forEach((b, i) => { A.clip[i].copyFrom(b.rotationQuaternion); if (!(gunR && sd === 'r' && i === 2)) b.rotationQuaternion.copyFrom(A.rest[i]); }); L.refresh(A.B[2]);
-      L.reach(sd, S.add(dir.scale(len)), U.scale(-.75).addInPlace(R.scale(sgn[sd] * .45)).addInPlace(F.scale(.15)), 1);
+      const to = S.add(dir.scale(len)); if (fore > .01) Vector3.LerpToRef(to, S.add(F.scale(.30)).addInPlace(U.scale(-.36)).addInPlace(R.scale(-sgn[sd] * .10)), fore, to);
+      const rest = sd === 'l' && !(s.charge > .05) ? clamp((this.glide || 0) * 1.6 - .6) * (1 - clamp(Math.abs(side) * 3)) * (1 - (this.str || 0)) * (1 - (this.loadE || 0)) : 0;       // flat out in a straight line: the left hand comes to rest on the small of his back
+      if (rest > .01) { const p = this.pel.getAbsolutePosition(), up = this.spine[2].getAbsolutePosition().subtract(p).normalize(), bk = Vector3.Cross(up, R).normalize(); if (Vector3.Dot(bk, U) < 0) bk.scaleInPlace(-1); Vector3.LerpToRef(to, p.add(up.scale(.13)).addInPlace(bk.scale(.20)).addInPlace(R.scale(sgn[sd] * .06)), rest, to); }
+      L.reach(sd, to, U.scale(-.75 + 1.1 * rest).addInPlace(R.scale(sgn[sd] * (.45 + .5 * rest))).addInPlace(F.scale(.15)), 1);
       // palms up and a little in, fingers long and trailing a touch upward in the wind
       if (!(gunR && sd === 'r')) L.orient(sd, dir.add(U.scale(.2)).normalize(),   // (a gun hand keeps its grip's turn: the pistol just trails)
         U.scale(.8).addInPlace(R.scale(-sgn[sd] * .45)).addInPlace(F.scale(.1)).normalize(), .85);

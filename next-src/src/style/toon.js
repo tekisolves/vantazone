@@ -161,7 +161,7 @@ const CHARGE = `
   float k=clamp(ch0*(1.25*tip+.35),0.,1.)*hairGlow;vec3 blue=mix(vec3(.03,.62,.62),vec3(.78,.03,.06),red)*(.55+1.1*tip)*run;c=mix(c,blue,k*.88)+mix(vec3(.02,.20,.18),vec3(.24,.02,.02),red)*k*k*tip;}
  // 0.52 THE AURA: past a third of the charge a rim of signal light outlines his clothes and hair (the edge facing away from you), flickering like
  // current, growing with the charge: the same power whether he rushes, gathers a jump or pushes
- if(ch0>.33){float rimA=pow(f,3.4)*(ch0-.33)*.75*(.72+.28*sin(chargeT*37.+vPositionW.y*11.)*sin(chargeT*13.+vPositionW.x*7.));c+=mix(vec3(.10,.85,.76),vec3(1.,.14,.16),red)*rimA;}
+ if(ch0>.33){float rimA=pow(f,3.4)*(ch0-.33)*.75*(1.-.72*flow)*(.72+.28*sin(chargeT*37.+vPositionW.y*11.)*sin(chargeT*13.+vPositionW.x*7.));c+=mix(vec3(.10,.85,.76),vec3(1.,.14,.16),red)*rimA;}
 `;
 const seen = new WeakSet();
 // opts.cloth: the clothes' version (pictures, pattern, follow-through). One material for every garment, shoe and hair.

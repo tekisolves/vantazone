@@ -114,7 +114,7 @@ export function makeSpellFx({ scene, player, combat, world, tier = {}, sound = (
     for (const fo of s.in) { const b = fo.bank; fo.bank = null; if (!b || !alive(fo)) continue; const at = chest(fo); glyphs.star(at, .9 + Math.min(1.2, b.dmg / 160), 'still', .8); zap.bolt(at, at.add(new Vector3((b.x || 0) * 1.2, .5, (b.z || 0) * 1.2)), .2, 1.2);
       combat.land(fo, b.dmg * HELD_BONUS, at, b.f || (b.dmg > 60 ? .7 : 0), false, b); combat.stop(.08); feed(`${b.n} HELD: ${Math.round(b.dmg * HELD_BONUS)}`); } }
   function hold(dt) { if (still && still.t > 1 && still.t - dt <= 1) sound('stillRise');   // (0.68 heard coming: its peak is the moment time starts)
-    if (still && (still.t -= dt) <= 0) wake(); for (const fo of foes) { const k = still ? player.timeAt(fo.ch.root.position) : 1; fo.slow = k; if (k < HELD && alive(fo)) { fo.bank ||= { dmg: 0, n: 0, f: 0 }; still.in.add(fo); } } }
+    if (still && (still.t -= dt) <= 0) wake(); for (const fo of foes) { const k = still ? player.timeAt(fo.ch.root.position) : 1; fo.slow = k * (player.worldSlow ?? 1);   /* (worldSlow: he is dashing and they are in slow water, game/skate.js) */ if (k < HELD && alive(fo)) { fo.bank ||= { dmg: 0, n: 0, f: 0 }; still.in.add(fo); } } }
 
   // ---- NO
   function en(a, at) { const p = at ? at.p : player.pos.add(new Vector3(0, 1, 0)); glyphs.shell(p, a.size, 'signal', .34); glyphs.star(p, .8 + .5 * a.power, 'signal', .5); sound('push', .5 + .25 * a.power, at ? p : null); player.shake = Math.max(player.shake ?? 0, .15 * a.power);

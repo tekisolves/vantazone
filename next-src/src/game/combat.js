@@ -619,7 +619,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       }
       wardUpdate(dt);
       player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
-      bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt);
+      bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt * (player.worldSlow ?? 1));
       if (almighty >= 0) {   // THE ALMIGHTY goes out: no gather (he gathered while you held), the blast leaves at once
         const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); player.ch.limbs?.human?.relief(); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
         push.start(player.pos, .06, player.bodyYaw, reach); player.calmT = .6; if (player.ch.runner) player.ch.runner.glow = 1; player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .3 + .4 * k);
