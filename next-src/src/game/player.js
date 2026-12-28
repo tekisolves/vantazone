@@ -109,7 +109,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
     let h = world.groundAt(x, z);
     if ((P.rush || P.mode === 'fly') && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
-    for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.top);
+    for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.topAt ? c.topAt(x, z) : c.top);   // (topAt: a roof that slopes. top = its lowest edge)
     if (world.wreck?.fell.down.length) for (const c of world.circlesNear(x, z)) if (c.log && c.top <= y + STEP && Math.hypot(x - c.cx, z - c.cz) < c.r + .1) h = Math.max(h, c.top);   // (0.88 he can stand on a fallen trunk)
     return h;
   }

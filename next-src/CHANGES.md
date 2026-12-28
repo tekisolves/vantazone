@@ -11,6 +11,9 @@ Open `next/?street` (or `?street=now`). One button switches the main street betw
 | the camera spots | `VIEWS` in `src/streetShow.js` |
 | the packed page | `npx vite build --config tools/street/card/vite.config.js` |
 
+- **The ways through** (`dress.js`, "THE WAYS THROUGH"): goods hoist, market beams, plank, three ropes under a covered gantry, lantern lines, a high line roof to roof, lines down to the gatehouse, scuffed walls to run, a hidden ledge, five sparks of vanta to find. Shop roofs, rooftops and the gatehouse are solid now, underneath too.
+- `Watch the run` = he does one whole route himself (`LEGS` in `streetShow.js`). `tests/routes.py` plays that and ten more ways, and fails if any hold can't be reached.
+- `player.js`: a collider may have `topAt(x, z)` (a sloping roof). `swing.js`: a line may have `sag`, `stiff` (a beam) and `wide` (how easy it is to step onto).
 - The town never moves, so its shadow is drawn once and only read after that: real shadows on a phone.
 - Test: `tests/street.py`. Phone profile: 294k to 331k triangles (now: 283k to 319k), 64 to 117 draws.
 - Bug found in the game (NOT fixed on main): near 70 m on a phone each PART of a house decides alone when to stop being drawn, so a house can lose its walls and keep its windows. The sandbox switches whole houses (`nearHomes`).

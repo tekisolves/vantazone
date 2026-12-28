@@ -5,6 +5,7 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { lin, PAL } from '../style/inkwash.js';
 import { vantic } from '../style/identity.js';
 import crestSvg from '../../../assets/watch-emblem.svg?raw';
@@ -40,6 +41,10 @@ export function dressStreet(scene, { blocks, CX, CZ, H, PLAZA, paint, cols, low,
     for (const [dir, L, D] of [['z+', w, d], ['z-', w, d], ['x+', d, w], ['x-', d, w]]) { const [nx, nz] = DIR[dir], W = spot(cx + nx * D / 2, cz + nz * D / 2, dir); eave(W, -L / 2 - over, L / 2 + over, y, -inn, over, rise, { ends: over + inn, raft: false }); }
     const W = spot(cx, cz, 'z+'); box(W, -w / 2 + inn, w / 2 - inn, y - .3, y + .5, -d / 2 + inn, d / 2 - inn, C.ledge, true); box(W, -w / 2 + inn - .25, w / 2 - inn + .25, y + .5, y + .72, -d / 2 + inn - .25, d / 2 - inn + .25, C.tile, true);
     if (R() < .5) { const x = (R() - .5) * (w - 9), z = (R() - .5) * (d - 9); box(W, x - 1.1, x + 1.1, y + .7, y + 3.1, z - 1.1, z + 1.1, C.wood, true); for (const s of [-1, 1]) pane(spot(cx + x, cz + z + s * 1.1, s > 0 ? 'z+' : 'z-'), -.6, .6, y + 1.3, y + 2.4, .02, R() < .6 ? C.lit : C.dark); for (const dir in DIR) { const [nx, nz] = DIR[dir]; eave(spot(cx + x + nx * 1.1, cz + z + nz * 1.1, dir), -1.8, 1.8, y + 4.3, -1.05, .7, 1.3, { ends: 1.75, raft: false }); } } }
+  // ---- WHAT HE CAN STAND ON. A tiled slope: top = its low edge, topAt = how high it is here. bot = its underside (he can walk on that too)
+  const slope = (x0, x1, z0, z1, low, bot, at) => cols.push({ x0, x1, z0, z1, top: H + low, bot: H + bot, b: {}, topAt: (x, z) => H + at(x, z) });
+  const flatTop = (x, z, w, d, top, bot) => cols.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: H + top, ...(bot === undefined ? {} : { bot: H + bot, b: {} }) });
+  function roofSolid(b, over = 1.5, rise = 2.3, inn = 2.6) { const t = b.top - H, lo = t - .5, X0 = b.x0 - over, X1 = b.x1 + over, Z0 = b.z0 - over, Z1 = b.z1 + over, run = over + inn; slope(X0, X1, Z0, Z1, lo, lo - .16, (x, z) => lo + rise * Math.min(1, Math.max(0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z)) / run)); const i = inn - .25; cols.push({ x0: b.x0 + i, x1: b.x1 - i, z0: b.z0 + i, z1: b.z1 - i, top: H + t + rise + .22 }); }
   function window_(W, x, y, w = 1.3, h = 1.9) { const l = R() < .30, z = .10; pane(W, x - w / 2, x + w / 2, y, y + h, .04, l ? C.lit : C.dark); const slab = low ? (W, a, b, c, d, e, f, col) => pane(W, a, b, c, d, f, col) : box; slab(W, x - w / 2 - .12, x - w / 2, y - .05, y + h + .05, 0, z, C.wood); slab(W, x + w / 2, x + w / 2 + .12, y - .05, y + h + .05, 0, z, C.wood); box(W, x - w / 2 - .2, x + w / 2 + .2, y + h, y + h + .16, 0, z + .08, C.wood); box(W, x - w / 2 - .22, x + w / 2 + .22, y - .16, y, 0, z + .16, C.ledge);
     for (let i = 1; i < (low ? 2 : 3); i++) pane(W, x - w / 2 + w * i / (low ? 2 : 3) - .025, x - w / 2 + w * i / (low ? 2 : 3) + .025, y, y + h, .07, C.wood); for (const k of low ? [.5] : [.36, .7]) pane(W, x - w / 2, x + w / 2, y + h * k - .025, y + h * k + .025, .075, C.wood);
     if (R() < .45) { const c = any([C.indigo, C.wood, C.woodL]); for (const s of [-1, 1]) if (R() < .85) { const a = x + s * (w / 2 + .14), b = a + s * w * .48; slab(W, Math.min(a, b), Math.max(a, b), y, y + h, .02, .09, c.length > 3 && c !== C.indigo ? c : [...C.indigo.slice(0, 3), .6]); } } if (l) halo(W(x, y + h * .5, .4), 1.1); }
@@ -70,17 +75,18 @@ export function dressStreet(scene, { blocks, CX, CZ, H, PLAZA, paint, cols, low,
   // ---- WHERE
   const inside = (x, z) => blocks.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1), seen = (x, z) => Math.min(Math.abs(z - CZ), Math.abs(x - CX) + 5) < 34 && Math.abs(x - CX) < 74 && Math.abs(z - CZ) < 60; let k = 0;
   const tops = [];
-  for (const b of blocks) { const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (Math.abs(cx - CX) > 78 || Math.abs(cz - CZ) > 78) continue; roof(b);
+  for (const b of blocks) { const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (Math.abs(cx - CX) > 78 || Math.abs(cz - CZ) > 78) continue; roof(b); roofSolid(b);
     for (const [dir, x, z, L] of [['x+', b.x1, cz, d], ['x-', b.x0, cz, d], ['z+', cx, b.z1, w], ['z-', cx, b.z0, w]]) { const [nx, nz] = DIR[dir], W = spot(x, z, dir), out = q => [x + nx * q, z + nz * q];
       if (inside(...out(2.5)) || inside(...out(6))) continue;
       if (b.front === dir) { if (!seen(...out(2))) continue;                                                       // the kit's own front: a deep tiled eave over the shops, and lanterns under it
-        eave(W, -L / 2 - .1, L / 2 + .1, 4.55, 0, 2.0, .95); box(W, -L / 2, L / 2, 4.5, 4.72, 0, .3, C.wood); for (const s of [-.36, 0, .36]) lantern(W(L * s, 2.95, 1.5), .19); if (k++ % 2) { box(W, L * .5 - .75, L * .5 - .63, 12.9, 13.0, 0, 1.6, C.wood); const V = (a, y, q) => W(L * .5 - .69, y, .95 + a); hang((a, y, q) => V(a, y, q), 0, 12.9, 1.15, 5.6, PAL.crimson, 0, word(k % 4)); } }
+        eave(W, -L / 2 - .1, L / 2 + .1, 4.55, 0, 2.0, .95); { const a = W(-L / 2 - .1, 0, 0), c = W(L / 2 + .1, 0, 2.0), zx = nz !== 0; slope(Math.min(a[0], c[0]), Math.max(a[0], c[0]), Math.min(a[2], c[2]), Math.max(a[2], c[2]), 3.6, 3.4, (px, pz) => 4.55 - .95 * Math.min(1, Math.max(0, zx ? (pz - z) * nz : (px - x) * nx) / 2.0)); } box(W, -L / 2, L / 2, 4.5, 4.72, 0, .3, C.wood); for (const s of [-.36, 0, .36]) lantern(W(L * s, 2.95, 1.5), .19); if (k++ % 2) { box(W, L * .5 - .75, L * .5 - .63, 12.9, 13.0, 0, 1.6, C.wood); const V = (a, y, q) => W(L * .5 - .69, y, .95 + a); hang((a, y, q) => V(a, y, q), 0, 12.9, 1.15, 5.6, PAL.crimson, 0, word(k % 4)); } }
       else if (seen(...out(2))) wall(W, L, b.top - H, k++); } }
   // the gatehouse of the Watch over the far end: it closes the view, and you walk under its cloth
   { const x = CX + 47, W = spot(x, CZ, 'x-'), half = 12.3; for (const s of [-1, 1]) { box(W, s * 7.6 - .8, s * 7.6 + .8, 0, 9.2, -2.2, 2.2, C.stone, true); box(W, s * 7.6 - 1.05, s * 7.6 + 1.05, 0, 1.1, -2.5, 2.5, C.ledge, true); cols.push({ x0: x - 2.4, x1: x + 2.4, z0: CZ + s * 7.6 - 1, z1: CZ + s * 7.6 + 1, top: H + 9 }); }
     box(W, -half, half, 9.2, 10.1, -3, 3, C.wood, true); box(W, -half, half, 10.1, 14.2, -2.5, 2.5, C.bone, true); for (const f of [1, -1]) { const F = spot(x - f * 2.5, CZ, f > 0 ? 'x-' : 'x+'); for (let i = -4; i <= 4; i++) { box(F, i * 2.7 - .12, i * 2.7 + .12, 10.1, 14.2, 0, .12, C.wood); if (i < 4 && i !== -1 && i !== 0) { pane(F, i * 2.7 + .5, i * 2.7 + 2.2, 11.1, 13.1, .05, i % 2 ? C.lit : C.dark); for (let j = 1; j < 4; j++) pane(F, i * 2.7 + .5 + j * .42, i * 2.7 + .55 + j * .42, 11.1, 13.1, .08, C.wood); } }
       box(F, -half, half, 10.8, 10.95, 0, .16, C.wood); eave(F, -half - 1, half + 1, 17.2, -2.5, 2.2, 3.2, { ends: 2.2 }); hang(F, 0, 14.0, 5.2, 5.2, PAL.crimson, .42, EMBLEM); for (const s of [-4.6, 4.6]) lantern(F(s, 8.0, 1.2), .34); }
     S.quad(W(-half + 1.2, 17.2, .1), W(half - 1.2, 17.2, .1), W(half - 1.2, 17.7, 0), W(-half + 1.2, 17.7, 0), C.tile); S.quad(W(half - 1.2, 17.2, -.1), W(-half + 1.2, 17.2, -.1), W(-half + 1.2, 17.7, 0), W(half - 1.2, 17.7, 0), C.tile); }
+  { const x = CX + 47, peak = q => 14 + 3.2 * Math.max(0, 4.7 - Math.abs(q - x)) / 4.7; flatTop(x, CZ, 6, 24.6, 13.8, 9.2); slope(x - 4.7, x + 4.7, CZ - 13.3, CZ + 13.3, 14, 13.8, peak); }
   // lines of lanterns over the street, and three long cloths that throw shade on it
   function line(a, b, sag, n) { let l = null; for (let i = 0; i <= n; i++) { const t = i / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; if (l) { K.quad(l, p, [p[0], p[1] + .04, p[2]], [l[0], l[1] + .04, l[2]], lin(PAL.iron)); if (i % 2) lantern([p[0], p[1] - .42, p[2]], .20); } l = p; } }
   for (const [x, dx, y] of [[-58, 2, 9], [-42, -3, 8.2], [-24, 2, 8.6], [24, -2, 8.8], [38, 2, 8.4], [62, 1, 9]]) line([CX + x, H + y, CZ - 12.4], [CX + x + dx, H + y + .5, CZ + 12.4], 1.2, low ? 8 : 12);
@@ -101,10 +107,58 @@ export function dressStreet(scene, { blocks, CX, CZ, H, PLAZA, paint, cols, low,
     cols.push({ x0: x - .8, x1: x + .8, z0: z - .8, z1: z + .8, top: H + .8 }); }
   [[-26, -9, 1.2], [-46, 9.2, 1.0], [-13, -13, 1.5], [13, 13, 1.35], [27, 9.2, 1.1]].forEach(([x, z, s]) => pine(CX + x, CZ + z, s));
 
+  // ================================================================ THE WAYS THROUGH (28 Dec 2026)
+  // Three heights: the street, the shop roofs, the rooftops. Everything he can hang on belongs to the town: hoists, the market's roof beams, lantern lines, a loose plank.
+  // What the greats do, as rules: the next hold is in sight before he lands; pale scuffs say "this wall can be run"; high ground has two ways up; the ground under a route is open.
+  // hangs (game/swing.js): bar { a, b }, rope { at, len, mesh }, line { a, b, sag, stiff }.   All numbers are metres from the plaza's middle, y from the pavement
+  const hangs = [], V3 = (x, y, z) => new Vector3(CX + x, H + y, CZ + z), O = spot(CX, CZ, 'z-'), hemp = of('#8f7a58', 1, .6), wrap = of(PAL.crimson, 1.1, .6), chalk = of('#d8cfba', .9);
+  const B = (x0, x1, y0, y1, z0, z1, c) => box((a, y, z) => [CX + a, H + y, CZ + z], x1, x0, y0, y1, z0, z1, c, true);      // (a plain box in plaza metres)
+  // a round-ish beam or rope between two points
+  function stick(a, b, r, c, n = 1, sag = 0) { const d = b.subtract(a), L = d.length(), u = d.scale(1 / L), s = Math.abs(u.y) > .9 ? new Vector3(1, 0, 0) : Vector3.Cross(u, new Vector3(0, 1, 0)).normalize(), t = Vector3.Cross(s, u), at = k => { const p = a.add(d.scale(k)); p.y -= Math.sin(Math.PI * k) * sag; return p; }, m = low ? 4 : 6;
+    for (let i = 0; i < n; i++) { const p = at(i / n), q = at((i + 1) / n); for (let j = 0; j < m; j++) { const g = k => { const w = k / m * 6.2832; return s.scale(Math.cos(w) * r).add(t.scale(Math.sin(w) * r)); }, A = p.add(g(j)), E = p.add(g(j + 1)), F = q.add(g(j + 1)), D = q.add(g(j)), N3 = v => [v.x, v.y, v.z]; S.quad(N3(E), N3(A), N3(D), N3(F), c); } } }
+  // a swing rope on a hoist: hemp, a crimson wrap where the hands go, a knot at the end. It moves, so it is a mesh of its own
+  function rope(x, y, z, len) { const o = new Pile(), m = low ? 5 : 7, ring = (y0, y1, r, c) => { for (let j = 0; j < m; j++) { const a = j / m * 6.2832, b = (j + 1) / m * 6.2832; o.quad([Math.cos(b) * r, y0, Math.sin(b) * r], [Math.cos(a) * r, y0, Math.sin(a) * r], [Math.cos(a) * r, y1, Math.sin(a) * r], [Math.cos(b) * r, y1, Math.sin(b) * r], c); } }; const h = len / 2; ring(-h, h, .038, hemp); ring(-h + 1.0, -h + 2.1, .052, wrap); ring(-h, -h + .22, .085, hemp);
+    const mesh = o.mesh(scene, 'dress_rope', paint('rope', 'flat')); mesh.unfreezeWorldMatrix(); mesh.receiveShadows = true; ropes.push(mesh); hangs.push({ kind: 'rope', at: V3(x, y, z), len, mesh }); }
+  const ropes = [];
+  // a timber platform on four legs, open underneath, a lantern on its corner
+  function deck(x, z, w, d, top) { B(x - w / 2, x + w / 2, top - .18, top, z - d / 2, z + d / 2, C.woodL); for (const a of [-1, 1]) for (const b of [-1, 1]) B(x + a * (w / 2 - .12) - .09, x + a * (w / 2 - .12) + .09, 0, top - .18, z + b * (d / 2 - .12) - .09, z + b * (d / 2 - .12) + .09, C.wood);
+    for (const b of [-1, 1]) { stick(V3(x - w / 2 + .1, .5, z + b * (d / 2 - .12)), V3(x + w / 2 - .1, top - .4, z + b * (d / 2 - .12)), .05, C.wood); } B(x - w / 2, x + w / 2, top - .36, top - .18, z - d / 2 + .05, z - d / 2 + .2, C.wood); B(x - w / 2, x + w / 2, top - .36, top - .18, z + d / 2 - .2, z + d / 2 - .05, C.wood); flatTop(CX + x, CZ + z, w, d, top, top - .36); }
+  // pale scuffs where boots have been: two lines of short strokes. dx, dy = which way they climb
+  function scuffs(W, x, y, dx, dy, n) { for (let i = 0; i < n; i++) { const s = i % 2 ? .22 : -.22, a = x + dx * i + (dy ? s : 0) + (R() - .5) * .08, b = y + dy * i + (dx ? s * .8 : 0) + (R() - .5) * .08, l = .20 + R() * .12, t = .055; for (let k = 0; k < 3; k++) { const o = k * .085 - .085, j = (R() - .5) * .06; dx ? pane(W, a - l / 2 + j, a + l / 2 + j, b + o - t / 2, b + o + t / 2, .035, chalk) : pane(W, a + o - t / 2, a + o + t / 2, b - l / 2 + j, b + l / 2 + j, .035, chalk); } } }
+
+  // 1 UP FROM THE STREET: stacked goods against the corner of the west shops, then their tiled roof
+  for (const [x, h] of [[-32.6, .9], [-34.1, 1.8], [-35.6, 2.7]]) { B(x - .72, x + .72, 0, h, -11.7, -10.2, h > 2 ? C.wood : C.woodL); for (let y = .9; y < h; y += .9) B(x - .75, x + .75, y - .04, y + .02, -11.73, -10.17, C.iron); flatTop(CX + x, CZ - 10.95, 1.44, 1.5, h); } lantern([CX - 32.6, H + 1.35, CZ - 11.2], .2);
+  // 2 THE LANTERN LINE: across the street, shop roof to shop roof
+  const wire = (a, b, r, c, sag, lamps = 0, stiff = false, wide = .7) => { hangs.push({ kind: 'line', a, b, sag, stiff, wide }); const e = b.subtract(a), L = e.length(); stick(new Vector3(a.x, a.y - r, a.z), new Vector3(b.x, b.y - r, b.z), r, c, stiff ? 1 : low ? 8 : 14, sag); for (let i = 1; i <= lamps; i++) { const k = i / (lamps + 1), p = a.add(e.scale(k)); lantern([p.x, p.y - Math.sin(Math.PI * k) * sag - .42, p.z], .18); } };
+  wire(V3(-45, 3.95, -10.75), V3(-41, 3.95, 10.75), .035, hemp, .16, 4);
+  // 3 THE GOODS HOIST: a mast with an arm and its rope, off the end of the north shops
+  B(-31.2, -30.7, 0, 13.0, 13.2, 13.7, C.wood); flatTop(CX - 30.95, CZ + 13.45, .5, .5, 13); stick(V3(-30.95, 12.6, 13.5), V3(-33.9, 12.6, 10.2), .12, C.wood); stick(V3(-30.95, 9.8, 13.5), V3(-32.6, 12.5, 11.6), .07, C.wood); B(-31.6, -30.3, 0, .5, 12.8, 14.1, C.stone); rope(-33.4, 12.5, 10.8, 8.3); lantern([CX - 33.9, H + 12.1, CZ + 10.2], .22);
+  deck(-24.4, 10.8, 4.4, 2.8, 4.2); lantern([CX - 22.5, H + 3.6, CZ + 9.6], .18);
+  // 4 THE MARKET ROOF: beams from rail to rail, hand over hand above the stalls; a plank over the middle where the roof is gone
+  const bars = [-19.6, -16.7, -13.8, -10.9, 10.0, 12.9, 15.8, 18.7], BY = 6.65;
+  for (const x of bars) { const a = V3(x, BY, 9.45), b = V3(x, BY, 12.15); hangs.push({ kind: 'bar', a, b }); stick(a, b, .065, C.woodL); stick(V3(x, BY, 10.35), V3(x, BY, 11.25), .078, wrap); }
+  for (const [x0, x1] of [[-21, -9.5], [8.6, 20.1]]) { for (const z of [9.4, 12.2]) { B(x0, x1, BY - .02, BY + .2, z - .1, z + .1, C.wood); for (const x of [x0 + .2, (x0 + x1) / 2, x1 - .2]) { B(x - .1, x + .1, 0, BY, z - .1, z + .1, C.wood); B(x - .28, x + .28, 0, .35, z - .28, z + .28, C.stone); } } }
+  bars.forEach((x, i) => { if (i === 3 || i === 7) return; const hex = CLOTH[i % 3], n = 4, x1 = bars[i + 1]; for (let k = 0; k < n; k++) { const t = k / n, u = (k + 1) / n, y = v => BY + .30 - 1.1 * v * (1 - v), q = v => x + (x1 - x) * v; K.quad([CX + q(t), H + y(t), CZ + 12.1], [CX + q(u), H + y(u), CZ + 12.1], [CX + q(u), H + y(u), CZ + 11.2], [CX + q(t), H + y(t), CZ + 11.2], lin(hex), [.12, .12, .12, .12]); } });      // (cloth over the back half only: the beams stay in plain sight)
+  for (const x of [-7.4, 7.4]) { B(x - .13, x + .13, 0, 4.42, 10.67, 10.93, C.wood); B(x - .35, x + .35, 0, .4, 10.45, 11.15, C.stone); } wire(V3(-8.2, 4.6, 10.8), V3(7.6, 4.6, 10.8), .10, C.woodL, 0, 0, true);
+  deck(23.3, 10.8, 3.0, 2.8, 4.2); lantern([CX + 22.1, H + 3.6, CZ + 9.6], .18);
+  // 5 THE DRYING ROPES on the other side: a tall gantry with three ropes, for swinging over the open square
+  for (const x of [-17.4, 3.2]) for (const q of [-1, 1]) { stick(V3(x, 0, -8 + q * 3.2), V3(x, 13.1, -8 + q * .12), .15, C.wood); stick(V3(x, 4.6, -8 + q * 2.1), V3(x + (x < 0 ? 2.6 : -2.6), 12.8, -8), .07, C.wood); B(x - .4, x + .4, 0, .45, -8 + q * 3.2 - .4, -8 + q * 3.2 + .4, C.stone); flatTop(CX + x, CZ - 8 + q * 3.0, .4, .7, 3.6); }      // (splayed legs, so the way between them is open)
+  stick(V3(-17.4, 12.9, -8), V3(3.2, 12.9, -8), .13, C.wood); for (const x of [-13.4, -7.1, -.8]) rope(x, 12.75, -8, 8.5);
+  for (const f of ['z+', 'z-']) eave(spot(CX - 7.1, CZ - 8, f), -11.6, 11.6, 14.1, 0, 1.25, .75, { raft: false }); slope(CX - 18.7, CX + 4.5, CZ - 9.25, CZ - 6.75, 13.35, 13.2, (px, pz) => 13.35 + .75 * (1 - Math.min(1, Math.abs(pz - CZ + 8) / 1.25))); for (const x of [-15.9, -10.2, -4, 1.6]) lantern([CX + x, H + 12.35, CZ - 8], .17);      // (a covered hoist: its ridge is one more way across)
+  deck(-19.4, -8, 2.8, 2.8, 4.2); deck(5.0, -8, 5.2, 2.8, 4.2); for (const x of [-19.4, 6.2]) lantern([CX + x, H + 3.6, CZ - 6.7], .18);
+  for (const [x, h] of [[-23.4, 1.0], [-22.0, 2.2]]) { B(x - .7, x + .7, 0, h, -8.7, -7.3, C.woodL); flatTop(CX + x, CZ - 8, 1.4, 1.4, h); }
+  // 6 THE HIGH WAYS: a wall to run, a line down to the gatehouse on each side, and one across the street at the very top
+  for (const s of [-1, 1]) { const W = spot(CX + 36.55, CZ + s * 12, s > 0 ? 'z-' : 'z+'); scuffs(W, 0, 5.6, 0, 1.15, 15); { const q = s * 11.5; B(38.35, 38.55, 24.9, 26.7, q - .1, q + .1, C.wood); lantern([CX + 38.45, H + 26.95, CZ + q], .18); } wire(V3(39.2, 24.95, s * 11.3), V3(46.6, 17.0, s * 3.2), .04, hemp, .10, 3, false, 1.2); }
+  wire(V3(-48, 27.95, -11.3), V3(-46.5, 27.95, 11.3), .04, hemp, .16, 5);
+  { const W = spot(CX - 46.75, CZ - 12, 'z+'); scuffs(W, 0, 5.6, 0, 1.15, 18); const P1 = spot(CX + 44.6, CZ + 7.6, 'x-'); scuffs(P1, 0, 1.2, 0, 1.0, 7); const P2 = spot(CX + 44.6, CZ - 7.6, 'x-'); scuffs(P2, 0, 1.2, 0, 1.0, 7); }
+  // 7 A LEDGE NOBODY MENTIONS, round the corner of the pink house
+  B(25.6, 27.2, 10.8, 11, -20.4, -17.6, C.woodL); flatTop(CX + 26.4, CZ - 19, 1.6, 2.8, 11, 10.8); lantern([CX + 26.0, H + 11.5, CZ - 20.0], .16);
+  const finds = [[-43, 5.0, 0], [47, 18.4, 0], [47, 8.2, -3.5], [-47.2, 28.7, 0], [26.3, 12.0, -18.6]].map(([x, y, z]) => V3(x, y, z));
+
   // the solid pile in four pieces along the street: what is behind you is not drawn
   const fm = paint('dress', 'flat'), part = [0, 1, 2, 3].map(() => []); for (let i = 0; i < S.i.length; i += 6) { const x = S.p[S.i[i] * 3] - CX; part[x < -27 ? 0 : x < 0 ? 1 : x < 27 ? 2 : 3].push(...S.i.slice(i, i + 6)); }
   const solids = part.filter(q => q.length).map((ix, n) => { const at = new Map(), o = new Pile(); for (const i of ix) { let k = at.get(i); if (k === undefined) { k = o.p.length / 3; at.set(i, k); o.p.push(...S.p.slice(i * 3, i * 3 + 3)); o.n.push(...S.n.slice(i * 3, i * 3 + 3)); o.c.push(...S.c.slice(i * 4, i * 4 + 4)); } o.i.push(k); } return o.mesh(scene, 'dress_solid' + n, fm); });
   const cloth = K.mesh(scene, 'dress_cloth', paint('hang', 'cloth', { twoSide: true, thin: 1, wind: true, rough: .4 })), signs = G.mesh(scene, 'dress_sign', paint('banner', 'cloth', { map: tex, twoSide: true, thin: 1, wind: true, rough: .4 }));
   const leaves = L.mesh(scene, 'dress_leaf', paint('leaf', 'leaf', { twoSide: true, thin: .6, map: tex }));
-  return { solids, cloth, signs, leaves, all: [...solids, cloth, signs, leaves], tris: (S.i.length + K.i.length + G.i.length + L.i.length) / 3 };
+  return { hangs, ropes, finds, solids, cloth, signs, leaves, all: [...solids, ...ropes, cloth, signs, leaves], tris: (S.i.length + K.i.length + G.i.length + L.i.length) / 3 };
 }

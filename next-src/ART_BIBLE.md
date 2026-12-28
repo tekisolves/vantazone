@@ -13,6 +13,8 @@
 | Rests | leave parts of a wall plain. A wall full of windows is a pattern, not a house | `wall()` in `dress.js` |
 | Realistic people | real proportions, painted light, thin ink | `style/painted.js` |
 
+- **Places are built to be played.** Ropes, beams, lines and runnable walls that belong there (a hoist, a market roof, a lantern line), at three heights: street, shop roofs, rooftops. The next hold is in sight before he lands. Pale scuffs mark a wall that can be run. High ground has two ways up. Something is hidden off the path. Every hold is proven by `tests/routes.py`.
+- **Full standard, colours and pictures:** Google Drive, "VANTA ZONE: ART DIRECTION, Painted Ink (THE STANDARD...)".
 - **Low poly is a budget, not the style.** Twelve times more triangles on the same street looked nearly the same.
 - **Detail goes where players look:** his face, hands and hair first.
 - **Phone limit:** 320k triangles and 260 draws in view (section 7 is the old limit). The town's shadow is drawn once, then only read.
