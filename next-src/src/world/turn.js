@@ -11,6 +11,10 @@ export const TURN = {
   aim: .058,                                  // hips while he aims (the chest is already on the target)
   spot: .115, air: .15,                       // turning on the spot; in the air (nothing to push against)
   waist: .62, neck: .75,                      // the most the chest leads the hips, and the head the chest (rad)
+  // THE PLANT (28 Dec 2026): a hard change of direction. His hips used to run straight on until he had stopped dead and then whip round, all 180 degrees at 1,140 a second.
+  // An athlete turns side-on WHILE he brakes, plants the outside foot, and pushes off through the rest of the turn: the same time, half the speed, and no moment where nothing turns.
+  plant: { from: 1.8, wide: .34, inner: .12, sink: .085, over: .10, bank: .30, side: 1.35, speed: 6.5, half: .075, push: .098, last: .34 },   // from: how sharp a turn (rad); side: how far round before the push (rad); speed: below this he starts to come round (m/s); push: the hips' half-life out of it, for `last` s
+  //   his stance in it: the outside foot goes `wide` out the way he was going, the other `inner` back, the hips stay `over` behind them and drop by `sink` (m); bank = the most he leans in (rad)
   hold: 1.05, late: .80, wait: .80,           // on the spot: the feet stay put until he has looked this far round (rad), or this far for this long (s)
 };
 const PI2 = Math.PI * 2, wrap = a => a - PI2 * Math.floor((a + Math.PI) / PI2), clamp = (x, m) => Math.max(-m, Math.min(m, x));
@@ -37,6 +41,11 @@ export class Turner {
     if (Math.abs(far) < 1.6) this.side = 0; else if (!this.side) this.side = Math.abs(far) > 2.6 && Math.abs(this.hips.v) > 1 ? Math.sign(this.hips.v) : Math.sign(far);
     this.hips.follow(want, half, dt, this.side); this.chest.follow(eyes, TURN.chest * k, dt, this.side); this.head.follow(eyes, TURN.head * k, dt, this.side);
     this.waist = clamp(wrap(this.chest.a - this.hips.a), TURN.waist) * free; this.neck = clamp(wrap(this.head.a - this.chest.a), TURN.neck) * free; return this.hips.a; }
+  // THE PLANT: where the hips should point while he brakes out of a run and means to go somewhere else. going = the way he still moves, eyes = where he wants to go
+  plant(going, eyes, speed, dt) {
+    const T = TURN.plant, a = wrap(eyes - going); if (Math.abs(a) < T.from) { this.pushT = Math.max(0, (this.pushT || 0) - dt); return null; }
+    if (!this.side) this.side = Math.abs(this.hips.v) > 1 ? Math.sign(this.hips.v) : Math.sign(a) || 1; this.pushT = T.last;
+    const k = clamp(1 - speed / T.speed, 1); this.deep = Math.max(0, Math.min(1, k * 1.8)); this.gx = Math.sin(going); this.gz = Math.cos(going); return k <= 0 ? going : going + this.side * Math.min(T.side, Math.abs(a)) * Math.min(1, k * 1.5); }
   // standing: do the feet have to come round yet? off = how far the look is from the hips
   tooFar(off, dt) { this.lateT = Math.abs(off) > TURN.late ? this.lateT + dt : 0; return Math.abs(off) > TURN.hold || this.lateT > TURN.wait; }
 }

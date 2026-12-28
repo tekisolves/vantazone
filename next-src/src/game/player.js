@@ -430,6 +430,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (P.bodyYaw === undefined) P.bodyYaw = P.yaw;
     let turnStep = 0; const tn = P.turn || (P.turn = new Turner()), y0 = P.bodyYaw; if (tn.on && Math.abs(wrap(P.bodyYaw - tn.hips.a)) > .02) tn.set(P.bodyYaw);   /* (put there from outside: a respawn, a test, a match's correction) */    // 0.94 head, chest and hips each on their own spring (world/turn.js)
     const eyes = !combat && Math.hypot(input.move.x, input.move.y) > .2 ? P.yaw + Math.atan2(input.move.x, input.move.y) : speed > .6 ? P.yaw + legOff : P.bodyYaw;   // where he means to go
+    const onPurpose = Math.hypot(input.move.x, input.move.y) > .2;
+    const turning = P.ground && !combat && onPurpose && tn.pushT > 0;   // in the middle of a hard turn he passes through standing still: for the body that is not standing
     let owned = true;                                                // (something else sets his facing: the springs only follow along)
     if (P.bonkT > 0) P.bonkT -= dt;   // (0.92 staggering back from something: he still faces it)
     else if (P.mode === 'climb') P.bodyYaw = Math.atan2(-P.climbWall.nx, -P.climbWall.nz);
@@ -439,9 +441,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (P.rush) P.bodyYaw = P.rushYaw;                          // 0.46 the Rush: the body is the heading (it already turns smoothly)
     else if ((P.coilK ?? -1) >= 0 || (P.strikeT ?? 0) > 0 || P.actT > 0 || P.blocking || P.stance) { const at = P.actT > 0 && P.lastFoe && !P.lastFoe.dead ? P.lastFoe.ch.root.position : null, d = wrap((at ? Math.atan2(at.x - P.pos.x, at.z - P.pos.z) : P.yaw) - P.bodyYaw), rate = (at ? 20 : 14) * dt;   // (0.64 a blow squares up to whoever it is for)
       P.bodyYaw += Math.max(-rate, Math.min(rate, d)); }   // 0.56 loaded or striking: he squares up to the crosshair, quickly but never a snap
-    else if (speed > .6 || !P.ground) { owned = false; P.bodyYaw = tn.to(P.yaw + legOff, P.ground ? (combat ? TURN.aim : TURN.hips) : TURN.air, dt, 1 - P.combatK, eyes); P.turning = false; tn.lateT = 0; }
+    else if (speed > .6 || !P.ground || turning) { owned = false;
+      const free = P.ground && !combat && onPurpose, plant = free && speed > .6 ? tn.plant(P.yaw + legOff, eyes, speed, dt) : null; if (!free) tn.pushT = 0;   // a hard turn: side-on while he brakes, then push off through the rest (world/turn.js)
+      P.bodyYaw = tn.to(plant ?? (speed > .6 ? P.yaw + legOff : eyes), P.ground ? (combat ? TURN.aim : plant !== null ? TURN.plant.half : tn.pushT > 0 ? TURN.plant.push : TURN.hips) : TURN.air, dt, 1 - P.combatK, eyes); P.turning = false; tn.lateT = 0;
+      const pk = plant !== null ? tn.deep : 0; P.plantW = (P.plantW ?? 0) + (pk - (P.plantW ?? 0)) * (1 - Math.exp(-dt / (pk ? .035 : .085))); if (ch.feet) ch.feet.plant = P.plantW > .01 ? { k: P.plantW, x: tn.gx, z: tn.gz } : null; }
     else {
       const d = wrap(P.yaw - P.bodyYaw); if (tn.tooFar(d, dt)) P.turning = true;      // the feet stay where they are until he has looked far enough round, or long enough
+      P.plantW = 0; if (ch.feet) ch.feet.plant = null;
       if (P.turning) { owned = false; P.bodyYaw = tn.to(P.yaw, TURN.spot, dt, 0); turnStep = 1.2; if (Math.abs(d) < .07 && Math.abs(tn.hips.v) < .5) P.turning = false; }
       else { owned = false; P.bodyYaw = tn.to(tn.on ? tn.hips.a : P.bodyYaw, TURN.hips, dt, 1 - P.combatK, eyes); }   // (slowing to nothing: the hips stay, chest and head come to rest over them, or are already on their way to where he goes next)
     }
@@ -450,7 +456,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.position.copyFrom(P.pos); ch.root.rotation.y = P.bodyYaw + FACE;
     // torso turns back to the aim in combat (at most ~60 deg, shared over the three spine bones); free running: none,
     // he faces where he runs. Standing still the planted-feet turn (above) still applies, combat or not.
-    const twMax = P.ground && speed < .6 ? 1.25 : 1.05 * (P.combatK ?? 0);
+    const twMax = P.ground && speed < .6 && !turning ? 1.25 : 1.05 * (P.combatK ?? 0);
     // (0.28 at rest: the head turns first and the chest only part of the way: people look with the eyes and head, the
     //  torso follows; the head does the rest in style.js)
     st.twist = Math.max(-twMax, Math.min(twMax, -P.legOff * (1 - .45 * (ch.style?.restW ?? 0)))) + (P.ground || P.air < .2 ? tn.waist : 0);   // (0.94 + on the run the chest goes into the turn before the hips)
@@ -463,7 +469,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const bf = { x: Math.sin(P.bodyYaw), z: Math.cos(P.bodyYaw) }, aF = (ax * bf.x + az * bf.z) * dir, aR = ax * bf.z - az * bf.x;
     const blink = P.rollT > 0 && (!!P.vanish || !P.ground);
     const onFoot = P.ground && P.mode === 'walk' && !blink;
-    const bankMax = P.rush ? .3 : .16;   // (0.48: .12 -> .16, ~9 deg: he leans into a hard turn like he means it)   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
+    const bankMax = P.rush ? .3 : .16 + (TURN.plant.bank - .16) * (P.plantW ?? 0);   // (0.48: .12 -> .16, ~9 deg: he leans into a hard turn like he means it)   // (0.46: carving a Rush turn he banks into it like a skier; the turn's real pull decides how far)
     const wt = P.weight || (P.weight = new Weight()); wt.update(dt, aF * dir, aR, onFoot && !(P.kneelT > 0) && !(P.actT > 0) ? 1 : 0, P.aiming ? 1 : 0, powerDrive()); if (ch.feet) ch.feet.weight = wt;   // 0.95 (world/weight.js)
     if (ch.stride) { ch.stride.v = speed; ch.stride.on = P.ground && P.mode === 'walk'; ch.stride.push = wt.push * wt.k; ch.stride.brake = wt.brake * wt.k; }   // 0.110 (world/gait.js)
     const leanF = onFoot ? Math.max(-.1, Math.min(.12, aF * .012 + (speed > 5.4 ? .05 : 0))) : 0, leanS = onFoot ? Math.max(-bankMax, Math.min(bankMax, aR * (P.rush ? .006 : .01))) : 0;

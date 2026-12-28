@@ -23,7 +23,9 @@ A new version of the hero, next to the older ones. Early thirties, calm, far str
 | I want to change... | File |
 |---|---|
 | the size, knuckles and leather of his hands | `HAND_FIGHTER` in `src/world/hands.js` |
+| how he plants and pushes off in a hard turn | `TURN.plant` in `src/world/turn.js` |
 
+- **Turns:** reversing, his hips ran straight on until he stopped dead, then whipped round at 1,143 deg/s. Now he comes round side-on while he brakes, stands wide and low on the outside foot, and pushes off: 668 deg/s at most, in the same time. His speed and the controls did not change. Every hero and tests `turns`, `stops` pass; `weight` still fails GRIP as it did before (2.9 cm now, 4.5 then).
 - **Hands:** were 18.3 cm from wrist to fingertip; a man his height has 19.7, and thick sleeves made them look smaller still. Now 20.6 and wider, with knuckles, the thumb's muscle and squarer fingers. White gloves with black leather on the palm and knuckles. Half a fist on the run instead of a flat paddle. Only v3 (`hand: 'fighter'` in `heroes.js`); everyone else keeps theirs.
 - **Main merged in** (0.113 to 0.121), so he is judged in the newest world.
 

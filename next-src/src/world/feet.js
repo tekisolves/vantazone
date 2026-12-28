@@ -24,6 +24,7 @@
 // Cost: two short bone chains for the hero, a few dozen multiplies per frame. Fine on the Motorola.
 import { beatDt } from './beat.js';
 import { WEIGHT } from './weight.js';
+import { TURN } from './turn.js';
 import { FootPath } from './smooth.js';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -213,13 +214,15 @@ export function makeFeet(scene, ch) {
     { const y = Math.atan2(fwd.x, fwd.z), d = y - (f.y0 ?? y), r = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / Math.max(dt, 1e-3); f.y0 = y; const w1 = GAITW.on && !st.lcrouch ? clamp01(1 - (r - .8) / 1.6) : 0; f.line = (f.line || 0) + (w1 - (f.line || 0)) * (1 - Math.exp(-dt / (w1 < (f.line || 0) ? .04 : .25))); }
     const P0 = pelvis.getAbsolutePosition(), groundY = ch.root.position.y, wt = f.weight, wF0 = wt ? wt.fwd * f.w : 0, ahead = legs.map(L => (L.target.x - ch.root.position.x) * fwd.x + (L.target.z - ch.root.position.z) * fwd.z), front = ahead[0] > ahead[1] ? 0 : 1,
       // braking, the hips only go back as far as there is a foot out in front to lean against (or he sits down on nothing)
-      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45), wt?.load > 0 ? Math.min(.14, -ahead[1 - front]) * wt.load : 0) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, roll = f.line > .01 ? GAITW.sway(f.v) * f.line * f.w * (1 - (ch.stride?.k || 0)) * ((P0.x - at.x) * fwd.z - (P0.z - at.z) * fwd.x) : 0, side = wS - roll, mx = fwd.x * wF + fwd.z * side, mz = fwd.z * wF - fwd.x * side;   // 0.95 (mx, mz: how far the hips are carried over the feet)
+      room = f.room = (f.room ?? .1) + (Math.max(.03, Math.min(.2, ahead[front] * .45), wt?.load > 0 ? Math.min(.14, -ahead[1 - front]) * wt.load : 0) - (f.room ?? .1)) * (1 - Math.exp(-dt / .05)), wF = wF0 < 0 ? -room * Math.tanh(-wF0 / room) : wF0, wS = wt ? wt.side * f.w : 0, roll = f.line > .01 ? GAITW.sway(f.v) * f.line * f.w * (1 - (ch.stride?.k || 0)) * ((P0.x - at.x) * fwd.z - (P0.z - at.z) * fwd.x) : 0, side = wS - roll, pl = f.plant, po = pl ? -TURN.plant.over * pl.k * f.w : 0, mx = fwd.x * wF + fwd.z * side + (pl ? pl.x * po : 0), mz = fwd.z * wF - fwd.x * side + (pl ? pl.z * po : 0);
+    // THE PLANT (world/turn.js): turning hard he stands wide and low, the outside foot out where he was going, so there is something to push off
+    const outer = pl ? (legs[0].hip.getAbsolutePosition().x - legs[1].hip.getAbsolutePosition().x) * pl.x + (legs[0].hip.getAbsolutePosition().z - legs[1].hip.getAbsolutePosition().z) * pl.z : 0;   // 0.95 (mx, mz: how far the hips are carried over the feet)
     // 1. STRIDE SCALE: real speed / how fast the clips' planted foot slides back (chars.js works out st.u each frame)
     const gk = ch.stride?.k || 0, was = 1 - gk;   // 0.110 how much of him the new gait has: its feet already go at his real speed, so the corrections for the old clips step aside
     const u = st.u || 0, s = 1 + ((u > .15 ? Math.max(.45, Math.min(1.5, f.v / u)) : 1) - 1) * was;
     f.s += (s - f.s) * (1 - Math.exp(-dt / .06));
     const P = pelvis.getAbsolutePosition(), pivot = P.x * fwd.x + P.z * fwd.z;   // (pivot under the hips, like Unreal's stride warping)
-    const standing = f.v < .8, resting = standing && (f.rest > .5 || wt?.stance > .1) && !f.turning;   // (0.98: a power takes its stance with the gun up and in first person too)
+    const standing = f.v < .8 && !pl, resting = standing && (f.rest > .5 || wt?.stance > .1) && !f.turning;   // (0.98: a power takes its stance with the gun up and in first person too)
     f.liftE += ((f.lift || 0) * was - f.liftE) * (1 - Math.exp(-dt / .15));
     // 0.26 LIGHTER STEPS: the stock jog drops and lifts the hips ~24 cm every step (a real jog: ~6-10 cm), which is the
     // heavy, stompy, choppy look. Track the hips' average height and pull each dip and peak toward it: only bobKeep of
@@ -240,6 +243,7 @@ export function makeFeet(scene, ch) {
       // (stride scale - 1). Ankle and toe get the SAME shift, so the foot keeps its length.
       const off = L.anim.x * fwd.x + L.anim.z * fwd.z - pivot, shift = fwd.scale(off * (f.s - 1) + was * FRONT * Math.min(1, f.v / 1.2) * Math.max(0, 1 - Math.max(0, f.v - 2) / 3) + (L.br = (L.br || 0) + ((wt ? Math.min(1.2, wt.brake) * wt.k * WEIGHT.reach * (f.v > 1.6 ? 1 : legs[front] === L ? 1 : -.5) : 0) - (L.br || 0)) * (1 - Math.exp(-dt / .07))));   // (0.95 braking: the step lands further out in front) (FRONT: the walk clip steps mostly BEHIND the hips, which drags; a light walk reaches in front)
       // 0.21 at rest the foot's spot is the rest stance (body-relative), not the clip's wide idle
+      if (pl) { const n = ((outer > 0) === (L === legs[0]) ? TURN.plant.wide : -TURN.plant.inner) * pl.k; shift.x += pl.x * n; shift.z += pl.z * n; }
       if (f.line * was > .01) { const la = (L.anim.x - P.x) * fwd.z - (L.anim.z - P.z) * fwd.x, n = la * (GAITW.narrow(f.v) - 1) * f.line * was; shift.x += fwd.z * n; shift.z -= fwd.x * n; }   // 0.104
       L.rb = resting ? 1 - (1 - (L.rb || 0)) * Math.exp(-dt / .07) : standing ? (L.rb || 0) * Math.exp(-dt / .07) : 0;   // (0.95: eased in, the spot itself used to jump)
       const pw = wt?.stance > .02 ? wt.stance : 0;
@@ -266,6 +270,8 @@ export function makeFeet(scene, ch) {
       else if (L.mode === 'free' && down && !L.slip) { L.mode = 'lock'; L.lockW = 1; }        // (touched down again while easing off: re-pin where it was)
       else if (L.mode === 'lock' && !down) L.mode = 'free';
       else if (L.mode === 'lock' && !standing && L.excess > .045 && f.v > (gk > .5 ? .6 : 1.5)) { L.mode = 'free'; L.slip = true; }   // 0.95 pushed off as far as the leg goes: it lets go of the ground (it used to be dragged along by the toe)
+      // the plant: an outside foot his hips have already passed is no brace. It lifts and is set down out in front again, once
+      else if (pl && L.mode === 'lock' && pl.k > .35 && f.v > 1.2 && (outer > 0) === (L === legs[0]) && (L.lock.x - P.x) * pl.x + (L.lock.z - P.z) * pl.z < .12) { L.mode = 'free'; L.slip = true; }
       // 0.110 turning hard at a run, a foot lets go once his body has come round this far past it (a runner pivots off it, he doesn't leave the leg behind and wind it up)
       { const y = Math.atan2(fwd.x, fwd.z); if (L.lockW < 1) L.yaw0 = y; else if (L.mode === 'lock' && gk > .5 && f.v > 1.5 && Math.abs(Math.atan2(Math.sin(y - L.yaw0), Math.cos(y - L.yaw0))) > PIVOT) { L.mode = 'free'; L.slip = true; } }
       if (L.lockW <= .01) L.slip = false;
@@ -321,7 +327,7 @@ export function makeFeet(scene, ch) {
     // 3. HIP DROP (smoothed so it never bobs): lower the pelvis by the bigger shortfall, at most 12 cm
     const dropWant = Math.min(.12, Math.max(legs[0].excess, legs[1].excess) * 1.1) * (1 - .75 * gk * (1 - clamp01((wt?.brake || 0) * (wt?.k || 0) * 3)));   // (0.110 walking and running the hips have their own height (world/gait.js); a leg that runs out goes up on its toes instead of pulling him down)
     { const half = dropWant > f.drop ? .045 : .09, y = 2 * Math.LN2 / half, j0 = f.drop - dropWant, j1 = (f.dropV || 0) + j0 * y, e = Math.exp(-y * dt); f.drop = e * (j0 + j1 * dt) + dropWant; f.dropV = e * ((f.dropV || 0) - j1 * y * dt); if (!Number.isFinite(f.drop)) f.drop = f.dropV = 0; }   // (0.107: a spring: it used to start with a jerk)
-    f.sinkE = (f.sinkE || 0) + ((f.sink || 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
+    f.sinkE = (f.sinkE || 0) + ((f.sink || 0) + (f.plant ? TURN.plant.sink * f.plant.k : 0) - (f.sinkE || 0)) * (1 - Math.exp(-dt / .09));   // 0.56 SINK (set by the player: the coiled fist, the Almighty): weight down, knees bend, feet stay planted
     let net = (f.liftE + f.bobOff + (f.rise || 0)) * f.w - f.drop - Math.min(.22, f.sinkE) * f.w;
     // 0.62 a runner's hips travel ~8 cm up and down, not 15: past +-RIDE from their own average they lean into a soft limit (moving only)
     { const h = relY + net, go = TALL.ride(f.v) * was; f.hAvg = f.hAvg == null ? h : f.hAvg + (h - f.hAvg) * (1 - Math.exp(-dt / .25)); if (go > 0) { const lim = TALL.rideMax(f.v), d = h - f.hAvg; net += (lim * Math.tanh(d / lim) - d) * go * f.w; } }   // (net of the lift, the bob smoothing (0.26) and the hip drop)
