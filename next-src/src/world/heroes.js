@@ -52,20 +52,38 @@ export const HEROES = {
 // He borrows v2's trousers, fur, glove cuffs and thigh holster. extras: small things that ride on a bone (world/extras.js): the ring, the light his soles throw.
 // Tools: tools/cloth/runner3_kit.py, runner3_face.py. See him on his own page: next/?runner
 const VANTA_BLUE = '#1fc8ff';                                                          // (the same blue as Hena's fire)
-HEROES.v3 = { body: 'runner', faceArt: 'face3_paint', hair: '#1b1615', hairGlow: .12, gloves: '#efebe2', fingerless: ['index', 'middle'], scarf: false, extras: { ring: '#1b1c22', light: VANTA_BLUE }, shades: HEROES.v2.shades, wears: {
-  hair: { item: 'r3_crop' },
+HEROES.v3a = { body: 'runner', faceArt: 'face3_paint', hair: '#1b1615', hairGlow: .12, gloves: '#efebe2', fingerless: ['index', 'middle'], scarf: false, extras: { ring: '#1b1c22', light: VANTA_BLUE }, shades: HEROES.v2.shades, wears: {
+  hair: { item: 'r3a_crop' },
   legs: { ...HEROES.v2.wears.legs, base: '#33343a', second: '#292a2f', third: '#191a1d' },
-  top: { item: 'r3_hoodie', base: '#2b2b30', second: '#232327', third: '#131316' },
-  hood: { item: 'r3_hood', base: '#2f2f35', second: '#1d1d21', third: '#8f9092' },
-  outer: { item: 'r3_jacket', base: '#33548c', second: '#22395f', third: '#101b33' },
-  zip: { item: 'r3_zip', base: '#8f949c' },
-  waist: { item: 'r3_gear', base: '#26262b', second: '#3a3b43', third: '#8f949c' },
-  lights: { item: 'r3_lights', third: VANTA_BLUE, glow: ['third'] },
+  top: { item: 'r3a_hoodie', base: '#2b2b30', second: '#232327', third: '#131316' },
+  hood: { item: 'r3a_hood', base: '#2f2f35', second: '#1d1d21', third: '#8f9092' },
+  outer: { item: 'r3a_jacket', base: '#33548c', second: '#22395f', third: '#101b33' },
+  zip: { item: 'r3a_zip', base: '#8f949c' },
+  waist: { item: 'r3a_gear', base: '#26262b', second: '#3a3b43', third: '#8f949c' },
+  lights: { item: 'r3a_lights', third: VANTA_BLUE, glow: ['third'] },
   thighR: { item: 'r2_holster', base: '#26262b', second: '#3a3b43', third: '#8f949c' },
   hands: { item: 'r2_gloves', base: '#efebe2', short: .655 },
+  feet: { item: 'r3a_trainers', base: '#35353b', second: '#5a5b66', third: '#6a6c75' },
+  sole: { item: 'r3a_sole', third: VANTA_BLUE, glow: ['third'] },
+  collar: { item: 'r2_mane', base: '#b9b4a6', second: '#a09b8c', third: '#cbc7ba' },
+  ear: { item: 'r3a_ear', base: '#1b1b1f' },
+} };
+// ROUND 2 (28 Dec 2026, Khaya: his limbs, and the clothes looked dated). Arms of the right length (tools/cloth/runner3_body.py), shoulders 3% out instead of 11.
+// Clothes recut for now: straight shell with black shoulders and cuffs, wide trousers that break over the shoe, a short shearling collar, flat glove straps, holsters that hang from the belt.
+HEROES.v3 = { ...HEROES.v3a, bodyFile: 'hero_r3.glb', broad: .03, wears: {
+  hair: { item: 'r3_crop' },
+  legs: { item: 'r3_trousers', base: '#45464d', second: '#37383f', third: '#1b1c20' },
+  top: { item: 'r3_hoodie', base: '#26262b', second: '#1f1f23', third: '#121214' },
+  hood: { item: 'r3_hood', base: '#2a2a2f', second: '#1b1b1f', third: '#8f9092' },
+  outer: { item: 'r3_jacket', base: '#38578a', second: '#20232d', third: '#0e1220' },
+  zip: { item: 'r3_zip', base: '#8f949c' },
+  waist: { item: 'r3_gear', base: '#222328', second: '#33343b', third: '#8f949c' },
+  lights: { item: 'r3_lights', third: VANTA_BLUE, glow: ['third'] },
+  thighR: { item: 'r3_holster', base: '#222328', second: '#33343b', third: '#8f949c' },
+  hands: { item: 'r3_gloves', base: '#efebe2', second: '#26262b', third: '#8f949c' },
   feet: { item: 'r3_trainers', base: '#35353b', second: '#5a5b66', third: '#6a6c75' },
   sole: { item: 'r3_sole', third: VANTA_BLUE, glow: ['third'] },
-  collar: { item: 'r2_mane', base: '#b9b4a6', second: '#a09b8c', third: '#cbc7ba' },
+  collar: { item: 'r3_fur', base: '#b5ab98', second: '#877d6b', third: '#cdc5b4' },
   ear: { item: 'r3_ear', base: '#1b1b1f' },
 } };
 // THE STORY'S START: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.

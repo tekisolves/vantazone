@@ -6,7 +6,7 @@
 #   AIM     aim with the gun holstered: draws, and only aims once it's out
 #   FOLD    left alone, he holsters it himself and it sits in the thigh holster (v2) or out of sight under the coat (coat)
 import re, os
-HERO = os.environ.get('VZ_HERO', 'coat'); V2 = HERO == 'v2'   # (which hero: v2 or coat, see world/heroes.js)
+HERO = os.environ.get('VZ_HERO', 'coat'); V2 = HERO != 'coat'   # (which hero, see world/heroes.js. Everyone after the coat wears the holster on his thigh, in sight)
 from playwright.sync_api import sync_playwright
 HARNESS = re.search(r'HARNESS = """(.*?)"""', open(__file__.replace('holster.py', 'aim.py')).read(), re.S).group(1); ok = True
 def check(name, good, text):
@@ -17,8 +17,8 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=low&tod=day&hero=' + HERO); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(500); E(HARNESS)
     E("VZN.scene.mission.update=()=>{};VZN.scene.combat.brain.think=()=>false;window.SH=0;const g=VZN.scene.player.ch.gear,f=g.fire.bind(g);g.fire=()=>{SH++;f()}")
     E("VZN.scene.onBeforeRenderObservable.add(()=>{const P=VZN.scene.player;P.glance=0;P.glanceT=1e9},-1,true)")
-    L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short,c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
-    check('LOOK', (L[1] == 'r2_gear' and L[2] == 'r2_holster' if V2 else L[1] == 'r_leather' and not L[2]) and L[4], f'{HERO}: waist {L[1]}, holster on show (thigh {L[2]}), short gloves {L[4]}')
+    L = E("""(()=>{const c=VZN.scene.player.ch,w=c.look.wears;return [!w.outer,w.waist?.item,w.thighR?.item,!!w.top.roll,!!w.hands.short||/^r3/.test(w.hands.item||''),c.look.scarf,c.scene.meshes.filter(m=>/scarf/i.test(m.name)&&m.isEnabled()).length]})()""")
+    check('LOOK', (str(L[1]).endswith('_gear') and str(L[2]).endswith('_holster') if V2 else L[1] == 'r_leather' and not L[2]) and L[4], f'{HERO}: waist {L[1]}, holster on show (thigh {L[2]}), short gloves {L[4]}')
     # (keep him from folding his arms on his own until FOLD)
     E("VZN.scene.onBeforeRenderObservable.add(()=>{if(!window.letFold)VZN.scene.player.stillT=0},-1,true)")
     POS = """(()=>{const c=VZN.scene.player.ch,g=c.gear.gun,m=c.gear.muzzle;g.computeWorldMatrix(true);m.computeWorldMatrix(true);const t=c.nodes['thigh_r_'+c.tag].getAbsolutePosition(),k=c.nodes['calf_r_'+c.tag].getAbsolutePosition(),gp=g.getAbsolutePosition(),mp=m.getAbsolutePosition();

@@ -19,6 +19,19 @@ A new version of the hero, next to the older ones. Early thirties, calm, far str
 - **Tests:** new `tests/runner3.py`; `heroes`, `smoke`, `campaign` pass.
 - **Page outside the game:** `npx vite build --config tools/runner3/card/vite.config.js`.
 
+### Round 2 (28 Dec 2026): right proportions, clothes of today
+| I want to change... | File |
+|---|---|
+| how long his arms are | `UPPER`, `FORE` in `tools/cloth/runner3_body.py`, then rebuild body and kit |
+| the hem, opening, black shoulders and cuffs of the jacket | `HEM`, `OPEN`, `YOKE`, `CUFF` in `tools/cloth/runner3_kit.py` |
+
+- **Arms:** measured against Drillis & Contini (1966). Upper arm 25.1 -> 29.9 cm, forearm 24.4 -> 26.3 cm. Legs and feet were already right. New body file `hero_r3.glb`; every sleeve, glove and the watch moved with it.
+- **Clothes:** clean cropped jacket (seams, not drawn wrinkles; black shoulders and cuffs), curly shearling collar instead of fur spikes, wide straight trousers over the shoe, flat glove straps, holster hung from the belt instead of two leg straps.
+- **High armholes:** jacket and hoodie used to be one sheet with the sleeve down to the elbow, so lifting an arm pulled them out like a cape. Now the sleeve starts at the armpit.
+- **The first version is kept:** `&hero=v3a`.
+- **Cost:** the v2 kit and body are no longer downloaded with him.
+- **Tests:** `runner3` now checks limb lengths. `holster` knows heroes newer than v2 (`VZ_HERO=v3`).
+
 ## 0.112.0 (24 Dec 2026): THE WATCH FIGHTS BACK
 The Watch (the troopers) have their own Lance and their own dash. Same weight as the Runner's, nothing shared in look or feel: his are a bow and a river, theirs are a gate. In the ring, on the island and in the campaign. The violet Lance stays with the Choir.
 

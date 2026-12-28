@@ -3,11 +3,11 @@
 import os
 from playwright.sync_api import sync_playwright
 URL = os.environ.get('VZ_URL', 'http://localhost:8765') + '/next/index.html?nowarm&q=low&'; ok = True
-OWN = {'v3': ('r3_jacket', {'hero_r.glb', 'runner2_kit.glb', 'runner3_kit.glb'}), 'start': ('r2s_satchel', {'hero_r.glb', 'runner2_kit.glb', 'runner2_start.glb'}), 'v2': ('r2_jacket', {'hero_r.glb', 'runner2_kit.glb'}), 'coat': ('r_coat', {'runner_kit.glb'}), 'signal': ('suit', set())}   # his top piece, his own files
-ALL = {'hero_r.glb', 'runner2_kit.glb', 'runner_kit.glb', 'runner2_start.glb', 'runner3_kit.glb'}
+OWN = {'v3': ('r3_jacket', {'hero_r3.glb', 'runner3_kit.glb'}), 'v3a': ('r3a_jacket', {'hero_r.glb', 'runner2_kit.glb', 'runner3a_kit.glb'}), 'start': ('r2s_satchel', {'hero_r.glb', 'runner2_kit.glb', 'runner2_start.glb'}), 'v2': ('r2_jacket', {'hero_r.glb', 'runner2_kit.glb'}), 'coat': ('r_coat', {'runner_kit.glb'}), 'signal': ('suit', set())}   # his top piece, his own files
+ALL = {'hero_r.glb', 'runner2_kit.glb', 'runner_kit.glb', 'runner2_start.glb', 'runner3_kit.glb', 'runner3a_kit.glb', 'hero_r3.glb'}
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-    for q, want in (('runner', 'v3'), ('ring&hero=v3', 'v3'), ('campaign&hero=v3', 'v3'), ('campaign', 'start'), ('campaign&hero=v2', 'v2'), ('explore', 'coat'), ('', 'coat'), ('explore&hero=v2', 'v2'), ('explore&hero=signal', 'signal'), ('campaign&hero=coat', 'coat'), ('campaign&hero=signal', 'signal'), ('campaign&hero=nobody', 'start')):
+    for q, want in (('runner', 'v3'), ('ring&hero=v3a', 'v3a'), ('ring&hero=v3', 'v3'), ('campaign&hero=v3', 'v3'), ('campaign', 'start'), ('campaign&hero=v2', 'v2'), ('explore', 'coat'), ('', 'coat'), ('explore&hero=v2', 'v2'), ('explore&hero=signal', 'signal'), ('campaign&hero=coat', 'coat'), ('campaign&hero=signal', 'signal'), ('campaign&hero=nobody', 'start')):
         pg = b.new_page(viewport={'width': 400, 'height': 200}); errs = []; got = set()
         pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('request', lambda r: got.add(r.url.split('/')[-1].split('?')[0]))
         pg.goto(URL + q); pg.wait_for_function('window.VZN&&VZN.ready', timeout=120000)

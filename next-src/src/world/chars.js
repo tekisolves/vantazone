@@ -83,7 +83,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
   const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // 0.42: THE body, for hero and enemies alike (before, enemies had their own). Base body with a face (0.24; each new look gets a new file name so browsers can't show a cached old one)
   // THE RUNNER'S OWN BODY AND HEAD (tools/cloth/runner2_body.py): same skeleton, broader build, a new head. The troopers keep the old one
-  const v2 = LOOKS.hero.body === 'runner', runnerBody = v2 ? await LoadAssetContainerAsync('./hero_r.glb', scene) : null;   // (only downloaded when he is the one being worn: world/heroes.js)
+  const v2 = LOOKS.hero.body === 'runner', runnerBody = v2 ? await LoadAssetContainerAsync('./' + (LOOKS.hero.bodyFile || 'hero_r.glb'), scene) : null;   // (only downloaded when he is the one being worn: world/heroes.js)
   // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
   // on the loaded model, so every character made from it (hero and troopers) has hands that move
   for (const box of [heroBody, runnerBody].filter(Boolean)) { const body = box.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
@@ -168,7 +168,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     // the Runner's shoulders are broader than the skeleton's: each arm hangs 2.3 cm further out (nothing in the clips moves these joints, they only turn)
     // Behind a gun, real shoulders roll in round it, and the arms are only just long enough for the grip: `squeeze` (0..1, game/player.js) draws them back in
     const broad = look.body === 'runner' ? ['l', 'r'].map(s => { const n = nodes['upperarm_' + s + '_' + tag]; return { n, at: n.position.clone() }; }) : null;
-    const squeeze = k => { if (broad) for (const b of broad) b.at.scaleToRef(1.11 - .11 * k, b.n.position); }; squeeze(0);
+    const squeeze = k => { if (broad) for (const b of broad) b.at.scaleToRef(1 + (look.broad ?? .11) * (1 - k), b.n.position); }; squeeze(0);
     const masks = { L: new AnimationGroupMask(LOWER.map(n => n + '_' + tag)), U: new AnimationGroupMask(Object.keys(nodes).filter(n => !LOWER.includes(n.slice(0, -tag.length - 1)))), F: null };   // (0.12: upper = EVERY bone that isn't a leg bone: fingers, twist bones etc. used to sit in the rest pose unless a full-body clip played, then pop back)
     const layers = { L: {}, U: {}, F: {} };
     const add = (layer, name) => {
