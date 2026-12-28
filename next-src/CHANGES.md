@@ -1,5 +1,11 @@
 # VANTA ZONE NEXT: changes
 
+## The Runner v5 (branch runner-v3, showcase only, 28 Dec 2026)
+- v4's look was rejected. He is rebuilt from real 3D parts (Microsoft Rocketbox, MIT) with clothes draped by a cloth simulation.
+- Short locs over a taper fade, calm determined face, strong jaw, chin beard, studs, shades optional.
+- Baggy black hoodie and trousers lined in crimson, crimson bindings, black high tops, white and black gloves, satchel, a thread of Vanta that brightens with power.
+- Motion-captured idle, walk and run. 4.4 MB of model and pictures. Not in the game yet; older heroes untouched.
+
 ## THE RUNNER v3 (28 Dec 2026, branch runner-v3, NOT on main)
 A new version of the hero, next to the older ones. Early thirties, calm, far stronger than he lets on. Nobody wears him by default: open `next/?runner` (his page), or add `&hero=v3` to any link.
 

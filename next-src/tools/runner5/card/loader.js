@@ -1,0 +1,10 @@
+// THE LOADER: the page opens at once; the files come in small pieces, four at a time, and a piece that fails is asked for again.
+const got = {}, waiting = {}, bar = document.querySelector('#load .bar'), line = document.querySelector('#load .s'), PACK = {}; window.VZP = (n, t) => { got[n] = t; waiting[n]?.(); };
+const once = n => new Promise((ok, no) => { const s = document.createElement('script'), t = setTimeout(() => { s.remove(); no(new Error('slow')); }, 45000); waiting[n] = () => { clearTimeout(t); ok(); }; s.onerror = () => { clearTimeout(t); s.remove(); no(new Error('piece ' + n)); }; s.src = 'p/' + n + '.js'; document.head.append(s); });
+const piece = async n => { for (let k = 0; ; k++) try { return got[n] ?? await once(n); } catch (e) { if (k > 2) throw e; await new Promise(r => setTimeout(r, 800 * 2 ** k)); } };
+window.VZraw = n => PACK[n];
+window.VZstuck = e => { console.error(e); if (!line.isConnected) return; line.textContent = /piece|slow/.test(e?.message) ? 'The connection dropped.' : 'He could not load: ' + (e?.message || e); const b = document.createElement('button'); b.textContent = 'Try again'; b.style.cssText = 'display:block;margin:14px auto 0'; b.onclick = go; line.append(b); };
+async function go() { try { bar.innerHTML = '<i style="width:0"></i>'; const i = bar.firstChild; let next = 0, done = 0; const N = NEED.pieces; await Promise.all([1, 2, 3, 4].map(async () => { while (next < N) { await piece(next++); i.style.width = ++done / N * 100 + '%'; line.textContent = `Loading ${Math.round(done / N * 100)}%`; } }));
+  let text = ''; for (let n = 0; n < N; n++) text += got[n]; for (const [k, [a, b, z]] of Object.entries(NEED.where)) { const raw = Uint8Array.from(atob(text.slice(a, b)), c => c.charCodeAt(0)); PACK[k] = z ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : raw; }
+  const s = document.createElement('script'); s.type = 'module'; s.textContent = new TextDecoder().decode(PACK.code); document.body.append(s); } catch (e) { VZstuck(e); } }
+go();

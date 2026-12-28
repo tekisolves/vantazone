@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>The Runner</title>
+<meta name="claude:search" content="A 3D character showcase of the Runner, the hero of the game VANTA ZONE: short locs over a taper fade, baggy black hoodie and trousers lined in crimson with a thin line of blue light, crimson shin wraps, black high tops, white and black gloves and a satchel. Buttons show his face, hands and shoes, and let him stand, walk or run.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#33383f;color:#efe9e1;font:500 14px/1.2 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#33383f}#load .bar{width:min(240px,60vw);height:3px;background:#ffffff22;position:relative}#load .bar i{position:absolute;inset:0 auto 0 0;background:#8b2f2e}#load .s{font-size:14px;color:#cfc8c0}
+h1{position:fixed;left:max(18px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));margin:0;font:600 19px/1.1 "Iowan Old Style","Palatino Linotype",Georgia,serif;letter-spacing:.01em;pointer-events:none;text-shadow:0 1px 8px #0006}
+#ui[hidden]{display:none}.row{position:fixed;left:0;right:0;display:flex;justify-content:safe center;gap:clamp(3px,1vw,6px);overflow-x:auto;padding:0 8px;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
+.v button{flex:0 1 auto;padding:0 clamp(5px,2vw,16px)}@media(max-width:380px){button{font-size:13px}}.v{bottom:max(14px,env(safe-area-inset-bottom))}.t{left:auto;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));padding:0}
+button{appearance:none;flex:none;min-height:44px;padding:0 clamp(9px,2.7vw,16px);border:0;border-radius:3px;background:#17191fb8;color:#e9e3db;font:inherit;cursor:pointer}button.on{background:#8b2f2e;color:#fff}button:focus-visible{outline:2px solid #efe9e1;outline-offset:2px}.t button{background:#17191f80;min-height:44px;font-size:14px}.t button.on{background:#efe9e1;color:#17191f}
+</style></head><body><canvas id="c" aria-label="The Runner in 3D. Drag to turn him, pinch to come closer."></canvas>
+<div id="load"><div class="bar"></div><div class="s">Loading 0%</div></div>
+<div id="ui" hidden><h1>The Runner</h1><div class="row t"><button id="pw">Power</button><button id="sh">Shades</button></div><div class="row v"><button data-v="stand">Stand</button><button data-v="face">Face</button><button data-v="hands">Hands</button><button data-v="shoes">Shoes</button><button data-v="back">Back</button><button data-v="walk">Walk</button><button data-v="run">Run</button></div></div>
+<!--LOADER--></body></html>

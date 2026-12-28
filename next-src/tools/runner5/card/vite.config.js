@@ -1,0 +1,8 @@
+// packs his page into small files: index.html opens at once, p/N.js brings the code, the model and the pictures in pieces
+import { defineConfig } from 'vite'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib';
+const here = import.meta.dirname, out = path.join(here, 'dist'), src = path.join(here, '../../../public/runner5'), PIECE = 420000, read = f => fs.readFileSync(f);
+export default defineConfig({ publicDir: false, build: { outDir: out, emptyOutDir: true, target: 'es2022', minify: true, modulePreload: false, rollupOptions: { input: path.join(here, 'main.js'), output: { format: 'es', entryFileNames: 'v.js', inlineDynamicImports: true } } },
+  plugins: [{ name: 'pieces', closeBundle() { let all = ''; const where = {}, add = (k, b, z) => { const t = (z ? zlib.gzipSync(b, { level: 9 }) : b).toString('base64'); where[k] = [all.length, all.length + t.length, z ? 1 : 0]; all += t; };
+    add('code', read(path.join(out, 'v.js')), 1); fs.rmSync(path.join(out, 'v.js')); for (const f of fs.readdirSync(src)) if (/\.(glb|webp)$/.test(f)) add(f, read(path.join(src, f)), f.endsWith('glb'));
+    fs.mkdirSync(path.join(out, 'p'), { recursive: true }); let n = 0; for (let i = 0; i < all.length; i += PIECE) fs.writeFileSync(path.join(out, 'p', n + '.js'), `VZP(${n++},"${all.slice(i, i + PIECE)}")`);
+    fs.writeFileSync(path.join(out, 'index.html'), read(path.join(here, 'page.html')).toString().replace('<!--LOADER-->', () => '<script>const NEED=' + JSON.stringify({ pieces: n, where }) + ';\n' + read(path.join(here, 'loader.js')) + '</script>')); console.log('pieces', n, (all.length >> 10) + ' KB'); } }] });
