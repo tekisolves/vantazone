@@ -18,7 +18,7 @@ for i,a in enumerate(A):
     for k,t in enumerate(T):
         e=np.radians(56+(e1-56)*t);d=np.array([l*np.cos(e),-f*np.cos(e),np.sin(e)]);D[i,k]=d;h=bvh.ray_cast(Vector(C+d*.6),Vector(-d));R[i,k]=min(.6-h[3],.262) if h[0] else .16
 R=maximum_filter(R,size=(5,3),mode=('wrap','nearest'));G=gaussian_filter(R,(4,2.6),mode=('wrap','nearest'));R=np.maximum(G,R*.4+G*.6)
-AA,TT=np.meshgrid(A,T,indexing='ij')
+AA,TT=np.meshgrid(A,T,indexing='ij');SHL=np.exp(-((AA-1.62)/.75)**2);R=R+.024*SHL*ss(.30,.85,TT)+.010*np.exp(-((AA-4.66)/.6)**2)*ss(.4,.9,TT)       # room over the shoulders: they move
 # the winding: four heavy turns that sink in the middle and gather on his left shoulder; valleys narrow, ridges round
 ph=TT*3.6+.34*np.sin(AA-.5)+.13*np.sin(2*AA+.8)+.06*np.sin(3*AA+2.2);w=ph%1;ridge=np.sin(np.pi*np.clip(w,0,1))**.62;lapp=.35*(1-w)
 fold=(.021*ridge+.012*lapp)*(.55+.45*ss(0,.5,TT))
@@ -55,6 +55,6 @@ import json
 tp=[]                                                       # where the long end comes out from under the winding: from his chest on the left, round the shoulder, across his back
 R0=G;
 for a in np.radians(np.linspace(20,222,17)):
-    i=a/(2*np.pi)*NU;i0=int(i)%NU;fr=i-int(i);k=int(NT*.80);r=(R0[i0,k]*(1-fr)+R0[(i0+1)%NU,k]*fr)+.012;d=D[i0,k]*(1-fr)+D[(i0+1)%NU,k]*fr;d/=np.linalg.norm(d);q=C+d*r;tp.append([float(q[0]),float(q[2]),float(-q[1])])
+    i=a/(2*np.pi)*NU;i0=int(i)%NU;fr=i-int(i);k=int(NT*.80);r=(R0[i0,k]*(1-fr)+R0[(i0+1)%NU,k]*fr)+.014+.024*float(np.exp(-((a-1.62)/.75)**2));d=D[i0,k]*(1-fr)+D[(i0+1)%NU,k]*fr;d/=np.linalg.norm(d);q=C+d*r;tp.append([float(q[0]),float(q[2]),float(-q[1])])
 json.dump(tp,open(W+'scarf_top.json','w'))
 print('SCARF',len(P),2*len(fc),P.min(0).round(3),P.max(0).round(3));bpy.ops.wm.save_as_mainfile(filepath=W+'hero_scarf.blend')
