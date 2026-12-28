@@ -21,6 +21,7 @@ import { makeRushFx } from '../world/rushfx.js';
 import { makeRubble } from '../world/rubble.js';
 
 import { makeWallWalk } from './wallwalk.js';
+import { makeSwing } from './swing.js';
 import { makeFlight, FLIGHT } from './flight.js';   // 0.85 the glide and the flight
 const R = .35, STEP = .45, G = 22, JUMP = 7.2, WALK = 1.6, JOG = 5.0, SPRINT = 16.0, ACC = 14;   // 0.52: sprint doubled (8 -> 16 m/s; Khaya)
 const SPRINT_POSE = 8.0;   // (0.52: the body's sprint look - lean, arm drive - is full from here, as before the speed was doubled)   // 0.30: faster (was jog 4.4, sprint 6.8; Maruf: 'he runs too slow')
@@ -61,7 +62,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   // 0.59 RUBBLE: a building's face breaks off in blocks where the Rush hits it, and the Signal heals it back
   const rubble = makeRubble(scene, world, (x, z) => world.groundAt(x, z), { facade: world.facade, phone: !!(opt.tier || window.VZN?.tier)?.phone, waterY: opt.waterY }); world.damage = rubble;   // 0.70 anything that hits the world tells it here (world/rubble.js)
   P.rubble = rubble;   // (test hook: chunk count)
-  const ww = makeWallWalk(P, world, { right: () => right, rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e), thud: k => { P.shake = Math.max(P.shake ?? 0, .1 + .3 * k); P.signalBurst = 1; opt.sound?.('fall', .4 + .5 * k); },
+  const ww = makeWallWalk(P, world, { right: () => right, flip: () => P.flip?.(), rushDrain: RUSH.drain, impact: (p, e) => rubble.hit(p, null, e), thud: k => { P.shake = Math.max(P.shake ?? 0, .1 + .3 * k); P.signalBurst = 1; opt.sound?.('fall', .4 + .5 * k); },
     look: () => cam.getDirection(Vector3.Forward()), side: x => Vector3.Dot(x, cam.getDirection(Vector3.Right())) < 0 ? -1 : 1, dash: on => { ch.gear?.dash(on); if (on) { opt.sound?.('dash', .9); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .12); } },   // 0.69
     burst: (p, n, k) => { rubble.hit(p, null, .35 + .5 * k); P.signalBurst = 1; P.shake = Math.max(P.shake ?? 0, .15 + .2 * k); opt.sound?.('rush', k); },
     enter: () => { ch.clearFull(); if ((P.shotT ?? 9) > 3 && !P.fps?.on) ch.holster?.put?.(); opt.sound?.('zap', .8); P.signalBurst = Math.max(P.signalBurst ?? 0, .5); },
@@ -158,13 +159,18 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     try { ch.clearFull?.(); } catch (e) { }
     cam.position.set(good.x, good.y + 2, good.z - 3);
   };
-  const tumble = P.tumble = makeTumble(P, { clear: () => ch.clearFull(), roll: () => { opt.sound?.('scuff', 1); }, crash: k => { ch.pose?.('Fixing_Kneeling', KNEEL); P.shake = Math.max(P.shake ?? 0, .3 + .4 * k); dust(); cracks.add(P.pos, .3 + .5 * k); opt.sound?.('fall', .9); } });   // (game/tumble.js)
-  P.knock = (dx, dz, h, v) => { const held = P.mode === 'wall' || P.mode === 'climb' || flight.on; if (P.rush) { P.rush = false; ch.gear?.dash(false); } if (flight.on) flight.leave(); if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
+  const tumble = P.tumble = makeTumble(P, { clear: () => ch.clearFull(), roll: () => { opt.sound?.('scuff', 1); }, crash: k => { if (ch.whole) ch.play('Fly_Land', 0, 1.1); else ch.pose?.('Fixing_Kneeling', KNEEL); P.shake = Math.max(P.shake ?? 0, .3 + .4 * k); dust(); cracks.add(P.pos, .3 + .5 * k); opt.sound?.('fall', .9); } });   // (game/tumble.js)
+  // captured parkour (public/anims_v5.glb), for the heroes who have it. His hands must be free: with a gun up he keeps to the old, shorter moves
+  const has = () => !!ch.whole && (!ch.holster || !ch.holster.inHand) && !P.aiming, clip = (n, from, sp) => ch.play?.(n, from, sp), flip = () => { if (has()) clip('M_Backflip', .34, 1.35); };
+  P.flip = flip;
+  const swing = makeSwing(P, world, { clip, clear: () => ch.clearFull(), rate: (n, v) => ch.beatRate?.(n, v), flip, sound: (n, v) => opt.sound?.(n === 'grab' ? 'clink0' : n, v) });   // (game/swing.js)
+  P.knock = (dx, dz, h, v) => { if (P.mode === 'swing' || P.mode === 'line') { swing.on = null; swing.cool = .6; P.mode = 'wall'; } const held = P.mode === 'wall' || P.mode === 'climb' || flight.on; if (P.rush) { P.rush = false; ch.gear?.dash(false); } if (flight.on) flight.leave(); if (P.mode === 'climb') { P.mode = 'walk'; ch.clearFull(); } if (P.mode === 'wall') { P.mode = 'walk'; ww.s = null; }
     P.vx = dx * h; P.vz = dz * h; P.vy = v; P.ground = false; P.jumpedAir = true; P.shake = Math.max(P.shake ?? 0, .5); P.skidT = 0;
     // 0.47 the body is thrown too: the knockback clip (Universal Animation Library 2, CC0) held on its airborne frame (curled, thrown back),
     // until he lands; then the landing dip takes over. You keep control the whole time (it is a hit, not a cutscene).
     if (ch.pose && P.mode === 'walk') { ch.pose('Hit_Knockback', .18); P.knocked = .15; }
-    if (held) { ww.cool = .5; tumble.start(); } };
+    if (held) { ww.cool = .5; tumble.start(); if (ch.whole) { tumble.w = 0; clip('M_Tumble_Loop', 0, 1.15); } } };
+  const fwd3 = f => new Vector3(f.x, 0, f.z);
   P.update = function (dt) {
     if (dustT > 0) { dustT -= dt; const k = 1 - dustT / .5; dustM.scaling.set(1 + k * 5, .25, 1 + k * 5); dustM.material.alpha = .5 * (1 - k); if (dustT <= 0) dustM.setEnabled(false); }
     input.poll(dt); P.fdt = dt;
@@ -281,9 +287,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (flight.on) { }   // (0.85 game/flight.js owns his speed, up and down too)
     // 0.28 JUMP ARC (standard platformer feel): full gravity on the way up, a short hang near the top (60%), a faster
     // fall (130%): snappy and athletic instead of floaty. Same height as before (~1.2 m).
+    else if (P.mode === 'swing' || P.mode === 'line') { }
     else if (P.mode !== 'climb' && P.mode !== 'wall') { P.vy -= G * (P.ground ? 1 : P.vy > 1.2 ? 1 : P.vy > -1.2 ? .6 : 1.3) * dt; P.vy = Math.max(P.vy, -40); }
     P.pos.y += P.vy * dt;
-    if (P.mode === 'wall') { }
+    if (P.mode === 'wall' || P.mode === 'swing' || P.mode === 'line') { }
     else if (P.pos.y <= fl && flight.on && flight.floats(fl, input)) { }   // (0.85 flying low: the Vanta holds him just over the ground)
     else if (P.pos.y <= fl) { P.touchV = -P.vy; if (fl - P.pos.y < STEP || P.vy < 0) { if (!P.ground) P.impact = Math.max(0, -P.vy); P.pos.y = fl; P.vy = 0; P.ground = true; } }
     else if (P.ground && P.vy <= 0 && P.pos.y - fl < .35 + Math.hypot(P.vx, P.vz) * dt * 1.5) { P.pos.y = fl; P.vy = 0; }   // stay glued when walking down a slope
@@ -291,12 +298,13 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
 
     // ---- TRAVERSAL (BotW / Fortnite): CLIMB any wall you push into, MANTLE over the top, GLIDE when you jump again in
     // the air. Climbing and gliding use STAMINA (the ring by the crosshair), which refills on the ground.
-    const jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
+    let jumpEdge = input.jump && !P.prevJump; P.prevJump = input.jump;
     const wall = P.wall; P.wall = null;
     const hdg = P.rush ? { x: Math.sin(P.rushYaw), z: Math.cos(P.rushYaw) } : fwd, spd0 = Math.hypot(P.vx, P.vz);
     // 0.58: a box wall or a trunk is walked on now (wallwalk.js), not climbed; a roof edge at a walk takes him over onto the wall below
     if (opt.traversal) ww.try(wall, input, hdg, dt);
-    if (P.mode === 'wall') ww.update(dt, input, right, jumpEdge);
+    if (P.mode === 'wall') ww.update(dt, input, right, jumpEdge); if (opt.traversal) { if (P.mode === 'swing' || P.mode === 'line') { swing.update(dt, input, fwd3(fwd), fwd3(right), jumpEdge); jumpEdge = false; P.jumpBuf = 0; } else swing.try(dt, input); }
+    if (ch.state.F === 'M_Backflip' && (P.ground || P.mode !== 'walk' || flight.on || P.rush)) ch.clearFull();
     // 0.46 ROCK FACES: land too steep to walk up (P.steep, set while moving) is climbed like a wall: push into it with stamina,
     // or Rush into one too steep even to run. He goes up the face itself and steps off on top where it eases.
     if (P.mode === 'walk' && opt.traversal && P.steep && P.ground && (input.move.y > .5 || P.rush) && (P.stam > .05 || P.rush) && !(P.rollT > 0)) {
@@ -508,7 +516,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.rotation.x = 0; ch.root.rotation.z = P.leanS * .6 + (P.wrSide ?? 1) * WR_TILT * P.wrK;     // (0.26: the forward lean now comes from the pelvis up, as one mass: style.js)
     // HERO LANDING (0.14): a long fall lands on one knee, a held key pose for a beat, then he rises (anime / Marvel
     // games). Only from real falls and not at a sprint, so normal jumps never stop you. Jump or roll cancels it.
-    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); opt.sound?.('fall', .9); }
+    if (P.impact > 11 && speed < 6 && P.mode === 'walk' && ch.pose) { if (ch.whole) ch.play('Fly_Land', 0, 1.2); else ch.pose('Fixing_Kneeling', KNEEL); P.kneelT = .75; P.shake = .5; dust(); opt.sound?.('fall', .9); }
     if (P.kneelT > 0) { P.kneelT -= dt; P.vx *= Math.max(0, 1 - dt * 14); P.vz *= Math.max(0, 1 - dt * 14);
       if (P.kneelT <= 0 || input.jump || input.roll) { P.kneelT = 0; P.crash = false; ch.clearFull(); } }
     if (P.knocked > 0) { P.knocked -= dt; if (P.knocked <= 0 && (P.ground || P.mode !== 'walk')) { P.knocked = 0; if (P.ground) opt.sound?.('fall', .9); if (ch.state.F === 'Hit_Knockback') ch.clearFull(); } else if (P.knocked <= 0) P.knocked = 1e-3; }   // (0.47 down again: the thrown pose lets go)
@@ -534,7 +542,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     ch.root.position.y += P.dip + P.footLift + P.snapY; P.lastRootY = ch.root.position.y;   // (0.46 rushing he skims: the feet barely touch, the lightning carries him)
     if (P.wrK > .01 && P.wrN) { ch.root.position.x -= P.wrN.x * .22 * P.wrK; ch.root.position.z -= P.wrN.z * .22 * P.wrK; }
     flight.pose(ch, dt);   // 0.85 pitched down his path, banked into the turn, about his hips
-    tumble.pose(ch); ww.pose(ch, dt);   // 0.58 the body onto the wall and back
+    tumble.pose(ch); ww.pose(ch, dt); swing.pose(ch, dt); swing.ropes(dt);   // 0.58 the body onto the wall and back
 
     // 3. Legs.
     const airRush = P.rush && !P.ground;   // 0.110 only these are held poses now: the step and the dash on the ground are RUN (world/gait.js)
@@ -553,6 +561,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     const hgt = P.pos.y - fl;
     if (flight.on) { P.air += dt; ch.lower('Fly_Hover'); st.fallL = 'Fly_Hover';   // 0.85 the flight clips, mixed by what he is doing; with the gun up only the legs hang, the arms aim
       if (flight.stand) { if (st.F === 'fly') ch.clearFull(); } else if (!st.F || st.F === 'fly') ch.fly(flight.w); }
+    else if (P.mode === 'swing') { ch.lower('Jump_Loop'); st.fallL = 'Jump_Loop'; P.air = .3; }
+    else if (P.mode === 'line') { ch.loco(Math.min(P.lineV ?? 0, 9.5), 1, false); st.fallL = 'loco'; P.air = 0; }
     else if (P.mode === 'wall') { ch.loco(Math.min(ww.speed ?? 0, 9.5), 1, false); st.fallL = 'loco'; P.air = 0; }   // (0.58 on the wall he walks and runs, the ground clips)
     else if (!P.ground && P.wrK > .5) { ch.loco(Math.min(speed, 9.5), 1, false); st.fallL = 'loco'; P.air += dt; }   // (0.46 on the wall his legs RUN: a full stride, along the wall)
     else if (!P.ground) {
@@ -561,7 +571,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       // ground, then it absorbs, deep, and rises. Only when coming down slowly enough to stop; at a run he lands running.
       if (P.vy < -2 && hgt < -P.vy * .08 && P.air > .3 && speed < 3) ch.lower('NinjaJump_Land', 1.5, .06);
       P.air += dt; }
-    if (!flight.on && (P.ground || !airPose)) {
+    if (!flight.on && P.mode !== 'swing' && P.mode !== 'line' && (P.ground || !airPose)) {
       // landing: moving = flow straight back into the stride (the dip does the work); a drop standing still = land clip
       if (P.ground && P.air > .3 && speed < 3 && st.L !== 'NinjaJump_Land') ch.lower('NinjaJump_Land', 1.5, .15);
       if (P.ground) P.air = 0;

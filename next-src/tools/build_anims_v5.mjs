@@ -1,0 +1,19 @@
+// THE PARKOUR CLIPS (28 Dec 2026) -> public/anims_v5.glb, from Mesh2Motion's human set (CC0, github.com/Mesh2Motion/mesh2motion-app): same bones as our rig.
+// Only the bones our hero has; hips kept in place (the game moves him) but free to rise and fall; turns kept on one side so clips blend.
+// M_ in front of a name = the game shows the captured move as it is (world/chars.js, CLIP HOLD). _Loop = it goes round.
+// usage: node tools/build_anims_v5.mjs <hero.glb> <folder of clips> <out.glb>     needs: @gltf-transform/core extensions functions, meshoptimizer
+import { NodeIO, Document } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { resample, dedup, prune } from '@gltf-transform/functions'; import { MeshoptDecoder } from 'meshoptimizer';
+const [, , heroP, dir, outP] = process.argv; await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+export const CLIPS = { 'ledge-hang': 'M_Hang_Loop', 'ledge-climb-up': 'M_Climb_Up', 'rope-swing': 'M_Swing_Loop', 'rope-hang': 'M_Rope_Loop', 'wall-run': 'M_Wall_Run_Loop', 'tightrope-walk': 'M_Tightrope_Loop', tumbling: 'M_Tumble_Loop', freefall: 'M_Freefall_Loop',
+  backflip: 'M_Backflip', 'jump-running': 'M_Leap', slide: 'M_Slide_Loop', 'idle-subtle': 'M_Idle_Loop', 'climb-wall': 'M_Climb_Loop', 'dodge-back': 'M_Step_Back', 'dodge-left': 'M_Step_Left', 'dodge-right': 'M_Step_Right', 'kick-spin': 'M_Kick_Spin', 'power-burst': 'M_Burst', 'two-hand-blast': 'M_Blast' };
+const AIR = new Set(['M_Backflip', 'M_Climb_Up', 'M_Tumble_Loop', 'M_Swing_Loop', 'M_Rope_Loop']);      // (the game carries him through the air: the clip must not lift him again)
+const hero = await io.read(heroP), joints = hero.getRoot().listSkins()[0].listJoints(), rest = Object.fromEntries(joints.map(j => [j.getName(), j])), par = {}; for (const j of joints) for (const c of j.listChildren()) par[c.getName()] = j.getName();
+const out = new Document(), buf = out.createBuffer(), scene = out.createScene(), N = {}; for (const j of joints) N[j.getName()] = out.createNode(j.getName()).setTranslation(j.getTranslation()).setRotation(j.getRotation()); for (const n in N) par[n] ? N[par[n]].addChild(N[n]) : scene.addChild(N[n]);
+const up = rest.pelvis.getTranslation();
+for (const [f, name] of Object.entries(CLIPS)) { const d = await io.read(`${dir}/${f}.glb`), a = d.getRoot().listAnimations()[0], A = out.createAnimation(name); let end = 0, lo = [9, 9, 9], hi = [-9, -9, -9];
+  for (const c of a.listChannels()) { let b = c.getTargetNode()?.getName(); if (b === 'head') b = 'Head'; const p = c.getTargetPath(); if (!N[b] || p === 'scale' || p === 'translation' && b !== 'pelvis') continue;
+    const s = c.getSampler(), T = s.getInput(), V = s.getOutput(), ts = [], vs = []; let prev = rest[b].getRotation();
+    for (let i = 0; i < T.getCount(); i++) { let v = V.getElement(i, []); if (p === 'rotation') { if (v.reduce((q, x, k) => q + x * prev[k], 0) < 0) v = v.map(x => -x); prev = v; } else { v.forEach((x, k) => { lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); }); v = [up[0], up[1], AIR.has(name) ? .93 : v[2]]; } const t = T.getElement(i, [])[0]; ts.push(t); vs.push(...v); end = Math.max(end, t); }
+    const sm = out.createAnimationSampler().setInput(out.createAccessor().setType('SCALAR').setArray(new Float32Array(ts)).setBuffer(buf)).setOutput(out.createAccessor().setType(p === 'rotation' ? 'VEC4' : 'VEC3').setArray(new Float32Array(vs)).setBuffer(buf)); A.addSampler(sm).addChannel(out.createAnimationChannel().setTargetNode(N[b]).setTargetPath(p).setSampler(sm)); }
+  console.log(name, end.toFixed(2) + 's', 'hips', lo.map(x => x.toFixed(2)).join(','), hi.map(x => x.toFixed(2)).join(',')); }
+await out.transform(resample(), dedup(), prune({ keepLeaves: true })); await io.write(outP, out);

@@ -72,7 +72,15 @@ export async function arena(engine, tier) {
     const buf = new Float32Array(M.length * 16); M.forEach((m, i) => m.copyToArray(buf, i * 16)); s.scaling.set(1, 1, 1); s.thinInstanceSetBuffer('matrix', buf, 16, true); s.bakeTransformIntoVertices(Matrix.Scaling(.14, .05, 1.1)); }
   const cols = BLOCKS.map(([x, z, w, d, h]) => { const m = CreateBox('land_block', { width: w * 2, depth: d * 2, height: h }, scene); m.position.set(x, h / 2, z); m.material = stoneM; m.receiveShadows = true; cast(m); m.freezeWorldMatrix(); return { x0: x - w, x1: x + w, z0: z - d, z1: z + d, top: h }; });
 
-  const groundAt = () => 0, world = { sun, sg, cols, groundAt, cast };
+  // THE LINE (28 Dec 2026): up the step, along four bars hand over hand, one rope, a platform, the tightrope, and the long wall to run on. In one go, without touching the floor
+  const hangs = [], steel = paint('steel', '#2b2f38'), rag = paint('rag', '#8a1a2c'), X = 24, rod = (a, b, t, mat) => { const m = CreateBox('land_rod', { width: t, height: t, depth: Vector3.Distance(a, b) }, scene); m.position = a.add(b).scale(.5); m.lookAt(b); m.material = mat; m.isPickable = false; cast(m); m.freezeWorldMatrix(); return m; };
+  const deck = (x, z, w, d, h) => { const m = CreateBox('land_deck', { width: w * 2, depth: d * 2, height: h }, scene); m.position.set(x, h / 2, z); m.material = stoneM; m.receiveShadows = true; cast(m); m.freezeWorldMatrix(); cols.push({ x0: x - w, x1: x + w, z0: z - d, z1: z + d, top: h }); };
+  deck(X, -12, 1.6, 1.4, 1.2); deck(X, -8, 1.6, 2.2, 2.6); deck(X, 21, 1.8, 2.0, 3.2); deck(X, 38.5, 1.8, 1.6, 3.2);
+  for (const z of [-2.6, .1, 2.8, 5.5]) { const a = new Vector3(X - 1.5, 5.4, z), b = new Vector3(X + 1.5, 5.4, z); hangs.push({ kind: 'bar', a, b }); rod(a, b, .07, rag); for (const e of [a, b]) rod(new Vector3(e.x, 0, z), new Vector3(e.x, 5.6, z), .14, steel); }
+  { const at = new Vector3(X, 12.5, 12.2); hangs.push({ kind: 'rope', at, len: 8.4 }); rod(new Vector3(X - 2.4, 12.6, 12.2), new Vector3(X + 2.4, 12.6, 12.2), .2, steel); for (const s of [-2.4, 2.4]) rod(new Vector3(X + s, 0, 12.2), new Vector3(X + s, 12.7, 12.2), .2, steel);
+    const rope = CreateBox('land_rope', { width: .07, depth: .07, height: 8.4 }, scene); rope.position.set(X, 12.5 - 4.2, 12.2); rope.material = rag; rope.isPickable = false; cast(rope); hangs.at(-1).mesh = rope; }
+  { const a = new Vector3(X, 3.2, 22.9), b = new Vector3(X, 3.2, 37); hangs.push({ kind: 'line', a, b }); rod(a.add(new Vector3(0, -.05, 0)), b.add(new Vector3(0, -.05, 0)), .06, rag); }
+  const groundAt = () => 0, world = { sun, sg, cols, groundAt, cast, hangs };
   const sky = makeSky(scene, sun, tier), env = makeWorldLight(scene, sun, { hemi: fill });
   const kit = await loadCharKit(scene, '../assets/', tier, { duel: true }), hero = new Hero(kit, { skin: 'dark' }); await hero.arm(); for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas()), audio = makeAudio();

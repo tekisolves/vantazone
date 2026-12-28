@@ -8,7 +8,7 @@ def act(*o):
     bpy.context.view_layer.objects.active=o[0]
 bpy.data.objects.remove(O['body']);LOCS=O['locs'];LOCS.name='LOCS'
 TRI=dict(hoodie=8200,pants=5200,hood=2200,glove=3600,shoe=1700,shoeR=1700,head=6200,pouch=500,thigh=420,strap=520,tee=300)
-GR={'A':['hoodie','wrap1','wrap-1','thigh'],'B':['pants','hood','glove'],'C':['shoe','shoeR','tee','strap','ce'],'D':['bind1','bind-1','pouch','tail1','tail-1','thst70','thst56','stud1','stud-1'],'S':['fr1','fr-1','le1','le-1','tmp1','tmp-1','bridge'],'H':['head']}
+GR={'A':['hoodie','wrap1','wrap-1','thigh'],'B':['pants','hood','glove'],'C':['shoe','shoeR','tee','strap','ce'],'D':['bind1','bind-1','pouch','tail1','tail-1','thst72','thst60','stud1','stud-1'],'S':['fr1','fr-1','le1','le-1','tmp1','tmp-1','bridge'],'H':['head']}
 TEXW=dict(glove=1.5,shoe=1.15,shoeR=1.15,hoodie=1.,pants=.95,hood=1.,pouch=.9,thigh=.6,tee=.4,strap=.6)
 hi={};lo={}
 for o in list(O):

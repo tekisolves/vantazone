@@ -21,6 +21,13 @@ export const MOVES = {
   fight:  { say: 'Fight',  cam: [74, 1.35, 4.2, 1.0], foe: 1, press(t, i) { const u = t % 5.4; for (const [a, low] of [[.6, 0], [1.05, 0], [1.5, 1], [2.1, 0], [2.6, 0]]) if (u > a && u < a + .05) { i.melee = true; i.meleeHeld = true; i.crouch = !!low; } } },
   lance:  { say: 'Lance',  cam: [62, 1.3, 4.4, 1.0], foe: 1, press(t, i) { const u = t % 7; if (u > .5 && u < 2.3 || u > 2.75 && u < 4.4) { i.meleeHeld = true; if (!this.was) i.melee = true; this.was = true; } else this.was = false; } },
   power:  { say: 'Power',  cam: [30, 1.1, 4.6, 1.05], at: [12, 14], press(t, i) { const u = t % 6; if (u > .5 && u < 2.6) { i.pulseHeld = true; if (!this.was) i.pulse = true; this.was = true; } else this.was = false; } },
+  shoot:  { say: 'Shoot',  cam: [58, 1.45, 3.9, 1.15], foe: 1, off: 9, press(t, i) { const u = t % 6; i.fire = u > .8 && u < 3.4 && u % .42 < .06; i.aim = u > 2 && u < 3.6; i.reload = u > 4 && u < 4.05; } },
+  course: { say: 'Parkour', cam: [104, 2.2, 7.2, 1.0], at: [24, -9.6], high: 2.6, yaw: 0, press(t, i, P) { const S = P.swing, z = P.pos.z; i.move.y = 1; P.yaw = Math.atan2(24 - P.pos.x, 6); if (z > 39 || P.pos.y < 1 && t > 1 && P.ground || t > 26) return this.again = true;
+    if (P.mode === 'swing') { const last = z > 4.2, rope = S.on.kind === 'rope'; i.move.y = Math.abs(S.w) < .1 ? 1 : Math.sign(S.w); if (!last && !rope) i.move.y = 1; i.jump = (last || rope) && S.t > .6 && S.th > (rope ? .62 : .55) && S.w > .4 && !(S.hop > 0); }
+    else if (P.mode === 'line') i.sprint = z > 31; else if (P.ground) { i.sprint = z < 0; i.jump = z > -6.5 && z < -5; } } },
+  wall:   { say: 'Wall run', cam: [150, 1.9, 6.4, 1.0], at: [-17, 44.55], yaw: Math.PI / 2, press(t, i, P) { const x = P.pos.x; i.move.y = 1; i.sprint = true; P.yaw = Math.PI / 2; if (P.mode === 'wall') { this.on = true; i.jump = x > 7; } else { i.jump = P.ground && x > -13 && x < -11.6 && !this.on; if (x > 17 || t > 9) this.again = true; if (this.on) i.sprint = false; } } },
+  climb:  { say: 'Up the wall', cam: [160, 2.2, 8, 1.2], at: [0, -49], yaw: Math.PI, press(t, i, P) { P.yaw = Math.PI; i.move.y = P.mode === 'walk' && P.pos.y > 20 ? 0 : 1; i.sprint = P.pos.y > 9; if (P.pos.y > 20 && P.ground) this.done ??= t; if (t > (this.done ?? 30) + 2) this.again = true; } },
+  loose:  { say: 'Knocked loose', cam: [70, 1.3, 8, .8], at: [30, 6], high: 24, yaw: 0, press(t, i, P) { if (!this.hit) { this.hit = true; P.mode = 'wall'; P.knock(0, 1, 5, 5); } if (t > 1.35 && t < 1.5) i.roll = !this.r, this.r = true; if (P.ground && t > .5) this.g ??= t; if (t > (this.g ?? 9) + 1.6) this.again = true; } },
   fly:    { say: 'Fly',    cam: [140, 1.2, 6.0, .8], round: 60, air: 34, press(t, i, P) { const m = P.mode; if (m === 'walk') { i.jump = t % .3 > .2; this.up = t; } else if (m === 'glide') i.roll = t % .3 > .2; else { i.move.y = t > this.up + 1.2 ? 1 : 0; i.rollHeld = t > this.up + 2.6; } P.rushE = 1; } },
 };
 const NOW = HEROES[HERO];                                              // (whoever is on the page: only what he owns gets a button)
@@ -31,10 +38,10 @@ export const WEAR = {
   satchel:{ say: 'Satchel', slots: ['bag'], start: true },
   tools:  { say: 'Gadgets', slots: ['waist', 'lights', 'thighR'], start: true },
   rifle:  { say: 'Rifle', set() {} },
-  shades: { say: 'Glasses', start: true, set(ch, on) { ch.scene.getTransformNodeByName('shades')?.setEnabled(on); } },
+  shades: { say: 'Glasses', start: !NOW.whole, set(ch, on) { if (ch.whole) ch.whole.shadesOn(on); else ch.scene.getTransformNodeByName('shades')?.setEnabled(on); } },
 };
 
-for (const k in WEAR) if (WEAR[k].slots && !WEAR[k].slots.some(x => NOW.wears[x])) delete WEAR[k];
+for (const k in WEAR) if (WEAR[k].slots && NOW.whole || k === 'hoodup' && !NOW.wears.hood || WEAR[k].slots && !WEAR[k].slots.some(x => NOW.wears[x])) delete WEAR[k];
 
 export async function runnerShow(engine, tier) {
   const scene = await arena(engine, tier), { player: P, hero, input, combat } = scene, canvas = engine.getRenderingCanvas(), S = { move: 'stand', t: 0, play: false, clean: false, yaw: 0, tilt: 0, zoom: 1, cut: true };
@@ -43,13 +50,13 @@ export async function runnerShow(engine, tier) {
   const worn = Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, !!w.start])), kept = { ...NOW.wears };
   let run = {}; const light = scene.lights.find(l => l.name === 'sun').direction, FACE = Math.atan2(-light.x, -light.z) + .45;   // (he stands with the light on his face)
   // somebody else presses his buttons
-  input.poll = function (dt) { if (S.play) return real.poll.call(input, dt); for (const k of FLAGS) input[k] = false; input.move.x = 0; input.move.y = 0; S.t += dt; if (S.next) { if ((S.wait -= dt) <= 0) start(S.next, true); input.mag = 0; return; } const M = MOVES[S.move]; M.press.call(run, S.t, input, P); input.mag = Math.min(1, Math.hypot(input.move.x, input.move.y));
+  input.poll = function (dt) { if (S.play) return real.poll.call(input, dt); for (const k of FLAGS) input[k] = false; input.move.x = 0; input.move.y = 0; S.t += dt; if (S.next) { if ((S.wait -= dt) <= 0) start(S.next, true); input.mag = 0; return; } const M = MOVES[S.move]; M.press.call(run, S.t, input, P); if (run.again) { start(S.move, true); return; } input.mag = Math.min(1, Math.hypot(input.move.x, input.move.y));
     if (M.round) { const a = Math.atan2(P.pos.x, P.pos.z), out = clamp((Math.hypot(P.pos.x, P.pos.z) - M.round) / M.round, -.9, .9); P.yaw = a + Math.PI / 2 + out * .9; } };
   input.consumeLook = function (...a) { const r = real.look.apply(input, a); return S.play ? r : r && typeof r === 'object' ? Object.assign(r, { dx: 0, dy: 0 }) : r; };
   function start(m, now) { if (!now && S.move === 'power' && (S.next || run.was)) { S.wait = S.next ? S.wait : 1.1; S.next = m; ui.mark(); return; } S.next = null;      // (a gathered blast goes off where he stands, and then he goes)
     const M = MOVES[m], was = MOVES[S.move]; S.move = m; S.t = 0; run = {}; S.yaw = S.tilt = 0; S.zoom = 1; S.cut = true; ui.mark();
     if (M.foe) { if (scene.arena.set.who !== 'DUMMIES' || scene.arena.set.men !== 1) { scene.arena.set.men = 1; scene.arena.change('who', 'DUMMIES'); } } else scene.arena.empty();
-    if (M.foe || M.round || M.at || was.round || was.foe || was.at) { hero.clearFull?.(); P.vx = P.vy = P.vz = 0; const [x, z] = M.at || [M.round || 0, M.round ? 0 : -6]; P.pos.set(x, M.air || 0, z); P.prevJump = false; P.yaw = P.bodyYaw = M.round ? Math.PI : FACE; P.ground = !M.air; P.air = M.air ? .5 : 0; hero.holster?.snap?.(true); if (M.foe) { scene.arena.wave(); const f = scene.arena.team[0]; if (f) { f.lane.x = P.pos.x + Math.sin(FACE) * 1.45; f.lane.z = P.pos.z + Math.cos(FACE) * 1.45; f.z = f.off2 = 0; } } } P.rushE = 1; }
+    if (M.foe || M.round || M.at || was.round || was.foe || was.at) { hero.clearFull?.(); P.vx = P.vy = P.vz = 0; const [x, z] = M.at || [M.round || 0, M.round ? 0 : -6]; if (P.mode !== 'walk') { P.swing.on = null; P.mode = 'walk'; } P.pos.set(x, M.air || M.high || 0, z); P.prevJump = false; P.yaw = P.bodyYaw = M.yaw ?? (M.round ? Math.PI : FACE); P.ground = !M.air; P.air = M.air ? .5 : 0; hero.holster?.snap?.(true); if (M.foe) { scene.arena.wave(); const f = scene.arena.team[0]; if (f) { const far = M.off || 1.45; f.lane.x = P.pos.x + Math.sin(FACE) * far; f.lane.z = P.pos.z + Math.cos(FACE) * far; f.z = f.off2 = 0; } } } P.rushE = 1; }
 
   // ---- THE CAMERA goes round him. Drag to turn it, pinch or scroll to come closer. It sits on the game's own camera, after the game has moved it
   const c = { at: V(0, 1, 0), a: 0 }, touch = new Map(); let pinch = 0;

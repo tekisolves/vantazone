@@ -52,7 +52,7 @@ export class Holster {
     if (this.seat) return true;
     if (this.name === 'rifle') return this.buildBack();
     const ch = this.ch, sk = ch.meshes.find(m => m.skeleton)?.skeleton, thigh = sk?.bones.find(b => b.name.startsWith('thigh_r')), calf = sk?.bones.find(b => b.name.startsWith('calf_r'));
-    const P = ch.kit?.wear?.items?.[ch.look?.wears?.thighR?.item || 'drop']?.position, node = thigh?._linkedTransformNode;
+    const P = ch.whole?.holster || ch.kit?.wear?.items?.[ch.look?.wears?.thighR?.item || 'drop']?.position, node = thigh?._linkedTransformNode;
     if (!P || !node || !calf) return false;
     // the holster's outer pocket: its points out past the thigh's middle (x < -.2), their top and their middle front-to-back
     let top = -9, x = 0, z = 0, n = 0, side = 0; for (let v = 0; v < (P?.length || 0); v += 3) side = Math.min(side, P[v]);   // (side: how far out the holster reaches; the pocket is its outer 5 cm)

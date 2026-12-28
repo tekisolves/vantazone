@@ -105,10 +105,13 @@ setmat(h,mat('hood',save('hood',np.sqrt(np.clip(hc_,0,1))),.88,None,save('hoodB'
 sub(O['tee'],2);setmat(O['tee'],mat('tee',(.012,.012,.014)))
 # ------------------------------------------------ high tops: left shoe mirrored, black leather, Vanta in the sole
 sh_=O['shoe'];bpy.data.objects.remove(O['shoeR']);sub(sh_,2);v=V(sh_)
+a_=.30;c_=np.array([.125,-.03]);d_=v[:,:2]-c_;ax_=np.array([.22,-.975]);sd_=np.array([.975,.22]);L_=d_@ax_;S_=d_@sd_;toe=ss(-.02,.11,L_);up_=ss(.09,.15,v[:,2])
+S_=S_*(1.17+.07*toe+.07*up_);L_=L_*1.075+.004;v[:,:2]=c_+L_[:,None]*ax_+S_[:,None]*sd_
+v[:,2]=np.where(v[:,2]<.03,v[:,2]*1.30,v[:,2]+.009)+.014*toe*ss(.035,.075,v[:,2]);setV(sh_,v)
 s4=rs(src('m006_body_color'));l=lum(s4);sat=s4.max(2)-s4.min(2)
 base=np.clip(.012+.075*l**1.6,0,1)[...,None]*np.array([1,1,1.05],'f4');acc=ss(.12,.3,cv2.GaussianBlur(sat,(0,0),1.2))
 base=base*(1-acc[...,None])+acc[...,None]*np.array([.16,.008,.014],'f4')*(.5+l[...,None])
-pos,mk=uvmap(sh_,SR,v);ge=np.exp(-((pos[...,2]-.021)/.0035)**2)*mk
+pos,mk=uvmap(sh_,SR,v);ge=np.exp(-((pos[...,2]-.026)/.0038)**2)*mk
 setmat(sh_,mat('shoe',save('shoe',np.sqrt(base)),.42,save('shoeE',np.clip(ge[...,None]*VB*.8,0,1)),save('shoeB',np.clip(l,0,1)[...,None].repeat(3,2)),.35,.5))
 sR=sh_.copy();sR.data=sh_.data.copy();S.collection.objects.link(sR);sR.name='shoeR';v=V(sR);v[:,0]*=-1;setV(sR,v);sR.data.flip_normals()
 def swapLR(o):
@@ -178,7 +181,7 @@ hv=V(hood);T=cKDTree(hv)
 p=O['pouch'];sub(p,1);v=V(p);c0=v.mean(0);v=(v-c0)*np.array([1.30,1.12,1.22]);v=v+np.array([.205,.120,.865]);setV(p,v);setmat(p,gm)
 for x in list(p.vertex_groups):p.vertex_groups.remove(x)
 p.vertex_groups.new(name='Bip01 Pelvis').add(list(range(len(v))),1,'REPLACE')
-th_=O['thigh'];sub(th_,1);v=V(th_);v[:,0]=-(v[:,0]*.72+.052);v[:,2]-=.03;setV(th_,v);th_.data.flip_normals();setmat(th_,gm)
+th_=O['thigh'];sub(th_,1);v=V(th_);c1_=v.mean(0);v=(v-c1_)*np.array([1.05,1.05,1.12])+np.array([-.205,-.012,.660]);setV(th_,v);setmat(th_,gm)
 for x in list(th_.vertex_groups):th_.vertex_groups.remove(x)
 th_.vertex_groups.new(name='Bip01 R Thigh').add(list(range(len(v))),1,'REPLACE')
 bpy.data.objects.remove(O['pouch2'])
@@ -209,7 +212,7 @@ px=gaussian_filter(np.interp(tt,s_,H[:,0]),3,mode='wrap');py=gaussian_filter(np.
 tx,ty=np.gradient(px),np.gradient(py);Nn=ty[:,None]*ax-tx[:,None]*fw;Nn/=np.linalg.norm(Nn,axis=1)[:,None];Nn*=np.sign((Nn*(px[:,None]*ax+py[:,None]*fw)).sum())
 ribbon(mid+px[:,None]*ax+py[:,None]*fw+Nn*.002,Nn,.036,.0035,'strap',web,hood)
 bm=bmesh.new();bm.from_mesh(pants.data);bv2=BVHTree.FromBMesh(bm)
-for z in(.70,.565):
+for z in(.725,.600):
     P=[];Nn=[]
     for t_ in np.linspace(0,2*np.pi,49):
         d=np.array([np.cos(t_),np.sin(t_),0]);o0=np.array([-.112,-.005,z]);h_=bv2.ray_cast(Vector(o0),Vector(d));r=min(h_[3] if h_[0] else .1,.104/max(d[0],.05));P.append(r);Nn.append(d)

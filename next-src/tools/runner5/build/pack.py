@@ -16,5 +16,7 @@ h=r('tex/head.png');w('h_color',cv2.addWeighted(h,.6,cv2.bilateralFilter(h,9,22,
 hn=cv2.resize(r('out/H_normal.png'),(1024,1024));w('h_normal',hn,92)
 hr=cv2.resize(g('tex/headR.png'),(1024,1024));ha=cv2.resize(g('out/H_ao.png'),(1024,1024));w('h_mix',np.dstack([np.zeros_like(hr),hr,ha]),88)
 l=r('tex/loc.png');w('l_color',l,90);w('l_normal',r('tex/locN.png'),90);b=g('tex/locB.png');w('l_mix',np.dstack([np.zeros_like(b),np.full_like(b,235),np.clip(b.astype(int)*.6+110,0,255).astype('u1')]),85)
+for n in('o_color','o_normal','o_mix','h_color'):
+    i=cv2.imread(P+n+'.webp');w(n+'_s',cv2.resize(i,(1024,1024),interpolation=cv2.INTER_AREA),88)
 shutil.copy('out/runner5.glb',P+'runner5.glb')
 for f in sorted(os.listdir(P)):print(f,os.path.getsize(P+f)>>10,'KB')

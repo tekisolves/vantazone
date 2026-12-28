@@ -102,6 +102,9 @@ HEROES.v4 = { ...HEROES.v3, flow: 1, wears: {
   hands: { item: 'r4_gloves', base: '#efebe2', second: '#26262b', third: '#8f949c' },
   lines: { item: 'r4_lines', third: VANTA_BLUE, glow: ['third'] },
 } };
+// v5 (28 Dec 2026, Khaya: "that's him"): a finished person made from real parts (tools/runner5), worn over the game's own body (world/wholebody.js), so he has every move and power.
+// What is in `wears` is never seen: it tells the game he has a holster (and where a gun hangs), nothing more. All that he wears is part of him.
+HEROES.v5 = { ...HEROES.v4, whole: 'runner5', extras: { light: VANTA_BLUE }, wears: { hair: HEROES.v4.wears.hair, thighR: HEROES.v4.wears.thighR } };
 // THE STORY'S START: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.
 // stow: he has no holster, so any gun is put away out of sight and his hands are empty (without it the game would put one in his hand)
 HEROES.start = { ...HEROES.v2, cape: null, scarf: false, stow: true, wears: {
@@ -121,6 +124,6 @@ export const EARNED = {
 export const HAS = [];   // what he has earned so far (Chapter 1: nothing)
 // who he is in each part of the game
 export const WEARS = { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' };
-const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || globalThis.VZ_RUNNER ? 'v4' : null);   // (next/?runner = his own page: src/runnerShow.js)
+const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || Q.has('skree') || Q.has('hena') || globalThis.VZ_RUNNER ? 'v5' : null);   // (next/?runner = his own page: src/runnerShow.js)
 for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape; }
 export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('ring') ? 'ring' : Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];

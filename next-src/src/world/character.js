@@ -29,7 +29,7 @@ export class Character {
   // on top). So player.js, style.js and combat.js keep using it exactly as before.
   constructor(kit, look, opts) {
     const me = kit.make(look, opts); Object.setPrototypeOf(me, new.target.prototype); me.kit = kit;
-    me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => kit.wear(me, me.look); me.dress();
+    me.scene = kit.scene; me.look = { ...look, wears: { ...look.wears } }; me.dress = () => { kit.wear(me, me.look); if (opts?.hero) kit.whole?.(me); }; me.dress();
     me.limbs = new Limbs(me, { hero: !!opts?.hero });                      // 0.49 real hands, arms that follow through and act (world/limbs.js)
     me.guard = new BodyGuard(me);                                          // 0.50 last: a bad number in any bone is put right at once (world/guard.js)
     return me;
@@ -46,7 +46,8 @@ export class Character {
 export class Hero extends Character {
   constructor(kit, { skin = 'dark', glasses = true } = {}) {
     super(kit, { skin: SKINS[skin], hair: HAIR[skin], ...LOOKS.hero }, { hero: true });
-    if (glasses) this.shades = makeShades(this.scene, this);
+    if (this.whole) this.shades = { node: this.whole.shades };
+    else if (glasses) this.shades = makeShades(this.scene, this);
     if (this.look.extras) this.extras = makeExtras(this.scene, this);   // v3: his ring, the light under his soles
   }
   async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.cape) this.capes = runnerCape(this); else if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm') || this.look?.stow) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks

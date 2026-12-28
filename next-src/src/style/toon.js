@@ -126,6 +126,7 @@ const SHADE = `
 `;
 // the light every character shares, worked out once per frame from the world's own sun, sky and camera
 const L = { right: new Vector3(1, 0, 0), up: new Vector3(0, 1, 0), sun: new Vector3(0, -1, 0), key: new Vector3(0, 1, 0), sunCol: new Color3(1, 1, 1), sky: new Color3(1, 1, 1), ground: new Color3(1, 1, 1) };
+export const WORLD_LIGHT = L;   // (style/painted.js reads it: the Runner v5 stands in the same light as everybody else)
 const luma = c => c.r * .2126 + c.g * .7152 + c.b * .0722, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // keep a light's hue at `keep` strength and set its brightness
 function tone(out, c, keep, level) { const y = luma(c) || 1; out.set((1 + (c.r / y - 1) * keep) * level, (1 + (c.g / y - 1) * keep) * level, (1 + (c.b / y - 1) * keep) * level); }

@@ -166,7 +166,7 @@ export function makeWallWalk(P, world, hooks = {}) {
     let go = -1; if (jumpEdge) { if (W.speed > 5 || P.actT > 0) go = 0; else W.jh = 0; }
     if (W.jh >= 0) { if (input.jump) { W.jh += dt; P.charge = Math.min(1, Math.max(0, (W.jh - WALLWALK.tap) / WALLWALK.full)); } else { go = Math.min(1, Math.max(0, (W.jh - WALLWALK.tap) / WALLWALK.full)); W.jh = -1; P.charge = 0; } }
     if (go >= 0) { off('jump', n); const J = go * (2 - go), o1 = WALLWALK.jumpOut + WALLWALK.chargeOut * J; P.vx = n.x * o1 + W.v.x * .5; P.vz = n.z * o1 + W.v.z * .5; P.vy = WALLWALK.jumpUp + WALLWALK.chargeUp * J + Math.max(0, W.v.y) * .35; if (J > .3) hooks.burst?.(P.pos.clone(), n, J);
-      P.pos.addInPlace(n.scale(.35)); P.jumped = true; P.jumpedAir = true; P.jumpSpeed = 5; W.cool = WALLWALK.reStick; return; }
+      P.pos.addInPlace(n.scale(.35)); P.jumped = true; P.jumpedAir = true; P.jumpSpeed = 5; W.cool = WALLWALK.reStick; hooks.flip?.(); return; }
     if (input.crouchTap) { off('drop', n); P.vx = n.x * 1.5; P.vz = n.z * 1.5; P.vy = 0; P.pos.addInPlace(n.scale(.35)); W.cool = WALLWALK.reStick; return; }
     // move on the face
     const q = p.add(W.v.scale(dt));

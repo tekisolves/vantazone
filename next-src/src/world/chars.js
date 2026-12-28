@@ -14,6 +14,7 @@ import '@babylonjs/core/Rendering/outlineRenderer';
 import { toon, ink } from '../style/toon.js';
 import { lightNormals } from '../style/lightnormals.js';
 import { loadWardrobe } from './wardrobe.js';
+import { loadWhole } from './wholebody.js';
 import { dressRunner, RUNNER } from './runner.js';
 import { makeStyle } from './style.js';
 import { makeFeet, SOLE } from './feet.js';
@@ -83,6 +84,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
   const wear = await loadWardrobe(scene, tier);   // 0.42: clothes, shoes, hoods, hair (world/wardrobe.js)
   const heroBody = await LoadAssetContainerAsync('./hero_tee.glb', scene);        // 0.42: THE body, for hero and enemies alike (before, enemies had their own). Base body with a face (0.24; each new look gets a new file name so browsers can't show a cached old one)
   // THE RUNNER'S OWN BODY AND HEAD (tools/cloth/runner2_body.py): same skeleton, broader build, a new head. The troopers keep the old one
+  const whole = LOOKS.hero.whole ? await loadWhole(scene, LOOKS.hero.whole, tier) : null;   // the Runner v5: a finished person over the game's body (world/wholebody.js)
   const v2 = LOOKS.hero.body === 'runner', runnerBody = v2 ? await LoadAssetContainerAsync('./' + (LOOKS.hero.bodyFile || 'hero_r.glb'), scene) : null;   // (only downloaded when he is the one being worn: world/heroes.js)
   // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
   // on the loaded model, so every character made from it (hero and troopers) has hands that move
@@ -103,6 +105,8 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
   // 0.103 the low kick, the sweep, the low guard and the leg giving way (tools/make_low_moves.py): only fetched where a duel can happen
   if (extra.duel) animsM.animationGroups.push(...(await LoadAssetContainerAsync('./anims_low.glb', scene)).animationGroups);
   // 0.85: flight (Mesh2Motion CC0 + Mixamo 'Flying', tools/build_anims_fly.mjs; names start Fly_)
+  // 28 Dec 2026 parkour (Mesh2Motion, CC0; tools/build_anims_v5.mjs): wall run, hang, climb over, swing, tightrope, tumble, back flip, the three-point landing
+  if (LOOKS.hero.whole) animsM.animationGroups.push(...(await LoadAssetContainerAsync('./anims_v5.glb', scene)).animationGroups);
   const animsF = await LoadAssetContainerAsync('./anims_fly.glb', scene);
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups, ...animsF.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
@@ -361,5 +365,5 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
     if (!opts.npc || extra.duel) ch.feet = makeFeet(scene, ch);   // (0.104 in a duel the man in front of him stands on his own feet too)     // 0.19: feet that grip the ground (runs after the style layer: last word on the legs)
     return ch;
   }
-  return { make, wear, scene };
+  return { make, wear, scene, whole };
 }
