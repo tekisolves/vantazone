@@ -29,7 +29,7 @@ class Pile { constructor() { this.p = []; this.n = []; this.c = []; this.i = [];
   mesh(scene, name, mat) { const m = new Mesh(name, scene); hangs.add(m); const v = new VertexData(); v.positions = this.p; v.normals = this.n; v.colors = this.c; v.indices = this.i; if (this.u.length) v.uvs = this.u; v.applyToMesh(m); m.material = mat; m.isPickable = false; m.freezeWorldMatrix(); return m; } }
 
 export function buildCityLife(scene, world, tier, town) {
-  const low = tier.name === 'LOW', solid = new Pile(), cloth = new Pile(), sign = new Pile(), glow = new Pile(), edges = []; let sd = 4242; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, any = a => a[R() * a.length | 0];
+  const low = tier.name === 'LOW', solid = new Pile(), cloth = new Pile(), sign = new Pile(), glow = new Pile(), vanta = new Pile(), edges = []; let sd = 4242; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, any = a => a[R() * a.length | 0];
   const { CX, CZ, H: G, PLAZA, X0, X1, Z0, Z1, fronts } = town;
   // ---- building blocks. at = {x, z, r}: a spot and which way it faces; local x = along, y = up, z = out of the wall
   const spot = (x, z, r, y = G) => { const c = Math.cos(r), s = Math.sin(r); return (a, b, d) => [x + a * c + d * s, y + b, z - a * s + d * c]; };
@@ -66,6 +66,20 @@ export function buildCityLife(scene, world, tier, town) {
   function blade(W, y, i) { const w = .95, h = .95; box(W, -.03, .03, y + h + .04, y + h + .10, 0, 1.35, C.iron, { ink: false }); box(W, -.05, .05, y, y + h, .25, .25 + w, C.wood);   // a board that sticks out over the pavement
     const uv = uvOf(i); sign.quad(W(.056, y, .25 + w), W(.056, y, .25), W(.056, y + h, .25), W(.056, y + h, .25 + w), [1, 1, 1], undefined, uv); sign.quad(W(-.056, y, .25), W(-.056, y, .25 + w), W(-.056, y + h, .25 + w), W(-.056, y + h, .25), [1, 1, 1], undefined, uv); }
 
+  // ---- 0.116 WHAT RUNS THE TOWN. The vanta: conduits up the walls, a dark casing with a line of light in it, broken at every floor, a node where two
+  // meet. The Watch: a mast on the roof with an ember tip, and an eye on a bracket that looks down the street. And the people's own answer: green
+  // hung from the roofs. All in the same merged piles, so the lot is one draw more
+  const TEAL = H('#7CF5E0'), EMBER = H('#FF7A45');
+  const lit = (W, x0, x1, y0, y1, z, c) => vanta.quad(W(x0, y0, z), W(x1, y0, z), W(x1, y1, z), W(x0, y1, z), c);
+  function conduit(W, a, h) { box(W, a - .11, a + .11, .2, h - .5, .02, .16, C.iron, { ink: false }); for (let y = .7; y < h - 1.6; y += 3.4) { lit(W, a - .032, a + .032, y, Math.min(h - 1, y + 2.7), .172, TEAL); }
+    for (let y = 3.75; y < h - 2; y += 6.8) { box(W, a - .26, a + .26, y - .26, y + .26, .02, .22, C.iron, { ink: false }); vanta.quad(W(a, y - .15, .235), W(a + .15, y, .235), W(a, y + .15, .235), W(a - .15, y, .235), TEAL); } }
+  function eye(W, a, y) { box(W, a - .05, a + .05, y - .05, y + .05, 0, .9, C.iron, { ink: false }); box(W, a - .24, a + .24, y - .42, y - .05, .55, 1.15, C.navy, { ink: false }); box(W, a - .30, a + .30, y - .05, y + .03, .50, 1.25, C.iron, { ink: false }); lit(W, a - .13, a + .13, y - .30, y - .16, 1.165, EMBER); }
+  function mast(W, a, h) { const d = -1.6; box(W, a - .09, a + .09, h, h + 5.2, d - .09, d + .09, C.iron, { ink: false }); for (const [y, r] of [[2.2, .9], [3.3, .65], [4.2, .4]]) box(W, a - r, a + r, h + y, h + y + .07, d - .04, d + .04, C.iron, { ink: false }); box(W, a - .45, a + .45, h, h + .7, d - .4, d + .4, C.navy, { ink: false });
+    for (const [z, k] of [[d + .10, 1], [d - .10, -1]]) vanta.quad(W(a - .08 * k, h + 4.7, z), W(a + .08 * k, h + 4.7, z), W(a + .08 * k, h + 5.15, z), W(a - .08 * k, h + 5.15, z), EMBER); }
+  function vines(W, a, h, n) { for (let i = 0; i < n; i++) { const x = a + (R() - .5) * 2.6, len = 1.2 + R() * 3.8, w = .16 + R() * .16, g = any([C.moss, C.moss.map(v => v * .8), H('#7FA65A')]).map(v => v * .8), k = Math.ceil(len / .55);
+      for (let j = 0; j < k; j++) { const y = h - .1 - j * .55, s = (j % 2 ? -1 : 1) * .10, t = 1 - j / k * .55, sw = .05 + j * .04; cloth.quad(W(x + s - w * t, y - .12, .10), W(x + s, y - .62, .13), W(x + s + w * t, y - .20, .10), W(x + s, y + .16, .08), g.map(v => v * (.85 + R() * .3)), [sw, sw, sw, sw]); } } }
+  fronts.forEach((f, i) => { const W = spot(f.x, f.z, f.r), e = f.w / 2 - .28, q = i * 7 % 10; if (q < 6) conduit(W, i % 2 ? e : -e, f.h); if (q === 1 || q === 4 || q === 8) eye(W, i % 2 ? -e + .6 : e - .6, 5.6); if (q === 2 || q === 7) mast(W, 0, f.h); if (q > 3 || q === 0) { vines(W, (R() - .5) * f.w * .6, f.h, low ? 4 : 7); if (R() < .6) vines(W, (R() - .5) * f.w * .8, f.h, low ? 3 : 5); } });
+
   // ---- WHERE. Every shop front gets its own mix; the plaza is the market; streets are tied together overhead
   fronts.forEach((f, i) => { const W = spot(f.x, f.z, f.r), n = f.w > 14 ? 2 : 1;
     for (let k = 0; k < n; k++) { const a = n === 1 ? (R() - .5) * 2 : (k - .5) * f.w * .5, P = (q, y, d) => W(a + q, y, d); if (R() < .72) awning(P, 2.6 + R() * 1.6, 3.35, 1.5, CLOTHS[(i + k) % CLOTHS.length]); if (R() < .6) blade((q, y, d) => W(a + 2.6 + q, y, d), 3.5, (i * 3 + k) % 8); }
@@ -85,13 +99,14 @@ export function buildCityLife(scene, world, tier, town) {
   const cme = cloth.mesh(scene, 'cl_cloth', cm); cme.hasVertexAlpha = true; world.cast?.(cme);
   const gm = new StandardMaterial('cl_sign', scene); gm.disableLighting = true; gm.emissiveTexture = tex; gm.specularColor = Color3.Black(); gm.emissiveColor = Color3.Black(); gm.backFaceCulling = false; sign.mesh(scene, 'cl_sign', gm);
   const lm = new StandardMaterial('cl_glow', scene); lm.disableLighting = true; lm.specularColor = Color3.Black(); lm.emissiveColor = new Color3(.8, .8, .8); glow.mesh(scene, 'cl_glow', lm);
+  const vm = new StandardMaterial('cl_vanta', scene); vm.disableLighting = true; vm.specularColor = Color3.Black(); vm.emissiveColor = Color3.White(); vm.backFaceCulling = false; if (vanta.i.length) vanta.mesh(scene, 'cl_vanta', vm);
   if (edges.length) { const e = inkStrokes(scene, 'cl_ink', Float32Array.from(edges), 60); const b = new Float32Array(16); Matrix.Identity().copyToArray(b); e.thinInstanceSetBuffer('matrix', b, 16, true); }
   const birds = makeBirds(scene, [[CX, G + 34, CZ, 30], [26 * 2.7, 78, 30 * 2.7, 46]], low ? 5 : 9);
   let t = 0; cm.onBindObservable.add(() => cm.getEffect()?.setFloat('clT', t));
   // 0.89 the stalls, signs and washing in front of a building go down with it (and come back with it)
   const hung = scene.meshes.filter(m => hangs.has(m)), kept = new Map();
   function under(c, on) { for (const m of hung) { const P = m.getVerticesData('position'); if (!P) continue; const id = m.uniqueId + ':' + c.x0 + ':' + c.z0; if (on) { if (kept.has(id)) continue; const L = []; for (let i = 0; i < P.length; i += 3) if (P[i] > c.x0 - 3.4 && P[i] < c.x1 + 3.4 && P[i + 2] > c.z0 - 3.4 && P[i + 2] < c.z1 + 3.4) { L.push(i + 1, P[i + 1]); P[i + 1] = -60; } if (!L.length) continue; kept.set(id, L); } else { const L = kept.get(id); if (!L) continue; for (let i = 0; i < L.length; i += 2) P[L[i]] = L[i + 1]; kept.delete(id); } m.setVerticesData('position', P, true); } }
-  return { under, tris: (solid.i.length + cloth.i.length + sign.i.length + glow.i.length) / 3, update(dt, mood) { t += dt; const n = mood?.stars || 0, d = 1 - .62 * n; gm.emissiveTexture.level = d; lm.emissiveColor.set(.62 + .9 * n, .58 + .66 * n, .50 + .35 * n); birds.update(t); } };
+  return { under, tris: (solid.i.length + cloth.i.length + sign.i.length + glow.i.length) / 3, update(dt, mood) { t += dt; const n = mood?.stars || 0, d = 1 - .62 * n; gm.emissiveTexture.level = d; const vb = (.62 + .55 * n) * (1 + .08 * Math.sin(t * 1.7)); vm.emissiveColor.set(vb, vb, vb); lm.emissiveColor.set(.62 + .9 * n, .58 + .66 * n, .50 + .35 * n); birds.update(t); } };
 }
 
 // BIRDS: two small flocks that circle, one over the plaza, one by the mountains. A bird is two triangles that flap

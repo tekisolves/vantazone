@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.116.0 (28 Dec 2026): A TOWN WITH ITS OWN COLOURS
+The whole town was one dark brick. Now every house has its own worn plaster, pale stone round the windows, and signs of who runs the place.
+
+| I want to change... | File |
+|---|---|
+| the six house colours | `COATS` in `src/explore/town.js` |
+| how the paint sits: worn foot, pale trim, slate ironwork | `COAT` in `src/style/paintkit.js` |
+| conduits, Watch masts and eyes, hanging green, and who gets which | `WHAT RUNS THE TOWN` in `src/explore/citylife.js` |
+
+- **Every house its own colour:** bone, ochre, terracotta, sage, dusk blue, clay. Muted on purpose, never the same as next door. The far city wears the same colours, so a street keeps its look as you walk away.
+- **Clear light and shade:** no wall sinks to black any more; streets and yards are lighter and cooler, so the houses and the hero stand out.
+- **The vanta** runs up the walls in dark conduits with a line of light, and glows at night. **The Watch** has masts on the roofs and an ember eye over the street. **The people** hang green from the roofs.
+- **Cost:** one draw more. The painted houses still break, fall and heal as before, and rubble keeps its house's colour.
+- **Tests:** new `tests/town.py`; `ruin.py` passes.
+
 ## 0.115.0 (28 Dec 2026): THE GROUND LAID DOWN BY HAND
 | I want to change... | File |
 |---|---|
