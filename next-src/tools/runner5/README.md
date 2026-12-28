@@ -5,4 +5,5 @@ Order: `parts.py` (picks the pieces) -> `cloth.c` + `sim.py` (drapes a baggy hoo
 Needs `pip install bpy opencv-contrib-python scipy pillow` and a clone of the Rocketbox repo; paths at the top of `look.py` and in `sim.py`.
 
 Look: `src/style/painted.js`. His page: `card/` (`npx vite build --config tools/runner5/card/vite.config.js`). Check it with `look.py` and `tap.py`.
-He is NOT wired into the game yet: one stood-still approval first, then the moves.
+He is in the real game code on this branch: `src/world/wholebody.js` puts him over the game's own body, so every move and power drives him. Open `next/?runner`, `?skree`, `?hena`.
+Sandbox as one page: `play/` (`npx vite build --config tools/runner5/play/vite.config.js`). Parkour clips: `tools/build_anims_v5.mjs` -> `public/anims_v5.glb`. Bars, rope, tightrope: `src/game/swing.js`.
