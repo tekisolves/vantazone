@@ -74,6 +74,7 @@ const REPAINT = `
  vec3 lit=mix(tone,real,pReal);
  float rim=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),3.)*smoothstep(.2,.6,L);
  color.rgb=alb*lit+pRim*rim*alb*1.4;
+ /*DEPTH*/
  /*INK*/
  /*HATCH*/}
 `;
@@ -81,6 +82,15 @@ const REPAINT = `
 // that face up and lie no higher than `top` wear them (a street does, the roof above it doesn't)
 const SHADE_IN = top => ` {vec2 su=(vPositionW.xz-shBox.xy)*shBox.z,se=abs(su-.5);float sh=texture2D(shMap,su).r*(1.-smoothstep(.40,.495,max(se.x,se.y)))*smoothstep(.35,.6,abs(normalize(vNormalW).y))*shBox.w${top === true ? '' : `*step(vPositionW.y,${top.toFixed(2)})`};db=mix(db,max(db*vec3(.32,.38,.46),vec3(.22,.28,.33)*pAmb.x),sh);}   // (never black: the art bible's cool shade is the floor)
 `;
+// 0.119 THREE GROUNDS, the oldest trick in landscape painting (Leonardo called it the perspective of colour; Ghibli backgrounds are built on it):
+//   NEAR    where the fight is: full colour, a touch richer and a touch more contrast
+//   MIDDLE  cooler, paler in the shadows, less colour: it steps back behind a fighter, so a person always stands out
+//   FAR     the haze does that already (the fog)
+// It is a tint worked out from the distance, inside the paint that was running anyway. aNear / aFar = where the middle ground begins and ends (m)
+const DEPTH = `{float af=smoothstep(16.,85.,pD),an=1.-smoothstep(5.,24.,pD),al=dot(color.rgb,vec3(.299,.587,.114));
+  color.rgb=mix(vec3(al),color.rgb,1.+.12*an-.26*af);                                      // colour: more near, less further back
+  color.rgb*=mix(1.,.94+.12*smoothstep(.12,.6,al),an);                                      // contrast: only near
+  color.rgb=mix(color.rgb,color.rgb*vec3(.90,1.,1.10)+vec3(.030,.052,.070)*pAmb.x*(1.-smoothstep(.1,.7,al)),af);}`;   // air: shadows lift toward blue
 // 0.118 STONE, the way it is inked and painted by hand: flat planes in two tones, a few cracks (a dark line that wanders and runs dry, with a thin
 // lit lip under it), light on whatever faces up, and moss with a clean edge where rain would sit. All worked out from where the point is.
 //   size = how big the features are (1 = a boulder, .2 = a mountain)   gate = GLSL: how much this point is stone (0..1)   moss = how much of it
@@ -121,7 +131,7 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
   m.Fragment_Definitions((LITE ? DEFS_LITE : DEFS) + COMIC); const hatch = CAPS.lowp ? 0 : opts.hatch ?? (inked && !opts.ground ? 1 : 0);   // 0.49 comic hatching deep in the shade (style/ink.js COMIC); not on the ground or grass
   const sm = opts.shade && shade(); if (sm) { m.AddUniform('shMap', 'sampler2D', sm.tex); m.AddUniform('shBox', 'vec4', sm.box); }
-  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '').replace('/*ROCK*/', opts.rock || '');
+  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '').replace('/*ROCK*/', opts.rock || '').replace('/*DEPTH*/', opts.depth === 0 ? '' : DEPTH);
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

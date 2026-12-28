@@ -1,5 +1,15 @@
 # VANTA ZONE NEXT: changes
 
+## 0.119.0 (28 Dec 2026): NEAR, MIDDLE AND FAR
+| I want to change... | File |
+|---|---|
+| where near ends and middle begins, how much it steps back | `DEPTH` in `src/style/painterly.js` |
+
+- **Three grounds, the oldest trick in landscape painting.** NEAR, where the fight is: full colour and a touch more contrast. MIDDLE: cooler, paler in the shadows, less colour, so a person always stands out in front of it. FAR: the haze, as before.
+- **It works with the time of day:** the lift in the shadows follows the light, so nights stay dark.
+- **Cost:** a few sums per pixel inside the paint that was running anyway. Characters are untouched, which is the point: they keep their full colour.
+- Checked with `smoke.py`, `perf.py` and pictures side by side; no test of its own.
+
 ## 0.118.0 (28 Dec 2026): ROCKS AND MOUNTAINS INKED BY HAND
 | I want to change... | File |
 |---|---|
