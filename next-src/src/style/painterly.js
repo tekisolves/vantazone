@@ -23,6 +23,7 @@ float pNoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
 // (the classic "frequency clamping" from Inigo Quilez / GPU Gems 2 ch. 26, done with distance, no derivatives needed).
 // pPx = how big one pixel is per metre of distance (set from the screen, see setPixelFootprint).
 float pFade(float freq,float dist){return 1.-smoothstep(.25,.5,freq*dist*pPx);}
+vec2 pNoise2(vec2 p){return vec2(pNoise(vec3(p.x,0.,p.y)),pNoise(vec3(p.x+37.,5.,p.y+11.)));}   // two noises at once
 // (the tone uniforms pShadow/pMid/pLight/pRim/pStroke are declared by AddUniform below)
 `;
 // at this point the standard shader has: diffuseBase (all light + shadows reaching the pixel), baseColor * diffuseColor
@@ -32,6 +33,7 @@ float pFade(float freq,float dist){return 1.-smoothstep(.25,.5,freq*dist*pPx);}
 let LITE = false; export const setPaintLite = on => { LITE = on; };
 const DEFS_LITE = `float pNoise(vec3 x){return texture2D(pTex,(x.xz+x.y*vec2(.73,.41)+.5)/64.).r;}
 float pFade(float freq,float dist){return 1.-smoothstep(.25,.5,freq*dist*pPx);}
+vec2 pNoise2(vec2 p){return texture2D(pTex,(p+.5)/64.).rg;}
 `;
 const noiseTex = new WeakMap();
 export function noise(scene) { if (!noiseTex.has(scene)) { const d = new Uint8Array(64 * 64 * 4); let r = 9; for (let i = 0; i < d.length; i++) { r = r * 16807 % 2147483647; d[i] = r & 255; }
@@ -48,9 +50,11 @@ const REPAINT = `
  if(pGround>0.){                                               // GROUND detail (0.8): no textures, just layered world-space noise
   vec3 w=vPositionW;
   float macro=pNoise(w*vec3(.035,0.,.035))*.6+pNoise(w*vec3(.11,0.,.11))*.4;      // big patches: lusher / drier ground
-  float mid=mix(.5,pNoise(w*vec3(.6,0.,.6)),pFade(.6,pD));                         // clumps
-  float blade=mix(.5,pNoise(w*vec3(5.5,0.,1.4))*.5+pNoise(w*vec3(1.4,0.,5.5))*.5,pFade(5.5,pD));   // criss-cross grain, like grass blades
-  alb*=(.70+.60*macro)*(.90+.20*mid)*(.92+.16*blade)*pGround+(1.-pGround);
+  // 0.115 DABS, not blur: two sizes of brush dab, each a flat patch with its own edge (a third of a tone lighter or darker), so the ground
+  // looks laid down by hand. (It used to be a soft criss-cross noise, which on a phone smeared into streaks.)
+  vec2 da=pNoise2(w.xz*.42),db1=pNoise2(w.xz*1.9+da*1.3); float aw=.02+pD*pPx*1.6,bw=.03+pD*pPx*6.;
+  float big=smoothstep(.56-aw,.56+aw,da.x)-smoothstep(.44+aw,.44-aw,da.x),dab=(smoothstep(.62-bw,.62+bw,db1.x)-smoothstep(.36+bw,.36-bw,db1.x))*pFade(1.9,pD);
+  alb*=(.70+.60*macro)*(1.+.12*big)*(1.+.10*dab);
   alb=mix(alb,alb*vec3(1.06,1.02,.86),smoothstep(.55,.8,macro)*pGround);        // dry patches turn warmer
   /*WOODS*/
  }

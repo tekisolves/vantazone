@@ -9,7 +9,8 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
 import { waterMaterial } from './water.js';
 import { noise } from '../style/painterly.js';
-import { T, EXW, X0, WATER, TILE_TH, groundCol, tileToM, CITY, WOODS, mountAt } from './land.js';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { T, EXW, X0, SPAN, WATER, TILE_TH, groundCol, tileToM, CITY, WOODS, FARM, RIVER, mountAt, roadD, polyD, rectD, inRect, trailAt } from './land.js';
 
 // 0.44 WOODLIGHT: the forest floor lives in shade, with coins of sunlight that came through the leaves. They drift a little, as if the
 // crowns above were moving. (The same noise slid along the sun's direction, so the light falls the way the sun stands.)
@@ -17,6 +18,27 @@ const G = (a, b) => `vec2(${a.toFixed(3)},${b.toFixed(3)})`;
 const WOODLIGHT = `{vec2 q=(w.xz/${T.toFixed(1)}-${G(WOODS.x, WOODS.y)})/${G(WOODS.rx, WOODS.ry)};float fk=smoothstep(1.02,.62,length(q)+(pNoise(w*.055)-.5)*.35);
  if(fk>.01){vec3 s=w*vec3(.42,0.,.42)+vec3(wTime*.05,0.,wTime*.03);float coin=smoothstep(.60,.74,pNoise(s)*.62+pNoise(s*2.7+4.)*.38);
   alb*=mix(1.,.62,fk);alb+=alb*vec3(1.9,1.65,.95)*coin*fk*pAmb.x*pAmb.x;}}`;
+// 0.115 THE PATHS. The ground's colours sit on its corners, 3 to 5 metres apart, so a road used to fade out in a grey blur. Here is a small map
+// of DISTANCES (one pixel per tile): how far this spot is from a road (r), from the river (g), and whether plain grass grows around it (b).
+// A distance stays exact between two pixels, so the shader can draw the edge of the path as sharp as it likes, anywhere (the trick game
+// fonts use to stay crisp at any size). The edge is worn and wobbly, grass creeps in, feet have beaten a pale line down the middle, and pebbles lie about
+const RD = 6, WD = 12;   // the furthest distances the map can hold (tiles)
+function groundMap(scene) { const W = SPAN + 1, d = new Uint8Array(W * W * 4), b = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = i + X0, y = j + X0, o = (j * W + i) * 4, rd = roadD(x, y), wd = polyD(x, y, RIVER);
+    d[o] = b(rd / RD); d[o + 1] = b(wd / WD); d[o + 2] = b(Math.min(1, Math.max(0, rectD(x, y, CITY) / 3)) * (inRect(x, y, FARM, 0) ? 0 : 1) * Math.min(1, Math.max(0, (wd - 5.5) / 2)) * (TILE_TH(x, y) > .4 ? 1 : 0)); d[o + 3] = 255; }
+  const t = RawTexture.CreateRGBATexture(d, W, W, scene, false, false, 2); t.wrapU = t.wrapV = 0; return t; }
+const PATHS = `{vec4 gm=texture2D(gMap,(w.xz/${T.toFixed(1)}+${(.5 - X0).toFixed(1)})/${(SPAN + 1).toFixed(1)});float px=.02+pD*pPx*.8;
+ float rd=gm.r*${RD.toFixed(1)}+(da.y-.5)*.62+(db1.y-.5)*.30;                                      // tiles to the middle of the road, with a hand's wobble
+ float on=1.-smoothstep(1.22-px,1.22+px,rd),lip=(1.-smoothstep(1.40-px,1.40+px,rd))*(1.-on),near=1.-smoothstep(2.2,3.6,gm.r*${RD.toFixed(1)});
+ vec3 turf=vec3(.33,.45,.31)*(.74+.55*macro)*(1.+.12*big)*(1.+.10*dab);
+ alb=mix(alb,turf,near*gm.b*(1.-on));                                                              // the grey blur beside the road goes back to grass
+ float beat=1.-smoothstep(.10,.78,abs(rd-.05)),rut=smoothstep(.16,.02,abs(abs(rd)-.52));
+ vec3 path=mix(vec3(.45,.42,.34),vec3(.64,.60,.47),beat*.75+.18*big)*(1.+.07*dab);path*=1.-.13*rut*(1.-.6*db1.y);
+ path=mix(path,turf*1.05,smoothstep(.60,.66,da.x+.22*rd-.10)*.8*step(.55,rd));                     // tufts creeping in from the side
+ float isr=smoothstep(.02,.12,gm.b);alb=mix(alb,path,on*isr);alb*=mix(1.,.78,lip*isr);             // the dark lip where the turf ends, one pen stroke
+ // pebbles: pale stones with a dark foot, on the path and along its edge, only near you
+ float pk=pFade(9.,pD);if(pk>.02&&rd<2.1){vec2 pb=pNoise2(w.xz*7.5),pc=pNoise2(w.xz*7.5+vec2(.32,.32));float th=.875+.09*smoothstep(.4,2.,rd);
+  alb*=1.-.40*smoothstep(th,th+.03,pc.x)*pk;alb=mix(alb,vec3(.74,.73,.70),smoothstep(th,th+.03,pb.x)*pk*.9);}}`;
 // 0.44 MOUNTAIN PAINT: carved planes (each face catches the light as one facet, softened), and its own air: the haze never hides it, it
 // turns the far side blue and lets the snow stand out over it, the way painters push a mountain back
 function mountainMaterial(scene) {
@@ -30,12 +52,13 @@ function mountainMaterial(scene) {
 
 export function buildTerrain(scene, tier) {
   const CH = 32;   // chunk = 32 x 32 tiles (86 m)
-  const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
+  const mat = painterly(scene, 'land', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: PATHS + WOODLIGHT }); mat.AddUniform('wTime', 'float', 0);   // (ground: 1 = layered detail noise, 0.8) mat.backFaceCulling = true;
+  const gmap = groundMap(scene); mat.AddUniform('gMap', 'sampler2D', gmap);
   const mmat = mountainMaterial(scene), chunks = [];
   // 0.88 the same two materials with round windows in them, for the pieces of ground that have a crater (explore/scars.js)
   const holes = Array.from({ length: 8 }, () => new Vector4(0, 0, -1, 0)), cutter = m => { for (let i = 0; i < 8; i++) m.AddUniform('hole' + i, 'vec4', holes[i]);
     m.Fragment_MainBegin(Array.from({ length: 8 }, (_, i) => `{vec2 hd=vPositionW.xz-hole${i}.xy;if(hole${i}.z>0.&&dot(hd,hd)<hole${i}.z*hole${i}.z)discard;}`).join('')); return m; };
-  const cmat = cutter(painterly(scene, 'landCut', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: WOODLIGHT })), cmmat = cutter(mountainMaterial(scene)); cmat.AddUniform('wTime', 'float', 0);
+  const cmat = cutter(painterly(scene, 'landCut', null, { stroke: .14, ground: 1, real: .55, shade: true, woods: PATHS + WOODLIGHT })), cmmat = cutter(mountainMaterial(scene)); cmat.AddUniform('wTime', 'float', 0); cmat.AddUniform('gMap', 'sampler2D', gmap);
   const tall = (cx, cy) => { let h = 0; for (let y = cy; y <= cy + CH; y += 2) for (let x = cx; x <= cx + CH; x += 2) h = Math.max(h, mountAt(x, y)); return h > 3; };
   // one chunk at a given grid step (1 = every tile corner)
   function chunk(cx, cy, step, name) {

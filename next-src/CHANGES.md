@@ -1,5 +1,18 @@
 # VANTA ZONE NEXT: changes
 
+## 0.115.0 (28 Dec 2026): THE GROUND LAID DOWN BY HAND
+| I want to change... | File |
+|---|---|
+| the path: width, worn middle, ruts, how far grass creeps in, pebbles | `PATHS` in `src/explore/terrain.js` |
+| the brush dabs on the ground | `big` and `dab` in `src/style/painterly.js` |
+| how much grass, how tall, how broad the blades | `R`, `SP` and `clump()` in `src/explore/grass.js` |
+
+- **The path is a path.** It used to fade out in a grey blur, because its colour sat on corners 3 to 5 metres apart. A small map of distances to the road lets the shader draw a sharp, worn edge anywhere: pale where feet have beaten it, tufts creeping in, a dark lip where the turf ends, pebbles near you.
+- **Dabs, not streaks:** the ground is laid down in two sizes of flat brush dab. The old soft noise smeared on a phone.
+- **More grass on a phone:** about half as many tufts again, broader blades, standing in drifts (tall here, short there).
+- **No hitch as you walk:** what grows in a spot is worked out once and remembered.
+- **Tests:** new `tests/ground.py`. Worst phone view 299k triangles (limit 320k).
+
 ## 0.114.0 (28 Dec 2026): PHONE SHADOWS FOR TREES AND HOUSES
 Trees, rocks, stalls and houses cast shadows on a phone too. Before, only people had one, so everything else floated. Laptops keep their real shadows; nothing changes there.
 
