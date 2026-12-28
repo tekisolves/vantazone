@@ -52,6 +52,18 @@ export const ITEMS = {
   // the start of the story (tools/cloth/runner2_start.py)
   r2s_tee:    { slot: 'top',       layer: 3, name: 'Whole black tee', zones: ['base', 'second', 'third'], solid: true },
   r2s_satchel:{ slot: 'bag',       layer: 5, name: "Courier's satchel", zones: ['base', 'second', 'third'], solid: true },
+  // THE RUNNER v3 (tools/cloth/runner3_kit.py). hoodup takes the hood's slot: wear one or the other
+  r3_crop:    { slot: 'hair',      layer: 8, name: 'Short cut', loose: true },
+  r3_hoodie:  { slot: 'top',       layer: 3, name: 'Black hoodie', zones: ['base', 'second', 'third'] },
+  r3_hood:    { slot: 'hood',      layer: 7.5, name: 'Hood, down', zones: ['base', 'second', 'third'], solid: true, loose: true },
+  r3_hoodup:  { slot: 'hood',      layer: 7.5, name: 'Hood, up', zones: ['base', 'second'], solid: true, loose: true },
+  r3_jacket:  { slot: 'outer',     layer: 4, name: 'Short blue jacket', zones: ['base', 'second', 'third'], solid: true },
+  r3_zip:     { slot: 'zip',       layer: 4.2, name: 'Jacket zip', zones: ['base'], solid: true, loose: true },
+  r3_gear:    { slot: 'waist',     layer: 5, name: 'Belt, strap and gadgets', zones: ['base', 'second', 'third'], solid: true, loose: true, gear: { carry: 3 } },
+  r3_lights:  { slot: 'lights',    layer: 5.5, name: 'Gadget lights', zones: ['third'], solid: true, loose: true },
+  r3_trainers:{ slot: 'feet',      layer: 3, name: 'Low black trainers', zones: ['base', 'second', 'third'], solid: true },
+  r3_sole:    { slot: 'sole',      layer: 3, name: 'Light under the sole', zones: ['third'], solid: true, loose: true },
+  r3_ear:     { slot: 'ear',       layer: 8, name: 'Black earrings', zones: ['base'], solid: true, loose: true },
   focus:      { slot: 'wristL',    layer: 4, name: 'Focus cuff', zones: ['base', 'third', 'trim'], gear: { focus: true } },   // the casting hand (game/magic.js)
   gloves:     { slot: 'hands',     layer: 3, name: 'Folded gloves', zones: ['base'] },                                // 0.44: the cuffs. The hands themselves take `gloves` (a colour) on the look
 };

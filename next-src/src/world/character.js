@@ -11,6 +11,7 @@ import { armour } from './armour.js';
 import { heroScarf, runnerCape } from './cape.js';
 import { Holster } from './holster.js';
 import { makeShades } from './shades.js';
+import { makeExtras } from './extras.js';
 import { SKINS, HAIR } from './chars.js';
 import { LOOKS, ITEMS } from './looks.js';
 import { ROLE_STATS, equip } from './roles.js';
@@ -46,6 +47,7 @@ export class Hero extends Character {
   constructor(kit, { skin = 'dark', glasses = true } = {}) {
     super(kit, { skin: SKINS[skin], hair: HAIR[skin], ...LOOKS.hero }, { hero: true });
     if (glasses) this.shades = makeShades(this.scene, this);
+    if (this.look.extras) this.extras = makeExtras(this.scene, this);   // v3: his ring, the light under his soles
   }
   async arm() { this.gear = await makeGear(this.scene, this); hookTrigger(this); if (this.look?.cape) this.capes = runnerCape(this); else if (this.look?.scarf !== false) heroScarf(this); if (this.gearOf('holds').includes('sidearm') || this.look?.stow) this.holster = new Holster(this); return this; }   // (0.51: a thigh holster on: he can put the gun away)   // (0.51: look.scarf false = no red sash)   // the pistol, dash smears, slide sparks
 }

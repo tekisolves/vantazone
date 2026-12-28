@@ -144,5 +144,5 @@ export async function arena(engine, tier) {
   });
   day.update(0); player.yaw = player.bodyYaw = Math.atan2(sun.direction.x, sun.direction.z);   // (the sun behind him: whoever comes has the light on his face)
   wave(); draw();
-  return Object.assign(scene, { audio, day, player, hero, input, combat, magic, book, gameHud: hud, worldCols: cols, worldGround: groundAt, mission: { update() {} }, arena: { set, change, wave, get team() { return team; } } });
+  return Object.assign(scene, { audio, day, player, hero, input, combat, magic, book, gameHud: hud, worldCols: cols, worldGround: groundAt, mission: { update() {} }, arena: { set, change, wave, empty() { combat.duel?.lock.drop(); combat.foes.forEach(park); team = []; }, get team() { return team; } } });
 }

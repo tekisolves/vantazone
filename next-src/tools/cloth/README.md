@@ -44,3 +44,7 @@ Below the waist the coat hangs on the strings in `src/world/coat.js`: CUT_A and 
 ## The Runner v2
 `python3 body.py`, `python3 runner2_body.py` (body, head, drawn face), `python3 runner2_kit.py` (clothes, fur, hair), then `node tools/pack_textures.mjs pics` if the face changed, then build.
 `python3 runner2_start.py` makes what he wears at the start of the story (whole tee, satchel) -> `public/runner2_start.glb`.
+
+## The Runner v3
+`python3 body.py`, `python3 runner2_body.py`, `python3 runner3_kit.py` (15 seconds) -> `public/runner3_kit.glb`. `python3 runner3_face.py` -> `public/face3_paint.webp`, then `node tools/pack_textures.mjs face3`.
+It imports runner2_kit.py for the cloth maths and changes nothing of v2's.

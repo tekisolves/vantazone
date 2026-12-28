@@ -20,7 +20,7 @@ export const packs = { ok: false, tried: null, small: false };   // small: the p
 export function tryPacks(scene, tier) {
   packs.small = tier?.name === 'LOW';
   return packs.tried || (packs.tried = new Promise(done => { const c = scene.getEngine().getCaps(), q = new URLSearchParams(location.search);
-    if (q.has('webp') || !(c.astc || c.bptc || c.s3tc || c.etc2)) return done(false);   // (no packed format at all: a WebP is better than unpacking it by hand)
+    if (q.has('webp') || globalThis.VZ_RUNNER || !(c.astc || c.bptc || c.s3tc || c.etc2)) return done(false);   // (no packed format at all: a WebP is better than unpacking it by hand)
     let t = null; const end = ok => { clearTimeout(limit); packs.ok = ok; setTimeout(() => t?.dispose(), 0); done(ok); }, limit = setTimeout(() => end(false), 8000);
     try { t = new Texture('./cloth_pattern.ktx2', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE, () => end(true), () => end(false)); } catch (e) { end(false); } })); }
 // a single picture: 'rifle' -> rifle.ktx2 or rifle.webp. small = the name of the half-size version for phones, if there is one

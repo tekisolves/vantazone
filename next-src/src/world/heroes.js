@@ -47,6 +47,27 @@ export const HEROES = {
     wristL: { item: 'focus', base: '#2c2a2e', third: '#8ff5e4', trim: '#c79a45', glow: ['third'] },
   } },
 };
+// v3 (28 Dec 2026, Khaya: early thirties, calm and far stronger than he lets on). A short tight cut with a drawn fade, short blue jacket, black hoodie under it, pale fur,
+// WHITE gloves (the old ones the other way round, index and middle finger bare), low black trainers with vanta blue under the sole, and his gadgets on top of every layer.
+// He borrows v2's trousers, fur, glove cuffs and thigh holster. extras: small things that ride on a bone (world/extras.js): the ring, the light his soles throw.
+// Tools: tools/cloth/runner3_kit.py, runner3_face.py. See him on his own page: next/?runner
+const VANTA_BLUE = '#1fc8ff';                                                          // (the same blue as Hena's fire)
+HEROES.v3 = { body: 'runner', faceArt: 'face3_paint', hair: '#1b1615', hairGlow: .12, gloves: '#efebe2', fingerless: ['index', 'middle'], scarf: false, extras: { ring: '#1b1c22', light: VANTA_BLUE }, shades: HEROES.v2.shades, wears: {
+  hair: { item: 'r3_crop' },
+  legs: { ...HEROES.v2.wears.legs, base: '#33343a', second: '#292a2f', third: '#191a1d' },
+  top: { item: 'r3_hoodie', base: '#2b2b30', second: '#232327', third: '#131316' },
+  hood: { item: 'r3_hood', base: '#2f2f35', second: '#1d1d21', third: '#8f9092' },
+  outer: { item: 'r3_jacket', base: '#33548c', second: '#22395f', third: '#101b33' },
+  zip: { item: 'r3_zip', base: '#8f949c' },
+  waist: { item: 'r3_gear', base: '#26262b', second: '#3a3b43', third: '#8f949c' },
+  lights: { item: 'r3_lights', third: VANTA_BLUE, glow: ['third'] },
+  thighR: { item: 'r2_holster', base: '#26262b', second: '#3a3b43', third: '#8f949c' },
+  hands: { item: 'r2_gloves', base: '#efebe2', short: .655 },
+  feet: { item: 'r3_trainers', base: '#35353b', second: '#5a5b66', third: '#6a6c75' },
+  sole: { item: 'r3_sole', third: VANTA_BLUE, glow: ['third'] },
+  collar: { item: 'r2_mane', base: '#b9b4a6', second: '#a09b8c', third: '#cbc7ba' },
+  ear: { item: 'r3_ear', base: '#1b1b1f' },
+} };
 // THE STORY'S START: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.
 // stow: he has no holster, so any gun is put away out of sight and his hands are empty (without it the game would put one in his hand)
 HEROES.start = { ...HEROES.v2, cape: null, scarf: false, stow: true, wears: {
@@ -66,6 +87,6 @@ export const EARNED = {
 export const HAS = [];   // what he has earned so far (Chapter 1: nothing)
 // who he is in each part of the game
 export const WEARS = { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' };
-const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero');
+const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || globalThis.VZ_RUNNER ? 'v3' : null);   // (next/?runner = his own page: src/runnerShow.js)
 for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape; }
 export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('ring') ? 'ring' : Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];

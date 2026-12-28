@@ -1,0 +1,77 @@
+// THE RUNNER'S OWN PAGE (next/?runner): look at him from every side, try his moves on a button, take his clothes on and off, or play as him.
+// It is the big ring (ring/arena.js) with a camera that goes round him and somebody else pressing his buttons. So every move here is the real one, from the real game.
+//   MOVES   what is being pressed, second by second. Add one = one more entry
+//   WEAR    what can come on and off, and which slots of the outfit it is (world/heroes.js)
+import { arena } from './ring/arena.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { HEROES, HERO } from './world/heroes.js';
+import { INK, TYPE } from './style/identity.js';
+
+const V = (x, y, z) => new Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// cam: [round him in degrees (0 = his face), height of the camera, how far off, height it looks at]. press(t, i, P): t = seconds since it began, i = his controls
+// round: he runs in a circle this wide, so he never reaches the edge
+export const MOVES = {
+  stand:  { say: 'Stand',  cam: [24, 1.35, 3.1, .98], press() {} },
+  face:   { say: 'Face',   cam: [22, 1.70, .92, 1.63], press() {} },
+  shoes:  { say: 'Trainers', cam: [58, .34, 1.15, .13], press() {} },
+  walk:   { say: 'Walk',   cam: [38, 1.2, 3.5, .95], round: 9, press(t, i) { i.move.y = .4; } },
+  run:    { say: 'Run',    cam: [52, 1.2, 4.2, .95], round: 22, press(t, i) { i.move.y = 1; } },
+  dash:   { say: 'Dash',   cam: [128, 1.5, 5.4, .95], round: 52, press(t, i) { i.move.y = 1; i.sprint = true; i.rollHeld = t > .5; i.roll = t > .5 && !this.done; if (i.roll) this.done = true; } },
+  jump:   { say: 'Jump',   cam: [60, 1.4, 5.0, 1.1], round: 26, press(t, i) { i.move.y = 1; i.sprint = true; i.jump = t % 1.9 > .9 && t % 1.9 < .98; } },
+  fight:  { say: 'Fight',  cam: [74, 1.35, 4.2, 1.0], foe: 1, press(t, i) { const u = t % 5.4; for (const [a, low] of [[.6, 0], [1.05, 0], [1.5, 1], [2.1, 0], [2.6, 0]]) if (u > a && u < a + .05) { i.melee = true; i.meleeHeld = true; i.crouch = !!low; } } },
+  lance:  { say: 'Lance',  cam: [62, 1.3, 4.4, 1.0], foe: 1, press(t, i) { const u = t % 7; if (u > .5 && u < 2.3 || u > 2.75 && u < 4.4) { i.meleeHeld = true; if (!this.was) i.melee = true; this.was = true; } else this.was = false; } },
+  power:  { say: 'Power',  cam: [30, 1.1, 4.6, 1.05], at: [12, 14], press(t, i) { const u = t % 6; if (u > .5 && u < 2.6) { i.pulseHeld = true; if (!this.was) i.pulse = true; this.was = true; } else this.was = false; } },
+  fly:    { say: 'Fly',    cam: [140, 1.2, 6.0, .8], round: 60, air: 34, press(t, i, P) { const m = P.mode; if (m === 'walk') { i.jump = t % .3 > .2; this.up = t; } else if (m === 'glide') i.roll = t % .3 > .2; else { i.move.y = t > this.up + 1.2 ? 1 : 0; i.rollHeld = t > this.up + 2.6; } P.rushE = 1; } },
+};
+export const WEAR = {
+  hoodup: { say: 'Hood up', off: { hood: HEROES.v3.wears.hood }, on: { hood: { item: 'r3_hoodup', base: '#2f2f35', second: '#141417' } } },
+  jacket: { say: 'Jacket', slots: ['outer', 'zip'], start: true },
+  fur:    { say: 'Fur', slots: ['collar'], start: true },
+  tools:  { say: 'Gadgets', slots: ['waist', 'lights', 'thighR'], start: true },
+  rifle:  { say: 'Rifle', set() {} },
+  shades: { say: 'Glasses', start: true, set(ch, on) { ch.scene.getTransformNodeByName('shades')?.setEnabled(on); } },
+};
+
+export async function runnerShow(engine, tier) {
+  const scene = await arena(engine, tier), { player: P, hero, input, combat } = scene, canvas = engine.getRenderingCanvas(), S = { move: 'stand', t: 0, play: false, clean: false, yaw: 0, tilt: 0, zoom: 1, cut: true };
+  const real = { poll: input.poll, look: input.consumeLook }, FLAGS = ['jump', 'roll', 'rollHeld', 'sprint', 'fire', 'aim', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'magic', 'magicHeld', 'magicNext', 'crouch', 'crouchHeld', 'crouchTap', 'reload', 'shoulder', 'holster', 'gun', 'bookTap', 'pending', 'walk'];
+  hero.holster?.snap?.(true); if (hero.holster) hero.holster.auto = false; scene.arena.set.endless = true;
+  const worn = Object.fromEntries(Object.entries(WEAR).map(([k, w]) => [k, !!w.start])), kept = { ...HEROES.v3.wears };
+  let run = {}; const light = scene.lights.find(l => l.name === 'sun').direction, FACE = Math.atan2(-light.x, -light.z) + .45;   // (he stands with the light on his face)
+  // somebody else presses his buttons
+  input.poll = function (dt) { if (S.play) return real.poll.call(input, dt); for (const k of FLAGS) input[k] = false; input.move.x = 0; input.move.y = 0; S.t += dt; if (S.next) { if ((S.wait -= dt) <= 0) start(S.next, true); input.mag = 0; return; } const M = MOVES[S.move]; M.press.call(run, S.t, input, P); input.mag = Math.min(1, Math.hypot(input.move.x, input.move.y));
+    if (M.round) { const a = Math.atan2(P.pos.x, P.pos.z), out = clamp((Math.hypot(P.pos.x, P.pos.z) - M.round) / M.round, -.9, .9); P.yaw = a + Math.PI / 2 + out * .9; } };
+  input.consumeLook = function (...a) { const r = real.look.apply(input, a); return S.play ? r : r && typeof r === 'object' ? Object.assign(r, { dx: 0, dy: 0 }) : r; };
+  function start(m, now) { if (!now && S.move === 'power' && (S.next || run.was)) { S.wait = S.next ? S.wait : 1.1; S.next = m; ui.mark(); return; } S.next = null;      // (a gathered blast goes off where he stands, and then he goes)
+    const M = MOVES[m], was = MOVES[S.move]; S.move = m; S.t = 0; run = {}; S.yaw = S.tilt = 0; S.zoom = 1; S.cut = true; ui.mark();
+    if (M.foe) { if (scene.arena.set.who !== 'DUMMIES' || scene.arena.set.men !== 1) { scene.arena.set.men = 1; scene.arena.change('who', 'DUMMIES'); } } else scene.arena.empty();
+    if (M.foe || M.round || M.at || was.round || was.foe || was.at) { hero.clearFull?.(); P.vx = P.vy = P.vz = 0; const [x, z] = M.at || [M.round || 0, M.round ? 0 : -6]; P.pos.set(x, M.air || 0, z); P.prevJump = false; P.yaw = P.bodyYaw = M.round ? Math.PI : FACE; P.ground = !M.air; P.air = M.air ? .5 : 0; hero.holster?.snap?.(true); if (M.foe) { scene.arena.wave(); const f = scene.arena.team[0]; if (f) { f.lane.x = P.pos.x + Math.sin(FACE) * 1.45; f.lane.z = P.pos.z + Math.cos(FACE) * 1.45; f.z = f.off2 = 0; } } } P.rushE = 1; }
+
+  // ---- THE CAMERA goes round him. Drag to turn it, pinch or scroll to come closer. It sits on the game's own camera, after the game has moved it
+  const c = { at: V(0, 1, 0), a: 0 }, touch = new Map(); let pinch = 0;
+  const down = e => { if (S.play) return; e.stopImmediatePropagation(); canvas.setPointerCapture?.(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; }, up = e => { touch.delete(e.pointerId); pinch = 0; if (!S.play && S.clean) { S.clean = false; ui.mark(); } };
+  const drag = e => { const p = touch.get(e.pointerId); if (S.play || !p) return; e.stopImmediatePropagation(); if (touch.size === 1) { S.yaw -= (e.clientX - p[0]) * .008; S.tilt = clamp(S.tilt + (e.clientY - p[1]) * .006, -.5, 1.1); } p[0] = e.clientX; p[1] = e.clientY; if (touch.size === 2) { const [a, b] = [...touch.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) S.zoom = clamp(S.zoom * pinch / d, .28, 2.2); pinch = d; } };
+  addEventListener('pointerdown', e => { if (e.target === canvas) down(e); }, true); addEventListener('pointermove', drag, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, up, true); canvas.addEventListener('wheel', e => { if (!S.play) { S.zoom = clamp(S.zoom * (1 + e.deltaY * .001), .28, 2.2); e.preventDefault(); } }, { passive: false });
+  for (const k of ['touchstart', 'touchmove', 'mousedown']) canvas.addEventListener(k, e => { if (!S.play) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+  scene.onBeforeRenderObservable.add(() => { if (S.play) return; const dt = Math.min(.05, engine.getDeltaTime() / 1000), M = MOVES[S.move], cam = P.cam, tall = clamp(innerHeight / innerWidth, 1, 2.1), [side, high, far, look] = M.cam;
+    hero.holster?.seats?.rifle?.setEnabled(worn.rifle); const r = hero.root.position, still = !M.round && !M.foe; let d = Math.atan2(Math.sin(P.bodyYaw - c.a), Math.cos(P.bodyYaw - c.a)); c.a += S.cut ? d : still ? 0 : d * (1 - Math.exp(-dt * 5));
+    c.at.set(r.x, r.y + look, r.z); const small = S.move === 'face' || S.move === 'shoes', R = far * S.zoom * (small ? 1 + (tall - 1) * .35 : 1 + (tall - 1) * .5), a = c.a + side * Math.PI / 180 + S.yaw + (still && !small ? Math.sin(S.t * .16) * .35 : 0), el = Math.atan2(high - look, far) + S.tilt; S.cut = false;
+    cam.position.set(c.at.x + Math.sin(a) * Math.cos(el) * R, Math.max(.06, c.at.y + Math.sin(el) * R), c.at.z + Math.cos(a) * Math.cos(el) * R); cam.setTarget(c.at.add(V(0, small ? 0 : -.10 * (tall > 1.2 ? 1 : .6), 0))); cam.fov = .72; cam.computeWorldMatrix(true);
+    // (a phone on its side: the buttons take the left, he stands on the right)
+    const aside = innerHeight <= 480 && innerWidth > innerHeight && !S.clean; if (aside) { const rt = cam.getDirection(V(1, 0, 0)).scale(-R * .36 * Math.tan(cam.fov / 2) * innerWidth / innerHeight); cam.position.addInPlace(rt); cam.computeWorldMatrix(true); } });
+
+  // ---- BUTTONS
+  const ui = makeUi();
+  function wear(k, on = !worn[k]) { const w = WEAR[k]; worn[k] = on; if (w.set) w.set(hero, on); else hero.wear(w.slots ? Object.fromEntries(w.slots.map(s => [s, on ? kept[s] : null])) : on ? w.on : w.off); if (k === 'tools') for (const g of Object.values(hero.gear?.guns || {})) g.root.setEnabled(on); ui.mark(); }
+  function play(on) { S.play = on; S.next = null; document.body.classList.toggle('rs-play', on); if (on) { hero.clearFull?.(); hero.holster?.seats?.rifle?.setEnabled(true); if (hero.holster) hero.holster.auto = true; P.pos.set(0, 0, -6); P.vx = P.vy = P.vz = 0; P.ground = true; P.cam.fov = 1; scene.arena.set.men = 1; scene.arena.change('who', 'FISTS'); } else { if (hero.holster) hero.holster.auto = false; start('stand', true); } ui.mark(); }
+  function makeUi() {
+    const css = document.createElement('style'); css.textContent = `#rs{position:fixed;inset:auto 0 0 0;z-index:30;padding:0 10px max(12px,env(safe-area-inset-bottom));font:600 14px/1 ${TYPE.display};letter-spacing:.03em;color:${INK.bone};display:grid;gap:6px;justify-items:center;pointer-events:none}#rs .row{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;pointer-events:auto;max-width:860px}
+      #rs button{min-height:42px;padding:0 13px;border:0;background:rgba(11,14,24,.82);color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;border-radius:3px;touch-action:manipulation}#rs button[aria-pressed=true]{background:${INK.bone};color:#0b0e18}#rs .wear button{background:rgba(11,14,24,.5)}#rs .wear button[aria-pressed=true]{background:#1b3468;color:${INK.bone};box-shadow:inset 0 -3px #1fc8ff}#rs .go{background:#1fc8ff;color:#06131c}#rs button:focus-visible{outline:3px solid #1fc8ff;outline-offset:2px}
+      #rs small{font-size:10px;opacity:.75;color:#0b0e18;letter-spacing:0;text-align:center}.rs-play #rs small{display:none}#rs.clean{display:none}body:not(.rs-play) #hud2,body:not(.rs-play) #ar,body:not(.rs-play) #hud,body:not(.rs-play) .vbtn,body:not(.rs-play) #help,body:not(.rs-play) #vrot{display:none!important}.rs-play #rs{inset:max(8px,env(safe-area-inset-top)) 0 auto 0;padding:0}.rs-play #rs .row:not(.top),.rs-play #rs [data-k=clean]{display:none}@media(max-width:480px),(max-height:480px){#rs button{min-height:40px;padding:0 10px;font-size:13px}}@media(max-height:480px){body:not(.rs-play) #rs{inset:0 auto 0 0;width:44vw;align-content:center;padding:0 8px 0 max(10px,env(safe-area-inset-left))}}`; document.head.appendChild(css);
+    const el = document.createElement('div'); el.id = 'rs'; const b = (k, t, c = '') => `<button data-k="${k}" class="${c}">${t}</button>`; el.innerHTML = `<div class="row">${Object.entries(MOVES).map(([k, m]) => b('m-' + k, m.say)).join('')}</div><div class="row wear">${Object.entries(WEAR).map(([k, w]) => b('w-' + k, w.say)).join('')}</div><div class="row top">${b('play', 'Play as him', 'go')}${b('clean', 'Hide buttons')}</div><small>Voices in the fight sounds: Heather Barnett, Anders Lankford, Garth Comira (LibriSpeech, CC BY 4.0, changed)</small>`; document.body.appendChild(el);
+    el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { const k = e.target.dataset?.k; if (!k) return; e.target.blur(); if (k === 'play') play(!S.play); else if (k === 'clean') { S.clean = true; ui.mark(); } else if (k[0] === 'm') start(k.slice(2)); else wear(k.slice(2)); });
+    return { mark() { el.classList.toggle('clean', S.clean); for (const x of el.querySelectorAll('button')) { const k = x.dataset.k; if (k[0] === 'm') x.setAttribute('aria-pressed', (S.next || S.move) === k.slice(2)); else if (k[1] === '-') x.setAttribute('aria-pressed', !!worn[k.slice(2)]); else if (k === 'play') x.textContent = S.play ? 'Back to looking' : 'Play as him'; } } };
+  }
+  start('stand'); P.pos.set(0, 0, -6); P.yaw = P.bodyYaw = FACE; S.cut = true; wear('rifle', false); ui.mark();
+  scene.runner = { S, start, wear, play, worn, MOVES, WEAR, HERO }; return scene;
+}

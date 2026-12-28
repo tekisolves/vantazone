@@ -1,5 +1,24 @@
 # VANTA ZONE NEXT: changes
 
+## THE RUNNER v3 (28 Dec 2026, branch runner-v3, NOT on main)
+A new version of the hero, next to the older ones. Early thirties, calm, far stronger than he lets on. Nobody wears him by default: open `next/?runner` (his page), or add `&hero=v3` to any link.
+
+| I want to change... | File |
+|---|---|
+| his colours (jacket, gloves, light) | `HEROES.v3` in `src/world/heroes.js` |
+| the cut of the jacket, hoodie, hood, trainers, gadgets, hair | `tools/cloth/runner3_kit.py` (15 s to rebuild) |
+| the fade and the lines on his face | `tools/cloth/runner3_face.py`, then `node tools/pack_textures.mjs face3` |
+| how bright the light under his soles is | `EXTRAS` in `src/world/extras.js` |
+| the buttons on his page | `MOVES` and `WEAR` in `src/runnerShow.js` |
+
+- **New:** short blue jacket and its zip, black hoodie (whole, so the jacket can come off), hood down or up, short cut, drawn fade, low black trainers with vanta blue under the sole, watch, ring, black earrings, belt with slate, grapple spool and pouch, three Signal cells on his left thigh, the pen on his chest strap.
+- **Borrowed from v2, unchanged:** body, trousers, fur, glove cuffs, thigh holster, glasses.
+- **Gloves:** white. `fingerless` can now be a list: only the index and middle finger are bare.
+- **Hair in a Rush:** `hairGlow` says how much of the light goes into it. A short cut lit like dreads looked like a cap.
+- **Cost:** 30,599 triangles of clothes and hair (v2: 27,613), still one draw. 0.9 MB to download, only when he is worn.
+- **Tests:** new `tests/runner3.py`; `heroes`, `smoke`, `campaign` pass.
+- **Page outside the game:** `npx vite build --config tools/runner3/card/vite.config.js`.
+
 ## 0.112.0 (24 Dec 2026): THE WATCH FIGHTS BACK
 The Watch (the troopers) have their own Lance and their own dash. Same weight as the Runner's, nothing shared in look or feel: his are a bow and a river, theirs are a gate. In the ring, on the island and in the campaign. The violet Lance stays with the Choir.
 

@@ -107,7 +107,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
   for (const g of [...anims.animationGroups, ...animsX.animationGroups, ...animsX2.animationGroups, ...animsM.animationGroups, ...animsF.animationGroups]) g.stop();
   // 0.9: anime cel shading (style/toon.js) on models baked with smooth normals, a rounded face and an AO mask (tools/bake_toon.py)
   // 0.41: matte, one shared light for hero and troopers (style/toon.js); they stay apart by their colours, not by a glow
-  const heroMat = toon(scene, 'hero', { bare: LOOKS.hero.face === 'bare' }), faceMat = v2 ? toon(scene, 'heroFace', { face: 'face_paint' }) : null;
+  const heroMat = toon(scene, 'hero', { bare: LOOKS.hero.face === 'bare' }), faceMat = v2 ? toon(scene, 'heroFace', { face: LOOKS.hero.faceArt || 'face_paint' }) : null;
   const smooth = new Map();   // light normals per body model (worked out once, shared by every trooper)
   let n = 0;
   // look: { skin, gloves, ... } (world/character.js LOOKS). opts.npc: an enemy (fewer clips, no style / feet layers)
@@ -145,7 +145,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       // 0.77 FINGERLESS GLOVES (the hero): the glove stops at the middle knuckle, the last two joints of each finger are bare skin.
       // Real fingers read in first person (knuckles, the bend of each joint) where a black mitten read as a blob
       const bare = new Uint8Array(C.length / 4);
-      if (look.fingerless && m.skeleton) { const BI = m.getVerticesData(VertexBuffer.MatricesIndicesKind), BW = m.getVerticesData(VertexBuffer.MatricesWeightsKind), tip = m.skeleton.bones.map(b => /^fh_(index|middle|ring|pinky)[23]|^fh_thumb3/.test(b.name));
+      if (look.fingerless && m.skeleton) { const BI = m.getVerticesData(VertexBuffer.MatricesIndicesKind), BW = m.getVerticesData(VertexBuffer.MatricesWeightsKind), cut = Array.isArray(look.fingerless) ? new RegExp(`^fh_(${look.fingerless.join('|')})[23]`) : /^fh_(index|middle|ring|pinky)[23]|^fh_thumb3/, tip = m.skeleton.bones.map(b => cut.test(b.name));   // (a list = only those fingers are bare)
         if (BI && BW) for (let v = 0; v < bare.length; v++) { let w = 0; for (let k = 0; k < 4; k++) if (tip[BI[v * 4 + k]]) w += BW[v * 4 + k]; bare[v] = w > .5 ? 1 : 0; } }
       const skinC = hex(look.skin || '#6b4a3a').toLinearSpace();
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
