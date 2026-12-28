@@ -27,6 +27,7 @@ import { makeTitle } from '../game/title.js';
 import { makeDayCycle } from '../style/daycycle.js';
 import { blow } from '../world/coat.js';
 import { makeBlobs } from '../world/blob.js';
+import { makeHalos } from '../world/halo.js';
 import { openShade, makeShade } from '../world/shade.js';
 import { setupPost } from '../style/post.js';
 import { makeWorldLight } from '../style/light.js';
@@ -113,6 +114,8 @@ export async function explore(engine, tier) {
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
 
+  const halos = makeHalos(scene, world);   // 0.117 every lamp said where it is while it was built: now they glow (world/halo.js)
+  if (halos && life.under) { const u = life.under; life.under = (c, on) => { u(c, on); halos.under(c, on); }; }   // (a house that falls takes its lights with it)
   const wonder = buildWonder(scene, tier, world);   // 0.45: silver fields, the old ring, sky creatures (explore/wonder.js)
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
@@ -152,8 +155,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
+    guard('nature', () => nature.update(dt, player.pos, player.yaw)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('halos', () => halos?.update(dt, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { shade, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { shade, halos, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

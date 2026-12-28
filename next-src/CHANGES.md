@@ -1,5 +1,20 @@
 # VANTA ZONE NEXT: changes
 
+## 0.117.0 (28 Dec 2026): THE LIGHTS GLOW
+A laptop gets some bloom from its post effects; a phone has none, so its lamps were flat yellow boxes. Now every light has a soft halo, on every device, and the big ones throw a pool of light on the ground.
+
+| I want to change... | File |
+|---|---|
+| how bright, how wide, the shape of the glow | the two shaders in `src/world/halo.js` |
+| the colours | `HALO` in `src/world/halo.js` |
+| give something a glow | `addHalo(x, y, z, size, colour)` where you build it |
+
+- **Who glows:** street lamps, road lamps, vanta nodes, the Watch's eyes and masts (which blink), beacons, camp fires, the tower lamp.
+- **They come on at dusk** and are a whisper at noon.
+- **All 107 are one draw.** They fade with distance, and one you are standing in isn't drawn: a screenful of glow is what costs a phone.
+- **A house that falls takes its lights with it.**
+- **Tests:** new `tests/halo.py`.
+
 ## 0.116.0 (28 Dec 2026): A TOWN WITH ITS OWN COLOURS
 The whole town was one dark brick. Now every house has its own worn plaster, pale stone round the windows, and signs of who runs the place.
 
