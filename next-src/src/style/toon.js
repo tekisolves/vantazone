@@ -135,7 +135,7 @@ export const VIEW = { k: 0 };
 export function updateCharacterLight(scene) {
   const cam = scene.activeCamera; if (!cam) return;
   if (cam.getDirection) { L.right.copyFrom(cam.getDirection(Vector3.Right())); L.up.copyFrom(cam.getDirection(Vector3.Up())); }
-  for (const l of scene.lights) {
+  for (const l of scene.lights) { if (!l.isEnabled()) continue;   // (a light that is off lights nobody: streetShow.js keeps two suns and uses one)
     if (l.getClassName() === 'DirectionalLight') {
       L.sun.copyFrom(l.direction).normalize();
       const f = cam.getForwardRay ? cam.getDirection(Vector3.Forward()) : L.sun;

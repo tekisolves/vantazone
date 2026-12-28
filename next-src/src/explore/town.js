@@ -23,7 +23,7 @@ const B = [['Building_Medium_2', 15.1, .57, 12.5], ['Building_Large_2', 20.7, .3
 export async function buildTown(scene, world, tier = {}) {
   const H = CITY.h * T, X0 = CITY.x0 * T, X1 = CITY.x1 * T, Z0 = CITY.y0 * T, Z1 = CITY.y1 * T;
   const CX = 148 * T, CZ = 50 * T, PLAZA = 15;                    // street centre lines (the old roads) and the plaza half-size (m)
-  const kit = await loadKit(tier.phone ? 'city_lo' : 'city', scene)   /* (phones: a third of the triangles) */; kit.addAllToScene();
+  const kit = await loadKit(tier.kit || (tier.phone ? 'city_lo' : 'city'), scene)   /* (phones: a third of the triangles) */; kit.addAllToScene();
   const src = {};
   for (const m of kit.meshes) {
     if (!m.getTotalVertices || !m.getTotalVertices()) continue;
@@ -96,7 +96,7 @@ export async function buildTown(scene, world, tier = {}) {
   } catch (e) { console.warn('no ink for the city', e); }
 
   // 0.81 THE FAR CITY: past NEAR metres each building is a monolith of its own size (skyline.js) and the kit model isn't drawn
-  const NEAR = tier.phone || tier.name === 'LOW' ? 70 : tier.name === 'MID' ? 160 : 250;   // (a laptop keeps the real city most of the way to the haze)
+  const NEAR = tier.near ? tier.near : tier.phone || tier.name === 'LOW' ? 70 : tier.name === 'MID' ? 160 : 250;   // (a laptop keeps the real city most of the way to the haze)
   for (const nm in src) if (nm.startsWith('Building')) for (const p of src[nm]) p.addLODLevel(NEAR, null);
   const skyline = buildSkyline(scene, blocks.map(b => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: H - .2, top: b.top, coat: b.coat })), { near: NEAR });
   // courtyards: worn paving at asphalt level (the terrain is sunk under the town)

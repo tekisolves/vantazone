@@ -1,0 +1,1 @@
+export{n as arena}from"./arena-B25frt2Q.js";

@@ -1,5 +1,21 @@
 # VANTA ZONE NEXT: changes
 
+## One street, two looks (branch look-test, sandbox only, 28 Dec 2026)
+Open `next/?street` (or `?street=now`). One button switches the main street between NOW and PAINTED INK. Not in the game.
+
+| I want to change... | File |
+|---|---|
+| the sun, the shade, the haze, the town's colours | `WASH` and `PAL` in `src/style/inkwash.js` |
+| the brushwork picture | `tools/street/paint.py` -> `public/wash.webp` |
+| eaves, windows, doors, banners, gatehouse, carts, pines | `src/explore/dress.js` |
+| the camera spots | `VIEWS` in `src/streetShow.js` |
+| the packed page | `npx vite build --config tools/street/card/vite.config.js` |
+
+- The town never moves, so its shadow is drawn once and only read after that: real shadows on a phone.
+- Test: `tests/street.py`. Phone profile: 294k to 331k triangles (now: 283k to 319k), 64 to 117 draws.
+- Bug found in the game (NOT fixed on main): near 70 m on a phone each PART of a house decides alone when to stop being drawn, so a house can lose its walls and keep its windows. The sandbox switches whole houses (`nearHomes`).
+- `town.js` takes `tier.kit` and `tier.near`; `toon.js` skips lights that are off. Neither changes the game.
+
 ## The Runner v5 (branch runner-v3, showcase only, 28 Dec 2026)
 - v4's look was rejected. He is rebuilt from real 3D parts (Microsoft Rocketbox, MIT) with clothes draped by a cloth simulation.
 - Short locs over a taper fade, calm determined face, strong jaw, chin beard, studs, shades optional.
