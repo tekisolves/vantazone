@@ -122,11 +122,12 @@ export async function buildNature(scene, tier, world) {
   function push(e, t, extra = 1) { if (!e) return; if ((e.n + 1) * 16 > e.buf.length) { const nb = new Float32Array(e.buf.length * 2); nb.set(e.buf); e.buf = nb; e.bound = null; }   // (rare: a bigger GPU buffer, once)
     const s = e.s * t.s * extra; Quaternion.FromEulerAnglesToRef(0, t.ry, 0, qt); if (t.leanX || t.leanZ) { ln.set(t.leanZ, 0, -t.leanX); const a = ln.length(); Quaternion.RotationAxisToRef(ln.scaleInPlace(1 / a), a + (t.shakeT > 0 ? Math.sin(t.shakeT * 38) * .025 * t.shakeT : 0), lq); lq.multiplyToRef(qt, qt); }   /* (0.88 hurt, it leans away from the blow, and shivers) */ sc.set(s, s, s); tr.set(t.x, t.y - e.lo * s, t.z);
     Matrix.ComposeToRef(sc, qt, tr, mx); mx.copyToArray(e.buf, e.n * 16); e.n++; }
+  const FAR_COAT = tier.name === 'LOW' ? 70 : 150; let high = false;   // 0.121 far trees wear a lighter coat of leaves, and so does everything while he flies high or fast: twice as much is in view and none of it for long
   let timer = 0; const shaking = [], ln = new Vector3(), lq = new Quaternion();
   function pick(px, pz, fx, fz) {
     for (const e of prepared.values()) if (e) e.n = 0;
     for (const t of items) { if (t.gone) continue; const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz), fd = FAR_D * (t.mt ? .72 : t.k === 'giant' ? GIANT_K : 1); if (d > fd) continue; if (d > 32 && (dx * fx + dz * fz) < -d * .25) continue;
-      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D ? 0 : t.k === 'giant' && d > MID_D ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (fd - d) / 14));   // (far trees grow in over the last metres: no popping)
+      if (PUFF[t.k]) push(prepPuff(t.k, t.v, d < NEAR_D * (high ? .3 : 1) ? 0 : d > (t.k === 'giant' ? MID_D : FAR_COAT) * (high ? .6 : 1) ? 2 : 1, HEIGHT[t.k]), t, Math.min(1, (fd - d) / 14));   // (far trees grow in over the last metres: no popping)
       else if (d < NEAR_D) push(prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false), t);
       else push(prep(far, FAR_KIND[t.k], HEIGHT[t.k], true), t); }
     for (const t of small) { if (t.gone) continue; const dx = t.x - px, dz = t.z - pz, d = Math.hypot(dx, dz); if (d > SMALL_D) continue; if ((dx * fx + dz * fz) < -d * .4 && d > 6) continue;
@@ -148,6 +149,6 @@ export async function buildNature(scene, tier, world) {
     near(x, z, r) { const out = []; for (let i = Math.floor((x - r) / 10); i <= Math.floor((x + r) / 10); i++) for (let j = Math.floor((z - r) / 10); j <= Math.floor((z + r) / 10); j++) for (const c of G.get(i * 1000 + j) || []) if (c.tree && Math.hypot(c.tree.x - x, c.tree.z - z) < r) out.push(c.tree); return out; },
     source(t) { const e = PUFF[t.k] ? prepPuff(t.k, t.v, tier.phone ? 1 : 0, HEIGHT[t.k]) : prep(near, NEAR_KINDS[t.k][t.v % NEAR_KINDS[t.k].length], HEIGHT[t.k], false); return e && { e }; },
     small,
-    update(dt, pos, yaw) { for (const t of items) if (t.shakeT > 0) { t.shakeT -= dt; timer = 0; } if ((timer -= dt) > 0) return; timer = .25; pick(pos.x, pos.z, Math.sin(yaw), Math.cos(yaw)); },
+    update(dt, pos, yaw, fl) { high = !!fl?.on && (fl.alt > 14 || fl.v > 40); for (const t of items) if (t.shakeT > 0) { t.shakeT -= dt; timer = 0; } if ((timer -= dt) > 0) return; timer = .25; pick(pos.x, pos.z, Math.sin(yaw), Math.cos(yaw)); },
   };
 }

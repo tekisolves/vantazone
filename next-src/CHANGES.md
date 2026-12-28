@@ -1,5 +1,14 @@
 # VANTA ZONE NEXT: changes
 
+## 0.121.0 (28 Dec 2026): LIGHT TREES FOR A FAST FLIER
+| I want to change... | File |
+|---|---|
+| from where trees wear the lighter coat, and when flying counts as fast | `FAR_COAT` and `high` in `src/explore/nature.js` |
+
+- **Flying costs less than before the leaves.** At full boost a phone went to 374k triangles (limit 360k). Trees far off, and all trees while he flies high or fast, now wear a lighter coat: 313k.
+- **Art bible:** new section 6b, the rules of the painted world.
+- **Tests:** `flight_perf.py`, `perf.py` and every new test pass. `ring.py` LEARNS fails now and then, on 0.112 too: it waits for a lucky choice by the opponent.
+
 ## 0.120.0 (28 Dec 2026): A SHORE, AND LIGHT ON THE WATER
 | I want to change... | File |
 |---|---|
