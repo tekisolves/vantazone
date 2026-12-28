@@ -9,6 +9,7 @@
 - New: swing bars, rope, tightrope (`src/game/swing.js`), back flip off walls, free-fall tumble, hero landing.
 - **Who he is wearing:** the Watch's lowest-rank courier uniform, made for him by the Warden because on paper he isn't in. Blank name tape, the badge's gap sewn shut in crimson, crimson velvet body warmer under it, field boots, dispatch tube.
 - **The emblem of the Watch** (`assets/watch-emblem.svg`): a hawk's brow that is a gate's beam, a ring that doesn't close, eight bars and one blade for the nine Signals. Big on his back; the scarf hides it.
+- **The emblem of the Voice's order** (`assets/voice-emblem.svg`), in silk and gold thread on the half cape: one of Hena's kind sewing a tear in the sky shut with her own body. Her whiskers meet round it: the ring that closes, where the Watch's doesn't.
 - **The scarf** comes off (`ch.whole.scarfOn(false)`). Its half cape is simulated velvet (`FABRIC.velvet`, `runnerScarf` in `world/cape.js`); jacket and trousers lag by their own weight (`CLOTHS` in `style/painted.js`).
 - **How he stands** and what his hands do: `world/presence.js` (six small acts). Drawn pencil lines in his shade: `style/painted.js`.
 - `next/?runner` is a dusk yard with Vanta edges; Skree and Hena open from its buttons with him riding.

@@ -14,7 +14,8 @@ const V = (x, y, z) => new Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a, b
 export const MOVES = {
   stand:  { say: 'Stand',  cam: [24, 1.35, 3.1, .98], press() {} },
   face:   { say: 'Face',   cam: [22, 1.70, .92, 1.63], press() {} },
-  shoes:  { say: 'Shoes', cam: [58, .34, 1.15, .13], press() {} },
+  back:   { say: 'Back',   cam: [196, 1.35, 2.7, 1.12], press() {} },
+  shoes:  { say: 'Boots', cam: [58, .34, 1.15, .13], press() {} },
   walk:   { say: 'Walk',   cam: [38, 1.2, 3.5, .95], round: 9, press(t, i) { i.move.y = .4; } },
   run:    { say: 'Run',    cam: [52, 1.2, 4.2, .95], round: 22, press(t, i) { i.move.y = 1; } },
   dash:   { say: 'Dash',   cam: [128, 1.5, 5.4, .95], round: 52, press(t, i) { i.move.y = 1; i.sprint = true; i.rollHeld = t > .5; i.roll = t > .5 && !this.done; if (i.roll) this.done = true; } },
@@ -69,7 +70,7 @@ export async function runnerShow(engine, tier) {
   addEventListener('pointerdown', e => { if (e.target === canvas) down(e); }, true); addEventListener('pointermove', drag, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, up, true); canvas.addEventListener('wheel', e => { if (!S.play) { S.zoom = clamp(S.zoom * (1 + e.deltaY * .001), .28, 2.2); e.preventDefault(); } }, { passive: false });
   for (const k of ['touchstart', 'touchmove', 'mousedown']) canvas.addEventListener(k, e => { if (!S.play) e.stopImmediatePropagation(); }, { capture: true, passive: true });
   scene.onBeforeRenderObservable.add(() => { if (S.play) return; const dt = Math.min(.05, engine.getDeltaTime() / 1000), M = MOVES[S.move], cam = P.cam, tall = clamp(innerHeight / innerWidth, 1, 2.1), [side, high, far, look] = M.cam;
-    hero.holster?.seats?.rifle?.setEnabled(worn.rifle); const r = hero.root.position, still = !M.round && !M.foe; let d = Math.atan2(Math.sin(P.bodyYaw - c.a), Math.cos(P.bodyYaw - c.a)); c.a += S.cut ? d : still ? 0 : d * (1 - Math.exp(-dt * 5));
+    hero.holster?.seats?.rifle?.setEnabled(worn.rifle); const r = hero.root.position, still = !M.round && !M.foe && S.move !== 'back'; let d = Math.atan2(Math.sin(P.bodyYaw - c.a), Math.cos(P.bodyYaw - c.a)); c.a += S.cut ? d : still ? 0 : d * (1 - Math.exp(-dt * 5));
     c.at.set(r.x, r.y + look, r.z); const small = S.move === 'face' || S.move === 'shoes', R = far * S.zoom * (small ? 1 + (tall - 1) * .35 : 1 + (tall - 1) * .5), a = c.a + side * Math.PI / 180 + S.yaw + (still && !small ? Math.sin(S.t * .16) * .35 : 0), el = Math.atan2(high - look, far) + S.tilt; S.cut = false;
     cam.position.set(c.at.x + Math.sin(a) * Math.cos(el) * R, Math.max(.06, c.at.y + Math.sin(el) * R), c.at.z + Math.cos(a) * Math.cos(el) * R); cam.setTarget(c.at.add(V(0, small ? 0 : -.06 - .36 * (tall - 1), 0))); cam.fov = .72; cam.computeWorldMatrix(true);
     // (a phone on its side: the buttons take the left, he stands on the right)
