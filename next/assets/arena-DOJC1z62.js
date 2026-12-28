@@ -1,0 +1,1 @@
+export{n as arena}from"./arena-IXViGgP6.js";

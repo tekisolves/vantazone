@@ -62,7 +62,7 @@ export function moodAt(s) {
   }
   return { ...MOODS.day, name: 'day' };
 }
-const START = { morning: 0, day: 210 + 60, dusk: 210 + 480 + 10, night: 210 + 480 + 165 + 10 };   // where each mood sits in the loop (s)
+export const START = { morning: 0, day: 210 + 60, dusk: 210 + 480 + 10, night: 210 + 480 + 165 + 10 };   // where each mood sits in the loop (s)
 
 // scene parts: sun (DirectionalLight), fill (HemisphericLight), sky (from makeSky), env (from makeWorldLight), ip (image processing)
 export function makeDayCycle(scene, { sun, fill, sky, env, tier }) {

@@ -5,7 +5,7 @@
 import { guard } from '../safety.js';
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
@@ -13,6 +13,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { painterly, setPaintLite } from '../style/painterly.js';
 import { makeSky } from '../world/sky.js';
@@ -27,7 +28,7 @@ import { makeAudio } from '../game/audio.js';
 import { makeMagic } from '../game/magic.js';
 import { makeSpellBook } from '../game/spellbook.js';
 import { makeGunsmith } from '../game/gunsmith.js';
-import { makeDayCycle } from '../style/daycycle.js';
+import { makeDayCycle, START } from '../style/daycycle.js';
 import { tryPacks } from '../style/packs.js';
 import { INK, TYPE } from '../style/identity.js';
 import { blow } from '../world/coat.js';
@@ -52,7 +53,7 @@ export const WHO = {   // name on the panel: who is in it, in this order. fists:
 };
 const POOL = ['trooper', 'trooper', 'lancer', 'bulwark', 'seer', 'trooper', 'trooper', 'cantor', 'hollow'], MEN = [1, 2, 4], KEYS = { KeyN: 'men', KeyB: 'who', KeyM: 'endless' };
 
-export async function arena(engine, tier) {
+export async function arena(engine, tier, { yard = false } = {}) {      // yard: the Runner's own page (src/runnerShow.js): dark slate, the edges of everything lit in Vanta, and his own hour of the day
   setPaintLite(!!tier.phone); const Q = new URLSearchParams(location.search);
   const scene = new Scene(engine); scene.clearColor = new Color4(.86, .78, .70, 1); scene.fogMode = Scene.FOGMODE_LINEAR; scene.fogStart = 70; scene.fogEnd = 260; scene.skipPointerMovePicking = true;
   await tryPacks(scene, tier);
@@ -65,8 +66,8 @@ export async function arena(engine, tier) {
   // ---- the floor: rings at 10, 25 and 50 m, so a distance can be read at a glance, and small stones that show how fast the ground goes by
   const paint = (name, hex) => { const m = painterly(scene, name, null, { stroke: .10, real: .55, ink: 0, hatch: 0 }); m.diffuseColor = Color3.FromHexString(hex); return m; };
   const flat = (name, r, hex, y) => { const d = CreateDisc(name, { radius: r, tessellation: 96 }, scene); d.rotation.x = Math.PI / 2; d.position.y = y; d.material = paint(name, hex); d.receiveShadows = true; d.isPickable = false; return d; };
-  flat('land_far', 420, '#8b8f86', -.02); flat('land_ring', R, '#a39d92', 0); flat('land_mark', 10, '#99938a', .004);
-  const dark = paint('rim', '#1a1820'), stoneM = paint('stone', '#c9bfae'), hoop = (r, t) => { const m = CreateTorus('land_rim', { diameter: r * 2, thickness: t, tessellation: 96 }, scene); m.material = dark; m.isPickable = false; m.scaling.y = .25; };
+  flat('land_far', 420, yard ? '#7d7a86' : '#8b8f86', -.02); flat('land_ring', R, yard ? '#b9aeb0' : '#a39d92', 0); flat('land_mark', 10, yard ? '#a89da2' : '#99938a', .004);
+  const dark = paint('rim', '#1a1820'), stoneM = paint('stone', yard ? '#c3b9bd' : '#c9bfae'), hoop = (r, t) => { const m = CreateTorus('land_rim', { diameter: r * 2, thickness: t, tessellation: 96 }, scene); m.material = dark; m.isPickable = false; m.scaling.y = .25; };
   hoop(R, .5); hoop(25, .12); hoop(50, .12);
   { const s = CreateBox('land_studs', { size: 1 }, scene), M = []; s.material = dark; s.isPickable = false; for (const [r, n] of [[37, 24], [62, 36], [76, 48]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; M.push(Matrix.RotationYawPitchRoll(a, 0, 0).multiply(Matrix.Translation(Math.sin(a) * r, 0, Math.cos(a) * r))); }
     const buf = new Float32Array(M.length * 16); M.forEach((m, i) => m.copyToArray(buf, i * 16)); s.scaling.set(1, 1, 1); s.thinInstanceSetBuffer('matrix', buf, 16, true); s.bakeTransformIntoVertices(Matrix.Scaling(.14, .05, 1.1)); }
@@ -80,6 +81,9 @@ export async function arena(engine, tier) {
   { const at = new Vector3(X, 12.5, 12.2); hangs.push({ kind: 'rope', at, len: 8.4 }); rod(new Vector3(X - 2.4, 12.6, 12.2), new Vector3(X + 2.4, 12.6, 12.2), .2, steel); for (const s of [-2.4, 2.4]) rod(new Vector3(X + s, 0, 12.2), new Vector3(X + s, 12.7, 12.2), .2, steel);
     const rope = CreateBox('land_rope', { width: .07, depth: .07, height: 8.4 }, scene); rope.position.set(X, 12.5 - 4.2, 12.2); rope.material = rag; rope.isPickable = false; cast(rope); hangs.at(-1).mesh = rope; }
   { const a = new Vector3(X, 3.2, 22.9), b = new Vector3(X, 3.2, 37); hangs.push({ kind: 'line', a, b }); rod(a.add(new Vector3(0, -.05, 0)), b.add(new Vector3(0, -.05, 0)), .06, rag); }
+  if (yard) { const lit = new StandardMaterial('vantaEdge', scene); lit.disableLighting = true; lit.emissiveColor = new Color3(.12, .72, 1); const one = CreateBox('land_edges', { size: 1 }, scene), M = []; one.material = lit; one.isPickable = false;      // (one mesh, one draw: every edge light in the yard)
+    for (const c of cols) { const y = c.top + .012, cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, w = c.x1 - c.x0, d = c.z1 - c.z0, t = .05; for (const [x, z, a, b] of [[cx, c.z0, w + t, t], [cx, c.z1, w + t, t], [c.x0, cz, t, d + t], [c.x1, cz, t, d + t]]) M.push(Matrix.Compose(new Vector3(a, t, b), Quaternion.Identity(), new Vector3(x, y, z))); }
+    const buf = new Float32Array(M.length * 16); M.forEach((m, i) => m.copyToArray(buf, i * 16)); one.thinInstanceSetBuffer('matrix', buf, 16, true); }
   const groundAt = () => 0, world = { sun, sg, cols, groundAt, cast, hangs };
   const sky = makeSky(scene, sun, tier), env = makeWorldLight(scene, sun, { hemi: fill });
   const kit = await loadCharKit(scene, '../assets/', tier, { duel: true }), hero = new Hero(kit, { skin: 'dark' }); await hero.arm(); for (const m of hero.meshes) cast(m);
@@ -152,5 +156,5 @@ export async function arena(engine, tier) {
   });
   day.update(0); player.yaw = player.bodyYaw = Math.atan2(sun.direction.x, sun.direction.z);   // (the sun behind him: whoever comes has the light on his face)
   wave(); draw();
-  return Object.assign(scene, { audio, day, player, hero, input, combat, magic, book, gameHud: hud, worldCols: cols, worldGround: groundAt, mission: { update() {} }, arena: { set, change, wave, empty() { combat.duel?.lock.drop(); combat.foes.forEach(park); team = []; }, get team() { return team; } } });
+  return Object.assign(scene, { audio, day, player, hero, input, combat, magic, book, gameHud: hud, worldCols: cols, worldGround: groundAt, mission: { update() {} }, arena: { set, change, wave, hour(n) { day.time = START[n] + 1; day.update(9); }, empty() { combat.duel?.lock.drop(); combat.foes.forEach(park); team = []; }, get team() { return team; } } });
 }
