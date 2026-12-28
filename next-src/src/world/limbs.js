@@ -504,6 +504,7 @@ export class Limbs {
   freeHand(h, v, run, sprint, w) {
     if (w <= .001) return;
     h.want('relaxed', w * (1 - run)); h.want('run', w * run * (1 - sprint)); h.want('sprint', w * sprint * .75); h.want('run', w * sprint * .25);
+    if (this.ch.look?.hand === 'fighter') h.want('fist', w * (.10 + .55 * run * (1 - .4 * sprint)));   // his own hand is never quite open: half a fist on the run
   }
 
   // ---- THE GRIP: close each finger of the gun hand until it touches the gun (GraspIt!-style auto-grasp), once. The index

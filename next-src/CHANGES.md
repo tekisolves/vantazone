@@ -19,6 +19,14 @@ A new version of the hero, next to the older ones. Early thirties, calm, far str
 - **Tests:** new `tests/runner3.py`; `heroes`, `smoke`, `campaign` pass.
 - **Page outside the game:** `npx vite build --config tools/runner3/card/vite.config.js`.
 
+### Round 3 (28 Dec 2026): hands, fluid movement, a grown-up look
+| I want to change... | File |
+|---|---|
+| the size, knuckles and leather of his hands | `HAND_FIGHTER` in `src/world/hands.js` |
+
+- **Hands:** were 18.3 cm from wrist to fingertip; a man his height has 19.7, and thick sleeves made them look smaller still. Now 20.6 and wider, with knuckles, the thumb's muscle and squarer fingers. White gloves with black leather on the palm and knuckles. Half a fist on the run instead of a flat paddle. Only v3 (`hand: 'fighter'` in `heroes.js`); everyone else keeps theirs.
+- **Main merged in** (0.113 to 0.121), so he is judged in the newest world.
+
 ### Round 2 (28 Dec 2026): right proportions, clothes of today
 | I want to change... | File |
 |---|---|

@@ -49,6 +49,18 @@ Raw hero: `tools/char/hero_m.raw.glb`.
 - **Assets we own (CC0, Quaternius):** Downtown City, Modular Sci-Fi, Sci-Fi Essentials, Stylized Nature, Universal Base Characters and the Universal Animation Library, plus the Kenney kits. The look test uses only these.
 - **The honest gap:** there is no good free hand-painted modern-city kit. Our shader does the painting for now. Later, key assets (hero, HALCYON troopers, landmarks) can be hand-painted in Blender (free) and layered on top.
 
+## 6b. The world, painted (0.113 to 0.121, 28 Dec 2026)
+| Part | Rule | Where |
+|---|---|---|
+| Trees | a coat of leaf clumps that face the camera, lit as ONE round crown, three greens in dabs, dark heart and light tips | `COAT` in `explore/puffs.js` |
+| Shade | never black: the sun goes, the cool sky stays. Phones paint it (`world/shade.js`), laptops cast it | `SHADE_IN` in `style/painterly.js` |
+| Ground | laid down in flat dabs with their own edge. A path is worn pale in the middle, with a dark lip where the turf ends | `PATHS` in `explore/terrain.js` |
+| Houses | worn plaster in six muted colours, never the same as next door, pale stone trim. NEVER candy | `COATS` in `explore/town.js` |
+| Stone | two flat tones, few cracks (a pen line, one width), light on what faces up, moss with a clean edge | `stone()` in `style/painterly.js` |
+| Light | a hot heart and a soft wide halo. Warm = people, teal = vanta, ember = the Watch, violet = the Choir. On from dusk | `HALO` in `world/halo.js` |
+| Depth | near: full colour and contrast. Middle: cooler, paler shadows. Far: haze | `DEPTH` in `style/painterly.js` |
+| Water | pale shallows, white lip, a wave every nine seconds, a road of light under a low sun | `explore/water.js` |
+
 ## 7. Phone budget (Motorola, LOW tier)
 | Item | Budget |
 |---|---|

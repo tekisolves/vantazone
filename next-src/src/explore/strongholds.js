@@ -18,11 +18,13 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { painterly } from '../style/painterly.js';
+import { addHalo, HALO } from '../world/halo.js';
 import { weld } from '../world/weld.js';
 import { wordTexture } from '../game/glyphs.js';
 import { T, GROVE } from './land.js';
 
 const hex = h => Color3.FromHexString(h);
+const hex2 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export const PLACES = [
   { id: 'watchCamp', n: 'THE EMBER WALL', clan: 'watch', kind: 'camp', x: 60 * T, z: 38 * T, v: 'rilu tave' },
   { id: 'choirCamp', n: 'THE HUSH', clan: 'choir', kind: 'camp', x: 114 * T, z: 140 * T, v: 'keru' },
@@ -44,7 +46,7 @@ export function buildStrongholds(scene, world, tier = {}) {
       if (col) { const ex = Math.abs(Math.cos(ry)) * w / 2 + Math.abs(Math.sin(ry)) * d / 2, ez = Math.abs(Math.sin(ry)) * w / 2 + Math.abs(Math.cos(ry)) * d / 2; solid(P.x + dx - ex, P.x + dx + ex, P.z + dz - ez, P.z + dz + ez, gy + h - sink + y); } return b; };
     const cyl = (rt, rb, h, dx, dz, c, { y = 0, col = true, tess = 10, sink = .2 } = {}) => { const m = CreateCylinder('sh', { diameterTop: rt * 2, diameterBottom: rb * 2, height: h, tessellation: tess }, scene); const gy = low(dx, dz, rb);
       m.position.set(P.x + dx, gy + h / 2 - sink + y, P.z + dz); m.material = typeof c === 'string' ? mat(c) : c; m.receiveShadows = true; world.cast?.(m); m.freezeWorldMatrix(); if (col) solid(P.x + dx - rb, P.x + dx + rb, P.z + dz - rb, P.z + dz + rb, gy + h - sink + y); return m; };
-    const flame = (dx, dz, c, s = 1, y = 0) => { const gy = low(dx, dz, .5) + y, f = CreateCylinder('shFlame', { diameterTop: 0, diameterBottom: .5 * s, height: 1.1 * s, tessellation: 6 }, scene); f.position.set(P.x + dx, gy + .55 * s, P.z + dz); f.material = glow(c, .85); f.isPickable = false; lights.push({ m: f, base: f.scaling.clone(), ph: Math.random() * 6 }); return f; };
+    const flame = (dx, dz, c, s = 1, y = 0) => { const gy = low(dx, dz, .5) + y, f = CreateCylinder('shFlame', { diameterTop: 0, diameterBottom: .5 * s, height: 1.1 * s, tessellation: 6 }, scene); f.position.set(P.x + dx, gy + .55 * s, P.z + dz); f.material = glow(c, .85); f.isPickable = false; addHalo(P.x + dx, gy + .75 * s, P.z + dz, 1.5 * s, hex2(c), { pool: 4.2 * s, day: .22 }); lights.push({ m: f, base: f.scaling.clone(), ph: Math.random() * 6 }); return f; };
     if (P.id === 'watchCamp') {
       // the wall: 14 plates on a ring of 15 m, a gap for the gate facing the road (west)
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; if (i === 12 || i === 11) continue; const x = Math.sin(a) * 15, z = Math.cos(a) * 15;
@@ -54,7 +56,7 @@ export function buildStrongholds(scene, world, tier = {}) {
       // the tower
       const tx = 6, tz = 6; for (const [ix, iz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cyl(.18, .22, 10, tx + ix * 1.4, tz + iz * 1.4, '#3a3a40', { col: false, tess: 6 });
       solid(P.x + tx - 1.7, P.x + tx + 1.7, P.z + tz - 1.7, P.z + tz + 1.7, P.y + 3); box(4, .4, 4, tx, tz, '#2a2b31', { y: 9.4, col: false }); box(4.4, 1.2, .2, tx, tz - 2.1, '#26272d', { y: 9.8, col: false }); box(4.4, 1.2, .2, tx, tz + 2.1, '#26272d', { y: 9.8, col: false });
-      const lamp = CreateSphere('shLamp', { diameter: .7, segments: 8 }, scene); lamp.material = glow('#ff6a3a'); lamp.position.set(P.x + tx, P.y + 10.9, P.z + tz); lamp.isPickable = false;
+      const lamp = CreateSphere('shLamp', { diameter: .7, segments: 8 }, scene); lamp.material = glow('#ff6a3a'); lamp.position.set(P.x + tx, P.y + 10.9, P.z + tz); addHalo(P.x + tx, P.y + 10.9, P.z + tz, 2.2, HALO.ember, { day: .30 }); lamp.isPickable = false;
       const beam = CreateCylinder('shBeam', { diameterTop: .5, diameterBottom: 9, height: 26, tessellation: 16 }, scene); beam.material = glow('#ffb070', .08); beam.isPickable = false; beam.setPivotPoint(new Vector3(0, 13, 0));
       beam.position.set(P.x + tx, P.y + 10.9 - 13, P.z + tz); lights.push({ beam, ph: 0 });
       // tents, crates, braziers, the banner

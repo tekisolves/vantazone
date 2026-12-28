@@ -10,12 +10,15 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { painterly } from '../style/painterly.js';
 import { paintKit } from '../style/paintkit.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { loadKit } from '../style/packs.js';
 import '@babylonjs/loaders/glTF';
 import { inkStrokes } from '../style/ink.js';
 import { T, CITY } from './land.js';
 import { buildSkyline } from './skyline.js';
 
+// 0.116 THE COATS: the plaster colours of the town. bone, ochre, terracotta, sage teal, dusk blue, rose clay: the Signal Coast's own, worn, never neon
+const COATS = [[.80, .75, .66], [.70, .58, .42], [.60, .42, .36], [.47, .56, .52], [.46, .52, .60], [.63, .51, .47]];
 const B = [['Building_Medium_2', 15.1, .57, 12.5], ['Building_Large_2', 20.7, .32, 16.3], ['Building_Small_1', 12.5, 2.31, 12.2]];   // [piece, width, front inset, depth] (m)
 export async function buildTown(scene, world, tier = {}) {
   const H = CITY.h * T, X0 = CITY.x0 * T, X1 = CITY.x1 * T, Z0 = CITY.y0 * T, Z1 = CITY.y1 * T;
@@ -32,7 +35,8 @@ export async function buildTown(scene, world, tier = {}) {
     (src[name] = src[name] || []).push(m);
   }
   for (const n of kit.transformNodes) n.setEnabled(false);
-  paintKit(scene, kit.materials, { walls: true, gain: { Asphalt: 2.6 }, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
+  const coats = { size: 192, x: X0 - 20, z: Z0 - 20, y: H, tex: RawTexture.CreateRGBATexture(new Uint8Array(192 * 192 * 4), 192, 192, scene, false, false, 1) }; coats.tex.wrapU = coats.tex.wrapV = 0;   // (filled in below, when the houses stand)
+  paintKit(scene, kit.materials, { walls: true, coats, shade: H + .7, gain: { Asphalt: [2.75, 2.80, 2.95] }, detail: .32, blur: 1.6, sat: .78 });   // 0.17: painted further (big colour shapes, less photo detail) so the town matches the bubbly nature   // 0.10: the city into the painted world (no photo textures)
   const tall = {}; for (const nm in src) {   // real roof heights (for climbing onto them); meshes with no vertices give NaN bounds, so skip them
     const ys = src[nm].filter(m => m.getTotalVertices() > 0).map(m => { m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximum.y; }).filter(Number.isFinite);
     tall[nm] = ys.length ? Math.max(...ys) : 9; }
@@ -61,7 +65,7 @@ export async function buildTown(scene, world, tier = {}) {
     let u = a0;
     while (u < a1) {
       const [name, w, front, depth] = B[k++ % 3]; if (u + w > a1) break;
-      const cu = u + w / 2, off = c + s * (line + front); if (line) fronts.push(axis === 'z' ? { x: off - s * front, z: cu, w, r: s < 0 ? Math.PI / 2 : -Math.PI / 2 } : { x: cu, z: off - s * front, w, r: s < 0 ? 0 : Math.PI });
+      const cu = u + w / 2, off = c + s * (line + front); if (line) fronts.push(axis === 'z' ? { h: tall[name], x: off - s * front, z: cu, w, r: s < 0 ? Math.PI / 2 : -Math.PI / 2 } : { h: tall[name], x: cu, z: off - s * front, w, r: s < 0 ? 0 : Math.PI });
       if (axis === 'z') { put(name, off, cu, s < 0 ? -Math.PI / 2 : Math.PI / 2);
         solid(s < 0 ? off - depth : off - front, s < 0 ? off + front : off + depth, cu - w / 2, cu + w / 2, tall[name]); blocks.push(world.cols[world.cols.length - 1]); }
       else { put(name, cu, off, s < 0 ? Math.PI : 0);
@@ -79,6 +83,12 @@ export async function buildTown(scene, world, tier = {}) {
     row(axis, c, u0 + 20, mid - 14, sd, 0); row(axis, c, mid + 14, u1 - 20, sd, 0);
   }
 
+  // the coat map: every spot of the town takes the colour of the house nearest to it (so rubble that rolls away keeps its colour)
+  { const d = new Uint8Array(192 * 192 * 4); let last = -1; blocks.forEach((b, i) => { let c = (Math.floor(Math.abs(Math.sin(b.x0 * 12.9 + b.z0 * 78.2) * 4375)) + i) % COATS.length; if (c === last) c = (c + 1) % COATS.length; last = c; b.coat = COATS[c]; });   // (never the same as next door)
+    for (let j = 0; j < 192; j++) for (let i = 0; i < 192; i++) { const x = coats.x + i + .5, z = coats.z + j + .5; let best = 1e9, c = COATS[0]; for (const b of blocks) { const q = Math.max(b.x0 - x, 0, x - b.x1) + Math.max(b.z0 - z, 0, z - b.z1); if (q < best) { best = q; c = b.coat; if (!q) break; } }
+      const o = (j * 192 + i) * 4; d[o] = c[0] * 255; d[o + 1] = c[1] * 255; d[o + 2] = c[2] * 255; d[o + 3] = 255; }
+    coats.tex.update(d); }
+
   // 0.43 INK: pen strokes along the edges of every building (style/ink.js; the edges come from tools/ink_edges.py)
   try { const E = await (await fetch('./city_ink.json')).json();
     for (const nm in E) { const at = inked.filter(q => q[0] === nm); if (!at.length) continue; const n = tier.phone ? 130 : 420;   // (longest strokes first: phones draw the main ones)
@@ -88,10 +98,10 @@ export async function buildTown(scene, world, tier = {}) {
   // 0.81 THE FAR CITY: past NEAR metres each building is a monolith of its own size (skyline.js) and the kit model isn't drawn
   const NEAR = tier.phone || tier.name === 'LOW' ? 70 : tier.name === 'MID' ? 160 : 250;   // (a laptop keeps the real city most of the way to the haze)
   for (const nm in src) if (nm.startsWith('Building')) for (const p of src[nm]) p.addLODLevel(NEAR, null);
-  const skyline = buildSkyline(scene, blocks.map(b => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: H - .2, top: b.top })), { near: NEAR });
+  const skyline = buildSkyline(scene, blocks.map(b => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1, y0: H - .2, top: b.top, coat: b.coat })), { near: NEAR });
   // courtyards: worn paving at asphalt level (the terrain is sunk under the town)
   const yard = CreateGround('yard', { width: X1 - X0, height: Z1 - Z0 }, scene); yard.position.set((X0 + X1) / 2, H - .16, (Z0 + Z1) / 2);
-  yard.material = painterly(scene, 'yard', Color3.FromHexString('#504b45')); yard.receiveShadows = true; yard.freezeWorldMatrix();
+  yard.material = painterly(scene, 'yard', Color3.FromHexString('#8b8578'), { shade: true, hatch: 0 }); yard.receiveShadows = true; yard.freezeWorldMatrix();
   // ground on the plateau: sidewalks and plaza at H, asphalt and courtyards 15 cm lower
   const inTown = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1;
   const plaza = (x, z) => Math.abs(x - CX) < PLAZA && Math.abs(z - CZ) < PLAZA;

@@ -36,6 +36,23 @@ export const FINGERS = {
 export const THUMB = { at: [.018, .024], len: [.036, .029, .025], r: .0138, dir: [.4, .86, .3] };   // dir: [palm-ward, toward fingers, out to the thumb side]
 export const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky'];
 const PALM = { y0: -.016, y1: .094, w0: .060, w1: .084, t0: .040, t1: .031 };   // from the wrist (under the glove cuff) to the knuckles
+const HAND = { fingers: FINGERS, thumb: THUMB, palm: PALM, taper: .74, soft: 1 };
+// 28 Dec 2026: A FIGHTER'S HAND (hero v3; Khaya: "weak, small, not realistic"). The first hand is 18.3 cm from wrist to fingertip; a man his height has 19.7
+// (Drillis & Contini 1966: .108 of height), and thick sleeves make it look smaller still, so this one is 20.6 and a good centimetre wider, in a leather glove.
+// What makes a hand look strong is not length but the parts that do the work: the wrist as wide as the palm's heel, the thumb's muscle, a row of knuckles with
+// valleys between, and fingers that stay thick to the end, squarer than a tube and widest at the joints.
+//   pads: how far each of those stands out (m).   leather: black where a glove wears: the palm, the inside of the fingers, a pad over each knuckle
+export const HAND_FIGHTER = {
+  fingers: {
+    index:  { at: [.104,  .0325], len: [.042, .025, .0215], r: .0137, fan:  .06 },
+    middle: { at: [.109,  .0105], len: [.046, .028, .0225], r: .0142, fan:  .0 },
+    ring:   { at: [.105, -.0125], len: [.043, .027, .0215], r: .0134, fan: -.05 },
+    pinky:  { at: [.096, -.0335], len: [.035, .021, .0195], r: .0119, fan: -.13 },
+  },
+  thumb: { at: [.022, .029], len: [.041, .033, .028], r: .0163, dir: [.4, .86, .3] },
+  palm: { y0: -.018, y1: .106, w0: .070, w1: .099, t0: .047, t1: .034 }, taper: .84, soft: .78,
+  pads: { knuckle: .0052, valley: .0022, thumb: .0105, heel: .0065, hollow: .0030, joint: .07 }, leather: .13,
+};
 const SIDES = 8;                       // sides of each finger tube (a rounded octagon; the light normals make it read round). Phones: 6
 export const boneName = (f, i, s) => `fh_${f}${i}_${s}`;   // (NOT the library's index_01_l names: the UAL clips carry tracks for those,
                                                            //  made for a different hand, and would fight these poses)
@@ -45,7 +62,8 @@ export const boneName = (f, i, s) => `fh_${f}${i}_${s}`;   // (NOT the library's
 // ---------------------------------------------------------------------------------------------------------------------------
 export class HandBuilder {
   // body: the skinned body mesh in the container; regionOf(v): the body part of a vertex (4 = hands, from its vertex colour)
-  constructor(body, regionOf, sides = 8) {
+  constructor(body, regionOf, sides = 8, shape = null) {
+    this.shape = shape || HAND;
     this.sides = sides; this.body = body; this.sk = body.skeleton; this.regionOf = regionOf;
     this.nextIndex = Math.max(...this.sk.bones.map((b, i) => b._index ?? i)) + 1;   // new bones go after the last joint
   }
@@ -74,7 +92,7 @@ export class HandBuilder {
     const isHand = v => { if (this.regionOf(v) !== 4) return false; if (!mine.has(v)) { const q = local(v); mine.set(v, Math.abs(q.x) < .2 && q.y > -.06 && q.y < .25 && Math.abs(q.z) < .12 ? q.y : null); } return mine.get(v) !== null; };
     const keep = []; let cut = 0;
     for (let t = 0; t < g.I.length; t += 3) { const a = g.I[t], b = g.I[t + 1], c = g.I[t + 2];
-      if (isHand(a) && isHand(b) && isHand(c) && Math.max(mine.get(a), mine.get(b), mine.get(c)) > PALM.y0 + .012) { cut++; continue; } keep.push(a, b, c); }
+      if (isHand(a) && isHand(b) && isHand(c) && Math.max(mine.get(a), mine.get(b), mine.get(c)) > this.shape.palm.y0 + .012) { cut++; continue; } keep.push(a, b, c); }
     g.I.length = 0; g.I.push(...keep);
     // ---- bones: a chain of three per finger, linked to transform nodes under the hand node (so the clips' hand pose carries them)
     const bones = {}, mk = (name, parentBone, parentNode, pos, rot) => {
@@ -86,7 +104,7 @@ export class HandBuilder {
     // rest frames. Fingers: straight along +y, fanned about the palm's normal (x). Thumb: its own frame, y along the thumb
     const chains = {};
     for (const f of FINGER_NAMES) {
-      const spec = f === 'thumb' ? THUMB : FINGERS[f], base = new Vector3(f === 'thumb' ? pn * .006 : 0, spec.at[0], spec.at[1]);
+      const spec = f === 'thumb' ? this.shape.thumb : this.shape.fingers[f], base = new Vector3(f === 'thumb' ? pn * .006 : 0, spec.at[0], spec.at[1]);
       let q0;
       if (f === 'thumb') { const d = new Vector3(pn * spec.dir[0], spec.dir[1], spec.dir[2]).normalize(), x = new Vector3(pn, 0, 0), xp = x.subtract(d.scale(Vector3.Dot(x, d))).normalize(), z = Vector3.Cross(xp, d).normalize();
         q0 = Quaternion.FromRotationMatrix(Matrix.FromValues(xp.x, xp.y, xp.z, 0, d.x, d.y, d.z, 0, z.x, z.y, z.z, 0, 0, 0, 0, 1)); }
@@ -110,6 +128,9 @@ export class HandBuilder {
         g.C.push(4 / 255, 1, part.ao[v], 1);                         // region 4 (hands) + full shade + its baked AO (chars.js reads these)
         g.J.push(...part.J[v]); g.W.push(...part.W[v]);
       }
+      // the black leather: those triangles get corners of their own, so the seam is a clean line
+      if (part.dark) { const twin = new Map(), L = this.shape.leather; for (let q = 0; q < part.I.length; q++) if (part.dark[(q / 3) | 0]) { const v = part.I[q]; if (!twin.has(v)) { const a = o + v, n = g.P.length / 3; twin.set(v, n - o);
+        for (const [k, w] of [['P', 3], ['N', 3], ['C', 4], ['J', 4], ['W', 4]]) for (let c = 0; c < w; c++) g[k].push(g[k][a * w + c]); g.C[n * 4 + 1] = L; } part.I[q] = twin.get(v); } }
       for (const i of part.I) g.I.push(i + o); added += part.I.length / 3;
     }
     return { cut, added, bones: Object.keys(bones).length };
@@ -117,7 +138,7 @@ export class HandBuilder {
   // ---- the palm: a rounded box lofted from the wrist (under the cuff) to the knuckles, closed over the top. Mostly the hand
   // bone; the knuckle row follows each finger's first bone a little, so a fist bunches the back of the hand like a real one
   palm(pn, hIdx, chains) {
-    const lite = this.sides < 8, P = [], I = [], J = [], W = [], ao = [], rows = lite ? 6 : 9, ring = lite ? 10 : 14;   // (phones: a lighter palm)
+    const PALM = this.shape.palm, pad = this.shape.pads, lite = this.sides < 8, P = [], I = [], J = [], W = [], ao = [], rows = pad ? (lite ? 8 : 12) : lite ? 6 : 9, ring = pad ? (lite ? 14 : 22) : lite ? 10 : 14;   // (phones: a lighter palm)
     for (let r = 0; r <= rows; r++) {
       const t = r / rows, y = PALM.y0 + (PALM.y1 - PALM.y0) * t, w = PALM.w0 + (PALM.w1 - PALM.w0) * Math.min(1, t * 1.6), th = PALM.t0 + (PALM.t1 - PALM.t0) * t;
       // the knuckle line slopes down to the little finger, like a real hand (and the top row tucks in to round the edge)
@@ -129,6 +150,10 @@ export class HandBuilder {
         let x = sx * th / 2 * tuck, z = szz * w / 2 * tuck, yy = y - (z < 0 ? -z * .25 : 0) * t;   // (little-finger side lower)
         // the palm side has the thick pads (thenar under the thumb, a cushion under the knuckles): push the palm face out a little
         if (sx * pn > 0) x += pn * .004 * Math.sin(t * Math.PI) * (1 + .6 * Math.max(0, szz));
+        if (pad) { const G = (q, m, s) => Math.exp(-(((q - m) / s) ** 2)), flat = Math.min(1, Math.abs(cx) * 1.6);
+          if (sx * pn < 0) { let up = 0, near = 9; for (const f of ['index', 'middle', 'ring', 'pinky']) { const d = z - this.shape.fingers[f].at[1]; up += G(d, 0, .0068); near = Math.min(near, Math.abs(d)); }
+            x -= pn * flat * G(t, .93, .12) * (pad.knuckle * Math.min(1, up) - pad.valley * Math.min(1, near / .011)); }      // the back: four knuckles and the valleys between them
+          else x += pn * flat * (pad.thumb * G(t, .30, .26) * G(z, .026, .020) + pad.heel * G(t, .32, .28) * G(z, -.026, .016) - pad.hollow * G(t, .55, .2) * G(z, 0, .015)); }   // the palm: the thumb's muscle, the heel, the hollow
         P.push(x - pn * .002, yy, z);
         // weights: the hand bone, and near the knuckles a share of the nearest finger's first bone
         const near = this.nearFinger(z), share = Math.max(0, (t - .72) / .28) * .35;
@@ -144,18 +169,20 @@ export class HandBuilder {
     for (const [r, flip] of [[rows, false], [0, true]]) { const o = P.length / 3; let cx = 0, cy = 0, cz = 0; for (let k = 0; k < ring; k++) { cx += P[(r * ring + k) * 3]; cy += P[(r * ring + k) * 3 + 1]; cz += P[(r * ring + k) * 3 + 2]; }
       P.push(cx / ring, cy / ring + (flip ? 0 : .004), cz / ring); J.push(...J.slice(r * ring * 4, r * ring * 4 + 4)); W.push(...W.slice(r * ring * 4, r * ring * 4 + 4)); ao.push(1);
       for (let k = 0; k < ring; k++) { const a = r * ring + k, b = r * ring + (k + 1) % ring; flip ? I.push(o, a, b) : I.push(o, b, a); } }
-    return { P, I, J: chunk(J), W: chunk(W), ao };
+    const L = this.shape.leather, dark = L && [];
+    if (L) byQuad(P, I, rows * ring, dark, c => c.x * pn > .0035 || (c.x * pn < -.010 && c.y > PALM.y1 - .024 - Math.max(0, -c.z) * .25));   // (the palm, and a band over the knuckles)
+    return { P, I, J: chunk(J), W: chunk(W), ao, dark };
   }
-  nearFinger(z) { let best = 'index', d = 9; for (const f of ['index', 'middle', 'ring', 'pinky']) { const e = Math.abs(FINGERS[f].at[1] - z); if (e < d) { d = e; best = f; } } return best; }
+  nearFinger(z) { let best = 'index', d = 9; for (const f of ['index', 'middle', 'ring', 'pinky']) { const e = Math.abs(this.shape.fingers[f].at[1] - z); if (e < d) { d = e; best = f; } } return best; }
   // ---- one finger: a tapered rounded tube along its three bones, slightly fuller at the joints (knuckles), a domed tip.
   // Built bone by bone in each bone's REST frame (so the bend happens exactly at the joint) and carried to hand space.
   finger(f, chain, hIdx, pn) {
     const S = this.sides;
-    const spec = f === 'thumb' ? THUMB : FINGERS[f], P = [], I = [], J = [], W = [], ao = [];
+    const spec = f === 'thumb' ? this.shape.thumb : this.shape.fingers[f], P = [], I = [], J = [], W = [], ao = [];
     // rest matrices bone -> hand space
     const M = []; let acc = Matrix.Identity();
     for (let i = 0; i < 3; i++) { const tn = chain[i].tn, m = Matrix.Compose(Vector3.One(), tn.rotationQuaternion, tn.position); acc = m.multiply(acc); M.push(acc.clone()); }
-    const L = spec.len, total = L[0] + L[1] + L[2], r0 = spec.r, rTip = r0 * .74;
+    const L = spec.len, total = L[0] + L[1] + L[2], r0 = spec.r, rTip = r0 * this.shape.taper, soft = this.shape.soft, jt = this.shape.pads?.joint ?? 0;
     const rad = s => r0 + (rTip - r0) * (s / total);                 // taper along the whole finger
     const idx = i => chain[i].bone._index;
     // rings: [bone, y in that bone, blend to the NEXT bone (0..1), radius scale]
@@ -164,15 +191,15 @@ export class HandBuilder {
     R.push([0, start, 0, 1.0]);
     for (let i = 0; i < 3; i++) {
       const l = L[i];
-      if (i > 0) R.push([i, .0, 0, 1.05]);                             // the joint itself: a touch fuller (knuckle)
-      if (S < 8) R.push([i, l * .5, 0, 1]); else { R.push([i, l * .35, 0, 1]); R.push([i, l * .7, 0, .99]); }   // (phones: one ring mid-bone)
+      if (i > 0) R.push([i, .0, 0, 1.05 + jt]);                             // the joint itself: a touch fuller (knuckle)
+      if (S < 8) R.push([i, l * .5, 0, 1]); else { R.push([i, l * .35, 0, 1 - jt * .3]); R.push([i, l * .7, 0, .99 - jt * .3]); }   // (phones: one ring mid-bone)
       if (i < 2) R.push([i, l - .004, .5, 1.03]);                      // just before the joint: half each, for a clean bend
     }
     let s0 = 0;
     for (const [bi, y, blend, k] of R) {
       const sAlong = [0, L[0], L[0] + L[1]][bi] + Math.max(0, y), r = rad(sAlong) * k, o = P.length / 3;
       for (let j = 0; j < S; j++) {
-        const a = j / S * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
+        const a = j / S * Math.PI * 2, sq = v => soft === 1 ? v : Math.sign(v) * Math.pow(Math.abs(v), soft), cx = sq(Math.cos(a)), cz = sq(Math.sin(a));
         // flatter on the back and palm side (a finger is wider than it is deep), fuller pad on the palm side
         const x = cx * r * .9 + (cx * pn > 0 ? pn * r * .08 : 0), z = cz * r;
         const p = Vector3.TransformCoordinates(new Vector3(x, y, z), M[bi]);
@@ -191,7 +218,7 @@ export class HandBuilder {
     let prev = (nR - 1) * S;
     for (const [dy, sc] of S < 8 ? [[tipLen * .7, .7]] : [[tipLen * .55, .86], [tipLen * .9, .5]]) {
       const o = P.length / 3, r = rTip * sc;
-      for (let j = 0; j < S; j++) { const a = j / S * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a), p = Vector3.TransformCoordinates(new Vector3(cx * r * .9, lastY + dy, cz * r), M[2]); P.push(p.x, p.y, p.z); J.push(idx(2), 0, 0, 0); W.push(1, 0, 0, 0); ao.push(1); }
+      for (let j = 0; j < S; j++) { const a = j / S * Math.PI * 2, sq = v => soft === 1 ? v : Math.sign(v) * Math.pow(Math.abs(v), soft), cx = sq(Math.cos(a)), cz = sq(Math.sin(a)), p = Vector3.TransformCoordinates(new Vector3(cx * r * .9, lastY + dy, cz * r), M[2]); P.push(p.x, p.y, p.z); J.push(idx(2), 0, 0, 0); W.push(1, 0, 0, 0); ao.push(1); }
       for (let j = 0; j < S; j++) { const a = prev + j, b = prev + (j + 1) % S, c = o + j, d = o + (j + 1) % S; I.push(a, c, b, b, c, d); }
       prev = o;
     }
@@ -200,11 +227,16 @@ export class HandBuilder {
     // the base ring is inside the palm: close it so the outline has no hole
     const base = P.length / 3, b0 = Vector3.TransformCoordinates(new Vector3(0, start - .002, 0), M[0]); P.push(b0.x, b0.y, b0.z); J.push(idx(0), hIdx, 0, 0); W.push(.75, .25, 0, 0); ao.push(.8);
     for (let j = 0; j < S; j++) I.push(base, j, (j + 1) % S);
-    return { P, I, J: chunk(J), W: chunk(W), ao };
+    const leather = this.shape.leather, dark = leather && [];
+    if (leather) { const back = M[0].clone().invert(); byQuad(P, I, (nR - 1) * S, dark, c => { const b = Vector3.TransformCoordinates(c, back); return b.x * pn > r0 * .45 || (f !== 'thumb' && b.y < L[0] * .4); }); }        // (the inside of each finger, and round its root)
+    return { P, I, J: chunk(J), W: chunk(W), ao, dark };
   }
 }
 // scratch objects shared by every hand (JavaScript is single-threaded, so one set is enough)
 const TQ1 = new Quaternion(), TQ2 = new Quaternion(), TQ3 = new Quaternion(), TV1 = new Vector3(), TV2 = new Vector3(), TM1 = new Matrix();
+// which triangles are leather, asked once per square (two triangles), so a seam runs straight along the squares and never in teeth
+function byQuad(P, I, quads, out, dark) { const n = I.length / 3; for (let t = 0; t < n;) { const k = t < quads * 2 ? 2 : 1, c = new Vector3(); for (let i = t * 3; i < (t + k) * 3; i++) c.addInPlaceFromFloats(P[I[i] * 3], P[I[i] * 3 + 1], P[I[i] * 3 + 2]);
+  const d = dark(c.scaleInPlace(1 / (3 * k))); for (let i = 0; i < k; i++) out.push(d); t += k; } }
 const chunk = a => { const o = []; for (let i = 0; i < a.length; i += 4) o.push(a.slice(i, i + 4)); return o; };
 
 // ---------------------------------------------------------------------------------------------------------------------------

@@ -34,23 +34,34 @@ const WALL = `
   float ink=max(fl*.55,br*.50*(1.-smoothstep(.04,.11,aa)))*up*(1.-smoothstep(60.,150.,wd));
   baseColor.rgb*=mix(vec3(1.),vec3(.46,.42,.48),ink);}}
 `;
+// 0.116 EVERY HOUSE ITS OWN COLOUR. The kit has one brick for the whole town. Here the brick (whatever is clearly red) is repainted in the
+// plaster colour of the house it belongs to, dark ironwork is lifted to a readable slate, stone trim goes to bone. Which house: a small picture
+// of the town seen from above, each house filled with its colour (town.js coats). The foot of a wall is worn, the top catches the sky
+const COAT = (c, trim) => `
+{vec3 hn=normalize(vNormalW);vec3 co=texture2D(coatMap,(vPositionW.xz-hn.xz*1.2-vec2(${c.x.toFixed(1)},${c.z.toFixed(1)}))/${c.size.toFixed(1)}).rgb;
+ float cl=dot(baseColor.rgb,vec3(.299,.587,.114)),red=smoothstep(1.04,1.32,(baseColor.r+.02)/(baseColor.b+.02));
+ float hy=vPositionW.y-${c.y.toFixed(1)};vec3 plaster=mix(co,vec3(.82,.78,.70),${trim ? '.82' : 'smoothstep(.24,.42,cl)*.85'})*(${trim ? '.62+1.3' : '.80+1.0'}*cl)*mix(.86,1.10,smoothstep(0.,22.,hy))*(.93+.14*pNoise(vec3(vPositionW.xz*.35,hy*.22)));
+ plaster=mix(plaster,plaster*vec3(.74,.78,.80),smoothstep(1.9,.2,hy+pNoise(vPositionW*1.1)*1.2)*.8);
+ baseColor.rgb=mix(baseColor.rgb*vec3(1.14,1.18,1.26)+vec3(.040,.048,.058),plaster,red*step(-.1,hy));}
+`;
 // 0.44 LIT WINDOWS: as it gets dark about half the rooms switch on a warm light (which half never changes: it's worked out from the place)
 const LIT = `
 {vec3 rc=floor(vPositionW/vec3(3.6,3.4,3.6)+.5);float on=step(.48,fract(sin(dot(rc,vec3(12.99,78.23,37.72)))*43758.5));baseColor.rgb*=mix(vec3(1.),mix(vec3(.8),vec3(7.5,4.9,2.2),on),smoothstep(.85,.45,pAmb.x));}
 `;
 // opts per kit: detail (0 = flat colour, 1 = full texture), blur (mip bias), sat (1 = texture's own saturation), stroke, real (see painterly.js)
 export function paintKit(scene, materials, opts = {}) {
-  const map = new Map();
+  const map = new Map(), coated = n => opts.coats && !/Fake|InteriorFloor|Asphalt|Street|Dirt|Glass/i.test(n);
   for (const src of materials) {
     if (!/PBR/.test(src.getClassName()) || !src.albedoTexture) continue;
     if (/Glass/i.test(src.name)) continue;                                  // glass stays glossy PBR (blended)
     const leaf = /Leaves|Flower|Fern|Grass|Plant/i.test(src.name), decal = /Decal/i.test(src.name);
     const m = painterly(scene, 'paint_' + src.name, src.albedoColor ? src.albedoColor.clone() : new Color3(1, 1, 1),
-      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
+      { stroke: opts.stroke ?? .16, real: opts.real ?? .32, ink: 0, shade: leaf ? 0 : opts.shade, shadow: opts.shadow || TONES.shadow, floor: leaf ? .55 : coated(src.name) ? .46 : 0 });   // (0.16: the shared, day-cycle-driven shadow tone)   // (lifted violet shadow: textured albedos are darker than the terrain's, and shaded walls went black)
     m.diffuseTexture = src.albedoTexture;
-    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? WALL : '') + (/Fake/i.test(src.name) ? LIT : ''));
+    m.Fragment_Custom_Diffuse(SIMPLIFY(leaf ? .85 : (opts.detail ?? .5), opts.blur ?? 1.2, opts.sat ?? .85) + (opts.walls && !decal && !/Fake|InteriorFloor|Asphalt|Street|Dirt/i.test(src.name) ? (coated(src.name) ? WALL.replace('mix(1.02,1.75,smoothstep(0.,26.,w.y))*(.90+.22*pNoise(vec3(w*.16,3.)))', '1.') : WALL) : '') + (coated(src.name) && !decal ? COAT(opts.coats, /Ornament/i.test(src.name)) : '') + (/Fake/i.test(src.name) ? LIT : ''));
     const gain = (opts.gain || {})[Object.keys(opts.gain || {}).find(k => src.name.includes(k))] || 1;   // per-material brightness (dark source textures)
-    if (gain !== 1) m.diffuseColor.scaleInPlace(gain);
+    if (gain.length) m.diffuseColor.copyFromFloats(...gain); else if (gain !== 1) m.diffuseColor.scaleInPlace(gain);   // (a number, or one per colour)
+    if (coated(src.name) && !decal) m.AddUniform('coatMap', 'sampler2D', opts.coats.tex);
     m.foliage = leaf;                                                        // (nature.js: foliage doesn't take shadows from itself)
     m.backFaceCulling = src.backFaceCulling; m.twoSidedLighting = !src.backFaceCulling;
     if (leaf || src.transparencyMode === 1) { m.diffuseTexture.hasAlpha = true; m.transparencyMode = 1; m.alphaCutOff = .4; }   // cut-out, never blended

@@ -16,6 +16,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { ink } from '../style/toon.js';
+import { addHalo, HALO } from '../world/halo.js';
 import { weld } from '../world/weld.js';
 import { painterly } from '../style/painterly.js';
 import { T, heightM, BRIDGE, RELAY, SOLAR, FARM, TURBINES, BEACONS, ROADS, RIVER, CITY, polyD, rectD } from './land.js';
@@ -54,7 +55,7 @@ export function buildLandmarks(scene, world) {
   for (let y = 3; y < MAST; y += 4) { const w = 2.6 * (1 - y / MAST * .7); for (const s of [-1, 1]) { box(w, .12, .12, rx, rh + y, rz + s * w / 2, '#9aa0a8', { cast: false }); box(.12, .12, w, rx + s * w / 2, rh + y, rz, '#9aa0a8', { cast: false }); } }
   solid(rx - 1.8, rx + 1.8, rz - 1.8, rz + 1.8, rh + MAST);
   const dish = cyl(1.6, .3, .6, rx + 1.2, rh + MAST - 6, rz, '#e7e4dc', { tess: 14 }); dish.rotation.z = -1.1;
-  const blink = CreateSphere('blink', { diameter: .7, segments: 6 }, scene); blink.position.set(rx, rh + MAST + .4, rz); blink.material = glow('#ff3b30');
+  const blink = CreateSphere('blink', { diameter: .7, segments: 6 }, scene); blink.position.set(rx, rh + MAST + .4, rz); blink.material = glow('#ff3b30'); addHalo(rx, rh + MAST + .4, rz, 2.4, HALO.ember, { day: .25, blink: 1.6 });
   const dome = CreateSphere('dome', { diameter: 7, segments: 12, slice: .5 }, scene); dome.position.set(rx - 9, heightM(rx - 9, rz + 5) - .3, rz + 5); dome.material = mat('#e9e6df'); dome.receiveShadows = true; world.cast(dome);
   solid(rx - 12, rx - 6, rz + 2, rz + 8, dome.position.y + 3.2);
 
@@ -101,13 +102,13 @@ export function buildLandmarks(scene, world) {
   for (const r of ROADS.slice(0, 2)) for (let i = 0; i < r.length - 1; i++) { const [ax, ay] = r[i], [bx, by] = r[i + 1], L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L;
     for (let s = 4; s < L; s += 9) { const x = ax + dx * s - dy * 1.9, y = ay + dy * s + dx * 1.9; if (rectD(x, y, CITY) < 2 || polyD(x, y, RIVER) < 6) continue;
       const X = M(x), Z = M(y), h = heightM(X, Z); lp.push(Matrix.Compose(one, q0, new Vector3(X, h + 2.5, Z)));
-      lh.push(Matrix.Compose(one, Quaternion.FromEulerAngles(0, Math.atan2(dx, dy) + Math.PI / 2, 0), new Vector3(X + dy * .4, h + 5, Z - dx * .4))); world.addCircle({ cx: X, cz: Z, r: .2, top: h + 5 }); } }
+      lh.push(Matrix.Compose(one, Quaternion.FromEulerAngles(0, Math.atan2(dx, dy) + Math.PI / 2, 0), new Vector3(X + dy * .4, h + 5, Z - dx * .4))); addHalo(X + dy * .4, h + 4.9, Z - dx * .4, 1.5, HALO.warm, { pool: 5.5, day: .10 }); world.addCircle({ cx: X, cz: Z, r: .2, top: h + 5 }); } }
   pole.thinInstanceSetBuffer('matrix', buf(lp), 16, true); head.thinInstanceSetBuffer('matrix', buf(lh), 16, true); world.cast(pole);
 
   // ---- BEACONS: a terminal, a pillar, and a tall soft light beam (cyan = not found yet, pale = found)
   const beacons = BEACONS.map((b, i) => { const x = M(b.x), z = M(b.y), y = world.groundAt(x, z);
     box(.9, 1.3, .6, x, y + .65, z, '#3a4048'); box(.7, .5, .08, x, y + 1.25, z - .3, glow('#7ff0e0'), { cast: false, rx: -.3 });
-    cyl(.25, .3, 3.2, x + 1, y + 1.6, z, '#5d6168', { tess: 8 }); solid(x - .5, x + .5, z - .35, z + .35, y + 1.3);
+    addHalo(x, y + 1.3, z - .35, 1.1, HALO.teal, { pool: 3.6, day: .30 }); cyl(.25, .3, 3.2, x + 1, y + 1.6, z, '#5d6168', { tess: 8 }); solid(x - .5, x + .5, z - .35, z + .35, y + 1.3);
     const beam = CreateCylinder('beam', { diameterTop: .6, diameterBottom: 1.6, height: 120, tessellation: 10, cap: 0 }, scene);
     beam.position.set(x + 1, y + 60, z); beam.material = glow('#7ff0e0', .18).clone('beam' + i); beam.isPickable = false; beam.applyFog = false;
     return { ...b, i, x, z, y, beam }; });

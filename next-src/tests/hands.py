@@ -6,7 +6,7 @@
 #   NO NAN:   no bone goes bad after 400 frames of running, jumping and the slide
 #   SHEET:    renders both hands from 3 sides in 4 shapes into /home/claude/shots/hands_<shape>.png (to look at)
 # usage: (server on :8765 at the repo root) python3 next-src/tests/hands.py [quick]
-import re, sys, base64, io
+import re, sys, os, base64, io
 from playwright.sync_api import sync_playwright
 from PIL import Image
 src = open(__file__.replace('hands.py', 'aim.py')).read()
@@ -23,7 +23,7 @@ CAM = "((side,ang,up,dist)=>{window.__cam={side,ang,up,dist}})"
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
     pg = b.new_page(viewport={'width': 360, 'height': 300}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); E = pg.evaluate
-    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day'); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000)
+    pg.goto('http://localhost:8765/next/index.html?explore&gun=pistol&q=mid&tod=day' + ('&hero=' + os.environ['VZ_HERO'] if os.environ.get('VZ_HERO') else '')); pg.wait_for_function('window.VZN&&VZN.ready', timeout=180000); pg.wait_for_timeout(1000)
     pg.add_style_tag(content='#hud,#hud2,#xhud,#help,#ghud{display:none!important}')
     E(HARNESS); E(CAM_SETUP)
     # a hand studio: style layer off (arms hang from the idle clip, no folding), and with 'light' the gloves painted pale so the shapes read

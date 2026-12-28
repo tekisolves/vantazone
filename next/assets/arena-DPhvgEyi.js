@@ -1,1 +1,0 @@
-export{n as arena}from"./arena-B2vIjy_b.js";

@@ -22,7 +22,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { AnimationGroupMask } from '@babylonjs/core/Animations/animationGroupMask';
 import { Axis, Space } from '@babylonjs/core/Maths/math.axis';
 import { makeInertia } from './inertia.js';
-import { HandBuilder } from './hands.js';
+import { HandBuilder, HAND_FIGHTER } from './hands.js';
 import { smoothJoints, skeletonBones } from './skinfix.js';
 import { roomy } from './guard.js';
 const TWIST_SIGN = 1;                                           // (flip if the torso turns the wrong way)
@@ -87,7 +87,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
   // 0.49 REAL HANDS: the sculpted fixed-grip hands are cut off and rebuilt with 15 finger bones each (world/hands.js), once,
   // on the loaded model, so every character made from it (hero and troopers) has hands that move
   for (const box of [heroBody, runnerBody].filter(Boolean)) { const body = box.meshes.find(m => m.skeleton && m.getTotalVertices() > 0), C = body.getVerticesData(VertexBuffer.ColorKind);
-    loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 : 8).build();    // (phones: lighter hands, 5-sided fingers)
+    loadCharKit.hands = new HandBuilder(body, v => Math.round(C[v * 4] * 255), tier?.name === 'LOW' ? 5 + (box === runnerBody && LOOKS.hero.hand ? 1 : 0) : 8, box === runnerBody && LOOKS.hero.hand === 'fighter' ? HAND_FIGHTER : null).build();    // (phones: lighter hands, 5-sided fingers)
     // 0.52 ONE BEND CURVE: the skin hands over from bone to bone on the same smooth ramp the clothes use (world/skinfix.js), so a
     // bent arm or knee keeps its sleeve and trouser leg glued on. Once, at load: nothing to pay while playing
     const P = body.getVerticesData(VertexBuffer.PositionKind), J = Array.from(body.getVerticesData(VertexBuffer.MatricesIndicesKind)), W = Array.from(body.getVerticesData(VertexBuffer.MatricesWeightsKind));
@@ -147,9 +147,9 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
       const bare = new Uint8Array(C.length / 4);
       if (look.fingerless && m.skeleton) { const BI = m.getVerticesData(VertexBuffer.MatricesIndicesKind), BW = m.getVerticesData(VertexBuffer.MatricesWeightsKind), cut = Array.isArray(look.fingerless) ? new RegExp(`^fh_(${look.fingerless.join('|')})[23]`) : /^fh_(index|middle|ring|pinky)[23]|^fh_thumb3/, tip = m.skeleton.bones.map(b => cut.test(b.name));   // (a list = only those fingers are bare)
         if (BI && BW) for (let v = 0; v < bare.length; v++) { let w = 0; for (let k = 0; k < 4; k++) if (tip[BI[v * 4 + k]]) w += BW[v * 4 + k]; bare[v] = w > .5 ? 1 : 0; } }
-      const skinC = hex(look.skin || '#6b4a3a').toLinearSpace();
+      const skinC = hex(look.skin || '#6b4a3a').toLinearSpace(); const leatherC = hex(look.leather || '#222').toLinearSpace();   // (the black parts of his gloves: world/hands.js HAND_FIGHTER)
       for (let v = 0, j = 0; v < C.length; v += 4, j += 3) {
-        const r = Math.round(C[v] * 255), c = r === 4 && bare[v / 4] ? skinC : pal[r] || pal[1], s = Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
+        const r = Math.round(C[v] * 255), finger = r === 4 && bare[v / 4], hide = r === 4 && !finger && look.leather && C[v + 1] < .2, c = finger ? skinC : hide ? leatherC : pal[r] || pal[1], s = finger || hide ? 1 : Math.min(1.15, C[v + 1]), ao = C[v + 2] || 1;
         // 0.41 a painter's gradient from head to foot (Team Fortress 2, Overwatch): the eye goes to the face, the legs sit back
         const gy = P0[j + 1], gr = .74 + .30 * Math.min(1, Math.max(0, gy / 1.55));
         const skin = r < 13;

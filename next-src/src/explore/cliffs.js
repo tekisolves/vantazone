@@ -7,7 +7,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateIcoSphereVertexData } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { painterly } from '../style/painterly.js';
+import { painterly, stone } from '../style/painterly.js';
 import { mountAt, T, vnoise } from './land.js';
 
 export const ROCK = { tough: .55, G: 20 };
@@ -21,7 +21,7 @@ function boulder(scene, name, seed, mat) {   // a ball knocked flat by a dozen b
   const N = []; VertexData.ComputeNormals(P, vd.indices, N); vd.normals = N; vd.colors = C; vd.uvs = null; const m = new Mesh(name, scene); vd.applyToMesh(m); m.material = mat; m.isVisible = false; m.isPickable = false; m.receiveShadows = true; return m; }
 
 export function makeCliffs(scene, world, tier, hooks = {}) {
-  const phone = !!tier.phone, CAP = phone ? 7 : 18, mat = painterly(scene, 'boulder', null, { stroke: .18, real: .55 }), src = [11, 23].map((s, i) => boulder(scene, 'boulder' + i, s, mat)), all = [], n = new Vector3(), q = new Quaternion(), ax = new Vector3();
+  const phone = !!tier.phone, CAP = phone ? 7 : 18, mat = painterly(scene, 'boulder', null, { stroke: .18, real: .55, rock: stone(.9, '1.', .6) }), src = [11, 23].map((s, i) => boulder(scene, 'boulder' + i, s, mat)), all = [], n = new Vector3(), q = new Quaternion(), ax = new Vector3();
   scene.executeWhenReady(() => mat.forceCompilationAsync(src[0], { useInstances: true }).catch(() => {}));
   const grad = (x, z, o) => { const d = 1.2; o.set(world.groundAt(x - d, z) - world.groundAt(x + d, z), 2 * d, world.groundAt(x, z - d) - world.groundAt(x, z + d)); return o.normalize(); };
   function drop(b) { b.m.dispose(); if (b.col) { b.col.r = 0; b.col.cx = 1e6; } all.splice(all.indexOf(b), 1); }

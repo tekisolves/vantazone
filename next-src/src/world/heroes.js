@@ -70,7 +70,7 @@ HEROES.v3a = { body: 'runner', faceArt: 'face3_paint', hair: '#1b1615', hairGlow
 } };
 // ROUND 2 (28 Dec 2026, Khaya: his limbs, and the clothes looked dated). Arms of the right length (tools/cloth/runner3_body.py), shoulders 3% out instead of 11.
 // Clothes recut for now: straight shell with black shoulders and cuffs, wide trousers that break over the shoe, a short shearling collar, flat glove straps, holsters that hang from the belt.
-HEROES.v3 = { ...HEROES.v3a, bodyFile: 'hero_r3.glb', broad: .03, wears: {
+HEROES.v3 = { ...HEROES.v3a, bodyFile: 'hero_r3.glb', broad: .03, hand: 'fighter', leather: '#24242a', wears: {
   hair: { item: 'r3_crop' },
   legs: { item: 'r3_trousers', base: '#45464d', second: '#37383f', third: '#1b1c20' },
   top: { item: 'r3_hoodie', base: '#26262b', second: '#1f1f23', third: '#121214' },
