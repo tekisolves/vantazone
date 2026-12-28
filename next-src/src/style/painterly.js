@@ -58,6 +58,7 @@ const REPAINT = `
   alb=mix(alb,alb*vec3(1.06,1.02,.86),smoothstep(.55,.8,macro)*pGround);        // dry patches turn warmer
   /*WOODS*/
  }
+ /*ROCK*/
  // light is normalised so full sun + sky = about 1.3 and sky-only shade = about 0.35 (Babylon's light sum is ~3.9 in full sun)
  vec3 db=diffuseBase*pLScale;
  float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);
@@ -79,6 +80,18 @@ const REPAINT = `
 // 0.114 the painted shadows of phones (world/shade.js): what lies in the shade loses the sun and keeps the cool light of the sky. Only things
 // that face up and lie no higher than `top` wear them (a street does, the roof above it doesn't)
 const SHADE_IN = top => ` {vec2 su=(vPositionW.xz-shBox.xy)*shBox.z,se=abs(su-.5);float sh=texture2D(shMap,su).r*(1.-smoothstep(.40,.495,max(se.x,se.y)))*smoothstep(.35,.6,abs(normalize(vNormalW).y))*shBox.w${top === true ? '' : `*step(vPositionW.y,${top.toFixed(2)})`};db=mix(db,max(db*vec3(.32,.38,.46),vec3(.22,.28,.33)*pAmb.x),sh);}   // (never black: the art bible's cool shade is the floor)
+`;
+// 0.118 STONE, the way it is inked and painted by hand: flat planes in two tones, a few cracks (a dark line that wanders and runs dry, with a thin
+// lit lip under it), light on whatever faces up, and moss with a clean edge where rain would sit. All worked out from where the point is.
+//   size = how big the features are (1 = a boulder, .2 = a mountain)   gate = GLSL: how much this point is stone (0..1)   moss = how much of it
+export const stone = (size, gate, moss = 1) => `{float gt=${gate};if(gt>.01){vec3 sw=vPositionW*${size.toFixed(3)};float ff=${size.toFixed(3)}*pD*pPx,na=1.-smoothstep(.10,.30,ff*2.);
+  float s1=pNoise(sw*vec3(.9,1.5,.9)+3.),s2=pNoise(sw*vec3(.55,.35,.55)+9.),s3=pNoise(sw*2.1+s2*1.6);float sa=.02+ff*2.;
+  alb*=1.+gt*(.13*(smoothstep(.55-sa,.55+sa,s1)-.5)+.10*(smoothstep(.60-sa,.60+sa,s3)-.5)*na);                                   // planes, dabbed in
+  float px=pD*pPx,cr=abs(s2-.5)/max(fwidth(s2),1e-5)*px,run=smoothstep(.46,.62,s3),cw=${(.034 / size ** .72).toFixed(3)}*(.5+s1);             // (cr = metres to the line, so a crack is as thin as a pen however the stone lies)
+  float ck=(1.-smoothstep(cw,cw+px*1.5,cr))*run,lp=(1.-smoothstep(cw*2.4,cw*3.4+px,cr))*run*(1.-ck),fine=1.-smoothstep(cw*1.5,cw*5.,px);
+  alb*=1.-gt*fine*(.50*ck-.13*lp);                                                                                                  // cracks, and the lit lip beside them
+  float upw=smoothstep(.30,.85,normalW.y);alb*=1.+gt*.20*upw;alb=mix(alb,alb*vec3(1.05,1.01,.93),gt*upw);
+  float ms=smoothstep(.60,.66+sa,s1*.62+upw*.52-.10)*upw*gt*${moss.toFixed(2)};alb=mix(alb,vec3(.33,.46,.27)*(.85+.4*s3),ms);}}
 `;
 // pixel footprint shared by every painted material: 2*tan(fov/2) / rendered screen height (pixels)
 const PX = { v: .002, mats: [] };
@@ -108,7 +121,7 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
   m.Fragment_Definitions((LITE ? DEFS_LITE : DEFS) + COMIC); const hatch = CAPS.lowp ? 0 : opts.hatch ?? (inked && !opts.ground ? 1 : 0);   // 0.49 comic hatching deep in the shade (style/ink.js COMIC); not on the ground or grass
   const sm = opts.shade && shade(); if (sm) { m.AddUniform('shMap', 'sampler2D', sm.tex); m.AddUniform('shBox', 'vec4', sm.box); }
-  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '');
+  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '').replace('/*ROCK*/', opts.rock || '');
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

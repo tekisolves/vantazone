@@ -19,7 +19,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateIcoSphereVertexData } from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { painterly } from '../style/painterly.js';
+import { painterly, stone } from '../style/painterly.js';
 
 const H = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // albedos: picked so they land on the Signal Coast palette after the painted light (which brightens ~1.2x and warms)
@@ -218,7 +218,7 @@ const TEMPLATES = {
     return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop, lod, .62)]; },
   // ROCK: a lumpy chiselled boulder + moss on top + pebbles; some carry Signal crystals and a seam
   rock: (seed, lod) => { const R = rng(seed), out = [];
-    const vd = puff(1, lod ? 1 : 2, 0, .55, 0, .7 + R() * .25, seed, .55), P = vd.positions, I = vd.indices;
+    const vd = puff(1, 2, 0, .55, 0, .7 + R() * .25, seed, .55), P = vd.positions, I = vd.indices;
     for (let i = 0; i < P.length; i += 3) { P[i] *= 1 + (R() - .5) * .1 + (P[i] > 0 ? .25 : 0); P[i + 1] = Math.max(-.05, P[i + 1]);   // longer one way, flat-ish base
       P[i + 1] = Math.round(P[i + 1] * 6) / 6 * .35 + P[i + 1] * .65; }                                                                // layered bands: shelves in the height
     // half carved planes, half smooth: face normals blended with smooth ones (unshared vertices per face)
@@ -262,7 +262,7 @@ export function makePuffTree(scene, kind, seed, lod, material, v = 0) {
 }
 // the shared material: painted shader + wind sway + pulse shiver (vertex) + Signal glow (fragment)
 export function puffMaterial(scene) {
-  const m = painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .40 });
+  const m = painterly(scene, 'puffs', null, { stroke: .12, real: .4, floor: .40, rock: stone(1.15, 'step(.955,vColor.a)*step(vColor.a,.99)', .9) });
   m.transparencyMode = 0;                                       // OPAQUE, even though the mesh has vertex alpha (it's a glow mask, not see-through)
   m.AddUniform('sGlow', 'vec3', SIGNAL.glow); m.AddUniform('sBeacon', 'vec3', SIGNAL.beacon);
   m.AddUniform('sLift', 'float', .34); m.AddUniform('sRight', 'vec3', SIGNAL.right); m.AddUniform('sUp', 'vec3', SIGNAL.up); m.AddUniform('sPulse', 'vec3', SIGNAL.pulse); m.AddUniform('sClock', 'vec3', SIGNAL.clock);

@@ -1,5 +1,17 @@
 # VANTA ZONE NEXT: changes
 
+## 0.118.0 (28 Dec 2026): ROCKS AND MOUNTAINS INKED BY HAND
+| I want to change... | File |
+|---|---|
+| planes, cracks, the lit lip, moss | `stone()` in `src/style/painterly.js` |
+| the mountains: how big, how much moss, where grass takes over | `MOUNTAIN` in `src/explore/terrain.js` |
+
+- **Stone is inked by hand now:** flat planes in two tones, a few cracks with a thin lit lip, light on whatever faces up, moss with a clean edge where rain would sit.
+- **A crack is a pen line:** the same width however the rock lies and however far you stand, and it runs dry like ink.
+- **The path climbs the hills.** Mountain ground had its own paint and lost the road; it is the same worn path everywhere now, and the grass up there has the same brush dabs.
+- **Rounder boulders on a phone** (80 triangles, were 20: they looked like cut gems).
+- **Cost:** no pictures to load. `cliffs.py` and `perf.py` pass; worst phone view 302k triangles.
+
 ## 0.117.0 (28 Dec 2026): THE LIGHTS GLOW
 A laptop gets some bloom from its post effects; a phone has none, so its lamps were flat yellow boxes. Now every light has a soft halo, on every device, and the big ones throw a pool of light on the ground.
 
