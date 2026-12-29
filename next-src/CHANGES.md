@@ -1,5 +1,28 @@
 # VANTA ZONE NEXT: changes
 
+## The living hero (branch living-hero, NOT on main, 29 Dec 2026)
+Open `next/?runner`: the buttons Talk and Feelings are new. Khaya: "make characters move more naturally ... show emotion and speak"; "his arms should not be going through his scarf ... everything has its weights".
+
+| I want to change... | File |
+|---|---|
+| a feeling, how often he blinks, how strong his face is | `MOODS`, `FACE` in `src/world/face.js` |
+| what he feels when (a blow, a charge, a hit, aiming) | `sense()` in `src/world/face.js` |
+| which letters make which mouth shape | `SOUNDS` in `src/world/face.js` |
+| the talking gestures, which goes with which feeling | `GESTURE` in `src/world/gesture.js` |
+| how he stands to shoot | `WEIGHT.gun` in `src/world/weight.js` |
+| the scarf on his shoulders: weight, swing, how far it gives | `LAYERS`, `DRAPE` in `src/world/drape.js` |
+| the half cape's weight | `FABRIC.velvet` in `src/world/cape.js` |
+| each sleeve and trouser leg | `LIMB_CLOTH` in `src/style/painted.js` |
+
+- **Make him speak from any scene:** `ch.face.say('Lumo. It\'s all right.', { mood: 'sad' })`. With a recording: `{ seconds: clip.duration }` and the lips fit it. `ch.face.mood('hurt')` stays until `mood()`. `ch.face.lookAt(point)`.
+- **The face** is Rocketbox Male_Adult_12's own set of shapes (MIT): 14 mouth shapes and 42 expressions, carried over to his reshaped head through the skin's UV map (`tools/runner5/face.py`, 138 KB). `mouth.py` gives him his teeth back. Added up in code only when the camera can see his face.
+- **Gestures**: 13 captured clips, waist up (`tools/runner5/gestures.py`, 227 KB, fetched the first time he speaks). A gun, a blow or a power always wins.
+- **Shooting stance**: he stood bolt upright (0 degrees). Now one foot ahead, knees soft, chest 6 to 7 degrees into the gun. Not in first person.
+- **The scarf** was a stiff shell. Now 96 points lie on his real jacket and carry it. Jacket points showing through, over 180 frames of six moves: 2,220 before, 290 now (laptop); 1,296 and 264 (phone).
+- **The half cape** is tested between its points too, and once more on what is drawn. It is heavier, has no bounce, and can't stand up over his shoulder.
+- Fixed: a gun put away while the holster was off duty stayed unseen when drawn again.
+- Tests: `tests/face.py`, `tests/cloth.py`. Not checked: the real Motorola.
+
 ## 0.123.1 C is only slide again (29 Dec 2026)
 In One Street, C and Tab still flipped between the old art and the paint (a shortcut from when the look was being chosen, `src/streetShow.js`). Removed.
 
