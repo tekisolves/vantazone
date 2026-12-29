@@ -32,6 +32,8 @@ Open `next/?runner`: the buttons Talk and Feelings are new. Khaya: "make charact
 - **Blows and powers**: hips, chest and shoulder go in behind the fist, for every fighter, in every blow there is or will be. A power is gathered sitting back over the knees and leaves from the ground up.
 - **Run**: hips turn 19 degrees (was 9), he rises 6.5 cm a step (was 3.6), leans 11 degrees (was 8). **Walk**: his hips never worked below 1.0 m/s and he strolls at 0.98. Now they do, in time with his feet.
 - **Shooting**: a shot moved his shoulder, hips and hand 0.0 cm, and the gun .3 mm in first person. Now the shoulder takes 3 cm of it and the head 1.5. The rifle sits in his shoulder, his cheek comes down to it, and the gun breathes.
+- **Elbows and knees fold one way** (`src/world/hinge.js`, test `tests/elbows.py`). The arm solvers put the hand and elbow in place but never asked which way the elbow's hinge faced: in the dash, jumps, wall runs and drawing the gun it folded up to 124 degrees backwards (live game too). Now the elbow stays where a shoulder can put it, the upper arm rolls with it (80 degrees at most, or the sleeve wrings), nothing locks dead straight. Limits: `LIMIT`.
+- **His own page** (`tools/runner5/play`): pieces are named after their contents. With `p/0.js`, `p/1.js`... in every version, one old piece kept by a browser stopped him from ever starting.
 - **Hair**: 103 locs, each on its own spring: wind, speed, turns, landings.
 - **Flight**: he rides the air with a slow wave instead of lying in it like a plank.
 - **Layers** (`tools/runner5/layers.py --check`): outfit points sunk under the layer below, 1,166 before, 32 now.

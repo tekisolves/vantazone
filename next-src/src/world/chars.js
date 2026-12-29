@@ -343,7 +343,7 @@ export async function loadCharKit(scene, assets, tier, extra = {}) {
         for (let i = 0; i < held.length; i++) { if (free && free.test(base[i])) continue; const q = held[i].rotationQuaternion; Quaternion.SlerpToRef(q, snap[i], w, q); }
         if (pel && !(free && free.test('pelvis'))) Vector3.LerpToRef(pel.position, pelSnap, w, pel.position); if (pel) pelShown.copyFrom(pel.position);
         for (let i = 0; i < held.length; i++) { shown[i].copyFrom(held[i].rotationQuaternion); held[i].computeWorldMatrix(true); }
-        ch.limbs?.afterClip?.(w); ch.feet?.clip?.(w); });   // 0.64 what a captured move leaves out: the jolt of the hit, forearms that twist, shoes that hold the ground
+        ch.limbs?.afterClip?.(w); ch.feet?.clip?.(w); if (w > .02) ch.limbs?.hinge?.legs(); });   // 0.64 what a captured move leaves out: the jolt of the hit, forearms that twist, shoes that hold the ground
     }
     // torso twist: after the clips are applied, turn the three spine bones toward the aim (legs keep their direction)
     const spines = ['spine_01', 'spine_02', 'spine_03'].map(n => nodes[n + '_' + tag]).filter(Boolean);

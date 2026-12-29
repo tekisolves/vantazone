@@ -26,7 +26,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
 import { Smooth } from './smooth.js';
-import { Anatomy } from './anatomy.js';
+import { Anatomy } from './anatomy.js'; import { Hinges } from './hinge.js';
 import { Surf } from './surf.js';
 import { Alive } from './alive.js';
 import { Human } from './human.js';
@@ -77,6 +77,7 @@ export class Limbs {
     this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
+    this.hinge = new Hinges(this);                 // 0.126 elbows and knees fold one way only (world/hinge.js)
     this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
     this.human = hero ? new Human(this) : null; this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
     if (hero) this.palms = new Palms(this);        // his free hands push him along (world/palms.js)
@@ -97,6 +98,7 @@ export class Limbs {
     Quaternion.FromUnitVectorsToRef(SV3, SV2, SQ); if (w < .999) Quaternion.SlerpToRef(QI, SQ, w, SQ);
     SQ.multiplyToRef(bone.rotationQuaternion, bone.rotationQuaternion); this.refresh(child);
   }
+  _restOf(node) { const sk = this.ch.meshes.find(m => m.skeleton)?.skeleton, b = sk?.bones.find(x => x._linkedTransformNode === node), q = new Quaternion(); if (b) b.getRestPose().decompose(undefined, q); else q.copyFrom(node.rotationQuaternion); return q; }
   refresh(x) { const c = this._chain || (this._chain = []); c.length = 0; while (x) { c.push(x); x = x.parent; } for (let i = c.length - 1; i >= 0; i--) c[i].computeWorldMatrix(true); }
   // 0.52: solved from the arm's REST turn at full weight, then laid over the pose by weight. Solving from the pose itself (as before)
   // took the shortest turn from wherever the clip had the arm; for a target on the far side (arm swinging forward, target behind,
@@ -150,7 +152,7 @@ export class Limbs {
     if (lv && this.hero) this.alive.level(dt);
     if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
-    if (!dead) this.anatomy.apply();   // 0.52: gives every hand back exactly where it was
+    if (!dead) { if (!/^M_/.test(this.ch.state.F || '')) this.hinge.arms(); this.anatomy.apply(); }   // 0.52: gives every hand back exactly where it was
     if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
     if (this.hero && !dead) this.noPops(Math.min(dt, .05));
   }
