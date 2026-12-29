@@ -1,4 +1,4 @@
-import sys;exec(open('dress.py').read().split("relink()\nWOOL")[0].replace("a.blend","c.blend"))
+import sys;exec(open('dress.py').read().split("relink()\n_c=")[0].replace("a.blend","c.blend"))
 out=sys.argv[1];view=sys.argv[2];scale=float(sys.argv[3]);smp=int(sys.argv[4]);pal=lambda h:tuple(((int(h[i:i+2],16)/255)**2.2) for i in(1,3,5))
 rng=np.random.default_rng(3)
 def pmat(name,base,var=.35,wash=None,rough=.9,sc=1.6,dirt=None):
@@ -53,8 +53,8 @@ if hero:
                 u=i/(nu-1);t_=k/(nv-1);vs.append((x0+(u-.5)*1.12+.05*t_*np.sin(t_*4+ph),7.18-.10*t_*np.sin(u*7+t_*4+ph)-.05*t_,3.55-t_*2.75+.03*np.sin(u*3)*t_));uv.append((u,1-t_))
         fc=[(i*nv+k,(i+1)*nv+k,(i+1)*nv+k+1,i*nv+k+1) for i in range(nu-1) for k in range(nv-1)];mk('banner',vs,fc,[bm_],uv)
     # one lamp, lit early
-    blk((-2.16,7.28,2.05),(.05,.35,.05),timber,0,.006);lm=mat('lamp',(1,.6,.25),.8,emit=(1.,.50,.16));lm.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=7;blk((-2.16,7.10,1.82),(.20,.20,.28),lm,.3,.03)
-    l=bpy.data.lights.new('lp','POINT');l.color=(1,.62,.28);l.energy=55;l.shadow_soft_size=.12;o=bpy.data.objects.new('lp',l);S.collection.objects.link(o);o.location=(-2.16,6.9,1.82)
+    lm=mat('lamp',(1,.6,.25),.8,emit=(1.,.50,.16));lm.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=7;blk((-2.16,7.45,1.84),(.20,.20,.28),lm,.3,.03)
+    l=bpy.data.lights.new('lp','POINT');l.color=(1,.62,.28);l.energy=55;l.shadow_soft_size=.12;o=bpy.data.objects.new('lp',l);S.collection.objects.link(o);o.location=(-2.16,7.15,1.9)
     # the mountains and the cloud past the edge are painted in afterwards (paint.py), so the sky is left empty
     S.render.film_transparent=True
 else:S.render.film_transparent=True

@@ -45,6 +45,13 @@ def mat(name,col,rough=.85,spec=.3,sheen=0,sheenT=(1,1,1,1),noise=0,nsc=60,bump=
         else:N.links.new(q.outputs[0],b.inputs['Normal'])
     return m
 relink()
+_c=np.array(Image.open(TEX['m136_body_color.tga']).convert('RGB')).astype('f4');_n=np.array(Image.open(TEX['m136_body_normal.tga']).convert('RGB'))
+_m=((_c[...,0]>_c[...,2]*1.5)&(_c[...,0]>_c[...,1]*1.45)&(_c[...,0]>70)).astype('u1');_m=cv2.morphologyEx(_m,cv2.MORPH_OPEN,np.ones((5,5)));_q,_l,_st,_=cv2.connectedComponentsWithStats(cv2.dilate(_m,np.ones((25,25))));print('BADGE',_c.shape,[list(map(int,x)) for x in _st[1:]])
+_h=np.zeros_like(_m)
+for x in _st[1:]:
+    if x[4]>_c.shape[0]**2*.0015:
+        c_=(int(x[0]+x[2]/2),int(x[1]+x[3]/2));cv2.ellipse(_h,c_,(int(x[2]*.56),int(x[3]*.56)),0,0,360,255,-1)
+_b=cv2.GaussianBlur(_n,(0,0),_c.shape[0]/45);_w=cv2.GaussianBlur(_h.astype('f4')/255,(0,0),5)[...,None];Image.fromarray((_n*(1-_w)+_b*_w).astype('u1')).save('/home/claude/w/nrm.png');TEX['m136_body_normal.tga']='/home/claude/w/nrm.png'
 WOOL=(.0135,.0140,.0175);CRIM=(.205,.0085,.0165)
 wool=mat('wool',WOOL,.92,.15,.16,(.62,.70,.9,1),.35,45,.25);woolN=mat('woolN',WOOL,.92,.15,.16,(.62,.70,.9,1),.35,45,.15,'m136_body_normal')
 leaN=mat('leaN',(.0125,.0115,.0120),.42,.5,0,(1,)*4,.4,90,.15,'m136_body_normal');lea=mat('lea',(.0135,.0115,.0115),.42,.5,0,(1,)*4,.4,90,.3)
@@ -63,13 +70,32 @@ sx=lambda x,z:1+.06*ss(1.15,1.38,z)
 for o in(tor,slv,glv,col,coli):
     v=V(o)
     if o is tor:
-        w=np.exp(-((v[:,2]-1.045)/.085)**2);v[:,0]*=1-.055*w;v[:,1]=(v[:,1]+.003)*(1-.10*w)-.003     # the belt pulls him in
+        w=np.exp(-((v[:,2]-1.045)/.085)**2);v[:,0]*=1-.055*w;v[:,1]=(v[:,1]+.003)*(1-.12*w)-.003     # the belt pulls him in
     if o in(slv,glv):v[:,0]+=np.sign(v[:,0])*.012
     if o is tor:v[:,0]+=np.sign(v[:,0])*.0135*ss(.10,.19,abs(v[:,0]))
     if o in(tor,slv):v[:,0]*=1+.03*ss(1.2,1.42,v[:,2])
     if o in(col,coli):
         lo=ss(1.545,1.490,v[:,2])*ss(-.05,.03,v[:,1]);v[:,2]-=.034*lo;v[:,1]+=.012*lo;v[:,0]*=1+.08*lo;k=ss(1.50,1.59,v[:,2]);v[:,2]+=.018*k;v[:,0]*=1+.10*k;v[:,1]=(v[:,1]-.0)*(1+.07*k)
     setV(o,v)
+# strength: chest, shoulders, neck and arms. The waist stays where it was
+def arm(o,up,fo):
+    v=V(o)
+    for sd,S_ in((1,'L'),(-1,'R')):
+        A_=[J[S_+' UpperArm'],J[S_+' Forearm'],J[S_+' Hand']];A_=[a+np.array([sd*.048,0,0]) for a in A_];m=v[:,0]*sd>.02;p=v[m]
+        d1=A_[1]-A_[0];d2=A_[2]-A_[1];t1=np.clip((p-A_[0])@d1/(d1@d1),0,1);t2=np.clip((p-A_[1])@d2/(d2@d2),0,1);c1=A_[0]+t1[:,None]*d1;c2=A_[1]+t2[:,None]*d2
+        use=np.linalg.norm(p-c2,axis=1)<np.linalg.norm(p-c1,axis=1);cc=np.where(use[:,None],c2,c1);tt=np.where(use,1+t2,t1)
+        k=1+up*ss(.02,.35,tt)*ss(1.10,.75,tt)+fo*ss(.8,1.15,tt)*ss(2.05,1.7,tt);v[m]=cc+(p-cc)*k[:,None]
+    setV(o,v)
+for o in(tor,slv,glv,col,coli):
+    v=V(o);ax=abs(v[:,0]);sg=np.sign(v[:,0]);z=v[:,2]
+    if o in(slv,glv):v[:,0]+=sg*.036
+    if o is tor:
+        ch=ss(1.08,1.27,z);v[:,0]+=sg*.036*ss(.03,.19,ax)*ch;pec=np.exp(-((z-1.335)/.085)**2);v[:,1]=(v[:,1]-.01)*(1+.085*ch*ss(1.50,1.42,z)+.06*pec*(v[:,1]<0))+.01
+        v[:,2]+=.014*np.exp(-((ax-.115)/.05)**2)*ss(1.40,1.47,z)
+    if o in(col,coli):v[:,0]*=1.05;v[:,1]*=1.04
+    setV(o,v)
+arm(slv,.24,.14)
+hd=O['head'];v=V(hd);k=ss(1.615,1.56,v[:,2]);v[:,0]*=1+.13*k;v[:,1]=(v[:,1]+.01)*(1+.09*k)-.01;setV(hd,v)
 for o in(tor,slv,glv,col,coli,leg,sho):apply(o,'SUBSURF',levels=1)
 apply(col,'SOLIDIFY',thickness=.004)
 # boots: the trouser end drawn in to a leather shaft
@@ -86,7 +112,7 @@ lt=tree(leg)
 A0=.16;NU,NV=520,150;LAP=.60;HEM=.255
 sA=np.linspace(0,1,NU);AA=A0+sA*(2*np.pi+LAP);RR=gaussian_filter(np.array([ring(a,ZW) for a in AA]),6)
 # heavy wool falls in a few big folds: each starts somewhere below the belt and widens
-F_=[(1.05,.20,.030,.05),(1.62,.26,.034,.22),(2.25,.22,.040,.02),(2.78,.20,.046,.0),(3.32,.20,.046,.0),(3.85,.22,.040,.04),(4.45,.25,.034,.20),(5.02,.20,.028,.08),(5.55,.17,.024,.25),(6.02,.13,.016,.35)]
+F_=[(1.05,.20,.030,.05),(1.62,.26,.034,.22),(2.25,.22,.040,.02),(2.78,.20,.046,.0),(3.32,.20,.046,.0),(3.85,.22,.040,.04),(4.45,.25,.034,.20),(5.02,.20,.028,.08),(5.50,.17,.034,.04),(5.98,.13,.026,.10)]
 vs=[];uv=[]
 for i,a in enumerate(AA):
     u=sA[i]*(2*np.pi+LAP)                                   # how far from the closing edge, in turns of the body
@@ -161,7 +187,7 @@ for i in np.linspace(5,46,6).astype(int):
 # ---------------- the mend: a tear in his left sleeve, closed long ago by a child, in crimson
 bl=tree(slv);el=J['L Forearm'];wr=J['L Hand'];ax=(wr-el)/np.linalg.norm(wr-el);side=np.array([.45,-.89,0.])
 def onS(t,u):
-    ctr=el+(wr-el)*t+np.array([.012,0,0]);d=side*np.cos(u)+np.cross(ax,side)*np.sin(u);h=bl.ray_cast(Vector(ctr+d*.3),Vector(-d));return np.array(h[0][:])+np.array(h[1][:])*.0012,np.array(h[1][:])
+    ctr=el+(wr-el)*t+np.array([.048,0,0]);d=side*np.cos(u)+np.cross(ax,side)*np.sin(u);h=bl.ray_cast(Vector(ctr+d*.3),Vector(-d));return np.array(h[0][:])+np.array(h[1][:])*.0012,np.array(h[1][:])
 T0,T1=.22,.52
 tear=[onS(t,.10*np.sin(t*30))[0] for t in np.linspace(T0,T1,24)];tube('tear',tear,.0011,mat('tearm',(.002,.002,.003)))
 for i,t in enumerate(np.linspace(T0+.005,T1-.005,9)):

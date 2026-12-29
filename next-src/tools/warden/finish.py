@@ -1,4 +1,4 @@
-exec(open("dress.py").read().split("relink()\nWOOL")[0].replace("a.blend","b.blend"))
+exec(open("dress.py").read().split("relink()\n_c=")[0].replace("a.blend","b.blend"))
 import re
 tor,slv,sk,head,col=O['torso'],O['sleeves'],O['skirt'],O['head'],O['collarO']
 # ---------------- the Watch's emblem: iron clasp on the mantle's chain, and sewn on his back
