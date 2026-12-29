@@ -23,7 +23,9 @@ export const WALLWALK = {
   acc: 24, rushAcc: 70,              // how fast he gets to speed on it
   enter: [.36, .15],                 // seconds for the body to turn onto the wall: strolling up to it, and at a run (28 Dec: slowly it is one easy step up, nothing breaks)
   hard: 11,                          // hitting it faster than this (m/s) breaks blocks off it and his knees take the blow; slower, not a scratch
-  along: { out: .42, up: .90 },      // running ALONG a wall (Prince of Persia): his body leans back toward upright, feet on the wall, the near hand on it. How much of him points out from it, and up
+  along: { out: .54, up: .84 },      // (0.126: 33 degrees off the wall, was 25: further out and he is held there by speed, not standing beside it)
+  climb: { pitch: .52, off: .09, from: 4, to: 8 },   // 0.126 running UP one (m/s): the whole of him tips toward where he is going (rad), feet striking the wall ahead of him; it is not a jog on a floor stood on end
+  // before: { out: .42, up: .90 }      // running ALONG a wall (Prince of Persia): his body leans back toward upright, feet on the wall, the near hand on it. How much of him points out from it, and up
   runFrom: 5.5,                      // jumping beside a wall faster than this takes him along it
   jumpOut: 7.5, jumpUp: 6.2,         // the wall jump: out from the wall and up (m/s)
   reStick: .3,                       // after a jump off, this long before a wall takes him again
@@ -70,7 +72,8 @@ export function makeWallWalk(P, world, hooks = {}) {
   function target(n) {
     let f = W.fwd.subtract(n.scale(Vector3.Dot(W.fwd, n))); if (f.lengthSquared() < 1e-3) f = Math.abs(n.y) > .9 ? new Vector3(Math.sin(W.yaw || 0), 0, Math.cos(W.yaw || 0)) : UP.subtract(n.scale(n.y)); f.normalize();
     let u = n; const a = W.lean || 0; if (a > .01) { const A = WALLWALK.along; u = n.scale(1 - a * (1 - A.out)).addInPlace(UP.scale(a * A.up)); u.subtractInPlace(f.scale(Vector3.Dot(u, f))); u.normalize(); }
-    const r = Vector3.Cross(u, f); Matrix.FromXYZAxesToRef(r, u, f, M); return Quaternion.FromRotationMatrix(M); }
+    let g = f; const c = W.up || 0; if (c > .01) { const t = c * WALLWALK.climb.pitch, cs = Math.cos(t), sn = Math.sin(t), u0 = u; u = u0.scale(cs).addInPlace(f.scale(sn)); g = f.scale(cs).subtractInPlace(u0.scale(sn)); }
+    const r = Vector3.Cross(u, g); Matrix.FromXYZAxesToRef(r, u, g, M); return Quaternion.FromRotationMatrix(M); }
 
   // ---- try: called each frame in walk mode: a wall to step onto, or a roof edge to go over
   W.try = (wall, input, hdg, dt) => {
@@ -209,12 +212,13 @@ export function makeWallWalk(P, world, hooks = {}) {
   W.pose = (ch, dt) => {
     const want = P.mode === 'wall' ? 1 : 0;
     const E = WALLWALK.enter, slowly = W.soft ?? 0, h = want && W.s.ax !== 'y' ? 1 - Math.abs(W.fwd.y) : 0, lean = want && !(P.fps?.k > .3) ? Math.max(0, Math.min(1, (h - .5) / .35)) * (W.armed ? .5 : 1) : 0; W.lean = (W.lean || 0) + (lean - (W.lean || 0)) * (1 - Math.exp(-dt / .12));
+    { const C = WALLWALK.climb, v = want && W.s.ax !== 'y' && !(P.fps?.k > .3) && W.fwd.y > 0 ? Math.max(0, Math.min(1, ((W.speed ?? 0) - C.from) / (C.to - C.from))) * Math.max(0, Math.min(1, (W.fwd.y - .5) / .35)) * (W.rush ? .8 : 1) : 0; W.up = (W.up || 0) + (v - (W.up || 0)) * (1 - Math.exp(-dt / .10)); }
     W.k += (want - W.k) * (1 - Math.exp(-dt / (want ? (E[1] + (E[0] - E[1]) * slowly) * .45 : .09)));
     if (W.k < .002 && !want) { W.k = 0; if (ch.root.rotationQuaternion) ch.root.rotationQuaternion = null; W.off.setAll(0); return; }
     if (want) { const n = normal(W.s, P.pos); Quaternion.SlerpToRef(W.q, target(n), 1 - Math.exp(-dt / (.085 + .05 * slowly)), W.q); W.n = n; }
     const r = ch.root.rotation, qu = Quaternion.FromEulerAngles(r.x, r.y, r.z);
     ch.root.rotationQuaternion = Quaternion.Slerp(qu, W.q, W.k);
-    W.off.scaleInPlace(Math.exp(-dt / .07)); ch.root.position.addInPlace(W.off);
+    W.off.scaleInPlace(Math.exp(-dt / .07)); ch.root.position.addInPlace(W.off); if ((W.up || 0) > .01 && W.n) ch.root.position.addInPlace(W.n.scale(WALLWALK.climb.off * W.up * W.k));
   };
   return W;
 }

@@ -36,6 +36,11 @@ export const SURF = {
   leanMax: .92, leanK: .30,                      // body lean into a turn (rad max; share of the real physics angle)
   hips: .34,                                     // hips turned side-on (rad); the chest turns back to face the way he goes
   armDown: .30, armOut: .22,                     // arms behind: angle below the horizontal, angle out from the body (rad)
+  // 0.126 FOUR BEATS (Khaya: Pain skating against the Nine-Tails, Starkiller's Force dash). He used to sit in one crouch, feet under him, from the first metre to the last
+  launch: { t: .42, fold: .34, back: .30, lead: .06, low: .05 },              // 1. thrown: chest down, the back leg one long line behind him (rad, m)
+  long: { lead: .30, back: .20, low: .13, hips: .50, fold: -.06, sit: .05 },  // 2. gliding: feet far apart along the way he goes, low, side-on
+  carve: { from: .22, full: .55, low: .07, twist: .35, hand: .50 },           // 3. a hard turn: lower still, chest into it, the inside hand on the ground this far out (m)
+  skid: { lead: .34, low: -.05, sit: .13, back: .16 },                         // 4. stopping: the front leg shot out ahead, sat back over the other one, chest away from it (rad)
   look: 1.25,                                    // the most the head turns off the chest's line to hold the crosshair (rad)
 };
 const SV = new Vector3(), SM = new Matrix();
@@ -99,6 +104,10 @@ export class Surf {
     // the stroke: which foot is pushing now, and how much he pushes at all
     { const K = SURF.stroke, [a, b] = K.until, gl = clamp((this.speedK - a) / (b - a)), want = s.rush && s.ground ? (1 - .88 * gl) * (1 - clamp(Math.abs(side) * 1.9)) : 0; this.str = (this.str ?? 0) + (want - (this.str ?? 0)) * (1 - Math.exp(-dt / .16));
       if (!s.rush) this.ph = .25; else this.ph = ((this.ph ?? .25) + dt * (K.hz[0] + (K.hz[1] - K.hz[0]) * this.speedK) / 1) % 1; this.glide = gl; }
+    // the four beats, as weights
+    if (s.rush && !this.wasRush) this.goT = 0; this.wasRush = !!s.rush; this.goT = (this.goT ?? 9) + dt; { const t = this.goT / SURF.launch.t; this.go = s.rush && t < 1 ? Math.sin(Math.PI * Math.min(1, t * 1.6 < .5 ? t * 1.6 : .5 + (t - .3125) * .727)) : 0; }
+    { const want = s.rush && s.ground ? clamp((this.speedK - .35) / .35) : 0; this.lng = (this.lng ?? 0) + (want - (this.lng ?? 0)) * (1 - Math.exp(-dt / .22)); }
+    { const C = SURF.carve, x = clamp((Math.abs(side) - C.from) / (C.full - C.from)), want = s.rush && s.ground ? x * x * (3 - 2 * x) : 0; this.crv = (this.crv ?? 0) + (want - (this.crv ?? 0)) * (1 - Math.exp(-dt / .08)); }
     this.effort = clamp(Math.abs(side) * 1.6 + Math.max(0, -fwd) * 2);       // how hard he works to stay up (arms and fingers show it)
     if (!this.hf && this.head && s.ground && (s.speed ?? 9) < .3 && !s.rush && !s.dash) {   // (the face's own forward, in head space: once, standing facing ahead)
       this.L.refresh(this.head); this.head.getWorldMatrix().invertToRef(SM); this.hf = Vector3.TransformNormal(F, SM).normalize(); }
@@ -111,21 +120,22 @@ export class Surf {
     const L = this.L, w = Math.min(1, this.w), root = L.ch.root.position, T = this.T;
     // 1. hips low, turned side-on (surfer's stance), then the lean: the whole body tips about the point between his feet
     this.stop = (this.stop ?? 0) + ((s.skid ? 1 : 0) - (this.stop ?? 0)) * (1 - Math.exp(-dt / .08));   // the skid stop: turned side-on, sat low, heels dug in (a hockey stop)
+    const go = this.go || 0, crv = this.crv || 0, lng = (this.lng || 0) * (1 - this.stop) * (1 - .5 * go);
     const load = this.loadE, sw_ = Math.sin(this.ph * Math.PI * 2), over = SURF.stroke.over * sw_ * this.str * w;   // (sw_ > 0: gliding on the left foot, pushing with the right)
-    const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + .24 * this.stop + .10 * load + .03 * this.str * Math.abs(sw_)) * w;
+    const drop = (SURF.drop + SURF.dropFast * this.speedK + SURF.dropCharge * (s.charge || 0) + (.24 + SURF.skid.low) * this.stop + .10 * load + .03 * this.str * Math.abs(sw_) + SURF.launch.low * go + SURF.long.low * lng + SURF.carve.low * crv + (lng + this.stop) * .010 * Math.sin(T * 2.6)) * w;
     // (where the clip and the feet layer put each ankle, before anything here moves: while the stance eases in or out the foot goes
     //  between THAT spot and the stance spot, so it never sinks into the ground when the hips are partly lowered)
     for (const sd of ['l', 'r']) { L.refresh(this.leg[sd].ft); (this.leg[sd].was || (this.leg[sd].was = new Vector3())).copyFrom(this.leg[sd].ft.getAbsolutePosition()); }
     L.refresh(this.pel); const P0 = this.pel.getAbsolutePosition().clone();
     const lSide = Math.sign(Vector3.Dot(this.leg.l.up.getAbsolutePosition().subtract(this.leg.r.up.getAbsolutePosition()), R)) || -1;
-    this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)).addInPlace(R.scale(lSide * over)).addInPlace(F.scale(.10 * load * w - .05 * w)));
+    this.pel.setAbsolutePosition(P0.subtract(U.scale(drop)).addInPlace(R.scale(lSide * over)).addInPlace(F.scale(.10 * load * w - .05 * w - SURF.long.sit * lng * w - SURF.skid.sit * this.stop * w + .06 * go * w)));
     if (!this.hipSign) {   // (which way is 'lead hip forward' on this rig: try it, keep the answer)
       const a0 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, .2, Space.WORLD); L.refresh(this.leg.l.up);
       const a1 = Vector3.Dot(this.leg.l.up.getAbsolutePosition(), F); this.pel.rotate(U, -.2, Space.WORLD); this.hipSign = a1 > a0 ? 1 : -1; }
-    const hip = (SURF.hips + .75 * this.stop) * w * this.hipSign; this.pel.rotate(U, hip, Space.WORLD);
-    for (const sp of this.spine) sp?.rotate(U, -hip / 3, Space.WORLD);           // (the chest turns back to face the way he goes)
+    const hip = (SURF.hips + .75 * this.stop + SURF.long.hips * lng * (1 - .6 * crv) - .22 * go) * w * this.hipSign; this.pel.rotate(U, hip, Space.WORLD);
+    { const into = SURF.carve.twist * crv * Math.sign(side) * w; for (const sp of this.spine) sp?.rotate(U, -hip / 3 * (1 - .35 * lng) + into / 3, Space.WORLD); }           // (the chest turns back to face the way he goes)
     // the fold: from the hips first, the rest along the spine, so the back stays one long line; and the shoulders rock over the gliding foot
-    { const fold = (SURF.fold + SURF.foldFast * this.speedK + .10 * load) * (1 - .8 * this.stop) * (1 - .35 * clamp(-fwd * 2)) * w; if (!this.foldSign) { L.refresh(this.spine[2]); const a0 = Vector3.Dot(this.spine[2].getAbsolutePosition(), F); this.pel.rotate(R, .15, Space.WORLD); L.refresh(this.spine[2]); this.foldSign = Vector3.Dot(this.spine[2].getAbsolutePosition(), F) > a0 ? 1 : -1; this.pel.rotate(R, -.15, Space.WORLD); }
+    { const fold = ((SURF.fold + SURF.foldFast * this.speedK + .10 * load + SURF.launch.fold * go + SURF.long.fold * lng) * (1 - .8 * this.stop) * (1 - .35 * clamp(-fwd * 2)) - SURF.skid.back * this.stop) * w; if (!this.foldSign) { L.refresh(this.spine[2]); const a0 = Vector3.Dot(this.spine[2].getAbsolutePosition(), F); this.pel.rotate(R, .15, Space.WORLD); L.refresh(this.spine[2]); this.foldSign = Vector3.Dot(this.spine[2].getAbsolutePosition(), F) > a0 ? 1 : -1; this.pel.rotate(R, -.15, Space.WORLD); }
       this.pel.rotate(R, this.foldSign * fold * .62, Space.WORLD); for (const sp of this.spine) sp?.rotate(R, this.foldSign * fold * .38 / 3, Space.WORLD);
       const rock = .16 * sw_ * this.str * w * lSide; for (const sp of this.spine) { sp?.rotate(F, -rock / 3, Space.WORLD); sp?.rotate(U, rock * .5, Space.WORLD); } }
     const tilt = this.lean.scale(w), ang = tilt.length();
@@ -142,7 +152,7 @@ export class Surf {
     for (const sd of ['l', 'r']) {
       const lead = sd === 'l', K = SURF.stroke, q = lead ? this.ph + .5 : this.ph, t = ((q % 1) + 1) % 1, push = t < .5 ? Math.sin(Math.PI * t) ** 1.3 : 0, home = t > .30 && t < .75 ? Math.sin(Math.PI * (t - .30) / .45) : 0;   // (push: out to the side and back again; home: the foot off the ice on its way in)
       const outside = clamp(-side * sgn[sd] * 1.6), inside = clamp(side * sgn[sd] * 1.6), g1 = 1 - .55 * this.str;                       // (in a turn the outside leg goes long, the inside one folds under him)
-      const f = (lead ? SURF.lead : -SURF.back) * (1 + .1 * this.speedK) * g1 * (1 - .4 * outside) - K.back * push * this.str - (lead ? 0 : .12 * load), lat = sgn[sd] * (SURF.width * wide * (1 - .55 * this.str) + K.out * push * this.str + .30 * outside - .05 * inside + (lead ? 0 : .10 * load));
+      const f = (lead ? SURF.lead + SURF.long.lead * lng + SURF.launch.lead * go + SURF.skid.lead * this.stop : -SURF.back - SURF.long.back * lng - SURF.launch.back * go + .16 * this.stop) * (1 + .1 * this.speedK) * g1 * (1 - .4 * outside) - K.back * push * this.str - (lead ? 0 : .12 * load), lat = sgn[sd] * (SURF.width * wide * (1 - .55 * this.str) * (1 - .35 * lng) + K.out * push * this.str + .30 * outside - .05 * inside + (lead ? 0 : .10 * load));
       const hover = (SURF.hover + (lead ? sway : -sway * .7)) * (1 - .8 * load) + (s.ground ? 0 : .08) + K.lift * home * this.str * 1.6;
       const Tg = root.add(F.scale(f)).addInPlace(R.scale(lat)).addInPlace(U.scale(this.ankle + hover));
       // over rolling ground each foot skims ITS ground (a rise under the lead foot lifts it); over water or off a ledge the land is far
@@ -228,12 +238,16 @@ export class Surf {
       const A = this.armRest[sd]; if (A.B.some(b => !b?.rotationQuaternion)) continue;
       A.B.forEach((b, i) => { A.clip[i].copyFrom(b.rotationQuaternion); if (!(gunR && sd === 'r' && i === 2)) b.rotationQuaternion.copyFrom(A.rest[i]); }); L.refresh(A.B[2]);
       const to = S.add(dir.scale(len)); if (fore > .01) Vector3.LerpToRef(to, S.add(F.scale(.30)).addInPlace(U.scale(-.36)).addInPlace(R.scale(-sgn[sd] * .10)), fore, to);
-      const rest = sd === 'l' && !(s.charge > .05) ? clamp((this.glide || 0) * 1.6 - .6) * (1 - clamp(Math.abs(side) * 3)) * (1 - (this.str || 0)) * (1 - (this.loadE || 0)) : 0;       // flat out in a straight line: the left hand comes to rest on the small of his back
-      if (rest > .01) { const p = this.pel.getAbsolutePosition(), up = this.spine[2].getAbsolutePosition().subtract(p).normalize(), bk = Vector3.Cross(up, R).normalize(); if (Vector3.Dot(bk, U) < 0) bk.scaleInPlace(-1); Vector3.LerpToRef(to, p.add(up.scale(.13)).addInPlace(bk.scale(.20)).addInPlace(R.scale(sgn[sd] * .06)), rest, to); }
-      L.reach(sd, to, U.scale(-.75 + 1.1 * rest).addInPlace(R.scale(sgn[sd] * (.45 + .5 * rest))).addInPlace(F.scale(.15)), 1);
+      // (0.126 gliding: the front arm bent across him, a guard; the back one low and long behind, fingertips just over the ground. In a hard turn the inside hand goes down ON the ground)
+      const lng = (this.lng || 0) * (1 - (this.stop || 0)) * (1 - (this.go || 0)) * (1 - (this.str || 0) * .7) * (1 - (s.charge || 0)), gd = s.world?.groundAt ? Math.max(s.world.groundAt(L.ch.root.position.x, L.ch.root.position.z), s.waterY ?? -1e9) : L.ch.root.position.y, base = Math.abs(gd - L.ch.root.position.y) < .5 ? gd : L.ch.root.position.y;
+      const guard = sd === 'l' ? lng : 0, trail = sd === 'r' ? lng : 0, touch = s.ground ? (this.crv || 0) * clamp((inside - .1) / .2) : 0, rest = 0;
+      if (guard > .01) Vector3.LerpToRef(to, S.add(F.scale(.27 + .02 * Math.sin(T * 2.1))).addInPlace(U.scale(-.20 + .015 * Math.sin(T * 2.6))).addInPlace(R.scale(-sgn[sd] * .16)), guard * (1 - touch), to);
+      if (trail > .01) { const q = S.add(F.scale(-.40)).addInPlace(R.scale(sgn[sd] * .16)); q.y = Math.max(base + .10 + .03 * Math.sin(T * 5.3), S.y - .50); Vector3.LerpToRef(to, q, trail * (1 - touch), to); }
+      if (touch > .01) { const q = L.ch.root.position.add(R.scale(sgn[sd] * (SURF.carve.hand + .30 * Math.abs(side)))).addInPlace(F.scale(.02)); q.y = base + .05; Vector3.LerpToRef(to, q, touch, to); }
+      L.reach(sd, to, U.scale(-.75 + 1.0 * touch).addInPlace(R.scale(sgn[sd] * (.45 + .5 * guard))).addInPlace(F.scale(.15 - .5 * touch)), 1);
       // palms up and a little in, fingers long and trailing a touch upward in the wind
-      if (!(gunR && sd === 'r')) L.orient(sd, dir.add(U.scale(.2)).normalize(),   // (a gun hand keeps its grip's turn: the pistol just trails)
-        U.scale(.8).addInPlace(R.scale(-sgn[sd] * .45)).addInPlace(F.scale(.1)).normalize(), .85);
+      if (!(gunR && sd === 'r')) L.orient(sd, (touch > .3 ? F.scale(-.75).addInPlace(U.scale(-.35)).addInPlace(R.scale(sgn[sd] * .4)) : guard > .4 ? U.scale(.75).addInPlace(F.scale(.35)).addInPlace(R.scale(-sgn[sd] * .5)) : dir.add(U.scale(.2 - .25 * trail))).normalize(),   // (a gun hand keeps its grip's turn: the pistol just trails)
+        (touch > .3 ? U.scale(-.9).addInPlace(F.scale(.3)) : guard > .4 ? F.scale(.9).addInPlace(R.scale(sgn[sd] * .2)) : U.scale(.8 - 1.6 * trail).addInPlace(R.scale(-sgn[sd] * .45)).addInPlace(F.scale(.1))).normalize(), .85);
       A.B.forEach((b, i) => { const q = b.rotationQuaternion; if (!Number.isFinite(q.w + q.x + q.y + q.z)) q.copyFrom(A.clip[i]); else if (ww < .999) Quaternion.SlerpToRef(A.clip[i], q, ww, q); }); L.refresh(A.B[2]);
     }
   }

@@ -12,6 +12,7 @@
 // A captured blow (M_...) was a real man's arm: only 3 is asked of it.
 import { beatDt } from './beat.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Space } from '@babylonjs/core/Maths/math.axis';
 
 export const LIMIT = { out: 100, in: 45, elbow: 9, knee: 5, roll: 80, ease: .045 };   // degrees (roll: how far the upper arm may turn about itself in the shoulder; past it the sleeve wrings like a sweet wrapper, and no shoulder does it), and the seconds a correction takes to come and go
 const RAD = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), V = Vector3, Y = new V(0, 1, 0), X = new V(1, 0, 0);
@@ -49,6 +50,16 @@ export class Hinges {
       this.lay(a, m.S, m.h, Math.min(m.d, full), m.Lu, m.Lf, p, 1); }
     this.stats.fixed = most; this.stats.roll = big;
   }
+  // HANGING FROM A BAR OR A ROPE (0.126). The captured swing runs on its own clock, so he sat in an L while the bar threw him the other way. His legs are his engine, as any
+  // gymnast's: they trail on the way back, whip through under the bar (the 'tap'), and kick up in front of him. They follow the real pendulum (game/swing.js), whatever it does
+  hang(w, dt) { const ch = this.L.ch, G = ch.hang; this.hw = (this.hw ?? 0) + ((G?.on ? 1 : 0) - (this.hw ?? 0)) * (1 - Math.exp(-dt / .08)); if (!G || !(this.hw * w > .02)) return; const k = this.hw * w, B = this.frame(), d = B.u.scale(-1), amp = .25 + .75 * G.big;
+    const bend = (.13 * G.v - .10 * G.x) * amp * k; for (const b of ['spine_01', 'spine_02', 'spine_03']) this.n(b)?.rotate(B.r, -bend, Space.WORLD);      // (the chest answers the legs: open under the bar, hollow in front)
+    this.legs3.forEach((a, i) => { const m = this.measure(a); if (!m) return; const lag = i ? .10 : -.04, x = G.x, v = G.v - lag, flex = .16 + (.46 * x + .52 * v) * amp + lag * .8, kn = .22 + (.85 * clamp(-x * .6 - v * .7) + .18 * clamp(v)) * amp + (i ? .12 : 0);
+      const h = d.scale(Math.cos(flex)).addInPlace(B.f.scale(Math.sin(flex))).addInPlace(B.r.scale((i ? 1 : -1) * .045)).normalize(), len = Math.sqrt(m.Lu * m.Lu + m.Lf * m.Lf + 2 * m.Lu * m.Lf * Math.cos(kn)); V.LerpToRef(m.h, h, k, h); h.normalize();
+      const p = V.Cross(h, B.r); p.subtractInPlace(h.scale(V.Dot(p, h))).normalize(); if (V.Dot(p, B.f.scale(Math.cos(flex)).subtractInPlace(d.scale(Math.sin(flex)))) < 0) p.scaleInPlace(-1);
+      const o = this.keepLocal(a[2]); this.lay(a, m.S, h, m.d + (len - m.d) * k, m.Lu, m.Lf, p, 1); a[2].rotationQuaternion.copyFrom(o); a[2].computeWorldMatrix(true); });   // (the foot turns with its shin)
+  }
+  keepLocal(n) { return n.rotationQuaternion.clone(); }
   // the knees, after the feet have been placed (world/guard.js, the last layer of all)
   legs() {
     if (!this.on) return; const B = this.frame(), clip = /^M_/.test(this.L.ch.state.F || '');

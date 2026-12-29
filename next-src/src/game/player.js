@@ -129,7 +129,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   function endRush() {
     P.rush = false; P.rushLatch = !!input.rollHeld; ch.gear?.dash(false);
     const ml2 = Math.hypot(input.move.x, input.move.y);
-    if (P.ground && ml2 < .2 && !input.fire && !input.aim) { P.skidT = .7; opt.sound?.('slide', 1); P.vx *= .6; P.vz *= .6; }   // let go with no stick: a SKID STOP, one knee down, sliding to a halt
+    if (P.ground && ml2 < .2 && !input.fire && !input.aim) { P.skidT = .95; opt.sound?.('slide', 1); P.vx *= .74; P.vz *= .74; }   // let go with no stick: a SKID STOP, one knee down, sliding to a halt
     else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
   }
   // 0.54 the ground breaks under the base power (world/cracks.js); world.crack(at, k) for anything else that hits the ground (bolts)
@@ -724,7 +724,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (ch.feet) ch.feet.sink = (ch.limbs?.human?.sink ?? 0) + WEIGHT.gun.sink * (P.weight?.gunK ?? 0) + ((P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .085 + .055 * P.wardK : (ch.style?.burst ?? -1) >= 0 && ch.style.burst < BURST.hold ? .095 : (P.strikeT ?? 0) > .12 ? .1 : 0);   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
-      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: P.rush && P.ground, load: P.loadE ?? 0, wallN: onWall ? ww.n : null, wallLean: onWall ? ww.lean : 0, wallStill: onWall && (ww.speed ?? 0) < .4, turnRate: P.rushTurn ?? 0, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
+      ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: P.rush && (P.ground || !P.jumpedAir && (P.air ?? 0) < 1.1), /* (0.126 off a ledge in the dash he keeps his form through the drop; a jump has its own) */ load: P.loadE ?? 0, wallN: onWall ? ww.n : null, wallLean: onWall ? ww.lean : 0, wallUp: onWall ? ww.up || 0 : 0, wallStill: onWall && (ww.speed ?? 0) < .4, turnRate: P.rushTurn ?? 0, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,
         wall: P.wallRun > 0, vault: P.vaultT > 0, climb: P.mode === 'climb', glide: flight.on, flight: flight.k > .01 ? flight : null, knocked: P.knocked > 0, aiming: !!P.aiming || (P.ads ?? 0) > .2,
         dashing: P.rush, yaw: P.bodyYaw, world, pos: P.pos, aimPt: cam.position.add(cam.getDirection(Vector3.Forward()).scale(40)), charge: P.charge ?? 0, rushTop: RUSH.speed * (1 + SKATE.more * .6), leap: ch.air && !P.airRun ? 0 : P.leapK ?? 0,   // (0.97 the air-run is for the big leaps; a plain running jump is world/air.js)
         boltK: P.boltK ?? -1, boltThrow: P.boltThrowT ?? 0, boltDir: P.boltDir, wardK: P.wardK ?? -1, coilK: P.coilK ?? -1, coilSide: P.coilSide, strikeT: P.strikeT ?? 0, strikeSide: P.strikeSide, strikeDir: P.strikeDir, strikeK: P.strikeK ?? 1, guardT: P.guardT ?? 0, hookT: P.hookT ?? 0, waterY: opt.waterY, grass: world.tallGrass ? world.tallGrass(P.pos.x, P.pos.z) : 0 }); }

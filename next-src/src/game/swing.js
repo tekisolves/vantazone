@@ -52,7 +52,9 @@ export function makeSwing(P, world, hooks) {
       const y = -Math.sqrt(Math.max(.05, 1 - a.x * a.x - a.z * a.z)); h.mesh.position.set(h.at.x + a.x * h.len / 2, h.at.y + y * h.len / 2, h.at.z + a.z * h.len / 2); h.mesh.rotation.set(Math.atan2(-a.z, -y), 0, Math.asin(clamp(a.x, -1, 1))); } };
 
   // his hands are ON the bar: the body is moved so that they are, whatever the clip is doing (measured on the pose just shown)
-  S.pose = (ch, dt) => { const on = P.mode === 'swing' ? 1 : 0; S.k += (on - S.k) * (1 - Math.exp(-dt / .06)); if (P.mode === 'line') { ch.root.rotation.z += clamp(S.wob, -.16, .16); return; } if (!on || S.k < .01) { S.off = null; return; }
+  // (0.126 how far through the swing he really is, for world/hinge.js: x = behind .. in front, v = going back .. going forward, big = how wide it is)
+  S.pose = (ch, dt) => { { const w0 = Math.sqrt(SWING.g / Math.max(1, S.len || 2)), amp = Math.max(.12, Math.hypot(S.th, S.w / w0)), H = ch.hang || (ch.hang = { on: 0, x: 0, v: 0, big: 0 }), e = 1 - Math.exp(-dt / .05), real = P.mode === 'swing'; H.on = real ? 1 : 0; if (real) { H.x += (S.th / amp - H.x) * e; H.v += (S.w / w0 / amp - H.v) * e; H.big += (clamp(amp / .9, 0, 1) - H.big) * e; } else H.x = H.v = H.big = 0; }
+    const on = P.mode === 'swing' ? 1 : 0; S.k += (on - S.k) * (1 - Math.exp(-dt / .06)); if (P.mode === 'line') { ch.root.rotation.z += clamp(S.wob, -.16, .16); return; } if (!on || S.k < .01) { S.off = null; return; }
     ch.root.rotation.x = -S.th * .62; const L = ch.nodes['hand_l_' + ch.tag], R = ch.nodes['hand_r_' + ch.tag]; if (!L || !R) return; const mid = L.getAbsolutePosition().add(R.getAbsolutePosition()).scaleInPlace(.5).subtractInPlace(S.last || ch.root.position); if (!S.off) S.off = V(0, 2.05, 0); S.off.addInPlace(mid.subtractInPlace(S.off).scaleInPlace(1 - Math.exp(-dt / .03)));
     const at = S.grip.subtract(S.off); if (at.subtract(ch.root.position).length() < 1.6) Vector3.LerpToRef(ch.root.position, at, S.k, ch.root.position); S.last = (S.last || V(0, 0, 0)).copyFrom(ch.root.position); };
   return S;
