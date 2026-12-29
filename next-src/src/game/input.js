@@ -1,3 +1,4 @@
+import { PREFS } from '../prefs.js';
 // INPUT: one set of numbers for every device, read by the player each frame.
 //   move (x right, y forward, -1..1), look (dx, dy in radians this frame), fire / jump / sprint (held).
 // Keyboard + mouse (pointer lock), touch (the original game's controls: see TOUCH below),
@@ -232,6 +233,6 @@ export function makeInput(canvas, hud) {
     if (I.sprint || I.roll) I.crouch = false;
     if (I.mute) { I.move.x = I.move.y = I.look.dx = I.look.dy = I.mag = 0; for (const k of ['fire', 'pending', 'jump', 'sprint', 'aim', 'roll', 'rollHeld', 'pulse', 'pulseHeld', 'melee', 'meleeHeld', 'guardHeld', 'crouchHeld', 'reload', 'magic', 'holster', 'crouchTap']) I[k] = false; I.magicNext = I.magicPick = 0; }   // 0.67 (the spell book is showing a spell: he stands and casts)
   };
-  I.consumeLook = () => { const d = { dx: I.look.dx, dy: I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
+  I.consumeLook = () => { const d = { dx: I.look.dx, dy: PREFS.invert ? -I.look.dy : I.look.dy }; I.look.dx = I.look.dy = 0; return d; };
   return I;
 }

@@ -14,11 +14,15 @@ import { WORLD_LIGHT, VIEW, updateCharacterLight } from './toon.js';
 const cloth = (hz, calm, give, per) => ({ hz, calm, give, per, x: new Vector3(), v: new Vector3() });
 export const CLOTHS = { velvet: cloth(1.5, .42, .034, .0016), jacket: cloth(3.1, .55, .012, .0006), trousers: cloth(2.3, .50, .017, .0009) };
 export function moveCloths(ax, ay, az, dt) { for (const c of Object.values(CLOTHS)) { const w = 6.283 * c.hz, k = w * w, tx = [-ax * c.per, -ay * c.per * .7, -az * c.per], q = ['x', 'y', 'z']; for (let i = 0; i < 3; i++) { const n = q[i], goal = Math.max(-c.give, Math.min(c.give, tx[i])); let t = dt; while (t > 0) { const h = Math.min(t, .012); c.v[n] += ((goal - c.x[n]) * k - c.v[n] * 2 * c.calm * w) * h; c.x[n] += c.v[n] * h; t -= h; } c.x[n] = Math.max(-c.give, Math.min(c.give, c.x[n])); } } }
-export const PAINT = { key: new Vector3(-.55, .72, .62).normalize(), rim: new Vector3(.55, .35, -.80).normalize(), warm: new Color3(1.62, 1.44, 1.24), cool: new Color3(.40, .50, .70), under: new Color3(.30, .27, .30), rimCol: new Color3(.62, .86, 1.25), power: 0, t: 0 };
+export const PAINT = { key: new Vector3(-.55, .72, .62).normalize(), rim: new Vector3(.55, .35, -.80).normalize(), warm: new Color3(1.62, 1.44, 1.24), cool: new Color3(.40, .50, .70), under: new Color3(.30, .27, .30), rimCol: new Color3(.62, .86, 1.25), power: 0, t: 0, vantaLow: new Vector3(.05, .42, 1.55), vantaHigh: new Vector3(.55, 1.1, 1.9) };
+const NONE = [0, 0, 0, 0];
 const LIGHT = `
 {vec3 alb=pow(max(baseColor.rgb,vec3(0.)),vec3(2.2)),N=normalize(normalW),G=normalize(vNormalW),V=viewDirectionW;vec3 mx=texture2D(mixTex,vMixUV).rgb;
  if(lining>.5&&(gl_FrontFacing==(lining>1.5))&&(vHome.y<.45||(vHome.y>1.50&&abs(vHome.x)<.2)||V.y<-.12)){alb=vec3(.150,.0050,.0105)*(.75+.5*mx.r);mx=vec3(.72,.85,0.);}      // the inside of his clothes: crimson
  float ao=mix(1.,mx.r,.9),matte=mx.g,skin=isSkin*smoothstep(.02,.07,alb.r-alb.b);
+ // HIS DYES (world/custom.js): a = 1 the cloth's own light and dark in a new colour, 2 = a skin tone (it follows the painting, so lips, scars and brows stay)
+ {vec4 dy=pDye;/*D*/dy=vDye;/*d*/float bare=smoothstep(.02,.07,alb.r-alb.b)*step(alb.r,.62);/*D*/if(dy.a<1.5&&alb.g>.045&&pTone.a>1.)alb=mix(alb,alb*pTone.rgb,bare*isSkin);/*d*/
+  if(dy.a>1.5)alb=mix(alb,min(alb*dy.rgb,vec3(1.)),bare);else if(dy.a>.5){float l=dot(alb,vec3(.3,.59,.11)),mid=dy.a-1.;vec3 to=dy.rgb*mix(l,mid*1.6,smoothstep(1.4,5.,l/mid)*.7);alb=mix(to,alb,/*D*/isSkin*bare*step(.045,alb.g)*step(dy.a,1.5)+/*d*/0.);}}
  float sun=inWorld>.5?clamp(1.-numLights*(1.-aggShadow),0.,1.):clamp(shadow,0.,1.);                                                                         // his own hood, hair and arms shade him
  float br=(texture2D(mixTex,vMixUV*3.7).r-.8)*.05;                                                      // (the brush: the edge of the shade is never a ruler line)
  float h=dot(N,pKey)*.5+.5-(1.-ao)*.22+br;h=min(h,mix(.36,1.,sun)+.04*skin);
@@ -31,14 +35,15 @@ const LIGHT = `
  float f=1.-clamp(dot(N,V),0.,1.),r=max(dot(N,pRim),0.);c+=pRimC*pow(f,2.6)*r*(.05+alb*1.1)*ao*mix(1.,.8,skin);
  float way=abs(vHome.x)*1.1+abs(vHome.y-1.40),p=pow(.5+.5*sin(way*5.2-pTime*(1.5+3.*pPower)),4.);
  /*V*/if(velvet>.5){vec2 q=vMixUV;float inside=step(50.,q.x);q.x-=100.*inside;float side=capeW>0.?min(q.x,capeW-q.x):9.;vec2 sewn=vec2(0.);if(sewAt.z>0.)sewn=(q-sewAt.xy)/sewAt.z+.5;q.y=min(q.y,side);float nap=texture2D(mixTex,q*7.).r;float edge=smoothstep(.030,.026,q.y),line=smoothstep(.0022,.0010,abs(q.y-.0325));                     // VELVET: dark where you look straight into the pile, light along every fold's shoulder. A satin hem, and one bronze thread along it
-  vec3 deep=vec3(.118,.0032,.0085)*(.72+.56*nap);deep*=mix(.50,1.12,pow(f,.8));vec3 v=deep*(amb*1.05+pWarm*k)+pWarm*vec3(.17,.012,.022)*pow(f,2.6)*(.25+.75*a)*ao+pCool*vec3(.10,.014,.030)*pow(f,3.);
-  vec3 sat=vec3(.075,.0030,.0070)*(amb+pWarm*k)+pWarm*vec3(.22,.05,.05)*pow(max(dot(N,H),0.),26.)*a;v=mix(v,sat,edge);v=mix(v,vec3(.36,.20,.085)*(amb+pWarm*k)+pWarm*vec3(.5,.34,.18)*pow(max(dot(N,H),0.),18.)*a*.6,line*smoothstep(.012,.004,fwidth(q.y)));
+  vec3 vb=vec3(.118,.0032,.0085),vs=vec3(.17,.012,.022),vc=vec3(.10,.014,.030);if(pDye.a>.5){vec3 w=pDye.rgb*max(pDye.a-1.,.004);vb=w*.72;vs=w*1.05+.006;vc=w*.55+.008;}
+  vec3 deep=vb*(.72+.56*nap);deep*=mix(.50,1.12,pow(f,.8));vec3 v=deep*(amb*1.05+pWarm*k)+pWarm*vs*pow(f,2.6)*(.25+.75*a)*ao+pCool*vc*pow(f,3.);
+  vec3 sat=vb*.64*(amb+pWarm*k)+pWarm*vec3(.22,.05,.05)*pow(max(dot(N,H),0.),26.)*a;v=mix(v,sat,edge);v=mix(v,vec3(.36,.20,.085)*(amb+pWarm*k)+pWarm*vec3(.5,.34,.18)*pow(max(dot(N,H),0.),18.)*a*.6,line*smoothstep(.012,.004,fwidth(q.y)));
   if(sewAt.z>0.&&inside<.5&&sewn.x>0.&&sewn.x<1.&&sewn.y>0.&&sewn.y<1.){vec2 su=vec2(sewn.x,1.-sewn.y);float k=texture2D(sewMask,su).r;float up=texture2D(sewMask,su+vec2(-.004,-.004)).r,dn=texture2D(sewMask,su+vec2(.004,.004)).r;
    vec3 t=pow(texture2D(sewCol,su).rgb,vec3(2.2));float gold=smoothstep(.10,.35,t.r-t.b);float st=(sewn.x*.82+sewn.y*.57)*230.;float sw=fwidth(st);float rows=mix(.5+.5*sin(st*6.283),.5,smoothstep(.25,.7,sw));
    vec3 th=t*(amb*1.1+pWarm*k3)*(.74+.40*rows);th+=pWarm*mix(vec3(.10,.11,.12),vec3(.75,.50,.20),gold)*pow(max(dot(N,H),0.),mix(14.,22.,gold))*(.35+.65*rows)*a;th*=1.+.55*clamp(k-dn,-1.,1.)-.45*clamp(k-up,-1.,1.);
    v*=1.-.35*smoothstep(0.,.5,k)*(1.-smoothstep(.5,1.,k));v=mix(v,th,smoothstep(.35,.65,k));}
-  c=v+pRimC*pow(f,3.)*r*vec3(.30,.05,.07)*ao;}/*v*/
- float glow=smoothstep(.16,.62,mx.b)*(1.-step(.5,velvet));vec3 van=mix(vec3(.05,.42,1.55),vec3(.55,1.1,1.9),clamp(p*.6+pPower*.5,0.,1.));
+  c=v+pRimC*pow(f,3.)*r*(vs*1.6+.03)*ao;}/*v*/
+ float glow=smoothstep(.16,.62,mx.b)*(1.-step(.5,velvet));vec3 van=mix(pVanL,pVanH,clamp(p*.6+pPower*.5,0.,1.));
  c=c*(1.-.8*glow)+van*glow*(.55+.75*p+1.3*pPower);
  // THE DRAWING (28 Dec 2026): what a pencil and a brush pen leave behind. Two layers of slanted strokes that sit ON him (they move with the cloth, they never swim over the screen),
  // closest together where the shade is deepest; ink gathers in the folds. Strokes thinner than a pixel fade out by themselves, so far off he is clean
@@ -51,12 +56,13 @@ const LIGHT = `
   c*=1.-.55*smoothstep(.55,.20,ao)*(1.-glow);}
  color.rgb=pow(max(c,vec3(0.)),vec3(.4545));}
 `.replace(/\/\/.*$/gm, '');      // (the notes are for people: a ; inside one would cut the shader in two)
-export function painted(scene, name, { color, normal, mix, skin = 0, bump = 1, lining = 0, world = 0, velvet = 0, sway = 0, sewn = null }) {
+export function painted(scene, name, { color, normal, mix, skin = 0, bump = 1, lining = 0, world = 0, velvet = 0, sway = 0, sewn = null, dyed = 0 }) {
   const m = new CustomMaterial(name, scene); m.diffuseTexture = color; if (normal) { m.bumpTexture = normal; normal.level = bump; } m.specularColor = new Color3(0, 0, 0); m.useAlphaFromDiffuseTexture = false;
   m.AddUniform('mixTex', 'sampler2D', mix); const P = world ? inWorld(scene) : PAINT; for (const [n, v] of [['pKey', P.key], ['pRim', P.rim], ['pWarm', P.warm], ['pCool', P.cool], ['pUnder', P.under], ['pRimC', P.rimCol]]) m.AddUniform(n, 'vec3', v);
+  m.AddUniform('pDye', 'vec4', new Vector4(0, 0, 0, 0)); m.AddUniform('pTone', 'vec4', new Vector4(0, 0, 0, 0)); m.AddUniform('pVanL', 'vec3', PAINT.vantaLow); m.AddUniform('pVanH', 'vec3', PAINT.vantaHigh);
   for (const n of ['pPower', 'pTime', 'isSkin', 'lining', 'inWorld', 'velvet']) m.AddUniform(n, 'float', 0);
-  m.Vertex_Definitions('varying vec3 vHome;varying vec2 vMixUV;'); m.Vertex_MainEnd('vHome=position;vMixUV=uv;'); m.Fragment_Definitions('varying vec3 vHome;varying vec2 vMixUV;');
-  m.Fragment_Before_Fog(velvet ? LIGHT : LIGHT.replace(/\/\*V\*\/[\s\S]*?\/\*v\*\//, '')); m.onBindObservable.add(() => { const e = m.getEffect(); e.setFloat('pPower', PAINT.power); e.setFloat('pTime', PAINT.t); e.setFloat('isSkin', skin); e.setFloat('lining', lining); e.setFloat('inWorld', world); e.setFloat('velvet', velvet); });
+  if (dyed) m.AddAttribute('dye'); m.Vertex_Definitions('varying vec3 vHome;varying vec2 vMixUV;' + (dyed ? 'attribute vec4 dye;varying vec4 vDye;' : '')); m.Vertex_MainEnd('vHome=position;vMixUV=uv;' + (dyed ? 'vDye=dye;' : '')); m.Fragment_Definitions('varying vec3 vHome;varying vec2 vMixUV;' + (dyed ? 'varying vec4 vDye;' : ''));
+  const L = dyed ? LIGHT : LIGHT.replace(/\/\*D\*\/[\s\S]*?\/\*d\*\//g, ''); m.Fragment_Before_Fog(velvet ? L : L.replace(/\/\*V\*\/[\s\S]*?\/\*v\*\//, '')); m.onBindObservable.add(() => { const e = m.getEffect(); e.setFloat('pPower', PAINT.power); e.setFloat('pTime', PAINT.t); e.setFloat('isSkin', skin); e.setFloat('lining', lining); e.setFloat('inWorld', world); e.setFloat('velvet', velvet); const d = m.vzDye, t = m.vzSkin; e.setFloat4('pDye', ...(d || NONE)); e.setFloat4('pTone', ...(t || NONE)); });
   // something embroidered on the velvet (sewn: { color, mask, wide(), at: [share of the way round, metres up from the hem], size }): raised silk and gold thread, stitched in rows
   if (velvet) { m.AddUniform('sewCol', 'sampler2D', sewn?.color || color); m.AddUniform('sewMask', 'sampler2D', sewn?.mask || mix); m.AddUniform('sewAt', 'vec4', new Vector4(0, 0, 0, 0)); m.AddUniform('capeW', 'float', 0); m.onBindObservable.add(() => { const e = m.getEffect(), w = sewn?.wide() || 0; e.setFloat('capeW', w); e.setFloat4('sewAt', sewn ? sewn.at[0] * w : 0, sewn ? sewn.at[1] : 0, sewn && w ? sewn.size : 0, 0); }); }
   // HIS CLOTHES HAVE WEIGHT: when he starts, stops, turns or lands, each cloth is left behind a little and settles, at its own pace (CLOTHS, updated in world/wholebody.js)

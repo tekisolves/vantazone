@@ -15,7 +15,7 @@ const of = (h, k = 1, a = 1) => { const c = lin(h).map(v => v * k); c.push(a); r
 const C = { stone: of(PAL.stone), ledge: of(PAL.stone, .82), wood: of(PAL.timber, 1, .6), woodL: of(PAL.timber, 2.0, .6), iron: of(PAL.iron), tile: of(PAL.tile, 1, .8), dark: of('#1c222c', 1, .4), lit: of('#c98a4a', 1, .2), vanta: of(PAL.vanta, 1, 0), bone: of(PAL.bone), clay: of('#8a5a43'), leaf: of(PAL.moss), indigo: of(PAL.indigo), crimson: of(PAL.crimson) };
 const CLOTH = [PAL.crimson, PAL.indigo, PAL.bone, PAL.crimson, '#5b5f66'];
 
-class Pile { constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.u = []; }
+export class Pile { constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.u = []; }
   quad(a, b, c, d, col, al = null, uv = null) { const o = this.p.length / 3, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     [a, b, c, d].forEach((q, k) => { this.p.push(...q); this.n.push(n[0] / l, n[1] / l, n[2] / l); this.c.push(col[0], col[1], col[2], al ? 1 - al[k] : col[3] ?? 1); this.u.push(...(uv ? uv[k] : [.5, .5])); }); this.i.push(o, o + 2, o + 1, o, o + 3, o + 2); }   // (Babylon is left-handed: this winding faces out)
   mesh(scene, name, mat) { const m = new Mesh(name, scene), v = new VertexData(); v.positions = this.p; v.normals = this.n; v.colors = this.c; if (this.u.length) v.uvs = this.u; v.indices = this.i; v.applyToMesh(m); m.material = mat; m.isPickable = false; m.hasVertexAlpha = false; m.freezeWorldMatrix(); return m; } }

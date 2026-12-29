@@ -9,16 +9,17 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { runnerScarf } from './cape.js';
+import { makeCustom } from './custom.js';
 import { painted, outline, PAINT, moveCloths } from '../style/painted.js';
 
 // the emblem of the Voice's order on the back of the half cape (build/emblem/voice.py): at = [how far round the cloth from its front edge 0..1, metres up from the hem], size in metres
 export const VOICE = { at: [.695, .485], size: .60 };
 export async function loadWhole(scene, name, tier) {
-  const dir = './' + name + '/', small = tier && tier.name !== 'HIGH' ? '_s' : '', [box, fit] = await Promise.all([LoadAssetContainerAsync(dir + name + '.glb', scene), fetch(dir + 'match.json').then(r => r.json())]);
+  const dir = './' + name + '/', small = tier && tier.name !== 'HIGH' ? '_s' : '', [box, fit, garments] = await Promise.all([LoadAssetContainerAsync(dir + name + '.glb', scene), fetch(dir + 'match.json').then(r => r.json()), fetch(dir + 'garments.json').then(r => r.json())]);
   const pic = (n, wrap) => { const t = new Texture(dir + n + '.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = small ? 4 : 8; if (!wrap) t.wrapU = t.wrapV = 0; return t; };
   const cloth = { color: pic('o_color' + small), normal: pic('o_normal' + small), mix: pic('o_mix' + small) }, face = { color: pic('h_color' + small), normal: pic('h_normal'), mix: pic('h_mix') }, locs = { color: pic('l_color', 1), normal: pic('l_normal', 1), mix: pic('l_mix', 1) };
   const seam = { w: 0 }; function velvet(lie, sway) { const c = pic('s_color', 1), n = pic('s_normal', 1), x = pic('s_mix', 1); for (const t of [c, n]) t.uScale = t.vScale = 7; return painted(scene, lie ? 'v5scarf' : 'v5cape', { color: c, normal: n, mix: x, bump: .55, world: 1, velvet: 1, sway, sewn: lie ? null : { color: pic('voice'), mask: pic('voice_a'), wide: () => seam.w, at: VOICE.at, size: VOICE.size } }); }
-  const M = { outfit: painted(scene, 'v5cloth', { ...cloth, skin: 1, lining: 2, world: 1, sway: 1 }), head: painted(scene, 'v5skin', { ...face, skin: 1, world: 1 }), locs: painted(scene, 'v5hair', { ...locs, world: 1 }), shades: painted(scene, 'v5glass', { ...cloth, world: 1 }), crest: painted(scene, 'v5crest', { color: pic('crest'), mix: pic('crest_mix'), world: 1, sway: 1 }), scarf: velvet(1, 2), cape: velvet(0, 0) };
+  const M = { outfit: painted(scene, 'v5cloth', { ...cloth, skin: 1, lining: 2, world: 1, sway: 1, dyed: 1 }), head: painted(scene, 'v5skin', { ...face, skin: 1, world: 1 }), locs: painted(scene, 'v5hair', { ...locs, world: 1 }), shades: painted(scene, 'v5glass', { ...cloth, world: 1 }), crest: painted(scene, 'v5crest', { color: pic('crest'), mix: pic('crest_mix'), world: 1, sway: 1 }), scarf: velvet(1, 2), cape: velvet(0, 0) };
   M.cape.vzCull = true;
   for (const m of Object.values(M)) { m.backFaceCulling = !!m.vzCull; m.twoSidedLighting = !m.vzCull && m !== M.scarf; }
   const LINE = { outfit: .0019, head: .0011, locs: .0009, shades: .0007, crest: .0005, scarf: .0021 }, parts = [];
@@ -39,6 +40,7 @@ export async function loadWhole(scene, name, tier) {
     out.shades.setEnabled(false); ch.whole = { ...out, skeleton: sk, holster: fit.holster, shadesOn: v => out.shades.setEnabled(v) };
     // the scarf: what is wound round him, and its long end, which is real moving cloth. Both come off together
     if (out.scarf && fit.scarfTop) { const T = Matrix.FromArray(fit.bones.spine_03), top = fit.scarfTop.map(q => Vector3.TransformCoordinates(Vector3.FromArray(q), T).asArray()), end = runnerScarf(ch, top, M.cape); seam.w = end.wide; outline(end, .0021); ch.capes = [...(ch.capes || []), out.scarf, end]; ch.whole.end = end; ch.whole.scarfOn = v => { out.scarf.setEnabled(v); end.vzOff = !v; }; }
+    makeCustom(ch, M, garments, ch.look?.locked);                     // (his dyes and what he has on: world/custom.js)
     const was = new Vector3(), vel = new Vector3(), acc = new Vector3(), now = new Vector3(), chest = ch.nodes['spine_02_' + ch.tag]; let first = true;
     scene.onBeforeRenderObservable.add(() => { const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000); if (!(dt > 0) || !ch.root.isEnabled()) return; now.copyFrom(chest.getAbsolutePosition()); if (first || Vector3.DistanceSquared(now, was) > 25) { first = false; was.copyFrom(now); vel.setAll(0); return; }
       const e = 1 - Math.exp(-dt / .035), vx = (now.x - was.x) / dt, vy = (now.y - was.y) / dt, vz = (now.z - was.z) / dt, ox = vel.x, oy = vel.y, oz = vel.z; vel.x += (vx - vel.x) * e; vel.y += (vy - vel.y) * e; vel.z += (vz - vel.z) * e; was.copyFrom(now);

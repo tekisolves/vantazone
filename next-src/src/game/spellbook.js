@@ -7,19 +7,14 @@
 // that worked stays in his hand, so you can never break a spell in a fight.
 // Everything works with a thumb, a mouse, the arrow keys, or a controller (the same focus moves for all: step() below).
 import { read, price, WORDS, LIMIT, KNOWS } from './spell.js';
+import { IDEAS } from './spelldata.js';
 import { makePractice } from './practice.js';
 import { SPELLS } from './magic.js';
 import { INK, TYPE, MOTION, slash, vt } from '../style/identity.js';
 
 const KEEP = 'vz_spells', HUE = { yari: INK.halo, situ: INK.signal, tave: INK.bone, en: INK.signal };
 // ready-made spells to learn from: load one, then change it
-export const IDEAS = [
-  ['WILDFIRE', 'every hit throws four more', 'yari(size=1, speed=50)\non hit:\n  yari(size=.4, count=4)'],
-  ['COME HERE', 'pull him in, then blow him away', 'situ(reach=30)\non hit:\n  wait(.3)\n  en(power=1.4, size=4)'],
-  ['TIME BOMB', 'stop them, fill them with fire, let go', 'tave(size=9, time=2, slow=1)\nrepeat 3:\n  yari(size=.6, speed=70)\n  wait(.25)'],
-  ['CLIMBING FIRE', 'each one bigger than the last', 'repeat 4:\n  yari(size=i * .4, speed=55)\n  wait(.15)'],
-  ['READ THE ROOM', 'close: push them off. Far: burn them', 'if near < 5:\n  en(power=1.5, size=6)\nelse:\n  yari(size=1.5, count=3, spread=12)'],
-];
+export { IDEAS };
 const ADD = { yari: ['yari(size=1, speed=45)'], situ: ['situ(reach=28)'], tave: ['tave(size=5, time=2)'], en: ['en(power=1, size=5)'], 'on hit': ['on hit:', '  yari(size=.5)'], repeat: ['repeat 3:', '  yari(size=.5)', '  wait(.2)'], if: ['if near < 6:', '  en(power=1, size=5)'], wait: ['wait(.3)'] };
 const ADDS = { yari: 'fire', situ: 'thread', tave: 'still', en: 'push', 'on hit': 'when it lands', repeat: 'again', if: 'only when', wait: 'pause' };
 

@@ -5,17 +5,12 @@
 // A SPELL IS ITS CODE (game/spell.js reads it, game/spellfx.js does it). Changing the text below changes the spell; the player will be able to
 // do the same from inside the game. What a spell costs is worked out from what it does, never typed in by hand.
 import { read, start, price, cost } from './spell.js';
+import { SPELLS } from './spelldata.js';
 import { makeSpellFx } from './spellfx.js';
 
 export const MAGIC_ON = true;
 export const CAST = { wind: .13, gap: .32 };   // s from the key to the word leaving his hand (the arm is coming up); s between casts
-export const SPELLS = {
-  ember: { name: 'EMBER', word: 'yari', about: 'A fire that leaps to the next trooper.', code: `yari(size=1.2, speed=48)
-on hit:
-  yari(size=.5)` },
-  thread: { name: 'THREAD', word: 'situ', about: 'Drags a trooper to you, or you to a wall.', code: `situ(reach=32, pull=1)` },
-  stillness: { name: 'STILLNESS', word: 'tave', about: 'Time stops. Your blows wait, then all land at once.', code: `tave(size=7, time=3, slow=.95)` },
-};
+export { SPELLS };
 export function makeMagic({ scene, player, combat, world, tier, hud, sound = () => {} }, { on = MAGIC_ON } = {}) {
   const fx = makeSpellFx({ scene, player, combat, world, tier, sound, feed: t => hud?.feed?.(t, true) });
   const spells = Object.entries(SPELLS).map(([id, s]) => ({ id, ...s, steps: null, error: null, price: null })), live = [];

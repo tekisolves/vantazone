@@ -1,5 +1,26 @@
 # VANTA ZONE NEXT: changes
 
+## 0.122.0 The front door (29 Dec 2026)
+The site's first page is now a real main menu. The first game (v2.11) was not deleted: it lives at `/classic/` and is the first room of Battle Royale.
+
+| I want to change... | File |
+|---|---|
+| a screen, a button, the words | `VIEWS` and `DO` in `front/app.js` |
+| the look of the menu | `front/app.css` |
+| the paintings behind it | `tools/front/plates.py` (finish) on screenshots of `next/?street` |
+| the ink strokes | `tools/front/brush.py` |
+| the modes, rooms and chapters | `MODES`, `ROOMS`, `CHAPTERS` in `front/app.js` |
+| his colours, ready-made looks, what can come off | `GARMENTS`, `PRESETS` in `src/world/lookdata.js` |
+| the terrace he stands on in the menu | `src/wardrobe.js` (`next/?wardrobe`) |
+| the first two minutes | `STEPS` in `src/lesson.js` (`next/?street&walk&lesson`) |
+| a setting | `src/prefs.js`, `SETS` in `front/app.js`, and the place that uses it |
+
+- Build both: `./build.sh`. Tests: `tests/front.py` (32 checks), `tests/lesson.py`, `tests/heroes.py`.
+- **The hero is v5 in every mode** (`WEARS` in `src/world/heroes.js`). In the campaign his scarf, straps and chest mark are locked until earned (`v5start`).
+- **Head to toe**: nine garments on one mesh, found by `tools/runner5/garments.py`. Each vertex carries its dye, so a look costs no extra draws. Skin, locs, scarf and the Vanta thread dye too.
+- **Signing in** is a profile on this device (`front/store.js`): several people, a signature, and a carry code to move to another device. There is no server, so there is no password.
+- The menu writes the same saved keys the game reads: `vz_look`, `vz_loadout`, `vz_spells`, `vz_form`, `vz_kits`, `vz_hud`, `vz_set`, `vz_pace`, `vz_sens`, `vznView`, `vznMute`.
+
 ## One street, two looks (branch look-test, sandbox only, 28 Dec 2026)
 Open `next/?street` (or `?street=now`). One button switches the main street between NOW and PAINTED INK. Not in the game.
 

@@ -170,5 +170,7 @@ export async function streetShow(engine, tier) {
     setInterval(() => { note.textContent = `${engine.getFps().toFixed(0)} fps, ${Math.round(scene.getActiveIndices() / 3000)}k triangles${S.found ? `, ${S.found} of ${sparks.length} sparks` : ''}${S.run ? '. ' + LEGS[S.run.k]?.say : ''}`; }, 500);
     return { mark() { for (const b of el.querySelectorAll('button')) { const k = b.dataset.k; b.setAttribute('aria-pressed', k === 'now' ? !S.ink : k === 'ink' ? !!S.ink : k === 'walk' ? S.walk : k === 'run' ? !!S.run : !S.walk && k === 'v-' + S.view); if (k === 'walk') b.textContent = S.walk ? 'Stop' : 'Walk'; } } }; }
   look(false); look(Q.get('street') !== 'now'); view(VIEWS[Q.get('view')] ? Q.get('view') : 'street');
-  scene.street = { S, look, view, walk, run, VIEWS, LEGS, sparks, input, dress, W, ks, WASH, P, town }; scene.player = P; return scene;
+  scene.street = { S, look, view, walk, run, VIEWS, LEGS, sparks, input, dress, W, ks, WASH, P, town }; scene.player = P;
+  // from the menu: straight into walking, in painted ink, and the first time with the lesson (lesson.js)
+  if (Q.has('walk')) { walk(true); if (Q.has('lesson')) (await import('./lesson.js')).lesson(scene, { P, S, input, sparks, engine }); } return scene;
 }

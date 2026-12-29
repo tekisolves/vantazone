@@ -4,6 +4,7 @@
 //    plenty of headroom -> render more. Pixels are the main cost on phone GPUs, so this is the biggest lever.
 // Override for testing: add ?q=low / ?q=mid / ?q=high to the URL.
 
+import { PREFS } from './prefs.js';
 export const TIERS = {
   low:  { name: 'LOW',  maxScale: 1.75, minScale: 1.0, shadows: false, antialias: false, post: false },
   mid:  { name: 'MID',  maxScale: 1.8, minScale: 1.0, shadows: true,  antialias: false, post: true  },
@@ -14,13 +15,13 @@ export const TIERS = {
 function gpuName() { try { const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'); const n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return n; } catch (e) { return ''; } }
 const strongGpu = () => /Adreno.*\b(6[5-9]\d|7[3-9]\d|8\d\d)|Mali-G(7[7-9]|[67]1[05]|72\d)|Immortalis|Xclipse|Apple (GPU|A1[4-9]|M\d)/i.test(gpuName());
 export function pickTier() {
-  const q = new URLSearchParams(location.search).get('q');
+  const asked = new URLSearchParams(location.search).get('q'), q = asked || (PREFS.quality !== 'auto' ? PREFS.quality : null);   // (0.122: the menu's PICTURE setting; ?q= still wins)
   const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer:coarse)').matches;
   // 0.10 PHONE PATH (all phone tiers): draw straight to the screen with the GPU's own 4x MSAA and no post-process chain.
   // Phone GPUs are tile-based: MSAA on the screen buffer resolves inside the tile, while a post chain (render to a
   // texture, FXAA, copy) costs a full-screen read + write every frame. So phones get cleaner edges for less work.
   // Tone mapping and the colour grade still run, inside each material's shader. (Arm Mali GPU best-practices guide.)
-  if (q && TIERS[q]) return { ...TIERS[q], phone: new URLSearchParams(location.search).has('phone') || (phone && q !== 'high') };
+  if (q && TIERS[q]) return { ...TIERS[q], phone: new URLSearchParams(location.search).has('phone') || (phone && !(asked && q === 'high')) };
   const cores = navigator.hardwareConcurrency || 4;
   // 0.43: core count says nothing about a phone's GRAPHICS chip (nearly every cheap phone has 8 cores), and it was putting the
   // Motorola on MID: shadows and 4x the draw calls. Now the chip's own name decides, and anything unknown gets LOW.

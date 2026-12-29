@@ -1,6 +1,7 @@
 // PLAYER: third-person, over the right shoulder (the default view in Fortnite / most TPS).
 // Movement in metres per second, gravity, jump, 15 cm steps (kerbs) taken without jumping, and walls you can't
 // walk through (circle vs the street's collider boxes). The body turns to face where you aim.
+import { PREFS } from '../prefs.js';
 import { makeTumble } from './tumble.js';
 import { SKATE, built, topOf, timeForOthers } from './skate.js';
 import { PALMS } from '../world/palms.js';
@@ -796,7 +797,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     if (fpK > 0) { P.ww = ww; P.fps.camera(dt, look, solidAt);
       const m = P.fps.eye, d = .85; P.fps.nearWall = solidAt(m.x + look.x * d, m.y + look.y * d - .05, m.z + look.z * d) || solidAt(m.x + look.x * .5, m.y + look.y * .5 - .05, m.z + look.z * .5); }   // 0.69 through his eyes (game/fps.js)
     // camera shake (hero landing, signal pulse): small, quick, decays; never on the aim itself
-    if (P.shake > 0) { P.shake = Math.max(0, P.shake - dt * 2.2); const a = P.shake * P.shake * .09; cam.position.x += (Math.random() - .5) * a; cam.position.y += (Math.random() - .5) * a; }
+    if (P.shake > 0) { P.shake = Math.max(0, P.shake - dt * 2.2); const a = P.shake * P.shake * .09 * PREFS.shake; cam.position.x += (Math.random() - .5) * a; cam.position.y += (Math.random() - .5) * a; }
     if (P.photo) {   // (tests / screenshots: a camera in front of the hero, looking back at him; P.photo = {d, h, a})
       const a = P.yaw + (P.photo.a || 0), d = P.photo.d || 2.2, c = new Vector3(P.pos.x + Math.sin(a) * d, P.pos.y + (P.photo.h ?? 1.45), P.pos.z + Math.cos(a) * d);
       cam.position.copyFrom(c); cam.setTarget(new Vector3(P.pos.x, P.pos.y + (P.photo.th ?? 1.2), P.pos.z)); }

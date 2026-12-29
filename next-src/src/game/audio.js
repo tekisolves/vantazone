@@ -1,3 +1,4 @@
+import { PREFS } from '../prefs.js';
 // SOUND (0.45): most sounds are made here in code (WebAudio). 0.56: the powers and the fists also play recorded CC0 sounds (public/sfx,
 // credits in public/sfx/CREDITS.md: Kenney, Independent.nu, artisticdude, bart), layered over the coded ones. They load after the first
 // click / touch (about 380 KB); until they're in, or if one fails, the coded sound plays alone. Never a crash, never a wait.
@@ -19,10 +20,10 @@ export function makeAudio() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC();
     const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
-    out = ac.createGain(); out.gain.value = muted ? 0 : .8; out.connect(comp);
+    out = ac.createGain(); out.gain.value = muted ? 0 : PREFS.master; out.connect(comp);
     // everything of the world goes through one filter: in a STILLNESS it closes (you are underwater), and opens the instant time starts. 'clear' goes round it
-    dull = ac.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 20000; dull.connect(out); clear = ac.createGain(); clear.connect(out);
-    fx = ac.createGain(); fx.connect(dull); music = ac.createGain(); music.gain.value = .5; music.connect(dull);
+    dull = ac.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 20000; dull.connect(out); clear = ac.createGain(); clear.gain.value = PREFS.sfx; clear.connect(out);
+    fx = ac.createGain(); fx.gain.value = PREFS.sfx; fx.connect(dull); music = ac.createGain(); music.gain.value = PREFS.music * .84; music.connect(dull);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // wind: looped noise through a soft filter that breathes
     const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; windG = ac.createGain(); windG.gain.value = .05; s.connect(f); f.connect(windG); windG.connect(out); s.start();
@@ -31,7 +32,7 @@ export function makeAudio() {
   }
   for (const e of ['pointerdown', 'keydown', 'touchstart']) addEventListener(e, start, { passive: true });
   addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat) toggle(); });
-  function toggle() { muted = !muted; try { localStorage.vznMute = muted ? '1' : '0'; } catch (e) { } if (out) out.gain.value = muted ? 0 : .8; return muted; }
+  function toggle() { muted = !muted; try { localStorage.vznMute = muted ? '1' : '0'; } catch (e) { } if (out) out.gain.value = muted ? 0 : PREFS.master; return muted; }
 
   // building bricks: a tone that slides, and a burst of filtered noise
   function tone(f0, f1, dur, vol, type = 'sine', at = 0, bus = dest || fx, attack = .004) {

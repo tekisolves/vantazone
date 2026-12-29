@@ -105,7 +105,9 @@ HEROES.v4 = { ...HEROES.v3, flow: 1, wears: {
 // v5 (28 Dec 2026, Khaya: "that's him"): a finished person made from real parts (tools/runner5), worn over the game's own body (world/wholebody.js), so he has every move and power.
 // What is in `wears` is never seen: it tells the game he has a holster (and where a gun hangs), nothing more. All that he wears is part of him.
 HEROES.v5 = { ...HEROES.v4, whole: 'runner5', extras: { light: VANTA_BLUE }, wears: { hair: HEROES.v4.wears.hair, thighR: HEROES.v4.wears.thighR } };
-// THE STORY'S START: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.
+// v5 IN THE STORY (0.122): the same man on his first day. What he has to earn is not on him yet (locked: world/custom.js), and like `start` he has nowhere to carry a gun
+HEROES.v5start = { ...HEROES.v5, stow: true, locked: ['scarf', 'crest', 'gear'], wears: { hair: HEROES.v4.wears.hair } };
+// THE STORY'S START BEFORE 0.122: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.
 // stow: he has no holster, so any gun is put away out of sight and his hands are empty (without it the game would put one in his hand)
 HEROES.start = { ...HEROES.v2, cape: null, scarf: false, stow: true, wears: {
   hair: HEROES.v2.wears.hair, legs: HEROES.v2.wears.legs, hands: HEROES.v2.wears.hands, feet: HEROES.v2.wears.feet, ear: HEROES.v2.wears.ear,
@@ -123,7 +125,9 @@ export const EARNED = {
 };
 export const HAS = [];   // what he has earned so far (Chapter 1: nothing)
 // who he is in each part of the game
-export const WEARS = { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' };
+// 0.122 (Khaya: "set that character as the default character"): v5 everywhere. Before: { campaign: 'start', explore: 'coat', ring: 'v2', other: 'coat' }
+export const WEARS = { campaign: 'v5start', explore: 'v5', ring: 'v5', other: 'v5' };
 const Q = new URLSearchParams(globalThis.location?.search || ''), asked = Q.get('hero') || (Q.has('runner') || Q.has('street') || Q.has('skree') || Q.has('hena') || globalThis.VZ_RUNNER ? 'v5' : null);   // (next/?runner = his own page: src/runnerShow.js)
-for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape; }
+for (const name of Q.has('has') ? Q.get('has').split(',') : HAS) { const e = Object.hasOwn(EARNED, name) && EARNED[name], h = HEROES.start; if (!e) continue; Object.assign(h.wears, e.wears); for (const slot of e.off || []) delete h.wears[slot]; if (e.cape) h.cape = e.cape;
+  const v = HEROES.v5start; v.locked = v.locked.filter(k => k !== { jacket: 'gear', scarf: 'scarf', holster: 'crest' }[name]); if (name === 'holster') { v.wears.thighR = HEROES.v4.wears.thighR; v.stow = false; } }
 export const HERO = Object.hasOwn(HEROES, asked || '') ? asked : WEARS[Q.has('ring') ? 'ring' : Q.has('campaign') ? 'campaign' : Q.has('explore') ? 'explore' : 'other'];
