@@ -424,7 +424,8 @@ export function makeStyle(scene, ch) {
     // stillness of somebody who isn't worried. Two beats, like a person: the gun hand goes behind the hip first, THEN the arms close.
     // Every target is measured from his chest, so breathing and the coat carry them along.
     ez('foldW', p.fold, p.fold ? .16 : .07); p.stow += ((p.fold || p.away ? 1 : 0) - p.stow) * (1 - Math.exp(-dt / .12));
-    if (ch.holster && ch.holster.auto) { if (p.fold) ch.holster.put(); }   // 0.51: a real holster: the gun goes in it (and stays until he draws)
+    if (ch.holster && ch.holster.auto) { if (p.fold) ch.holster.put(); else if (ch.holster.inHand && ch.gear?.gun && !ch.gear.gun.isEnabled(false)) ch.gear.gun.setEnabled(true); }   // (0.124: put away while the holster was off duty, it stayed unseen when he drew it again)
+       // 0.51: a real holster: the gun goes in it (and stays until he draws)
     else if (ch.gear?.gun) { const show = p.stow < .55; if (ch.gear.gun.isEnabled(false) !== show) ch.gear.gun.setEnabled(show); }
     // ---- 0.54 AT EASE (replaces the folded arms, Khaya 18 Dec). Left alone: the gun goes into the holster first, THEN the right hand settles
     // on his hip (heel of the hand on the belt, fingers forward and down, thumb back, elbow out to the side) and the left arm hangs loose,
@@ -432,7 +433,10 @@ export function makeStyle(scene, ch) {
     // from his chest, so breathing and the weight shift carry it.
     { const inH = !ch.holster || ch.holster.state === 'in'; p.easeH = (p.easeH ?? 0) + ((p.fold && inH ? 1 : 0) - (p.easeH ?? 0)) * (1 - Math.exp(-dt / (p.fold && inH ? .22 : .08)));
       // the Runner v5 has his own way of standing (world/presence.js), from the moment he stops
-      if (ch.whole) { const Pr = p.presence || (p.presence = makePresence()); refresh(neck); p.present = Pr.update(dt, !!p.rest && inH && !ch.state.F && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1), breath, { C: spine[2].getAbsolutePosition(), R, U, F, armIK, orient: orientBone, HAND, rot, spine, neck, head, refresh, hands: { r: ARM.r[2], l: ARM.l[2] } }); ch.whole.idleGlow = Pr.glow; p.easeH = 0; }
+      if (ch.whole) { const Pr = p.presence || (p.presence = makePresence()); refresh(neck); p.present = Pr.update(dt, !!p.rest && inH && !ch.state.F && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1), breath, { C: spine[2].getAbsolutePosition(), R, U, F, armIK, orient: orientBone, HAND, rot, spine, neck, head, refresh, hands: { r: ARM.r[2], l: ARM.l[2] } }); ch.whole.idleGlow = Pr.glow; p.easeH = 0;
+        // 0.124 talking: captured hands over his own stand (world/gesture.js), and the head goes with the words (world/face.js)
+        if (ch.gesture) { const free = inH && !ch.state.F && p.v < 2.2 && p.airW < .1 && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1) && !(ch.wallK > .05); if (ch.gesture.update(dt, free)) { refresh(neck); if (ch.gesture.w > .05) Pr.hands = ch.gesture.hands; } }
+        if (ch.face) { const q = ch.face.nod; if (Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) > 1e-3) { rot(neck, R, q.x * .4 * SIGN); rot(head, R, q.x * .6 * SIGN); rot(head, U, q.y); rot(head, F, q.z); refresh(neck); } } }
       const t = ch.whole ? 0 : Math.min(p.foldW, p.easeH);
       if (t > .002) { refresh(neck); const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), b = Math.sin(breath) * .005, e = t * t * (3 - 2 * t);
         if (head && p.look) rot(spine[2], U, p.look * .18 * e);                                                                          // (the chest follows the glance a little)
