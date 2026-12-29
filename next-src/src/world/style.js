@@ -18,6 +18,7 @@
 //   arms      both arms placed by angle (upper arm swing + elbow bend) and 2-bone aim, swinging with the stride
 // Cost: about 10 bone rotations + 4 bone aims per frame for the hero only. Troopers don't get it.
 import { makePresence } from './presence.js';
+import { GATHER, BURST, burstAt } from './form.js';
 import { beatDt } from './beat.js';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
@@ -112,6 +113,7 @@ export function makeStyle(scene, ch) {
     freeArm: 0, freeW: 0, v: 0, air: 0, airW: 0,  // free arm placed by the controller; speed for the swing presets; in the air
     fold: 0, foldW: 0, stow: 0,                    // 0.44: arms folded (0..1), and how far the gun is put away
     ward: -1, wardW: 0, wardFreeR: true,               // 0.56: the Almighty held (charge 0..1, -1 = not now), its eased weight; the right hand joins once the gun is away
+    burst: -1,                                     // 0.125: the Almighty let go: seconds since, -1 = not now (combat.js sets it)
     push: -1,                                      // 0.44: the Refusal (the push): seconds since it began, -1 = not now (combat.js sets it)
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0,
@@ -433,9 +435,9 @@ export function makeStyle(scene, ch) {
     // from his chest, so breathing and the weight shift carry it.
     { const inH = !ch.holster || ch.holster.state === 'in'; p.easeH = (p.easeH ?? 0) + ((p.fold && inH ? 1 : 0) - (p.easeH ?? 0)) * (1 - Math.exp(-dt / (p.fold && inH ? .22 : .08)));
       // the Runner v5 has his own way of standing (world/presence.js), from the moment he stops
-      if (ch.whole) { const Pr = p.presence || (p.presence = makePresence()); refresh(neck); p.present = Pr.update(dt, !!p.rest && inH && !ch.state.F && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1), breath, { C: spine[2].getAbsolutePosition(), R, U, F, armIK, orient: orientBone, HAND, rot, spine, neck, head, refresh, hands: { r: ARM.r[2], l: ARM.l[2] } }); ch.whole.idleGlow = Pr.glow; p.easeH = 0;
+      if (ch.whole) { const Pr = p.presence || (p.presence = makePresence()); refresh(neck); p.present = Pr.update(dt, !!p.rest && inH && !ch.state.F && !(p.burst >= 0) && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1), breath, { C: spine[2].getAbsolutePosition(), R, U, F, armIK, orient: orientBone, HAND, rot, spine, neck, head, refresh, hands: { r: ARM.r[2], l: ARM.l[2] } }); ch.whole.idleGlow = Pr.glow; p.easeH = 0;
         // 0.124 talking: captured hands over his own stand (world/gesture.js), and the head goes with the words (world/face.js)
-        if (ch.gesture) { const free = inH && !ch.state.F && p.v < 2.2 && p.airW < .1 && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1) && !(ch.wallK > .05); if (ch.gesture.update(dt, free)) { refresh(neck); if (ch.gesture.w > .05) Pr.hands = ch.gesture.hands; } }
+        if (ch.gesture) { const free = inH && !ch.state.F && !(p.burst >= 0) && p.v < 2.2 && p.airW < .1 && (p.push ?? -1) < 0 && !((p.ward ?? -1) >= 0) && !((p.coil ?? 0) > .01) && !(p.supportW > .1) && !(ch.wallK > .05); if (ch.gesture.update(dt, free)) { refresh(neck); if (ch.gesture.w > .05) Pr.hands = ch.gesture.hands; } }
         if (ch.face) { const q = ch.face.nod; if (Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z) > 1e-3) { rot(neck, R, q.x * .4 * SIGN); rot(head, R, q.x * .6 * SIGN); rot(head, U, q.y); rot(head, F, q.z); refresh(neck); } } }
       const t = ch.whole ? 0 : Math.min(p.foldW, p.easeH);
       if (t > .002) { refresh(neck); const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), b = Math.sin(breath) * .005, e = t * t * (3 - 2 * t);
@@ -474,17 +476,28 @@ export function makeStyle(scene, ch) {
       let ty = 0; spine.forEach((sp, i) => { const u = t - i * .028, a = (-.10 * s(.02, PUSH_HIT - .06, u) * (1 - s(PUSH_HIT - .06, PUSH_HIT + .07, u)) + .13 * s(PUSH_HIT - .06, PUSH_HIT + .10, u) * (1 - s(PUSH_HIT + .22, PUSH_END - .05, u))); ty += a; rot(sp, U, a); }); rot(neck, U, -ty * .45); rot(head, U, -ty * .5);  } }
     // ---- 0.56 THE ALMIGHTY, held: both hands before his chest, palms facing, the orb between them; the fuller, the wider apart and the
     // higher the chest. (Here and not in limbs.js: this layer's arm IK is the one the push and at-ease poses use, and it holds.)
-    p.wardW = (p.wardW ?? 0) + (((p.ward ?? -1) >= 0 ? 1 : 0) - (p.wardW ?? 0)) * (1 - Math.exp(-dt / ((p.ward ?? -1) >= 0 ? .1 : .07)));
-    if (p.wardW > .003) { const k = Math.max(0, p.ward ?? 0), w = p.wardW * p.wardW * (3 - 2 * p.wardW), tr = .005 * k * Math.sin(breath * 9); refresh(neck);
-      for (const sp of spine) rot(sp, R, -.035 * k * w * SIGN);   // (the chest lifts a little)
-      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), g = .07 + .07 * k;
-      // 0.92 the hands don't travel in a line: they open low and wide, scoop it up off the ground and bring it in; then they turn slowly round what they hold,
-      // one over the other, breathing with it. The fuller it is the stiller they get
-      p.wardT = (p.ward ?? -1) >= 0 ? (p.wardT ?? 0) + dt : p.wardT ?? 0; const wt = p.wardT, inn = Math.min(1, wt / .55), sc = inn * inn * (3 - 2 * inn), th = (1 - sc) * 2.0, ro = (.75 * Math.sin(wt * 1.35) + .3 * Math.sin(wt * 2.2)) * sc * (1 - .55 * k), br = 1 + .07 * Math.sin(wt * 2.1);
+    // 0.125 FORM (world/form.js). It used to be two limp hands before a chest that leaned back, elbows out like wings; and on the release he turned his back and his arms hung.
+    // GATHER: the hips go back and down, the chest comes over the knees, the elbows drop to the ribs, and both hands clamp round it like a heavy ball. The fuller, the tighter
+    p.wardW = (p.wardW ?? 0) + (((p.ward ?? -1) >= 0 ? 1 : 0) - (p.wardW ?? 0)) * (1 - Math.exp(-dt / ((p.ward ?? -1) >= 0 ? .1 : .05)));
+    const Bd = burstAt(p.burst ?? -1); if ((p.burst ?? -1) >= 0) { p.burst += dt; if (p.burst > BURST.end) p.burst = -1; }
+    const gw = p.wardW * p.wardW * (3 - 2 * p.wardW) * (1 - Bd.on);
+    if (gw > .003) { const G = GATHER, k = Math.max(0, p.ward ?? p.wardK0 ?? 0); if ((p.ward ?? -1) >= 0) p.wardK0 = k; p.wardT = (p.ward ?? -1) >= 0 ? (p.wardT ?? 0) + dt : p.wardT ?? 0;
+      const wt = p.wardT, inn = Math.min(1, wt / .42), sc = inn * inn * (3 - 2 * inn), tr = G.shake * k * k * (Math.sin(wt * 71) + .6 * Math.sin(wt * 113 + 1)), lean = (G.lean[0] + G.lean[1] * k) * gw, wind = (G.wind[0] + G.wind[1] * k) * gw;
+      spine.forEach((sp, i) => { rot(sp, R, lean * [.45, .33, .22][i] * SIGN); rot(sp, U, wind * [.2, .35, .45][i]); }); rot(neck, U, -wind * .45); rot(head, U, -wind * .5); rot(neck, R, -lean * .45 * SIGN); rot(head, R, -lean * .45 * SIGN);   // (the eyes stay level and on the target)
+      rot(clavL, Fh, -G.down * gw); rot(clavR, Fh, G.down * gw); refresh(neck);                                                      // (shoulders pulled down: strength, not a shrug)
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), g = G.wide[0] + G.wide[1] * k, tilt = G.turn * Math.sin(wt * 1.5) * sc * (1 - .7 * k), low = 1 - sc;
       for (const [sd, sg] of [['l', -1], ['r', 1]]) { if (sd === 'r' && p.wardFreeR === false) continue;
-        armIK(sd, at(sg * (g * br * Math.cos(ro) + .40 * Math.sin(th) * (1 - sc)), -.02 + .05 * k + tr + sg * g * br * Math.sin(ro) - .46 * (1 - sc), .36 + .05 * k - .12 * (1 - sc)), R.scale(sg * .9).addInPlace(U.scale(-.35)).addInPlace(F.scale(-.2)).normalize(), w);
-        orientBone(ARM[sd][2], HAND.fingers, U.scale(.6 * sc + .1).addInPlace(F.scale(.6)).addInPlace(R.scale(sg * (.5 * (1 - sc) - .35 * Math.sin(ro)))).normalize(), w * .9); } }
-    else p.wardT = 0;
+        armIK(sd, at(sg * (g * Math.cos(tilt) + .30 * Math.sin(low * 2)), G.at[0] - .40 * low + sg * g * Math.sin(tilt) + tr, G.at[1] - .06 * low), U.scale(-1).addInPlace(R.scale(sg * .42)).addInPlace(F.scale(-.30)).normalize(), gw);
+        orientBone(ARM[sd][2], HAND.fingers, F.scale(.92).addInPlace(U.scale(.20 - .5 * low)).addInPlace(R.scale(-sg * .30)).normalize(), gw); orientBone(ARM[sd][2], HAND.thumb, U.scale(Math.cos(tilt)).addInPlace(R.scale(-sg * .25 - Math.sin(tilt))).normalize(), gw); } }
+    else if (!((p.ward ?? -1) >= 0)) p.wardT = 0;
+    // RELEASE: the legs drive (player.js powerDrive), then hips, chest, shoulders, elbows, and the palms arrive last, one after the other, each a beat behind (Ellenbecker & Aoki 2020). Then it HOLDS
+    if (Bd.on > .003) { const B = BURST, w = Bd.on, tr = B.shake * Bd.hold * Math.sin(p.burst * 95);
+      spine.forEach((sp, i) => { const q = Bd.seg(i); rot(sp, R, (B.lean * [.42, .33, .25][i] * q) * w * SIGN); rot(sp, U, (GATHER.wind[0] + GATHER.wind[1]) * [.2, .35, .45][i] * (1 - q) * w); }); rot(neck, R, -B.lean * .42 * Bd.seg(2) * w * SIGN); rot(head, R, -B.lean * .42 * Bd.seg(2) * w * SIGN);
+      rot(clavL, U, B.reach * Bd.arm * w); rot(clavR, U, -B.reach * Bd.arm * w); refresh(neck);                                                 // (the shoulder blades slide forward: the last few centimetres of a real push)
+      const C = spine[2].getAbsolutePosition(), at = (r, u, f) => C.add(R.scale(r)).addInPlace(U.scale(u)).addInPlace(F.scale(f)), e = Bd.arm, h = Bd.palm;
+      for (const [sd, sg] of [['l', -1], ['r', 1]]) { if (sd === 'r' && p.wardFreeR === false) continue; const mid = (x, y) => x + (y - x) * e;
+        armIK(sd, at(sg * mid(.14, B.at[0]), mid(-.10, B.at[1]) + tr, mid(.24, B.at[2])), U.scale(-1).addInPlace(R.scale(sg * .38)).normalize(), w);
+        orientBone(ARM[sd][2], HAND.fingers, F.scale(.92 * (1 - h) + .10 * h).addInPlace(U.scale(.20 + .80 * h)).addInPlace(R.scale(sg * (.16 * h - .3 * (1 - h)))).normalize(), w); orientBone(ARM[sd][2], HAND.thumb, U.scale(1 - h).addInPlace(R.scale(-sg * (.25 + .75 * h))).addInPlace(U.scale(.18 * h)).normalize(), w); } }
   });
   // ---- 0.69 FIRST PERSON ARMS (game/fps.js calls this last thing before drawing, when the camera has its place for THIS frame, so the gun
   // never trembles against the view). Three steps:

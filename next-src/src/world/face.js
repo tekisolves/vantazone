@@ -95,6 +95,7 @@ export class Face {
     const hit = Math.abs(st.flinch || 0); if (hit > .05 && this.wasHit <= .05 || taken && !this.wasTaken) this.flash('pain', .55, 1); this.wasHit = hit; this.wasTaken = taken;
     const lf = ch.limbs?.lastFire; if (lf !== undefined && lf !== this.lastFire) { if (this.lastFire !== -9) this.flash('recoil', .10, 1); this.lastFire = lf; }
     const hold = Math.max(s.wardK ?? -1, s.coilK ?? -1, s.boltK ?? -1, s.charge || 0, s.load || 0, /Power_Up|Art_(Draw|Hold|Beam)/.test(F) ? .7 : 0); if (hold > .04) return ['strain', .45 + .55 * clamp(hold)];
+    if ((st.burst ?? -1) >= 0 && st.burst < .7) return ['strain', 1];
     if (s.knocked) return ['pain', .7];
     this.air = s.ground === false && !s.glide && !s.climb && !s.onWall ? this.air + dt : 0; if (this.air > .5 && (s.vy ?? 0) < -13) return ['fear', clamp((-s.vy - 13) / 14) * .6];
     if (s.aiming) return ['focus', 1];

@@ -29,7 +29,9 @@ export function makePresence() {
   const side = (key, s) => key[s] || STANCE[s];
   // the hand at time t: between two keys it moves on a small arc (out from the body), never on a straight line
   function hand(A, t, s) { if (!A) return { ...STANCE[s], p: [...STANCE[s].p], a: STANCE[s].h, b: STANCE[s].h, m: 0, wave: 0 }; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = side(K[i], s), b = side(K[i + 1], s), u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)), arc = Math.sin(u * Math.PI) * Math.min(.05, Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) * .22), p = mix3(a.p, b.p, u); p[0] += (s === 'r' ? 1 : -1) * arc; p[2] += arc * .6;
-    return { p, f: mix3(a.f, b.f, u), th: mix3(a.th, b.th, u), e: mix3(a.e, b.e, u), a: a.h, b: b.h, m: u, wave: lerp(a.wave || 0, b.wave || 0, u) }; }
+    // (0.125 a hand that has to turn right over goes round by the front: halfway between two opposite directions there is no direction, and it flipped 5 degrees in a frame)
+    const round = (x, y) => { const m = mix3(x, y, u), d = -(x[0] * y[0] + x[1] * y[1] + x[2] * y[2]) / (Math.hypot(...x) * Math.hypot(...y)); if (d > 0) m[2] += Math.sin(Math.PI * u) * d; return m; };
+    return { p, f: round(a.f, b.f), th: round(a.th, b.th), e: mix3(a.e, b.e, u), a: a.h, b: b.h, m: u, wave: lerp(a.wave || 0, b.wave || 0, u) }; }
   const soft = (A, t, n, d) => { if (!A) return d; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = K[i][n] ?? d, b = K[i + 1][n] ?? d, u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)); return Array.isArray(d) ? [lerp(a[0], b[0], u), lerp(a[1], b[1], u)] : lerp(a, b, u); };
   // on: he stands at rest with free hands. ctx: the style layer's own tools (world/style.js)
   P.update = (dt, on, breath, { C, R, U, F, armIK, orient, HAND, rot, spine, neck, head, refresh, hands }) => {

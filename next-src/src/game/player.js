@@ -6,6 +6,7 @@ import { makeTumble } from './tumble.js';
 import { SKATE, built, topOf, timeForOthers } from './skate.js';
 import { PALMS } from '../world/palms.js';
 import { PUSH_HIT } from '../world/style.js';
+import { BURST, GATHER } from '../world/form.js';
 import { Weight, WEIGHT } from '../world/weight.js';
 import { Turner, TURN } from '../world/turn.js';
 import { makeFps } from './fps.js';
@@ -140,7 +141,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   // It only reads what he is doing, so in a match his copy on the other screens throws just as hard
   const powerDrive = () => { const h = ch.limbs?.human, w = h?.word, t = h?.wt ?? 9, p = ch.style?.push ?? -1; let d = 0;
     if ((P.boltK ?? -1) >= 0) d = -(.45 + .55 * P.boltK); else if ((P.boltThrowT ?? 0) > 0) d = 1;
-    else if ((P.coilK ?? -1) >= 0) d = -(.3 + .7 * P.coilK); else if ((P.wardK ?? -1) >= 0) d = -.35 * (1 - .5 * P.wardK);
+    else if ((P.coilK ?? -1) >= 0) d = -(.3 + .7 * P.coilK); else if ((P.wardK ?? -1) >= 0) d = -(.55 + .30 * P.wardK);   // (0.125 he sits back into his hips: the fuller, the deeper)
+    else if ((ch.style?.burst ?? -1) >= 0) d = ch.style.burst < BURST.hold ? 1 : 0;
     else if (p >= 0) d = p < PUSH_HIT - .06 ? -Math.min(1, p / .16) : p < PUSH_HIT + .22 ? 1 : p < 1 ? .25 : 0;
     else if (w && t < w.end) d = t < w.hit * .7 ? -.8 : t < w.hit + .14 ? 1 : 0;
     return d; };
@@ -683,7 +685,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       const leanFwd = onFoot && dir > 0 && !P.aiming && !P.rush ? .13 * runK + .17 * sprK + .27 * Math.min(1, Math.max(0, (speed - SPRINT_POSE) / 30)) + (P.rollT > 0 ? .16 : 0) : 0;   // (0.110: 7 degrees at a jog, 17 at a run, 22 at a sprint, 32 flat out: the faster, the further ahead of his feet)
      
       P.trunkE = (P.trunkE ?? 0) + (leanFwd - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));   // (0.95 the push and the brake themselves come from P.weight.lean below)
-      sty.trunk = P.trunkE + WEIGHT.gun.lean * (wt.gunK || 0) + wt.lean * (P.aiming ? .3 : P.rush || P.loadE > .05 ? 0 : 1) + (rest ? .05 : 0) + (P.aiming ? 0 : .06 * Math.min(1, Math.max(0, (speed - .5) / .7)) * Math.max(0, 1 - Math.max(0, speed - 2) / 2.4));   // (0.104 walking, his chest is a little ahead of his hips: it used to sit 1 cm behind them, leaning back)
+      P.hinge = (P.hinge ?? 0) + (((P.wardK ?? -1) >= 0 ? GATHER.hinge * (.75 + .25 * P.wardK) : 0) - (P.hinge ?? 0)) * (1 - Math.exp(-dt / ((P.wardK ?? -1) >= 0 ? .11 : .05)));   // (0.125 he sits back and his chest comes over his knees, from the hips, not from the waist)
+      sty.trunk = P.hinge + P.trunkE + WEIGHT.gun.lean * (wt.gunK || 0) + wt.lean * (P.aiming ? .3 : P.rush || P.loadE > .05 ? 0 : 1) + (rest ? .05 : 0) + (P.aiming ? 0 : .06 * Math.min(1, Math.max(0, (speed - .5) / .7)) * Math.max(0, 1 - Math.max(0, speed - 2) / 2.4));   // (0.104 walking, his chest is a little ahead of his hips: it used to sit 1 cm behind them, leaning back)
                                // (standing: a touch forward so the head sits over the feet, not behind)
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
@@ -715,7 +718,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.flinchV = (P.flinchV ?? 0) + (-sty.flinch * 170 - (P.flinchV ?? 0) * 16) * dt; sty.flinch += P.flinchV * dt; sty.flinchF = P.flinchF ?? 1; sty.flinchS = P.flinchS ?? 0;
     }
     // 0.49 LIMBS: tell the arm-and-hand layer (world/limbs.js) what the body is doing: jump height, the dash, the Rush, the tall grass
-    if (ch.feet) ch.feet.sink = (ch.limbs?.human?.sink ?? 0) + WEIGHT.gun.sink * (P.weight?.gunK ?? 0) + ((P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .04 + .05 * P.wardK : (P.strikeT ?? 0) > .12 ? .1 : 0);   // 0.56 coiled / holding / driving the strike: weight down
+    if (ch.feet) ch.feet.sink = (ch.limbs?.human?.sink ?? 0) + WEIGHT.gun.sink * (P.weight?.gunK ?? 0) + ((P.coilK ?? -1) >= 0 ? .07 + .11 * P.coilK : (P.wardK ?? -1) >= 0 ? .085 + .055 * P.wardK : (ch.style?.burst ?? -1) >= 0 && ch.style.burst < BURST.hold ? .095 : (P.strikeT ?? 0) > .12 ? .1 : 0);   // 0.56 coiled / holding / driving the strike: weight down
     if (ch.limbs) { const gr = world.groundAt(P.pos.x, P.pos.z), hgt = Math.max(0, P.pos.y - gr);
       P.peakH = P.ground ? 0 : Math.max(P.peakH ?? 0, hgt + Math.max(0, P.vy) ** 2 / (2 * G));   // (the top of this jump, from where he is and how fast he rises)
       ch.limbs.feel({ ground: P.ground || onWall, vy: onWall ? 0 : P.vy, height: onWall ? 0 : hgt, peak: onWall ? 0 : P.peakH, speed: wv, onWall, rush: P.rush && P.ground, load: P.loadE ?? 0, wallN: onWall ? ww.n : null, wallLean: onWall ? ww.lean : 0, wallStill: onWall && (ww.speed ?? 0) < .4, turnRate: P.rushTurn ?? 0, dash: blink, skid: P.skidT > 0, kneel: P.kneelT > 0 && !P.crash,

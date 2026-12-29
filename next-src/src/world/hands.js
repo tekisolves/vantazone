@@ -265,6 +265,9 @@ export const SHAPES = {
   blade:   { thumb: [.24, .44, .28, .15],   index: [.10, .16, .07, -.03], middle: [.20, .24, .09, 0], ring: [.27, .30, .10, .03], pinky: [.30, .34, .12, .03] },
   // brushing the tall grass: open, soft, fingertips trailing (the stalks run through them)
   brush:   { thumb: [.05, .0, .22, .15],     index: [.16, .30, .14, .12], middle: [.24, .38, .16, .04], ring: [.28, .42, .16, -.04], pinky: [.24, .42, .2, -.14] },
+  // 0.125 POWER. clutch: hooked round something heavy, every finger working. drive: the palm that sends it off, fingers wide, bent back and hard
+  clutch:  { thumb: [-.02, -.30, .42, .40], index: [.12, .58, .50, .17], middle: [.18, .64, .54, .03], ring: [.24, .66, .54, -.10], pinky: [.20, .64, .56, -.26] },
+  drive:   { thumb: [-.12, -.50, .10, .05], index: [-.10, .12, .10, .18], middle: [-.08, .12, .10, .04], ring: [-.06, .14, .12, -.10], pinky: [-.08, .16, .14, -.27] },
   // pushing with the palm (world/palms.js): the hand bent back, fingers open and curved a little away from the jet
   push:    { thumb: [-.05, -.35, .12, .1], index: [.02, .20, .10, .12], middle: [.06, .26, .12, .02], ring: [.10, .30, .13, -.07], pinky: [.08, .28, .14, -.20] },
   // THE RUNNER v5's HANDS (world/presence.js). ready: a man who draws fast, every finger already half way there. hook: thumb over the belt, fingers lying on it. fan: the open hand a power sits in.

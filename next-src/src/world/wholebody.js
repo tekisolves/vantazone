@@ -13,6 +13,7 @@ import { makeCustom } from './custom.js';
 import { Face, loadFace } from './face.js';
 import { Gesture } from './gesture.js';
 import { makeDrape } from './drape.js';
+import { makeLocs, loadLocs } from './locs.js';
 import { painted, outline, PAINT, moveCloths, moveLimbCloths } from '../style/painted.js';
 
 // the emblem of the Voice's order on the back of the half cape (build/emblem/voice.py): at = [how far round the cloth from its front edge 0..1, metres up from the hem], size in metres
@@ -20,7 +21,7 @@ export const VOICE = { at: [.695, .485], size: .60 };
 export async function loadWhole(scene, name, tier) {
   const dir = './' + name + '/', lite = tier?.name === 'LOW', small = tier && tier.name !== 'HIGH' ? '_s' : '', [box, fit, garments] = await Promise.all([LoadAssetContainerAsync(dir + name + '.glb', scene), fetch(dir + 'match.json').then(r => r.json()), fetch(dir + 'garments.json').then(r => r.json())]);
   // a phone gets the same man with a third of the triangles (tools/runner5/lighter.mjs): new triangle lists over the same points
-  const living = await loadFace(dir).catch(() => null);                 // his face's moving shapes (world/face.js). Without the file he is as he was: a still face
+  const [living, strands] = await Promise.all([loadFace(dir).catch(() => null), loadLocs(dir).catch(() => null)]);                 // his face's moving shapes (world/face.js). Without the file he is as he was: a still face
   const lo = lite ? await Promise.all([fetch(dir + 'lo.json').then(r => r.json()), fetch(dir + 'lo.bin').then(r => r.arrayBuffer())]).then(([info, bin]) => ({ info, bin })).catch(() => null) : null;
   const pic = (n, wrap) => { const t = new Texture(dir + n + '.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = small ? 4 : 8; if (!wrap) t.wrapU = t.wrapV = 0; return t; };
   const cloth = { color: pic('o_color' + small), normal: pic('o_normal' + small), mix: pic('o_mix' + small) }, face = { color: pic('h_color' + small), normal: pic('h_normal'), mix: pic('h_mix') }, locs = { color: pic('l_color', 1), normal: pic('l_normal', 1), mix: pic('l_mix', 1) };
@@ -43,10 +44,11 @@ export async function loadWhole(scene, name, tier) {
     const body = ch.meshes.find(m => m.skeleton && !m.name.startsWith('outfit')), src = body.skeleton, sk = src.clone('whole_' + ch.tag, 'whole_' + ch.tag), at = {};
     // his own resting place for every bone, then the game's
     sk.bones.forEach((b, i) => { const n = src.bones[i].name.replace(/_c\d+$/, ''), t = fit.bones[n]; at[n] = src.bones[i]._index ?? i; if (t) b._absoluteInverseBindMatrix = Matrix.FromArray(t).multiply(src.bones[i].getAbsoluteInverseBindMatrix()); });
-    const out = {}; for (const p of parts) { const m = new Mesh('whole_' + p.name + '_' + ch.tag, scene), v = new VertexData(); Object.assign(v, p.d); v.matricesIndices = p.d.matricesIndices.map((j, k) => p.d.matricesWeights[k] > 0 ? at[p.names[j]] ?? 0 : 0); v.applyToMesh(m, p.name === 'head' || p.name === 'scarf');   /* (these points move: his face, and the velvet on his shoulders) */
+    const out = {}; for (const p of parts) { const m = new Mesh('whole_' + p.name + '_' + ch.tag, scene), v = new VertexData(); Object.assign(v, p.d); v.matricesIndices = p.d.matricesIndices.map((j, k) => p.d.matricesWeights[k] > 0 ? at[p.names[j]] ?? 0 : 0); v.applyToMesh(m, p.name === 'head' || p.name === 'scarf' || p.name === 'locs');   /* (these points move: his face, and the velvet on his shoulders) */
       m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion?.clone() || null; m.scaling.copyFrom(body.scaling);
       m.skeleton = sk; m.numBoneInfluencers = 4; m.material = M[p.name]; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true; outline(m, LINE[p.name]); if (lite && /locs|crest|shades/.test(p.name)) m.renderOutline = false; ch.meshes.push(m); out[p.name] = m; }
     if (living) ch.gesture = new Gesture(ch, dir), ch.face = new Face(scene, ch, out.head, living, parts.find(p => p.name === 'head').from, tier);
+    if (strands) ch.locs = makeLocs(ch, out.locs, strands, parts.find(p => p.name === 'locs').from, tier);
     out.shades.setEnabled(false); ch.whole = { ...out, skeleton: sk, holster: fit.holster, shadesOn: v => out.shades.setEnabled(v) };
     // the scarf: what is wound round him, and its long end, which is real moving cloth. Both come off together
     if (out.scarf && fit.scarfTop) { const T = Matrix.FromArray(fit.bones.spine_03), top = fit.scarfTop.map(q => Vector3.TransformCoordinates(Vector3.FromArray(q), T).asArray()), drape = ch.drape = makeDrape(ch, out.scarf, tier, out.outfit), end = runnerScarf(ch, top, M.cape, drape, fit.scarfTop); seam.w = end.wide; outline(end, .0021); ch.capes = [...(ch.capes || []), out.scarf, end]; ch.whole.end = end; ch.whole.scarfOn = v => { out.scarf.setEnabled(v); end.vzOff = !v; }; }

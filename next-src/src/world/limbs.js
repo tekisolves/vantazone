@@ -157,7 +157,7 @@ export class Limbs {
   noPops(dt) {
     const ch = this.ch, st = ch.style, s = this.s || {}, n = b => ch.nodes[b + '_' + ch.tag], S = this.smooth || (this.smooth = new Smooth({ body: ['spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'clavicle_r'].map(n),
       legs: ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(n), arms: ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(n) }));
-    const act = (ch.clipHold || 0) > .02 || ch.state.F === 'fly', gun = (st?.ads || 0) > .05 || (st?.supportW || 0) > .05 || (st?.push ?? -1) >= 0 || s.wardK >= 0 || s.coilK >= 0 || s.strikeT > 0 || (ch.holster && ch.holster.reach > .01), eyes = (this.fpK || 0) > .02;
+    const act = (ch.clipHold || 0) > .02 || ch.state.F === 'fly', gun = (st?.ads || 0) > .05 || (st?.supportW || 0) > .05 || (st?.push ?? -1) >= 0 || (st?.burst ?? -1) >= 0 || s.wardK >= 0 || s.coilK >= 0 || s.strikeT > 0 || (ch.holster && ch.holster.reach > .01), eyes = (this.fpK || 0) > .02;
     this.quickT = s.dash ? .3 : Math.max(0, (this.quickT || 0) - dt); if (ch.feet) ch.feet.quick = this.quickT > 0 || s.ground === false;   // the flash step: his legs really are that fast there, and holding them back put both in front of him, as if he sat. In the air: a foot that kept its place in the world trailed under him on a straight leg
     const pace = clamp((s.speed ?? 0) / 9), air = s.ground === false ? .6 : 0; S.update(dt, Math.max(pace, air, this.w.rush || 0) * (1 + .9 * (ch.stride?.k || 0) * pace), { body: !act && !gun && !eyes, legs: !act && !(this.quickT > 0), arms: !act && !gun && !eyes }, ch.feet?.pinned?.()); ch.feet?.see?.();
   }
@@ -481,7 +481,8 @@ export class Limbs {
       if (this.w.throw > .05) H.l.want('spread', this.w.throw * 6);   // (thrown: the hand flies open)
       // 0.56 the Almighty: open hands, fingers spread hard against what they hold; the coil: a fist that tightens as it fills, the guard open;
       // the strike: fist; the hook: fist
-      if (this.w.ward > .05) { const k = Math.max(0, s.wardK ?? 0); for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; H[sd].want('open', this.w.ward * 2); H[sd].want('spread', this.w.ward * (1 + 3 * k)); H[sd].flutter = Math.max(H[sd].flutter, this.w.ward * .5 * k); } }
+      if (this.w.ward > .05) { const k = Math.max(0, s.wardK ?? 0); for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; H[sd].want('clutch', this.w.ward * 14); H[sd].flutter = Math.max(H[sd].flutter, this.w.ward * .10 * k); } }
+      if ((st?.burst ?? -1) >= 0) { const w = st.burst < .7 ? 18 : 18 * Math.max(0, 1 - (st.burst - .7) / .5); for (const sd of ['l', 'r']) if (!(sd === 'r' && gunOn)) H[sd].want(st.burst < .05 ? 'clutch' : 'drive', w); }
       if (this.w.coil > .05) { const cs = s.coilSide === 'l' ? 'l' : 'r', co = cs === 'l' ? 'r' : 'l'; if (!(cs === 'r' && gunOn)) H[cs].want('fist', this.w.coil * 6); if (!(co === 'r' && gunOn)) H[co].want('blade', this.w.coil * 3); }
       if (this.w.strike > .05) { const ss = s.strikeSide === 'l' ? 'l' : 'r'; if (!(ss === 'r' && gunOn)) H[ss].want('fist', this.w.strike * 8); const so = ss === 'l' ? 'r' : 'l'; if (!(so === 'r' && gunOn)) H[so].want('fist', this.w.strike * 3); }
       if (this.w.hook > .05) H.l.want('fist', this.w.hook * 8);

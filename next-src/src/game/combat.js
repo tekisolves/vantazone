@@ -163,7 +163,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
   player.wardK = -1; player.coilK = -1; player.coilSide = 'r'; player.strikeT = 0; player.hookT = 0; player.ward = null;
   const handAt = sd => { const h = player.ch.hands?.[sd]?.node; if (!h) return chest({ ch: player.ch, k: 1 }); h.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(sd === 'l' ? .035 : -.035, .06, 0), h.getWorldMatrix()); };
   const fist = sd => { const p = handAt(sd), f = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); return p.addInPlace(f.scale(.05)); };
-  const between = () => { const c = player.ch.nodes?.['spine_03_' + player.ch.tag]; const F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); const at = c ? c.getAbsolutePosition().clone() : player.pos.add(new Vector3(0, 1.3, 0)); return at.addInPlace(F.scale(.47)).addInPlace(new Vector3(0, .03 + .04 * Math.max(0, player.wardK), 0)); };   // (before his chest, where style.js puts the palms)
+  const between = () => { const c = player.ch.nodes?.['spine_03_' + player.ch.tag]; const F = new Vector3(Math.sin(player.bodyYaw), 0, Math.cos(player.bodyYaw)); const at = c ? c.getAbsolutePosition().clone() : player.pos.add(new Vector3(0, 1.3, 0)); return at.addInPlace(F.scale(.50)).addInPlace(new Vector3(0, -.10, 0)); };   // (before his chest, where style.js puts the palms)
   // his middle: a metre up from his feet, whichever way up is for him (0.69: on a wall it is out from the wall)
   const mid = (h = .95) => { const n = player.mode === 'wall' ? player.ww?.n : null; return n ? player.pos.add(n.scale(h)) : player.pos.add(new Vector3(0, h, 0)); };
   function wardUpdate(dt) {
@@ -621,7 +621,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
       player.boltThrowT = Math.max(0, (player.boltThrowT ?? 0) - dt);
       bolts.orb(player.coilK >= 0 ? fist(player.coilSide) : player.wardK >= 0 ? between() : null, player.coilK >= 0 ? player.coilK : player.wardK >= 0 ? .5 + .9 * player.wardK : -1); bolts.update(dt * (player.worldSlow ?? 1));
       if (almighty >= 0) {   // THE ALMIGHTY goes out: no gather (he gathered while you held), the blast leaves at once
-        const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; hf.start('almighty'); player.ch.limbs?.human?.relief(); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
+        const k = almighty; pulseCd = PULSE_CD; outK = k; pulseT = .06; player.ch.style.push = -1; player.ch.style.burst = 0; player.ch.face?.flash('effort', .7, 1);   /* (0.125: his own body lets it go, world/form.js. The M_Area clip turned his back on it) */ player.ch.limbs?.human?.relief(); rushPush = false; reach = PUSH.reach + (ALMIGHTY.reach - PUSH.reach) * k; pushPow = 1 + ALMIGHTY.power * k;
         push.start(player.pos, .06, player.bodyYaw, reach); player.calmT = .6; if (player.ch.runner) player.ch.runner.glow = 1; player.signalBurst = 1; player.shake = Math.max(player.shake ?? 0, .3 + .4 * k);
         player.ch.limbs?.s?.world?.crack?.(player.pos, .5 + .5 * k); }
       // THE REFUSAL: gather, release, hold (the timing is PUSH_HIT / PUSH_END in world/style.js, the light and dust are game/push.js)
