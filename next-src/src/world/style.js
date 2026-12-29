@@ -78,7 +78,7 @@ export const POSES = {
 // never across the body; hand rises to just in front of the chin and inside the shoulder; elbow about 90 degrees or a
 // little less in front, opening on the backswing so the hand passes the hip, next to the thigh) and the classic
 // relaxed stand (arms hang, elbows soft). Values by real speed (m/s), blended in between.
-const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .28, .6, .35, .06, .08]], [4.4, [-.04, .58, 1.6, 1.2, .08, .3]], [6.2, [-.06, .7, 1.62, 1.0, .12, .22]], [8.5, [-.08, .8, 1.68, .9, .14, .2]]];
+const FREE_ARM = [[0, [.04, 0, .2, .2, .1, 0]], [1.6, [0, .34, .6, .35, .06, .08]], [4.4, [-.16, .74, 1.62, 1.30, .10, .26]], [6.2, [-.20, .86, 1.66, 1.22, .13, .20]], [8.5, [-.20, .95, 1.72, 1.15, .15, .18]]];   // (0.126 the elbow DRIVES behind him: it used to stop 17 cm back, a hand's width past his ribs)
 // (0.44 had the sprint arms low and behind, hardly pumping: 'speed without effort'. 0.48, Khaya: strength. Now a sprinter's drive:
 //  a big swing from the shoulder, ~95 deg at the elbow in front, opening as the hand drives back past the hip, a little out
 //  from the body. The Rush keeps the swept-back ninja arms: that's the Signal carrying him, not his legs)
@@ -89,7 +89,7 @@ const AIR_ARM = [.3, 0, .9, .9, .35, 0];
 // trunk line, elbow softly bent (~13 deg, like a relaxed standing arm), a little out so the hand sits by the thigh; walking, a long, loose, unhurried swing with an almost straight elbow,
 // a touch out from the body. Blends back to the normal run arm by a jog.
 const SWAG_ARM = [[0, [.05, 0, .22, .22, .14, .04]],   // 0.39.1 standing: a relaxed hang (Khaya: hand down, natural), not the pocket
-   [1.6, [0, .4, .32, .12, .17, .04]], [4.4, [-.04, .55, 1.5, 1.1, .1, .28]]];   // in the air: arms a little up and out, for balance
+   [1.6, [-.02, .47, .36, .10, .17, .05]], [4.4, [-.15, .73, 1.55, 1.25, .11, .25]]];   // in the air: arms a little up and out, for balance
 function preset(table, v) {
   if (v <= table[0][0]) return table[0][1];
   for (let i = 1; i < table.length; i++) if (v <= table[i][0]) { const [a, A] = table[i - 1], [b, B] = table[i], t = (v - a) / (b - a); return A.map((x, j) => x + (B[j] - x) * t); }

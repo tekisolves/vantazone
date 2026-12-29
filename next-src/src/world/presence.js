@@ -3,7 +3,7 @@
 //   THE STANCE   right side to the world: hand open and low by the holster, fingers curved like a man who draws fast. Left arm up under the half cape, thumb in his belt. That's all you see of it
 //   THE ACTS     now and then, one of six small things only he would do. Each has a beginning (the hand gathers), a middle that holds, and an end that settles. Never the same one twice in a row
 // Every hand is a place measured from his chest: [toward his right, up, forward] in metres; f = where the fingers point, t = where the thumb points, e = where the elbow goes, h = shape (world/hands.js), k = how strongly
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 const S = (t, r, l, o = {}) => ({ t, r, l, ...o });
 const R0 = { p: [.325, -.462, .085], f: [.10, -.96, .22], th: [-.25, .05, .96], e: [.75, .05, -.65], h: 'ready' }, L0 = { p: [-.105, -.248, .192], f: [.86, -.36, .22], th: [.12, .92, .30], e: [-.85, -.25, -.35], h: 'hook' };
 export const STANCE = { r: R0, l: L0 };
@@ -23,15 +23,18 @@ export const ACTS = {
 };
 const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); }, V = new Vector3(), lerp = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 
+const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, across = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], QA = new Quaternion(), QB = new Quaternion(), MM = new Matrix();
+function pose(k, q) { const f = unit(k.f), z = unit(across(f, k.th)), t = across(z, f); Matrix.FromValuesToRef(...f, 0, ...t, 0, ...z, 0, 0, 0, 0, 1, MM); return Quaternion.FromRotationMatrixToRef(MM, q); }      // where the fingers point and where the thumb points, as one turn
+function turnHand(a, b, u) { pose(a, QA); pose(b, QB); if (Quaternion.Dot(QA, QB) < 0) QB.scaleInPlace(-1); Quaternion.SlerpToRef(QA, QB, u, QA); QA.toRotationMatrix(MM); const m = MM.m; return [[m[0], m[1], m[2]], [m[4], m[5], m[6]]]; }
 export function makePresence() {
   const P = { act: null, t: 0, wait: 2.2, last: '', k: 0, glow: 0, look: [0, 0], turn: 0, tilt: 0, hands: null, force: null };
   // one side of a key: what the key says, or the stance
   const side = (key, s) => key[s] || STANCE[s];
   // the hand at time t: between two keys it moves on a small arc (out from the body), never on a straight line
   function hand(A, t, s) { if (!A) return { ...STANCE[s], p: [...STANCE[s].p], a: STANCE[s].h, b: STANCE[s].h, m: 0, wave: 0 }; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = side(K[i], s), b = side(K[i + 1], s), u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)), arc = Math.sin(u * Math.PI) * Math.min(.05, Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) * .22), p = mix3(a.p, b.p, u); p[0] += (s === 'r' ? 1 : -1) * arc; p[2] += arc * .6;
-    // (0.125 a hand that has to turn right over goes round by the front: halfway between two opposite directions there is no direction, and it flipped 5 degrees in a frame)
-    const round = (x, y) => { const m = mix3(x, y, u), d = -(x[0] * y[0] + x[1] * y[1] + x[2] * y[2]) / (Math.hypot(...x) * Math.hypot(...y)); if (d > 0) m[2] += Math.sin(Math.PI * u) * d; return m; };
-    return { p, f: round(a.f, b.f), th: round(a.th, b.th), e: mix3(a.e, b.e, u), a: a.h, b: b.h, m: u, wave: lerp(a.wave || 0, b.wave || 0, u) }; }
+    // (0.126 the hand turns as ONE piece, fingers and thumb together, the short way round. They used to be blended apart, and halfway between two opposite directions there is no direction: it flipped 5 degrees in a frame)
+    const [f, th] = turnHand(a, b, u);
+    return { p, f, th, e: mix3(a.e, b.e, u), a: a.h, b: b.h, m: u, wave: lerp(a.wave || 0, b.wave || 0, u) }; }
   const soft = (A, t, n, d) => { if (!A) return d; const K = A.keys; let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = K[i][n] ?? d, b = K[i + 1][n] ?? d, u = sm((t - K[i].t) / (K[i + 1].t - K[i].t)); return Array.isArray(d) ? [lerp(a[0], b[0], u), lerp(a[1], b[1], u)] : lerp(a, b, u); };
   // on: he stands at rest with free hands. ctx: the style layer's own tools (world/style.js)
   P.update = (dt, on, breath, { C, R, U, F, armIK, orient, HAND, rot, spine, neck, head, refresh, hands }) => {

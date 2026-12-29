@@ -19,6 +19,8 @@ export const FABRIC = {
   velvet: { drag: .72, gravity: 9.8, damp: .046, bend: .46, gust: .16, flutter: .06, push: 7.5, dead: 1, rise: .07 },
   wool: { drag: 1.4, gravity: 9.8, damp: .055, bend: .3, gust: .45, flutter: .25, push: 8 },
 };
+// when is a cape caught? far: share of its length away from where it should hang; wait: for how long (s); calm: he has been slow for this long (s); stretch: or pulled this much too long. slide: how briskly it goes home
+export const SNAG = { far: .46, wait: .40, calm: .35, stretch: 1.45, slide: 7 };
 const STEP = 1 / 60;
 let mats = new WeakMap();
 // 0.99 also: lengths(u) (how long each part is, u = 0 one edge .. 1 the other), hold (how many rows from the top are fixed to him),
@@ -60,21 +62,30 @@ export function makeCape(ch, spec) {
 
   const W = new Matrix(), v = new Vector3(), anchor = Array.from({ length: HELD }, () => new Vector3()), last = new Vector3(1e9, 0, 0);
   let acc = 0, time = Math.random() * 9, ready = false, hasWrap = false; const behind = spec.over ? new Vector3() : null;
-  // 0.125 AN ARM UNDER THE CLOTH. Whatever the arm does, the cloth lies on its outside. Which side is that? Arm down: away from his body. Arm held out: on top, as cloth lies on a rail
+  // 0.125 AN ARM UNDER THE CLOTH. Whatever the arm does, the cloth lies on its outside. Which side is that? Arm down: away from his body. Arm held OUT, away from him: on top, as cloth lies on a rail
   // C.up is worked out once a frame (dress(), below). A = the points, i = which, most = how far it may be moved at once
-  function lift(A, i, C, k, most, O) {
+  // deep = how far the wrong side of the arm a point may be and still belong on top of it: the cloth over his arm, a long way; the part that hangs down his back, only if it touches
+  const over = c => c <= cols * .58 ? -.34 : -.045;
+  function lift(A, i, C, k, most, O, deep) {
     const abx = C.B.x - C.A.x, aby = C.B.y - C.A.y, abz = C.B.z - C.A.z, t = Math.max(0, Math.min(1, ((A[i] - C.A.x) * abx + (A[i + 1] - C.A.y) * aby + (A[i + 2] - C.A.z) * abz) / (abx * abx + aby * aby + abz * abz || 1)));
-    const x = A[i] - C.A.x - abx * t, y = A[i + 1] - C.A.y - aby * t, z = A[i + 2] - C.A.z - abz * t, u = C.up, h = x * u.x + y * u.y + z * u.z, R = C.r * k, side = Math.max(0, x * x + y * y + z * z - h * h); if (side >= R * R || h < -.34) return 0;
+    const x = A[i] - C.A.x - abx * t, y = A[i + 1] - C.A.y - aby * t, z = A[i + 2] - C.A.z - abz * t, u = C.up, h = x * u.x + y * u.y + z * u.z, R = C.r * k, side = Math.max(0, x * x + y * y + z * z - h * h); if (side >= R * R || h < deep) return 0;
     const need = Math.sqrt(R * R - side) - h; if (need <= 0) return 0; const f = Math.min(need, most); A[i] += u.x * f; A[i + 1] += u.y * f; A[i + 2] += u.z * f; if (O) { O[i] += u.x * f * soft; O[i + 1] += u.y * f * soft; O[i + 2] += u.z * f * soft; } return f; }
   // legs, hips, the satchel: straight out of them, the shortest way
   function clear(A, i, C, k) { const abx = C.B.x - C.A.x, aby = C.B.y - C.A.y, abz = C.B.z - C.A.z, t = Math.max(0, Math.min(1, ((A[i] - C.A.x) * abx + (A[i + 1] - C.A.y) * aby + (A[i + 2] - C.A.z) * abz) / (abx * abx + aby * aby + abz * abz || 1))), x = A[i] - C.A.x - abx * t, y = A[i + 1] - C.A.y - aby * t, z = A[i + 2] - C.A.z - abz * t, d = Math.hypot(x, y, z), R = C.r * k; if (d < R && d > 1e-5) { const f = (R - d) / d; A[i] += x * f; A[i + 1] += y * f; A[i + 2] += z * f; } }
-  function dress(C) { const ax = C.B.x - C.A.x, ay = C.B.y - C.A.y, az = C.B.z - C.A.z, l = Math.hypot(ax, ay, az) || 1, flat = Math.hypot(ax, az) / l; let ox = (C.A.x + C.B.x) / 2 - C.wrap.x, oz = (C.A.z + C.B.z) / 2 - C.wrap.z; const ol = Math.hypot(ox, oz) || 1, w = Math.max(0, Math.min(1, (flat - .35) / .5)); ox *= (1 - w) / ol; oz *= (1 - w) / ol; let oy = w;
+  function dress(C) { const ax = C.B.x - C.A.x, ay = C.B.y - C.A.y, az = C.B.z - C.A.z, l = Math.hypot(ax, ay, az) || 1, flat = Math.hypot(ax, az) / l; let ox = (C.A.x + C.B.x) / 2 - C.wrap.x, oz = (C.A.z + C.B.z) / 2 - C.wrap.z; const ol = Math.hypot(ox, oz) || 1, w = Math.max(0, Math.min(1, (flat - .35) / .5)) * Math.max(0, Math.min(1, (ol - .36) / .16));   // (ol: how far from his body. A forearm across his belt is flat too, but there the cloth falls past it, it doesn't pile up on it)
+    ox *= (1 - w) / ol; oz *= (1 - w) / ol; let oy = w;
     const d = (ox * ax + oy * ay + oz * az) / l / l; ox -= ax * d; oy -= ay * d; oz -= az * d; const n = Math.hypot(ox, oy, oz) || 1, e = C.up ? .35 : 1; C.up ||= new Vector3(ox / n, oy / n, oz / n); C.up.set(C.up.x + (ox / n - C.up.x) * e, C.up.y + (oy / n - C.up.y) * e, C.up.z + (oz / n - C.up.z) * e).normalize(); }
+  // 0.126 IT NEVER STAYS CAUGHT. Cloth can end up somewhere it can't fall back from by itself: hooked over a hand, behind a holster, in front of the arm it belongs behind. A point that hangs far from
+  // where it was cut to hang, while he is NOT moving fast enough to hold it there, is caught. After SNAG.wait it stops touching things, slides home at SNAG.slide, and is cloth again. A stretched one goes at once
+  const home = new Float32Array(N * 3), caught = new Float32Array(N); let calm = 0;
+  function unsnag(h, k) { const lim = spec.length * SNAG.far * k; for (let j = HELD; j < N; j++) { const i = j * 3, dx = home[i] - p[i], dy = home[i + 1] - p[i + 1], dz = home[i + 2] - p[i + 2], d = Math.hypot(dx, dy, dz), u = i - cols * 3, r = (j / cols) | 0, cut = Math.hypot(rest[i] - rest[u], rest[i + 1] - rest[u + 1], rest[i + 2] - rest[u + 2]) * k, len = Math.hypot(p[i] - p[u], p[i + 1] - p[u + 1], p[i + 2] - p[u + 2]);
+      if (caught[j] > 9) { const f = Math.min(1, h * SNAG.slide); p[i] += dx * f; p[i + 1] += dy * f; p[i + 2] += dz * f; o[i] = p[i]; o[i + 1] = p[i + 1]; o[i + 2] = p[i + 2]; if (d < .10 * k) caught[j] = 0; continue; }      // (over 9 = on its way home)
+      const bad = len > cut * SNAG.stretch, stuck = calm > SNAG.calm && d > lim * Math.sqrt(r / (rows - 1)); caught[j] = bad ? caught[j] + h * 4 : stuck ? caught[j] + h : Math.max(0, caught[j] - h * 2); if (caught[j] > SNAG.wait) { caught[j] = 10; m.snags = (m.snags || 0) + 1; } } }
   const Qp = new Float32Array(3), soft = F.dead ? 1 : .8;
   // the points are a hand's width apart, so a finger could slip between them: the middle of every patch is tested too, and carries its four corners with it
-  function between(k) { for (const C of caps) { if (!C.wrap) continue; for (let r = 1; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = (r * cols + c) * 3, b = a + 3, d = a + cols * 3, e = d + 3; for (let q = 0; q < 3; q++) Qp[q] = (p[a + q] + p[b + q] + p[d + q] + p[e + q]) / 4; const f = lift(Qp, 0, C, k, .05, null); if (f) for (const j of [a, b, d, e]) if (j >= HELD * 3) { p[j] += C.up.x * f; p[j + 1] += C.up.y * f; p[j + 2] += C.up.z * f; o[j] += C.up.x * f * soft; o[j + 1] += C.up.y * f * soft; o[j + 2] += C.up.z * f * soft; } } } }
+  function between(k) { for (const C of caps) { if (!C.wrap) continue; for (let r = 1; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = (r * cols + c) * 3, b = a + 3, d = a + cols * 3, e = d + 3; for (let q = 0; q < 3; q++) Qp[q] = (p[a + q] + p[b + q] + p[d + q] + p[e + q]) / 4; const f = lift(Qp, 0, C, k, .05, null, over(c + .5)); if (f) for (const j of [a, b, d, e]) if (j >= HELD * 3) { p[j] += C.up.x * f; p[j + 1] += C.up.y * f; p[j + 2] += C.up.z * f; o[j] += C.up.x * f * soft; o[j + 1] += C.up.y * f * soft; o[j + 2] += C.up.z * f * soft; } } } }
   function step(h, k) {
-    time += h;
+    time += h; if (spec.free) unsnag(h, k);
     // the normal of each point, from its neighbours
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = (r * cols + c) * 3, l = c ? i - 3 : i, rr = c < cols - 1 ? i + 3 : i, u = r ? i - cols * 3 : i, d = r < rows - 1 ? i + cols * 3 : i;
@@ -108,9 +119,9 @@ export function makeCape(ch, spec) {
         for (let j = HELD; j < N; j++) { const i = j * 3; let x = p[i] - C.A.x, y = p[i + 1] - C.A.y, z = p[i + 2] - C.A.z; const t = Math.max(0, Math.min(1, (x * abx + y * aby + z * abz) / bb)); x -= abx * t; y -= aby * t; z -= abz * t;
           const h = x * O.x + y * O.y + z * O.z; if (h > C.lift * k || h < -.35) continue; x -= O.x * h; y -= O.y * h; z -= O.z * h; const l = Math.sqrt(x * x + y * y + z * z) / (C.r * k); if (l > 1) continue;
           const up = (C.lift * k - h) * Math.min(1, (1 - l) * 2.2); p[i] += O.x * up; p[i + 1] += O.y * up; p[i + 2] += O.z * up; o[i] += O.x * up * .8; o[i + 1] += O.y * up * .8; o[i + 2] += O.z * up * .8; } }
-      for (let j = HELD; j < N; j++) { const i = j * 3; for (const C of caps) { if (C.out) continue;
+      for (let j = HELD; j < N; j++) { const i = j * 3; for (const C of caps) { if (C.out || caught[j] > 9) continue;
         // an arm UNDER the cloth: whatever the arm does, the cloth lies on its outside, never between arm and body
-        if (C.wrap) { lift(p, i, C, k, .05, o); continue; }
+        if (C.wrap) { lift(p, i, C, k, .05, o, over(j % cols)); continue; }
         const abx = C.B.x - C.A.x, aby = C.B.y - C.A.y, abz = C.B.z - C.A.z, t = Math.max(0, Math.min(1, ((p[i] - C.A.x) * abx + (p[i + 1] - C.A.y) * aby + (p[i + 2] - C.A.z) * abz) / (abx * abx + aby * aby + abz * abz || 1)));
         const x = p[i] - C.A.x - abx * t, y = p[i + 1] - C.A.y - aby * t, z = p[i + 2] - C.A.z - abz * t, d = Math.hypot(x, y, z), R = C.r * k;
         if (d < R && d > 1e-5) { const f = (R - d) / d; p[i] += x * f; p[i + 1] += y * f; p[i + 2] += z * f; o[i] += x * f * .7; o[i + 1] += y * f * .7; o[i + 2] += z * f * .7; } } }
@@ -128,19 +139,21 @@ export function makeCape(ch, spec) {
     anchor.forEach((_, c) => { v.set(rest[c * 3], rest[c * 3 + 1], rest[c * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, anchor[c]); const r = spec.ride?.(c % cols); if (r) anchor[c].addInPlaceFromFloats(r[0], r[1], r[2]); });
     for (const C of caps) if (C.a) { C.a.computeWorldMatrix(true); C.b.computeWorldMatrix(true); C.A.copyFrom(C.a.getAbsolutePosition()); C.B.copyFrom(C.b.getAbsolutePosition()); }
     spec.under?.(caps, ch); hasWrap = false; for (const C of caps) if (C.wrap) { dress(C); hasWrap = true; }
-    if (!ready || Vector3.DistanceSquared(last, anchor[0]) > 36) {      // just arrived: hang it the way it was cut
+    if (spec.free) { const go = Vector3.Distance(last, anchor[0]) / Math.max(.008, scene.getEngine().getDeltaTime() / 1000); calm = go < 1.6 ? calm + scene.getEngine().getDeltaTime() / 1000 : 0; for (let j = HELD; j < N; j++) { v.set(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, v); home[j * 3] = v.x; home[j * 3 + 1] = v.y; home[j * 3 + 2] = v.z; } }
+    if (!ready || Vector3.DistanceSquared(last, anchor[0]) > 36) { caught.fill(0);      // just arrived: hang it the way it was cut
       for (let j = 0; j < N; j++) { v.set(rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]); Vector3.TransformCoordinatesToRef(v, W, v); p[j * 3] = o[j * 3] = v.x; p[j * 3 + 1] = o[j * 3 + 1] = v.y; p[j * 3 + 2] = o[j * 3 + 2] = v.z; } ready = true; acc = 0; }
     const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000); acc = Math.min(acc + dt, STEP * 3);
     const steps = Math.floor(acc / STEP), from = anchor.map((a, c) => new Vector3(p[c * 3], p[c * 3 + 1], p[c * 3 + 2]));
     for (let s = 1; s <= steps; s++) { anchor.forEach((a, c) => { const f = s / steps; p[c * 3] = from[c].x + (a.x - from[c].x) * f; p[c * 3 + 1] = from[c].y + (a.y - from[c].y) * f; p[c * 3 + 2] = from[c].z + (a.z - from[c].z) * f; }); step(STEP, k); }
     acc -= steps * STEP; last.copyFrom(anchor[0]);
     if (!Number.isFinite(p[N * 3 - 1] + p[HELD * 3 - 1])) { ready = false; return; }        // (the very first frame, before the bones are posed)
-    if (fine) { fine(p, hasWrap ? g => { for (const C of caps) if (C.wrap) for (let i = 0; i < g.length; i += 3) lift(g, i, C, k * .97, 1, null); else if (!C.out) for (let i = 0; i < g.length; i += 3) clear(g, i, C, k * .97); } : null); return; }
+    if (fine) { fine(p, hasWrap ? g => { for (const C of caps) if (C.wrap) for (let i = 0; i < g.length; i += 3) lift(g, i, C, k * .97, 1, null, over((i / 3 % (cols * 2 - 1)) / 2)); else if (!C.out) for (let i = 0; i < g.length; i += 3) clear(g, i, C, k * .97); } : null); return; }
     positions.set(p); positions.set(p, N * 3); VertexData.ComputeNormals(positions.subarray(0, N * 3), idx, normals.subarray(0, N * 3)); for (let i = 0; i < N * 3; i++) normals[N * 3 + i] = -normals[i];
     for (let t = 0; t < threads.length; t++) { const [j, u, w, len, lean] = threads[t], a = j * 3, b = a + 3, up = a - cols * 3, o3 = N * 6 + t * 9; let dx = p[a] - p[up], dy = p[a + 1] - p[up + 1], dz = p[a + 2] - p[up + 2]; const d = len * k / (Math.hypot(dx, dy, dz) || 1); dx *= d; dy *= d; dz *= d;
       for (let q = 0; q < 3; q++) { const e = p[b + q] - p[a + q], m0 = p[a + q] + e * u; positions[o3 + q] = m0 - e * w; positions[o3 + 3 + q] = m0 + e * w; positions[o3 + 6 + q] = m0 + (q ? q > 1 ? dz : dy : dx) + e * lean * .3; for (let s = 0; s < 3; s++) normals[o3 + s * 3 + q] = normals[N * 3 + a + q]; } }
     m.updateVerticesData(VertexBuffer.PositionKind, positions); m.updateVerticesData(VertexBuffer.NormalKind, normals);
   });
+  m.cloth = { p, o, home, caught, N, HELD };      // (for tests)
   m.onDisposeObservable.add(() => scene.onBeforeCameraRenderObservable.remove(tick));
   return m;
 }
@@ -163,7 +176,7 @@ function smoothCloth(m, spec, cols, rows, rest) {
 }
 // THE LONG END OF THE CRIMSON SCARF (Runner v5): comes out from under the winding, over his left shoulder: covers that arm whole, and the emblem on his back. Weight first: see FABRIC.velvet
 export const runnerScarf = (ch, top, material, drape, seat) => { const n = k => ch.nodes[k + '_' + ch.tag];
-  const spec = { bone: 'spine_03', top, length: .80, lengths: u => .80 + .26 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .5) * (1 - .12 * u), widen: 1, flare: .46, pleat: .021, pleats: 5.5, rows: 11, hold: 2, fabric: 'velvet', outer: '#7a0f1c', inner: '#5a0c16', torso: .195, material, thick: .009, ride: drape && (c => drape.at(...seat[c])),      // (sewn to the winding: where that goes, this goes)
+  const spec = { bone: 'spine_03', top, length: .80, lengths: u => .80 + .26 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .5) * (1 - .12 * u), widen: 1, flare: .46, pleat: .021, pleats: 5.5, rows: 11, hold: 2, fabric: 'velvet', outer: '#7a0f1c', inner: '#5a0c16', torso: .195, material, thick: .009, free: true, ride: drape && (c => drape.at(...seat[c])),      // (sewn to the winding: where that goes, this goes)
    
     under(caps, me) { if (!caps.mine) { caps.mine = caps.length; caps.push({ wrap: new Vector3(), a: n('upperarm_l'), b: n('lowerarm_l'), r: .090, A: new Vector3(), B: new Vector3() }, { wrap: new Vector3(), a: n('lowerarm_l'), b: n('hand_l'), r: .078, A: new Vector3(), B: new Vector3() }, { r: .108, A: new Vector3(), B: new Vector3() }, { wrap: new Vector3(), r: .072, A: new Vector3(), B: new Vector3() }, { r: .062, A: new Vector3(), B: new Vector3() }); for (const C of caps.slice(caps.mine, caps.mine + 2)) { C.A.copyFrom(C.a.getAbsolutePosition()); C.B.copyFrom(C.b.getAbsolutePosition()); } }
       const S = caps[caps.mine + 2], H = caps[caps.mine + 3], D = caps[caps.mine + 4], P = n('pelvis').getAbsolutePosition(), T = n('spine_02').getAbsolutePosition(), f = me.root.getDirection(Vector3.Forward()), l = Vector3.Cross(f, Vector3.Up()).scaleInPlace(-1);      // the satchel on his hip, and the open hand

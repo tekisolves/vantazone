@@ -30,6 +30,7 @@ import { Anatomy } from './anatomy.js';
 import { Surf } from './surf.js';
 import { Alive } from './alive.js';
 import { Human } from './human.js';
+import { BlowForm } from './form.js';
 const SIGN_UP = 1;   // (0.56: a world rotation of the chest about his right axis by + bends him forward, as the skid-stop lean below; - lifts the chest)
 
 // how long each arm bone takes to get half way to its pose (s). Small on purpose: at a sprint the arms swing 1.7 times a
@@ -208,6 +209,7 @@ export class Limbs {
       const root = this.ch.root, R = root.getDirection(Vector3.RightReadOnly), sg = J.s === 'l' ? 1 : -1, U = Vector3.UpReadOnly, turn = (b, a, t) => b?.rotate(a, t, Space.WORLD);
       turn(this.chest, U, -sg * x * (J.foot ? .25 : .5)); turn(this.chest, R, -x * .28); turn(this.neck, R, x * .3); turn(this.ch.nodes['Head_' + this.ch.tag], R, x * .22); if (!J.foot) turn(J.s === 'l' ? this.clav[0] : this.clav[1], U, -sg * x * .45); }
     const on = this.anatomy.on, r = on.rhythm; on.rhythm = false; this.anatomy.apply(); on.rhythm = r;   // (the captured moves have their own shoulders: only the forearm twist is missing)
+    (this.blow ||= new BlowForm(this.ch)).apply(w, this.ch.state.F || '', dt);   // 0.126 the body behind the blow (world/form.js). Everybody who fights has it: him, the Watch, the Choir
   }
 
   // reach(), blended so an arm can swing from behind him to in front of him (~180 deg) without ever flipping to the other way round: which way
@@ -498,7 +500,7 @@ export class Limbs {
       // 0.85 flight: wing hands spread flat on the air in a glide, long blades in flight, a closed fist at the point of a boost, loose in a hover
       if (this.w.fly > .02 && s.flight) { const f = s.flight, w = this.w.fly, ls = gunOn ? 'l' : 'r'; for (const sd of ['l', 'r']) { if (sd === 'r' && gunOn) continue; const h = H[sd]; h.want('spread', 3 * (this.flyGlide || 0) + 2 * f.brake * w); h.want('blade', 3 * w * f.h * (1 - f.gl) * (sd === ls ? 1 - (this.flyLead || 0) : 1)); if (sd === ls) h.want('fist', 8 * (this.flyLead || 0)); h.want('relaxed', 1.5 * w * (1 - f.h)); h.flutter = Math.max(h.flutter, w * (.2 + .7 * Math.min(1, f.v / 60))); } }
       if (st && Math.abs(st.flinch || 0) > .05) { H.l.want('spread', Math.abs(st.flinch) * 4); }   // hit: the free hand flies open (a startle)
-      if (ch.kb || ch.air) { H.l.want('spread', 3); }                    // thrown by the push (troopers)
+      if (!this.hero && (ch.kb || ch.air)) { H.l.want('spread', 3); }    // thrown by the push (troopers). (0.126 the hero got a `ch.air` of his own in 0.97, world/air.js, and from that day his left hand stood wide open in everything he did)
     }
     // 0.54 hands that answer the body: landing from a jump the fingers splay to take it, then settle; and never perfectly still at rest
     // (a slow, small drift of every finger: a live hand, not a statue)

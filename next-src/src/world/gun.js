@@ -58,7 +58,8 @@ const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k
 
 export async function makeGun(scene, hand, name = 'pistol') {
   const D = GUNS[name], box = await loadOnce('./' + D.file + '.glb', scene); box.addAllToScene();
-  const spin = new TransformNode('gunspin', scene); spin.parent = hand; spin.position.set(...D.trigger);   // the twirl turns this
+  const spin = new TransformNode('gunspin', scene); spin.parent = hand; spin.position.set(...D.trigger); spin.scaling.setAll(1 / (hand.scaling?.x || 1));   // (0.126 a bigger hand does not make a bigger gun)
+     // the twirl turns this
   const root = new TransformNode('gun', scene); root.parent = spin; root.position.set(-D.trigger[0], -D.trigger[1], -D.trigger[2]);
   const mat = gunPaint(scene, 'gun', pic(D.file, D.file === 'rifle' && packs.small ? 'rifle_s' : null)), part = {}, E = mat.energy;
   for (const m of box.meshes) { if (!m.getTotalVertices || !m.getTotalVertices()) continue;

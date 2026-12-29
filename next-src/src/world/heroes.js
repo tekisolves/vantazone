@@ -104,7 +104,8 @@ HEROES.v4 = { ...HEROES.v3, flow: 1, wears: {
 } };
 // v5 (28 Dec 2026, Khaya: "that's him"): a finished person made from real parts (tools/runner5), worn over the game's own body (world/wholebody.js), so he has every move and power.
 // What is in `wears` is never seen: it tells the game he has a holster (and where a gun hangs), nothing more. All that he wears is part of him.
-HEROES.v5 = { ...HEROES.v4, whole: 'runner5', extras: { light: VANTA_BLUE }, wears: { hair: HEROES.v4.wears.hair, thighR: HEROES.v4.wears.thighR } };
+// build (0.126): how much bigger his hands are than life, and how much thicker his forearms and upper arms (world/wholebody.js)
+HEROES.v5 = { ...HEROES.v4, whole: 'runner5', build: { hand: 1.17, forearm: 1.15, arm: 1.07 }, extras: { light: VANTA_BLUE }, wears: { hair: HEROES.v4.wears.hair, thighR: HEROES.v4.wears.thighR } };
 // v5 IN THE STORY (0.122): the same man on his first day. What he has to earn is not on him yet (locked: world/custom.js), and like `start` he has nowhere to carry a gun
 HEROES.v5start = { ...HEROES.v5, stow: true, locked: ['scarf', 'crest', 'gear'], wears: { hair: HEROES.v4.wears.hair } };
 // THE STORY'S START BEFORE 0.122: the same v2 man before he has earned anything. A tee, his work trousers, his boots and gloves, and a courier's satchel.

@@ -682,7 +682,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       P.plantKick = Math.max(0, (P.plantKick ?? 0) - dt);
       if (onFoot && !P.rush && vlen < 3 && aV > 11 && P.burstCd <= 0 && dir > 0) { P.burstCd = .6; P.dipV = (P.dipV ?? 0) - .55; }
       const plantK = Math.max(P.plantT / .26, P.pivotT / .24);
-      const leanFwd = onFoot && dir > 0 && !P.aiming && !P.rush ? .13 * runK + .17 * sprK + .27 * Math.min(1, Math.max(0, (speed - SPRINT_POSE) / 30)) + (P.rollT > 0 ? .16 : 0) : 0;   // (0.110: 7 degrees at a jog, 17 at a run, 22 at a sprint, 32 flat out: the faster, the further ahead of his feet)
+      const leanFwd = onFoot && dir > 0 && !P.aiming && !P.rush ? .19 * runK + .17 * sprK + .24 * Math.min(1, Math.max(0, (speed - SPRINT_POSE) / 30)) + (P.rollT > 0 ? .16 : 0) : 0;   // (0.110: 7 degrees at a jog, 17 at a run, 22 at a sprint, 32 flat out: the faster, the further ahead of his feet)
      
       P.trunkE = (P.trunkE ?? 0) + (leanFwd - .12 * plantK - (P.trunkE ?? 0)) * (1 - Math.exp(-dt / .07));   // (0.95 the push and the brake themselves come from P.weight.lean below)
       P.hinge = (P.hinge ?? 0) + (((P.wardK ?? -1) >= 0 ? GATHER.hinge * (.75 + .25 * P.wardK) : 0) - (P.hinge ?? 0)) * (1 - Math.exp(-dt / ((P.wardK ?? -1) >= 0 ? .11 : .05)));   // (0.125 he sits back and his chest comes over his knees, from the hips, not from the waist)
@@ -691,10 +691,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
       // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady
-      const driveOK = onFoot && speed > 1.2 && !keyPose;
-      ease('drive', driveOK ? runK * .6 + sprK * .4 : 0, .15);
-      ease('pelvisYaw', driveOK ? .07 * runK + .06 * sprK : 0, .15);
-      ease('hipRoll', driveOK ? .03 * runK + .02 * sprK : 0, .15);
+      const driveOK = onFoot && speed > 1.0 && !keyPose;
+      ease('drive', driveOK ? .8 + sprK * .2 : 0, .12);
+      ease('pelvisYaw', driveOK ? .13 + .03 * runK + .05 * sprK : 0, .12);   // (0.126: measured on film his hips turned 9 degrees from end to end at a run; a runner's turn about 20)
+      ease('hipRoll', driveOK ? .05 + .01 * runK + .015 * sprK : 0, .12);
       ease('aimSteady', P.aiming || P.ads > .2 ? 1 : 0, .1);
       sty.curve = flight.on ? 0 : speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.swag = carry && !tac && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
