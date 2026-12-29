@@ -64,7 +64,7 @@ export async function makeGun(scene, hand, name = 'pistol') {
   for (const m of box.meshes) { if (!m.getTotalVertices || !m.getTotalVertices()) continue;
     m.parent = root; m.position.setAll(0); m.rotationQuaternion = null; m.rotation.setAll(0); m.scaling.setAll(1);
     m.material = mat; m.isPickable = false; m.receiveShadows = true;
-    m.renderOutline = true; m.outlineWidth = .5; m.outlineColor = ink(scene);   // (thinner than his body's: small parts)
+    m.renderOutline = !packs.small; m.outlineWidth = .5; m.outlineColor = ink(scene);   // (thinner than his body's: small parts)
     part[m.name.replace(/^gun_/, '').replace(/_primitive\d+$/, '')] = m; }
   box.meshes.find(m => m.name === '__root__')?.dispose(true);
   const muzzle = new TransformNode('muzzle', scene); muzzle.parent = root; muzzle.position.set(...D.muzzle);

@@ -45,6 +45,8 @@ export async function buildNature(scene, tier, world) {
     items.push({ k: pine ? 'pine' : 'leaf', v: R() * 5 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .45, mt }); }
   for (let i = 0; i < 14; i++) { const a = R() * 6.28, r = 2 + R() * 7, x = GROVE.x + Math.cos(a) * r, y = GROVE.y + Math.sin(a) * r; if (ok(x, y, 1)) items.push({ k: 'twisted', v: R() * 3 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .4 }); }
   for (let i = 0; i < 12; i++) { const x = 150 + R() * 26, y = 132 + R() * 44; if (ok(x, y, 2)) items.push({ k: 'dead', v: R() * 2 | 0, x: x * T, z: y * T, ry: R() * 6.28, s: .8 + R() * .4 }); }
+  // (0.123 the road out of the east gate stays a road: a pine stood in the middle of it)
+  { const cz = (CITY.y0 !== undefined ? (CITY.y0 + CITY.y1) / 2 : 50) * T; for (let i = items.length - 1; i >= 0; i--) { const t = items[i]; if (t.x > 455 && t.x < 560 && Math.abs(t.z - cz) < 9) items.splice(i, 1); } }
   const small = [];
   for (let i = 0; i < 5200 * q; i++) { const x = 3 + R() * (EXW - 6), y = 3 + R() * (EXW - 6); if (!ok(x, y, 1.5)) continue; const hm = heightM(x * T, y * T); if (hm > 13 * T || hm < .22 * T) continue;
     const f = forest(x, y), r = R(), k = r < .12 ? 'rock' : r < .3 && f > .2 ? 'fern' : r < .42 ? 'bush' : r < .5 && f < .4 ? 'flowers' : r < .8 ? 'grass' : null;

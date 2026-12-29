@@ -9,7 +9,9 @@ import { CustomMaterial } from '@babylonjs/materials/custom/customMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { COMIC } from './ink.js';
-import { CAPS } from './caps.js';
+import { CAPS, INKED } from './caps.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { shade } from '../world/shade.js';
 
 const DEFS = `
@@ -38,6 +40,7 @@ vec2 pNoise2(vec2 p){return texture2D(pTex,(p+.5)/64.).rg;}
 const noiseTex = new WeakMap();
 export function noise(scene) { if (!noiseTex.has(scene)) { const d = new Uint8Array(64 * 64 * 4); let r = 9; for (let i = 0; i < d.length; i++) { r = r * 16807 % 2147483647; d[i] = r & 255; }
   const t = RawTexture.CreateRGBATexture(d, 64, 64, scene, false, false, 2); t.wrapU = t.wrapV = 1; noiseTex.set(scene, t); } return noiseTex.get(scene); }
+const washTex = new WeakMap(); export function wash(scene) { if (!washTex.has(scene)) { const t = new Texture('./wash.webp', scene, false, true, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = 4; washTex.set(scene, t); } return washTex.get(scene); }
 // 0.43 INK on round things (trees, rocks, hills): the last pixels before a surface turns away from you are drawn in ink. No
 // extra triangles. (A coarse shape can show you a sliver of its far side: ink stops there instead of flooding it black.) Same rules as the pen in ink.js: heavier on the shaded side, finer with distance, lost in the haze.
 const INK = `{float iv=dot(normalW,viewDirectionW),iw=max(fwidth(iv),1e-4),is=.5-.5*dot(normalW,vec3(.32,.82,.47));
@@ -78,6 +81,41 @@ const REPAINT = `
  /*INK*/
  /*HATCH*/}
 `;
+// 0.123 THE SAME, IN PAINTED INK (the art direction doc; first made in style/inkwash.js for the street). What changes from the version above:
+//   - TWO lights and nothing between them: warm sun, cool shade. The edge is a brush edge, and it glows a little, as wet paint does
+//   - the brush is a real picture of brushwork (public/wash.webp), laid over everything: one read for the washes, one for the dry brush
+//   - QUIET colour: greens go to moss and olive, bright paint goes to old paint, so his crimson and the Vanta blue are the loudest things on the island
+//   - AIR: far things sink into the haze, warm toward the sun
+const REPAINT_INK = `
+{vec3 alb=baseColor.rgb*diffuseColor;
+ float pD=distance(vPositionW,vEyePosition.xyz);
+ vec3 kN=abs(normalize(normalW));vec2 kq=kN.y>.6?vPositionW.xz:(kN.x>kN.z?vPositionW.zy:vPositionW.xy);
+ vec3 k1=texture2D(washT,kq/9.).rgb,k2=texture2D(washT,kq/2.7+.37).rgb;float kn=1.-smoothstep(18.,60.,pD),km=1.-smoothstep(60.,150.,pD);
+ if(pGround>0.){vec3 w=vPositionW;float macro=pNoise(w*vec3(.035,0.,.035))*.6+pNoise(w*vec3(.11,0.,.11))*.4;vec2 da=pNoise2(w.xz*.42),db1=pNoise2(w.xz*1.9+da*1.3);float aw=.02+pD*pPx*1.6,bw=.03+pD*pPx*6.;
+  float big=smoothstep(.56-aw,.56+aw,da.x)-smoothstep(.44+aw,.44-aw,da.x),dab=(smoothstep(.62-bw,.62+bw,db1.x)-smoothstep(.36+bw,.36-bw,db1.x))*pFade(1.9,pD);alb*=(1.+.10*big)*(1.+.08*dab);alb*=.78+.44*macro;alb=mix(alb,alb*vec3(1.10,1.0,.80),smoothstep(.5,.8,macro)*pGround);
+  /*WOODS*/
+ }
+ /*ROCK*/
+ {float al=dot(alb,vec3(.299,.587,.114)),gr=clamp((alb.g-max(alb.r,alb.b))*5.,0.,1.),st=max(max(alb.r,alb.g),alb.b)-min(min(alb.r,alb.g),alb.b);
+  vec3 moss=al*vec3(.98,1.04,.68);alb=mix(alb,moss,gr*.72);alb=mix(vec3(al)*vec3(1.04,1.,.93),alb,mix(.80,.58,smoothstep(.15,.6,st)));alb*=mix(1.,.80,gr);}
+ alb*=1.+((k1.r-.5)*.34*km+(k2.g-.5)*.24*kn)*pBrush;
+ vec3 db=diffuseBase*pLScale;
+ float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);
+ float e=L+(k2.g-.5)*.15*kn*pBrush;
+ float ks=smoothstep(.40,.60,e),kb=smoothstep(.70,1.25,e);
+ vec3 lit=mix(pShadow*mix(.80,1.06,normalW.y*.5+.5),pLight*(.84+.22*kb),ks);
+ lit+=pLight*vec3(1.,.45,.25)*.09*exp(-pow((ks-.5)*3.4,2.));
+ vec3 real=db*vec3(.97,.97,1.)+pShadow*.1;lit=mix(lit,real,pReal*.26);alb=mix(alb,vec3(dot(alb,vec3(.299,.587,.114))),(1.-ks)*.34);
+ float rim=pow(1.-clamp(dot(normalW,viewDirectionW),0.,1.),3.)*smoothstep(.3,.6,L);
+ color.rgb=alb*lit+pRim*rim*alb*.9;
+ /*DEPTH*/
+ /*INK*/
+ /*HATCH*/
+#ifdef FOG
+ {float kf=smoothstep(vFogInfos.y*.10,vFogInfos.z*.95,pD),kt=max(dot(viewDirectionW,pSun),0.);color.rgb=mix(color.rgb,mix(vFogColor,pHaze,.12+.88*pow(kt,2.2)),kf*.62);}
+#endif
+}
+`;
 // 0.114 the painted shadows of phones (world/shade.js): what lies in the shade loses the sun and keeps the cool light of the sky. Only things
 // that face up and lie no higher than `top` wear them (a street does, the roof above it doesn't)
 const SHADE_IN = top => ` {vec2 su=(vPositionW.xz-shBox.xy)*shBox.z,se=abs(su-.5);float sh=texture2D(shMap,su).r*(1.-smoothstep(.40,.495,max(se.x,se.y)))*smoothstep(.35,.6,abs(normalize(vNormalW).y))*shBox.w${top === true ? '' : `*step(vPositionW.y,${top.toFixed(2)})`};db=mix(db,max(db*vec3(.32,.38,.46),vec3(.22,.28,.33)*pAmb.x),sh);}   // (never black: the art bible's cool shade is the floor)
@@ -111,6 +149,8 @@ export const TONES = {
   shadow: new Color3(.64, .73, .77),   // 0.16: Signal Coast teal-grey, ~70% bright: you see into every shadow (the day cycle moves it per mood)
   mid:    new Color3(.86, .85, .89),
   light:  new Color3(1.32, 1.18, .98), // warm sun
+  sun:    new Vector3(0, -1, 0),       // (0.123) which way the light travels, and the colour of the air toward it
+  haze:   new Color3(.9, .8, .65),
   rim:    new Color3(.95, .85, .70),
   amb:    new Color3(1, 1, 1),         // (0.16) x: ambient level for the foliage light floor, set by the day cycle
 };
@@ -127,11 +167,12 @@ export function painterly(scene, name, albedo = null, opts = {}) {
   m.AddUniform('pGround', 'float', opts.ground ?? 0);
   m.AddUniform('pLScale', 'float', opts.lscale ?? .34);  // light normaliser (see REPAINT)    // 1 = ground detail noise (terrain)
   m.AddUniform('pPx', 'float', PX.v); PX.mats.push(m);
+  if (INKED) { m.AddUniform('washT', 'sampler2D', wash(scene)); m.AddUniform('pSun', 'vec3', TONES.sun); m.AddUniform('pHaze', 'vec3', TONES.haze); m.AddUniform('pBrush', 'float', opts.brush ?? 1); }
   m.AddUniform('pAmb', 'vec3', TONES.amb);   // 0.16: x = how much of the 'floor' light foliage keeps (the day cycle lowers it at night)
   const inked = opts.ink ?? 1; m.AddUniform('pInk', 'float', inked); if (LITE) m.AddUniform('pTex', 'sampler2D', noise(scene));
   m.Fragment_Definitions((LITE ? DEFS_LITE : DEFS) + COMIC); const hatch = CAPS.lowp ? 0 : opts.hatch ?? (inked && !opts.ground ? 1 : 0);   // 0.49 comic hatching deep in the shade (style/ink.js COMIC); not on the ground or grass
   const sm = opts.shade && shade(); if (sm) { m.AddUniform('shMap', 'sampler2D', sm.tex); m.AddUniform('shBox', 'vec4', sm.box); }
-  const PAINT = REPAINT.replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '').replace('/*ROCK*/', opts.rock || '').replace('/*DEPTH*/', opts.depth === 0 ? '' : DEPTH);
+  const PAINT = (INKED ? REPAINT_INK : REPAINT).replace(' float L=clamp(', (sm ? SHADE_IN(opts.shade) : '') + ' float L=clamp(').replace('/*HATCH*/', hatch ? 'color.rgb=comicInk(color.rgb,normalW,normalW,vPositionW*.22,1.-smoothstep(.12,.55,L),normalW,pD,.8,1.);' : '').replace('/*INK*/', inked ? INK : '').replace('/*WOODS*/', opts.woods || '').replace('/*ROCK*/', opts.rock || '').replace('/*DEPTH*/', opts.depth === 0 ? '' : DEPTH);
   // opts.floor: the least light a surface gets from its own facing (foliage: leaf cards face every way; painted trees are
   // lit as one mass, so no card goes black just because it points away from the sun)
   m.Fragment_Before_Fog(opts.floor ? PAINT.replace('float L=clamp(dot(db,vec3(.299,.587,.114)),0.,1.6);', `float L=max(${opts.floor.toFixed(2)}*pAmb.x,clamp(dot(db,vec3(.299,.587,.114)),0.,1.6));`) : PAINT);

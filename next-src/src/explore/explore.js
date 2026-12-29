@@ -45,6 +45,8 @@ import { buildWonder } from './wonder.js';
 import { tryPacks } from '../style/packs.js';
 import { setPaintLite } from '../style/painterly.js';
 import { makePerf } from '../perf.js';
+import { INKED } from '../style/caps.js';
+import { inkTown } from './inkTown.js';
 import { SIGNAL } from './puffs.js';
 import { T, SPAWN, heightM, EXW, X0, WATER } from './land.js';
 
@@ -76,8 +78,9 @@ export async function explore(engine, tier) {
 
   const land = buildTerrain(scene, tier);
   const world = { sun, sg, cols: [], groundAt: heightM, cast, wet: (x, z) => heightM(x, z) < WATER - .25 };
-  const town = await buildTown(scene, world, tier);
+  const town = await buildTown(scene, world, INKED && tier.phone ? { ...tier, near: 46 } : tier);   // (0.123 a phone: the far houses are painted too now, so they can take over sooner: a third fewer triangles in the streets)
   const life = buildCityLife(scene, world, tier, town);          // 0.44: stalls, awnings, bunting, washing, signs, birds
+  const ink = INKED ? inkTown(scene, { town, world, tier, cast }) : null; if (ink) { const u = life.under; life.under = (c, on) => { u?.(c, on); ink.under(c, on); }; }   // 0.123 the painted street, in the real town (explore/inkTown.js)
   const nature = await buildNature(scene, tier, world);
   const marks = buildLandmarks(scene, world);
   const holds = buildStrongholds(scene, world, tier);   // 0.74: the two sides' camps and the bosses' lairs (explore/strongholds.js)
@@ -101,9 +104,9 @@ export async function explore(engine, tier) {
   const combat = makeCombat(scene, world, kit, player, input, hud, { tier, duel: true, sound: audio.play, origin: { x: 96 * T, z: 52 * T - 20 } });
   const blobs = tier.shadows ? null : makeBlobs(scene, world, player, combat.foes);   // (phones: world/blob.js)
   const shade = tier.shadows ? null : makeShade(scene, { nature, world, player, sun });   // 0.114 trees and houses cast shadows on a phone too (world/shade.js)
-  setupPost(scene, player.cam, tier);
+  const post = setupPost(scene, player.cam, tier); if (INKED) { post.ssao?.dispose(true); const ip = scene.imageProcessingConfiguration; if (!tier.phone) ip.contrast = 1.12; ip.vignetteWeight = 2; ip.vignetteColor.set(.10, .12, .20, 0); if (ip.colorCurves) { const c = ip.colorCurves; c.shadowsDensity = c.midtonesDensity = 0; c.shadowsSaturation = c.highlightsSaturation = 0; } }   // (painted ink has its own shade in the folds: the extra pass that darkened corners is off, and the laptop gets that time back)
   // 0.16 (The Island): the day cycle drives sky, sun/moon, fill light, haze, shadow tone and grade (style/daycycle.js)
-  const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier });
+  const day = makeDayCycle(scene, { sun: sun, fill: sky, sky: skyDome, env, tier, wash: INKED });
   const hud2 = makeExploreHud(marks.beacons, player, hud, input, combat);
   const smith = makeGunsmith({ arms: combat.arms, combat, input, player, sound: audio.play }); hud.smith = smith; hud.onSmith = () => smith.toggle(true); input.onSmith = () => smith.toggle(true);   // 0.72 the loadout (game/gunsmith.js)
   const magic = makeMagic({ scene, player, combat, world, tier, hud, sound: audio.play }); hud.magicOn = input.magicOn = magic.on; input.onTouchUI = () => hud.spell(magic.spell);   // 0.66 EMBER, THREAD, STILLNESS (game/magic.js)
@@ -155,8 +158,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    guard('nature', () => nature.update(dt, player.pos, player.yaw, player.flight)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('halos', () => halos?.update(dt, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
+    guard('ink', () => ink?.update(dt, player.pos, (n, all) => { audio.play('signal'); hud.feed(`FOUND ${n} OF ${all}`, true); })); guard('nature', () => nature.update(dt, player.pos, player.yaw, player.flight)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('halos', () => halos?.update(dt, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { shade, halos, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { ink, shade, halos, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

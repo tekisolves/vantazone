@@ -196,12 +196,12 @@ const TEMPLATES = {
     parts.push(limb([0, 0, 0], [ox * .9, cy + 1.8, oz * .9], elder ? 1.05 : .92, .46, tess, { twist: elder ? 2.2 : 1.0, roots: 1.5, vein, seed }));
     return [crown(ps, PAL.canopyDeep, PAL.canopy, PAL.canopyTop, lod, 1.75), ...parts]; },
   pine: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], vein = R() < .2;
-    const tiers = lod ? 3 : 4 + (R() * 2 | 0);
+    const tiers = lod ? 4 : 4 + (R() * 2 | 0);
     for (let i = 0; i < tiers; i++) { const t = i / (tiers - 1), r = 2.2 - t * 1.5 + (R() - .5) * .3;
-      ps.push(puff(r, sub, (R() - .5) * .35, 2.4 + t * 6.8, (R() - .5) * .35, .55 + R() * .12, seed + i, .42));
+      ps.push(puff(r, sub, (R() - .5) * .35, 2.4 + t * 6.8, (R() - .5) * .35, (lod ? .82 : .55) + R() * .12, seed + i, .42));
       if (!lod) for (let k = 0; k < 3; k++) { const a = R() * 6.283; ps.push(puff(.4 + R() * .2, 0, Math.cos(a) * r * .95, 2.2 + t * 6.8 - r * .2, Math.sin(a) * r * .95, .7, seed + i * 9 + k, .5)); } }   // drooping tips
     ps.push(puff(.5, sub, 0, 10, 0, 1.4, seed + 7));
-    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop, lod, .8), limb([0, 0, 0], [0, 3.2, 0], .3, .17, lod ? 5 : 7, { twist: .5, roots: .9, vein, seed })]; },
+    return [crown(ps, PAL.pineDeep, PAL.pine, PAL.pineTop, lod, .8), limb([0, 0, 0], [0, 9.8, 0], .3, .05, lod ? 5 : 7, { twist: .5, roots: .9, vein, seed })]; },
   grove: (seed, lod) => { const R = rng(seed), sub = lod ? 1 : DETAIL, ps = [], parts = [];
     const lean = [(R() - .5) * 3, 0, (R() - .5) * 3], top = [lean[0], 10.5, lean[2]];
     parts.push(limb([0, 0, 0], top, 1, .5, lod ? 6 : 10, { twist: 2.6, roots: 1.6, vein: true, seed }));   // the grove is old and full of Signal: every trunk has a vein

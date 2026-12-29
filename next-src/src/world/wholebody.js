@@ -15,7 +15,9 @@ import { painted, outline, PAINT, moveCloths } from '../style/painted.js';
 // the emblem of the Voice's order on the back of the half cape (build/emblem/voice.py): at = [how far round the cloth from its front edge 0..1, metres up from the hem], size in metres
 export const VOICE = { at: [.695, .485], size: .60 };
 export async function loadWhole(scene, name, tier) {
-  const dir = './' + name + '/', small = tier && tier.name !== 'HIGH' ? '_s' : '', [box, fit, garments] = await Promise.all([LoadAssetContainerAsync(dir + name + '.glb', scene), fetch(dir + 'match.json').then(r => r.json()), fetch(dir + 'garments.json').then(r => r.json())]);
+  const dir = './' + name + '/', lite = tier?.name === 'LOW', small = tier && tier.name !== 'HIGH' ? '_s' : '', [box, fit, garments] = await Promise.all([LoadAssetContainerAsync(dir + name + '.glb', scene), fetch(dir + 'match.json').then(r => r.json()), fetch(dir + 'garments.json').then(r => r.json())]);
+  // a phone gets the same man with a third of the triangles (tools/runner5/lighter.mjs): new triangle lists over the same points
+  const lo = lite ? await Promise.all([fetch(dir + 'lo.json').then(r => r.json()), fetch(dir + 'lo.bin').then(r => r.arrayBuffer())]).then(([info, bin]) => ({ info, bin })).catch(() => null) : null;
   const pic = (n, wrap) => { const t = new Texture(dir + n + '.webp', scene, false, false, Texture.TRILINEAR_SAMPLINGMODE); t.anisotropicFilteringLevel = small ? 4 : 8; if (!wrap) t.wrapU = t.wrapV = 0; return t; };
   const cloth = { color: pic('o_color' + small), normal: pic('o_normal' + small), mix: pic('o_mix' + small) }, face = { color: pic('h_color' + small), normal: pic('h_normal'), mix: pic('h_mix') }, locs = { color: pic('l_color', 1), normal: pic('l_normal', 1), mix: pic('l_mix', 1) };
   const seam = { w: 0 }; function velvet(lie, sway) { const c = pic('s_color', 1), n = pic('s_normal', 1), x = pic('s_mix', 1); for (const t of [c, n]) t.uScale = t.vScale = 7; return painted(scene, lie ? 'v5scarf' : 'v5cape', { color: c, normal: n, mix: x, bump: .55, world: 1, velvet: 1, sway, sewn: lie ? null : { color: pic('voice'), mask: pic('voice_a'), wide: () => seam.w, at: VOICE.at, size: VOICE.size } }); }
@@ -26,6 +28,9 @@ export async function loadWhole(scene, name, tier) {
   for (const a of box.animationGroups) a.stop();
   for (const m of box.meshes) if (m.getTotalVertices()) { const g = k => m.getVerticesData(k), names = m.skeleton.bones.reduce((o, b) => { o[b._index ?? m.skeleton.bones.indexOf(b)] = fit.names[b.name] || 'Head'; return o; }, []);
     parts.push({ name: m.name.replace(/_primitive.*/, ''), names, d: { positions: g('position'), normals: g('normal'), uvs: g('uv'), tangents: g('tangent') || undefined, matricesIndices: Array.from(g('matricesIndices')), matricesWeights: g('matricesWeights'), indices: Array.from(m.getIndices()) } }); }
+  if (lo) for (const p of parts) { const f = lo.info[p.name]; if (!f) continue; const ix = new Uint16Array(lo.bin, f.at * 2, f.count), to = new Map(), from = [], list = new Array(f.count); for (let i = 0; i < f.count; i++) { let k = to.get(ix[i]); if (k === undefined) { k = from.length; to.set(ix[i], k); from.push(ix[i]); } list[i] = k; }
+    const pick = (a, n) => { if (!a) return a; const o = new Float32Array(from.length * n); for (let i = 0; i < from.length; i++) for (let q = 0; q < n; q++) o[i * n + q] = a[from[i] * n + q]; return o; }, d = p.d; p.d = { positions: pick(d.positions, 3), normals: pick(d.normals, 3), uvs: pick(d.uvs, 2), tangents: pick(d.tangents, 4), matricesIndices: Array.from(pick(d.matricesIndices, 4)), matricesWeights: pick(d.matricesWeights, 4), indices: list }; }      // (points nobody uses any more are left out)
+  const cloths = lo?.info.outfit?.garments || garments;
   box.dispose(); let geo = null;
 
   // put him over `ch`: called once per person, after his (unseen) game body has been dressed
@@ -36,11 +41,11 @@ export async function loadWhole(scene, name, tier) {
     sk.bones.forEach((b, i) => { const n = src.bones[i].name.replace(/_c\d+$/, ''), t = fit.bones[n]; at[n] = src.bones[i]._index ?? i; if (t) b._absoluteInverseBindMatrix = Matrix.FromArray(t).multiply(src.bones[i].getAbsoluteInverseBindMatrix()); });
     const out = {}; for (const p of parts) { const m = new Mesh('whole_' + p.name + '_' + ch.tag, scene), v = new VertexData(); Object.assign(v, p.d); v.matricesIndices = p.d.matricesIndices.map((j, k) => p.d.matricesWeights[k] > 0 ? at[p.names[j]] ?? 0 : 0); v.applyToMesh(m, false);
       m.parent = body.parent; m.position.copyFrom(body.position); m.rotationQuaternion = body.rotationQuaternion?.clone() || null; m.scaling.copyFrom(body.scaling);
-      m.skeleton = sk; m.numBoneInfluencers = 4; m.material = M[p.name]; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true; outline(m, LINE[p.name]); ch.meshes.push(m); out[p.name] = m; }
+      m.skeleton = sk; m.numBoneInfluencers = 4; m.material = M[p.name]; m.isPickable = false; m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true; outline(m, LINE[p.name]); if (lite && /locs|crest|shades/.test(p.name)) m.renderOutline = false; ch.meshes.push(m); out[p.name] = m; }
     out.shades.setEnabled(false); ch.whole = { ...out, skeleton: sk, holster: fit.holster, shadesOn: v => out.shades.setEnabled(v) };
     // the scarf: what is wound round him, and its long end, which is real moving cloth. Both come off together
     if (out.scarf && fit.scarfTop) { const T = Matrix.FromArray(fit.bones.spine_03), top = fit.scarfTop.map(q => Vector3.TransformCoordinates(Vector3.FromArray(q), T).asArray()), end = runnerScarf(ch, top, M.cape); seam.w = end.wide; outline(end, .0021); ch.capes = [...(ch.capes || []), out.scarf, end]; ch.whole.end = end; ch.whole.scarfOn = v => { out.scarf.setEnabled(v); end.vzOff = !v; }; }
-    makeCustom(ch, M, garments, ch.look?.locked);                     // (his dyes and what he has on: world/custom.js)
+    makeCustom(ch, M, cloths, ch.look?.locked);                     // (his dyes and what he has on: world/custom.js)
     const was = new Vector3(), vel = new Vector3(), acc = new Vector3(), now = new Vector3(), chest = ch.nodes['spine_02_' + ch.tag]; let first = true;
     scene.onBeforeRenderObservable.add(() => { const dt = Math.min(.05, scene.getEngine().getDeltaTime() / 1000); if (!(dt > 0) || !ch.root.isEnabled()) return; now.copyFrom(chest.getAbsolutePosition()); if (first || Vector3.DistanceSquared(now, was) > 25) { first = false; was.copyFrom(now); vel.setAll(0); return; }
       const e = 1 - Math.exp(-dt / .035), vx = (now.x - was.x) / dt, vy = (now.y - was.y) / dt, vz = (now.z - was.z) / dt, ox = vel.x, oy = vel.y, oz = vel.z; vel.x += (vx - vel.x) * e; vel.y += (vy - vel.y) * e; vel.z += (vz - vel.z) * e; was.copyFrom(now);

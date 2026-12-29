@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## 0.123.0 Painted ink everywhere (29 Dec 2026)
+The look of the sandbox street is now the look of the game. `&ink=off` in the address shows the old one, to compare.
+
+| I want to change... | File |
+|---|---|
+| how light, shade and brushwork fall on everything | `REPAINT_INK` in `src/style/painterly.js` |
+| the colours of morning, day, dusk, night | `INK_MOODS` and `WASHES` in `src/style/daycycle.js` |
+| the town's paint, eaves, banners, ropes in the real game | `src/explore/inkTown.js` (uses `dress.js` and `inkwash.js`) |
+| the phone's lighter Runner | `tools/runner5/lighter.mjs` -> `public/runner5/lo.bin`, `lo.json` |
+
+- **The town is the painted street**: every rope, beam and line can be used, five hidden things are saved in `vz_finds`, and when a house falls its share goes with it and comes back.
+- **Budget** (phone, triangles): main street 488k -> 298k with a squad near, 209k to 244k without. The new hero was the cost, not the paint: 150k -> 46k.
+- Fixed: houses losing their walls at a distance; a pine standing in the east road with half a trunk ("floating trees"); troopers reading as solid black at dusk.
+- The laptop no longer runs the corner-darkening pass (SSAO) in Explore: the paint does that itself.
+- Tests: `tests/ink_town.py`, `tests/heroes.py`, `tests/front.py`.
+- Known, older than this: `tests/sound.py` EMBER fails on 0.121 too.
+
 ## 0.122.0 The front door (29 Dec 2026)
 The site's first page is now a real main menu. The first game (v2.11) was not deleted: it lives at `/classic/` and is the first room of Battle Royale.
 

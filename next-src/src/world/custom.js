@@ -28,5 +28,5 @@ export function makeCustom(ch, mats, map, locked = []) {
     const v = lin(dye.vanta || GARMENTS.vanta.own), m = Math.max(v.r, v.g, v.b); PAINT.vantaLow.set(v.r / m * 1.45 + .02, v.g / m * .75, v.b / m * 1.5); if (!dye.vanta) PAINT.vantaLow.set(.05, .42, 1.55);
     PAINT.vantaHigh.set(.55 + v.r / m * 1.2, .7 + v.g / m * .8, .55 + v.b / m * 1.35); if (!dye.vanta) PAINT.vantaHigh.set(.55, 1.1, 1.9);
   }
-  set(); W.custom = { set, get look() { return last; }, locked }; return W.custom;
+  set(); W.custom = { set, get look() { return last; }, get off() { return cut.split(','); }, locked }; return W.custom;
 }

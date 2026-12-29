@@ -13,6 +13,7 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { noise } from './painterly.js';
+import { shade as shadeOf } from '../world/shade.js';
 
 export const lin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));      // '#rrggbb' -> the light values the shader counts in
 const C3 = h => new Color3(...lin(h));
@@ -32,7 +33,7 @@ const SHADE = `
  vec3 alb=vec3(.3);float ao=1.,gl=0.,sh=0.,wet=0.;
  #KIND
  // the light: is it in the sun, and does it face it. Both edges are brushed
- float vis=clamp(1.-numLights*(1.-aggShadow),0.,1.);vis=smoothstep(.30,.70,vis+(p2.r-.5)*.55*vis*(1.-vis)*4.+(p2.g-.5)*.22*vis*(1.-vis)*4.);
+ float vis=clamp(1.-numLights*(1.-aggShadow),0.,1.);/*SHADE*/vis=smoothstep(.30,.70,vis+(p2.r-.5)*.55*vis*(1.-vis)*4.+(p2.g-.5)*.22*vis*(1.-vis)*4.);
  float nl=dot(N,-wSun),a=smoothstep(-.02,.16,nl+(p2.g-.5)*.20+(p1.r-.5)*.10),b=smoothstep(.30,.85,nl);a=mix(a,1.,thin*.55);
  float lit=a*vis;
  alb*=1.+(p1.r-.5)*.46*mid+(p2.g-.5)*.26*near*rough;                                                      // washes, then the dry brush
@@ -73,19 +74,20 @@ const KINDS = {
   glass: `alb=vec3(.020,.026,.036);sh=.16+.7*pow(1.-clamp(dot(N,V),0.,1.),2.);`,
   room: `vec3 rc=floor(P/vec3(3.6,3.4,3.6)+.5);float on=step(.66,fract(sin(dot(rc,vec3(12.99,78.23,37.72)))*43758.5));alb=mix(vec3(.026,.031,.041),vec3(.30,.15,.06),on)*(.5+dot(baseColor.rgb,vec3(.6)));gl=on*(.18+dot(baseColor.rgb,vec3(.8)));sh=(1.-on)*(.05+.5*pow(1.-clamp(dot(N,V),0.,1.),2.));`,
   leaf: `vec2 lu=vDiffuseUV-.5;float lr=length(lu)*2.;if(lr>.62+.75*(texture2D(washT,vDiffuseUV*.23+vec2(vColor.a*3.1,.2)).g-.42))discard;alb=vColor.rgb*(.65+.7*p2.g);ao=mix(.55,1.,smoothstep(-.4,.5,lu.y+.3));N=normalize(mix(N,vec3(0.,1.,0.),.75));`,
-  gone: `discard;`,
+  gone: `if(P.y>-1e6)discard;`,                                              // (asked, not ordered: a shader that always discards has no colour left to give, and the chip complains)
   cloth: `alb=pow(baseColor.rgb,vec3(2.2))*vColor.rgb;ao=.92;alb*=.80+.40*texture2D(washT,q.yx/1.7).g;`,
 };
 const NOTES = /\/\/.*$/gm, v3 = a => `vec3(${a.map(n => n.toFixed(4)).join(',')})`;
 
-export function makeWash(scene, { ground = 0, roadZ = 0, house = null, houseBox = [0, 0, 1], thread = '' } = {}) {
+export function makeWash(scene, { ground = 0, roadZ = 0, house = null, houseBox = [0, 0, 1], thread = '', shade: phone = false } = {}) {
+  const sh = phone && shadeOf();      // (a phone in the open world: shadows come from world/shade.js, one small picture that follows you)
   const wash = new Texture('./wash.webp', scene, false, true, Texture.TRILINEAR_SAMPLINGMODE); wash.anisotropicFilteringLevel = 4; WASH.air.z = ground; const box = new Vector4(houseBox[0], houseBox[1], houseBox[2], roadZ), T = { v: 0 };
   function paint(name, kind, { tone = PAL.stone, map = null, glow = PAL.lamp, twoSide = false, thin = 0, rough = 1, wind = false } = {}) {
     const m = new CustomMaterial('wash_' + name, scene); m.specularColor = new Color3(0, 0, 0); m.fogEnabled = false; if (map) m.diffuseTexture = map; m.backFaceCulling = !twoSide; if (twoSide) m.twoSidedLighting = true;
-    m.AddUniform('washT', 'sampler2D', wash); if (/wall|ground/.test(kind)) { m.AddUniform('houseT', 'sampler2D', house); m.AddUniform('houseB', 'vec4', box); }
+    m.AddUniform('washT', 'sampler2D', wash); if (sh) { m.AddUniform('shMap', 'sampler2D', sh.tex); m.AddUniform('shBox', 'vec4', sh.box); } if (/wall|ground/.test(kind)) { m.AddUniform('houseT', 'sampler2D', house); m.AddUniform('houseB', 'vec4', box); }
     for (const [n, v] of [['wSun', WASH.sun], ['wWarm', WASH.warm], ['wCool', WASH.cool], ['wUnder', WASH.under], ['wHazeC', WASH.hazeCool], ['wHazeW', WASH.hazeWarm]]) m.AddUniform(n, 'vec3', v); m.AddUniform('wAir', 'vec4', WASH.air); m.AddUniform('wT', 'float', 0);
     m.Fragment_Definitions(`const float twoSide=${twoSide ? '1.' : '0.'},thin=${thin.toFixed(2)},rough=${rough.toFixed(2)};`); const g = lin(glow);
-    m.Fragment_Before_Fog(SHADE.replace('#KIND', KINDS[kind]).replace(NOTES, '').replace('/*THREAD*/', thread).replaceAll('glowC*gl', kind === 'flat' ? '(vColor.a<.1?vColor.rgb*1.5:' + v3(g) + ')*gl' : v3(g) + '*gl').replaceAll('TONE', v3(lin(tone))).replaceAll('MOSS', v3(lin(PAL.moss))));
+    m.Fragment_Before_Fog(SHADE.replace('#KIND', KINDS[kind]).replace(NOTES, '').replace('/*THREAD*/', thread).replace('/*SHADE*/', sh ? '{vec2 su=(P.xz-shBox.xy)*shBox.z,se=abs(su-.5);vis*=1.-texture2D(shMap,su).r*(1.-smoothstep(.40,.495,max(se.x,se.y)))*smoothstep(.35,.6,abs(N.y))*step(hy,6.);}' : '').replaceAll('glowC*gl', kind === 'flat' ? '(vColor.a<.1?vColor.rgb*1.5:' + v3(g) + ')*gl' : v3(g) + '*gl').replaceAll('TONE', v3(lin(tone))).replaceAll('MOSS', v3(lin(PAL.moss))));
     if (wind) m.Vertex_After_WorldPosComputed('{float sw=1.-color.a;float g=.55+.45*sin(wT*.5+worldPos.x*.06);worldPos.x+=sin(wT*1.3+worldPos.x*.5+worldPos.y*.9)*.22*sw*g;worldPos.z+=(sin(wT*1.7+worldPos.y*1.1+worldPos.x*.3)*.24+.12)*sw*g;}');
     m.onBindObservable.add(() => m.getEffect().setFloat('wT', T.v)); m.transparencyMode = 0; return m; }
   return { paint, wash, tick(dt) { T.v = (T.v + dt) % 10000; } };

@@ -6,3 +6,7 @@
 export const CAPS = { lowp: false, shed: 0 };
 // 0.80 the quality director's haze (quality.js): 1 = the art bible's normal reach, less = the haze comes in, more = it opens up
 export const QV = { haze: 1, hazeTarget: 1 };
+
+// 0.123 PAINTED INK EVERYWHERE (Khaya, 29 Dec 2026: "deploy that style everywhere"). true = the light, the colours and the air of the painted street, on everything that is painted.
+// ?ink=off shows the old look, to compare
+export const INKED = new URLSearchParams(globalThis.location?.search || '').get('ink') !== 'off';

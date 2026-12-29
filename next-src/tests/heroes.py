@@ -18,7 +18,7 @@ with sync_playwright() as p:
     for has, on in (('', set()), ('jacket', {'gear'}), ('scarf', {'scarf'}), ('holster', {'crest'}), ('jacket,scarf,holster', {'gear', 'scarf', 'crest'})):
         pg = b.new_page(viewport={'width': 400, 'height': 200}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.add_init_script("localStorage.setItem('vz_look',JSON.stringify({preset:'tide',dye:{jacket:'#d9772e'},off:[],shades:false}))")
         pg.goto(URL + 'campaign' + (f'&has={has}' if has else '')); pg.wait_for_function('window.VZN&&VZN.ready', timeout=120000); pg.wait_for_timeout(1500)
-        got, hand, dyed = pg.evaluate("(()=>{const c=VZN.scene.player.ch,w=c.whole,o=[];if(w.scarf.isEnabled(false))o.push('scarf');if(w.crest.isEnabled(false))o.push('crest');if(w.outfit.getTotalIndices()/3>40000)o.push('gear');return [o,!c.holster||c.holster.inHand,w.outfit.getVerticesData('dye').some(v=>v>1)]})()")
+        got, hand, dyed = pg.evaluate("(()=>{const c=VZN.scene.player.ch,w=c.whole,o=[];if(w.scarf.isEnabled(false))o.push('scarf');if(w.crest.isEnabled(false))o.push('crest');if(!w.custom.off.includes('gear'))o.push('gear');return [o,!c.holster||c.holster.inHand,w.outfit.getVerticesData('dye').some(v=>v>1)]})()")
         good = set(got) == on and not hand and dyed and not errs; ok &= good; print('ok  ' if good else 'FAIL', f"earned: {has or 'nothing'} -> {sorted(got)}, gun in his hand: {hand}, dyed: {dyed}", errs[:2]); pg.close()
     b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')
