@@ -1,5 +1,8 @@
 # VANTA ZONE NEXT: changes
 
+## 0.123.1 C is only slide again (29 Dec 2026)
+In One Street, C and Tab still flipped between the old art and the paint (a shortcut from when the look was being chosen, `src/streetShow.js`). Removed.
+
 ## 0.123.0 Painted ink everywhere (29 Dec 2026)
 The look of the sandbox street is now the look of the game. `&ink=off` in the address shows the old one, to compare.
 
