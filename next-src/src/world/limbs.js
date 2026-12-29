@@ -237,10 +237,10 @@ export class Limbs {
       for (const sd of ['l', 'r']) { const n = this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]; n?.rotate(U, this.turnSign * (-.22 * this.turnE + .3 * lag) * w, Space.WORLD); } this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node); }
     // 0.86 THE IGNITION: a tenth of a second folded up like a spring, then the whole body cracks open like a whip: chest arched, legs driven
     // back past the line, and settling. (Anticipation, then overshoot: what makes a drawn hero look strong.) At full speed the air shakes him.
-    { const t = f.kick, crunch = t < .16 ? Math.sin(Math.PI * t / .16) : 0, u = t - .1, snap = u > 0 && u < 1 ? Math.exp(-u * 5) * Math.sin(Math.min(u, .8) * 11) : 0, sp = clamp((f.v - 40) / 38) * f.h, buzz = sp * (.012 * Math.sin(T * 71) + .009 * Math.sin(T * 47 + 1));
-      const arch = (-.42 * crunch + .40 * snap + .10 * f.gl * (1 - f.dive) + .06 * f.boostK + buzz) * w; if (Math.abs(arch) > .003) {
+    { const t = f.kick, crunch = t < .16 ? Math.sin(Math.PI * t / .16) : 0, u = t - .1, snap = u > 0 && u < 1 ? Math.exp(-u * 5) * Math.sin(Math.min(u, .8) * 11) : 0, sp = clamp((f.v - 40) / 38) * f.h, ride = f.h * (.034 * Math.sin(T * 1.9) + .016 * Math.sin(T * 3.3 + 1)), trail = f.h * .055 * Math.sin(T * 1.9 - 1.1), /* 0.126 he RIDES the air: a slow wave from the chest down, the legs a beat behind. He lay in it like a plank */ buzz = sp * (.012 * Math.sin(T * 71) + .009 * Math.sin(T * 47 + 1));
+      const arch = (-.42 * crunch + .40 * snap + .10 * f.gl * (1 - f.dive) + .06 * f.boostK + buzz + ride) * w; if (Math.abs(arch) > .003) {
         for (const [b, k] of [['spine_02', .4], ['spine_03', .6]]) this.ch.nodes[b + '_' + this.ch.tag]?.rotate(R, -SIGN_UP * arch * k, Space.WORLD);
-        for (const [sd, k] of [['l', 1], ['r', .72]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, (-.62 * crunch * k * SIGN_UP + .30 * snap * SIGN_UP * k + (sd === 'l' ? 1 : -1) * buzz * 1.4) * w, Space.WORLD);
+        for (const [sd, k] of [['l', 1], ['r', .72]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, (-.62 * crunch * k * SIGN_UP + .30 * snap * SIGN_UP * k + (sd === 'l' ? 1 : -1) * (buzz * 1.4 + f.h * .03 * Math.sin(T * 2.6)) + trail * SIGN_UP) * w, Space.WORLD);
         this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node); } }
     // legs answer the brakes: pulling up, the feet swing forward under him
     if (f.brake > .02) for (const [sd, k] of [['l', 1], ['r', .6]]) this.ch.nodes['thigh_' + sd + '_' + this.ch.tag]?.rotate(R, -SIGN_UP * .5 * k * f.brake * w, Space.WORLD);

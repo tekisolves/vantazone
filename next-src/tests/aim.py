@@ -50,7 +50,7 @@ with sync_playwright() as p:
     print('HIP (0.3 s after the shot)  flash %.2f m from the gun (< .25) | left hand %.3f m from its place (< .06) | upper %s' % (fl['flash'], g['onGun'], g['U'])); ok &= 0 <= fl['flash'] < .25 and g['onGun'] < .06
     view(-.6, 2.0, 1.3, 1.25); tiles.append(('hip fire: two hands', img(E("H.shot()")))); view(-1.5708, 1.7, 1.35, 1.3); tiles.append(('hip fire: side', img(E("H.shot()"))))
     E("H.inp.aim=true"); E("H.step(30)"); g = E(GEO)
-    print('ADS   ads %.2f fov %.2f (hip 1.0) arm %.2f m (hip 2.9) crosshair %dpx hands %.3f m' % (g['ads'], g['fov'], g['arm'], g['xh'], g['hands'])); ok &= g['ads'] > .9 and g['fov'] < .8 and g['arm'] < 2.0 and g['hands'] < .12
+    print('ADS   ads %.2f fov %.2f (hip 1.0) arm %.2f m (hip 2.9) crosshair %dpx hands %.3f m' % (g['ads'], g['fov'], g['arm'], g['xh'], g['hands'])); ok &= g['ads'] > .9 and g['fov'] < .8 and g['arm'] < 2.0 and g['hands'] < .12 * E("VZN.scene.player.ch.whole?.build?.hand ?? 1.17")
     view(-1.5708, 1.7, 1.35, 1.3); tiles.append(('ADS: side', img(E("H.shot()")))); E("H.view.off=true"); tiles.append(('ADS: game camera', img(E("H.shot()"))))
     E("H.inp.y=1;H.inp.sprint=true"); E("H.step(90)"); g = E(GEO); print('ADS+move with sprint held: speed %.2f m/s (<= 2.25), crosshair %dpx' % (g['speed'], g['xh'])); ok &= g['speed'] <= 2.25
     E("H.inp.y=0;H.inp.sprint=false;H.inp.aim=false"); E("H.step(40)"); g = E(GEO); print('RELEASE ads %.2f fov %.2f crosshair %dpx' % (g['ads'], g['fov'], g['xh'])); ok &= g['ads'] < .1

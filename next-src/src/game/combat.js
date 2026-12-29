@@ -33,6 +33,7 @@ import { makeLanceFx, LANCE_LOOK } from '../world/lancefx.js';
 import { makeGlyphs } from './glyphs.js';   // 0.65 the look every power shares: the word, the impact, the shell
 import '@babylonjs/core/Culling/ray';
 
+const JOLT = 48;   // 0.126 what one shot does to his body (player.js, THE JOLT; world/style.js, KICK)
 const RANGE = 140;   // (what each gun does: game/arsenal.js)
 // 0.56 THE BASE POWER AT ITS CEILING (Khaya: 'I should be the ceiling a player can be')
 export const PULSE_CD = 3.5;   // s between pushes (was 5)
@@ -568,7 +569,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     // THE KICK (0.71): up by a little more with every shot of a burst, drifting to one side then the other in a pattern you can learn, not a dice roll
     burstN = lastShot < .3 ? burstN + 1 : 0; lastShot = 0; const a = player.aiming ? .68 : 1, grow = 1 + W.climb * Math.min(1, burstN / 9), sway = Math.sin(burstN * .62 + .4) * (.55 + .45 * Math.min(1, burstN / 6));
     player.kick += W.kick[0] * a * grow; player.pitch -= W.kick[0] * .30 * a * grow; player.yaw += W.kick[1] * a * grow * sway;
-    player.recoilV = (player.recoilV ?? 0) + W.back; player.shotT = 0;   // (0.14: body recoil spring + gun up)
+    player.recoilV = (player.recoilV ?? 0) + W.back; player.joltV = Math.min(75, (player.joltV ?? 0) + JOLT * Math.sqrt(W.back)); player.shotT = 0;   // (0.14: body recoil spring + gun up)
     brain.hear(foes, W.quiet); sound(sup ? 'hush' : W.sound);
     const dist = hit?.hit ? hit.distance : 0, DMG = W.dmg + (W.far - W.dmg) * Math.max(0, Math.min(1, (dist - W.range[0]) / (W.range[1] - W.range[0])));
     if (!hit || !hit.hit) return;

@@ -19,10 +19,11 @@ import { beatDt } from './beat.js';
 // v m/s | T s for one stride (two steps) | D share of it each foot is down | fore: how much of the hold is in front of his hips | knee: bend while it carries him (deg)
 // bob: how far the hips rise between steps (m; minus = a walk, where they rise OVER the standing leg) | land, push: the foot's tilt as it lands and as it leaves (deg, + toes up; push: heel up)
 // fold, drive, reach: [thigh forward of straight down, bend of the knee] (deg) | track: how far each foot lands from the middle line (m)
+// (0.126 the three walks: the thigh is already coming through while the heel folds. It used to hang back, so the foot did its whole journey in the middle of the swing and then waited out in front)
 export const GAIT = [
-  { v: .5,  T: 1.40, D: .66, fore: .54, knee: 9,  bob: -.020, land: 8,  push: 30, fold: [4, 40],   drive: [16, 32],  reach: [16, 12], track: .060 },
-  { v: 1.0, T: 1.18, D: .63, fore: .54, knee: 8,  bob: -.034, land: 14, push: 38, fold: [5, 56],   drive: [23, 40],  reach: [24, 10], track: .055 },
-  { v: 1.6, T: 1.02, D: .61, fore: .54, knee: 9, bob: -.040, land: 16, push: 44, fold: [6, 62],   drive: [28, 44],  reach: [28, 9],  track: .052 },
+  { v: .5,  T: 1.40, D: .66, fore: .54, knee: 9,  bob: -.020, land: 8,  push: 30, fold: [9, 42],   drive: [18, 26],  reach: [16, 12], track: .060 },
+  { v: 1.0, T: 1.18, D: .63, fore: .54, knee: 8,  bob: -.034, land: 14, push: 38, fold: [12, 57],  drive: [25, 32],  reach: [24, 10], track: .055 },
+  { v: 1.6, T: 1.02, D: .61, fore: .54, knee: 9, bob: -.040, land: 16, push: 44, fold: [13, 62],  drive: [30, 36],  reach: [28, 9],  track: .052 },
   { v: 3.0, T: .80,  D: .43, fore: .50, knee: 25, bob: .056,  land: 7,  push: 44, fold: [2, 82],   drive: [38, 70],  reach: [30, 14], track: .048 },
   { v: 5.0, T: .69,  D: .34, fore: .48, knee: 33, bob: .070,  land: 3,  push: 48, fold: [0, 100],  drive: [52, 88],  reach: [37, 16], track: .042 },
   { v: 9.0, T: .53,  D: .22, fore: .45, knee: 36, bob: .066,  land: -3, push: 50, fold: [2, 116],  drive: [63, 98],  reach: [52, 42], track: .036 },

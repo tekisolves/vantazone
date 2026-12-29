@@ -691,10 +691,10 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       ease('pelvisFix', (speed > 1.2 || rest) && !keyPose ? 1 : 0, .12);   // (0.27: at rest too: a neutral pelvis, stomach in)
       ease('twist', onFoot && speed > 1.2 && !P.aiming ? .13 * runK + .1 * sprK : 0, .15);   // counter-twist (rad; 0.48: ~13 deg at a sprint, was ~9)
       // 0.48 the hips turn against the shoulders (both grow with speed), the hip of the standing leg rides up, the head stays steady
-      const driveOK = onFoot && speed > 1.0 && !keyPose;
-      ease('drive', driveOK ? .8 + sprK * .2 : 0, .12);
-      ease('pelvisYaw', driveOK ? .13 + .03 * runK + .05 * sprK : 0, .12);   // (0.126: measured on film his hips turned 9 degrees from end to end at a run; a runner's turn about 20)
-      ease('hipRoll', driveOK ? .05 + .01 * runK + .015 * sprK : 0, .12);
+      const strollK = Math.min(1, Math.max(0, (speed - .25) / .6)), jogK = Math.min(1, Math.max(0, (speed - 1.0) / 1.2)), driveOK = onFoot && speed > .25 && !keyPose;   // (0.126: a stroll is 0.98 m/s and this began at 1.0, so his hips never worked at a walk)
+      ease('drive', driveOK ? .5 * strollK + .3 * jogK + sprK * .2 : 0, .12);
+      ease('pelvisYaw', driveOK ? .08 * strollK + .05 * jogK + .03 * runK + .05 * sprK : 0, .12);   // (0.126: measured on film his hips turned 9 degrees from end to end at a run; a runner's turn about 20)
+      ease('hipRoll', driveOK ? .045 * strollK + .005 * jogK + .01 * runK + .015 * sprK : 0, .12);
       ease('aimSteady', P.aiming || P.ads > .2 ? 1 : 0, .1);
       sty.curve = flight.on ? 0 : speed > 1.5 ? .85 : rest ? .8 : 0;                   // straighten a rounded upper back (running, and at rest: no slouch)
       sty.swag = carry && !tac && P.ground && !keyPose ? 1 : 0;               // 0.36 the hero's swagger: gun down, on his feet (style.js)
@@ -714,6 +714,9 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
       sty.coil = Math.max(0, -(P.dip ?? 0) * 2.6) + .5 * (P.charge ?? 0);   // (0.52: and the charged jump's gather: chest down over the knees)
       // recoil: a spring kicked by each shot (combat.js adds to P.recoilV)
       P.recoilV = (P.recoilV ?? 0) + (-sty.recoil * 260 - (P.recoilV ?? 0) * 22) * dt; sty.recoil += P.recoilV * dt;
+      // 0.126 THE JOLT. That spring peaks at .01 (it steers the camera's side of it): measured, his shoulder, hips and hand moved 0.0 cm at a shot. This one is for his BODY:
+      // 1 = a rifle round. Hard in (a twentieth of a second), a little past home, then still, and shots in a row stack up a bit so a long burst leans on him
+      { const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; for (let i = 0; i < n; i++) { P.joltV = (P.joltV ?? 0) + (-(sty.jolt ?? 0) * 620 - (P.joltV ?? 0) * 27) * h; sty.jolt = (sty.jolt ?? 0) + P.joltV * h; } }
       // 0.47 hit flinch: the same kind of spring, a little softer, kicked by P.vitals.hurt (below)
       P.flinchV = (P.flinchV ?? 0) + (-sty.flinch * 170 - (P.flinchV ?? 0) * 16) * dt; sty.flinch += P.flinchV * dt; sty.flinchF = P.flinchF ?? 1; sty.flinchS = P.flinchS ?? 0;
     }

@@ -13,6 +13,13 @@ Open `next/?runner`: the buttons Talk and Feelings are new. Khaya: "make charact
 | the scarf on his shoulders: weight, swing, how far it gives | `LAYERS`, `DRAPE` in `src/world/drape.js` |
 | the half cape's weight | `FABRIC.velvet` in `src/world/cape.js` |
 | each sleeve and trouser leg | `LIMB_CLOTH` in `src/style/painted.js` |
+| hand and arm size | `HEROES.v5.build` in `src/world/heroes.js` |
+| the body behind every punch and kick | `BLOW` in `src/world/form.js` |
+| gathering and letting go of a power | `GATHER`, `BURST` in `src/world/form.js` |
+| his hair: weight, wind, how far a loc swings | `LOCS` in `src/world/locs.js` |
+| how soon caught cloth lets go | `SNAG` in `src/world/cape.js` |
+| what a shot does to his body, head to the rifle | `KICK`, `CHEEK` in `src/world/style.js`, `JOLT` in `src/game/combat.js` |
+| the walk and the run | `GAIT` in `src/world/gait.js`; hips: `pelvisYaw`, `hipRoll` in `src/game/player.js` |
 
 - **Make him speak from any scene:** `ch.face.say('Lumo. It\'s all right.', { mood: 'sad' })`. With a recording: `{ seconds: clip.duration }` and the lips fit it. `ch.face.mood('hurt')` stays until `mood()`. `ch.face.lookAt(point)`.
 - **The face** is Rocketbox Male_Adult_12's own set of shapes (MIT): 14 mouth shapes and 42 expressions, carried over to his reshaped head through the skin's UV map (`tools/runner5/face.py`, 138 KB). `mouth.py` gives him his teeth back. Added up in code only when the camera can see his face.
@@ -21,7 +28,15 @@ Open `next/?runner`: the buttons Talk and Feelings are new. Khaya: "make charact
 - **The scarf** was a stiff shell. Now 96 points lie on his real jacket and carry it. Jacket points showing through, over 180 frames of six moves: 2,220 before, 290 now (laptop); 1,296 and 264 (phone).
 - **The half cape** is tested between its points too, and once more on what is drawn. It is heavier, has no bounce, and can't stand up over his shoulder.
 - Fixed: a gun put away while the holster was off duty stayed unseen when drawn again.
-- Tests: `tests/face.py`, `tests/cloth.py`. Not checked: the real Motorola.
+- **Hands and arms**: hands 17% bigger, forearms 15% and upper arms 7% thicker. His left hand had hung open and splayed in every move since 0.97 (`limbs.js` took him for somebody in the air). Fixed.
+- **Blows and powers**: hips, chest and shoulder go in behind the fist, for every fighter, in every blow there is or will be. A power is gathered sitting back over the knees and leaves from the ground up.
+- **Run**: hips turn 19 degrees (was 9), he rises 6.5 cm a step (was 3.6), leans 11 degrees (was 8). **Walk**: his hips never worked below 1.0 m/s and he strolls at 0.98. Now they do, in time with his feet.
+- **Shooting**: a shot moved his shoulder, hips and hand 0.0 cm, and the gun .3 mm in first person. Now the shoulder takes 3 cm of it and the head 1.5. The rifle sits in his shoulder, his cheek comes down to it, and the gun breathes.
+- **Hair**: 103 locs, each on its own spring: wind, speed, turns, landings.
+- **Flight**: he rides the air with a slow wave instead of lying in it like a plank.
+- **Layers** (`tools/runner5/layers.py --check`): outfit points sunk under the layer below, 1,166 before, 32 now.
+- **Cloth lets go**: a cape hooked over his face is home in 0.4 s. It used to stay.
+- Tests: `tests/face.py`, `tests/cloth.py`. `tests/aim.py`: the limit between his two wrists on the pistol grew with his hands. `human` (one Almighty check) fails here and on the live game alike. Not checked: the real Motorola, a real controller.
 
 ## 0.123.1 C is only slide again (29 Dec 2026)
 In One Street, C and Tab still flipped between the old art and the paint (a shortcut from when the look was being chosen, `src/streetShow.js`). Removed.

@@ -24,6 +24,9 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 const ARMS_OVER = .72;   // 0.63 how much of the run arms is this file's swing; the rest is the captured clip underneath (world/chars.js RECORDED)
 
+const KICK = { turn: .075, back: .035, roll: .018, shoulder: .05, gun: .024, climb: .026 };   // at a rifle shot: the chest turns with it, goes back with it and tips either way (rad), the shoulder gives; the gun comes back (m) and its muzzle climbs (rad)
+const CHEEK = { down: .34, over: -.21, shrug: .14, sight: .058, side: .130, far: .150 };   // rad: head down and over to the stock, shoulder up to meet it. sight, side, far: m from the middle of his eyes to the sights: down, out to the gun's shoulder, ahead (so the butt sits in the hollow of that shoulder, not at his throat)
+const BEAT = -2.15;   // (rad; measured frame by frame against his feet)
 const SPINE = ['spine_01', 'spine_02', 'spine_03'];
 // leg signs on this rig (0.28, checked on renders): which way about the body's right axis swings a thigh forward /
 // bends a knee
@@ -118,7 +121,7 @@ export function makeStyle(scene, ch) {
     support: 0, supportW: 0, ads: 0,               // 0.23: support hand on the gun (two-handed grip); aim-down-sights amount
     pelvisFix: 0, twist: 0, leapK: 0, leapSide: 1, look: 0, lookP: 0,
     lowR: 0, lowRW: 0, relW: 0,                     // 0.71 the rifle carried across the chest; reloading
-    drive: 0, pelvisYaw: 0, hipRoll: 0, aimSteady: 0, stance: 0, plant: 0, plantW: 0, vArm: 0 };   // 0.48 DRIVE: whole-body running (see the DRIVE block)   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
+    drive: 0, cheekW: 0, jolt: 0, pelvisYaw: 0, hipRoll: 0, aimSteady: 0, stance: 0, plant: 0, plantW: 0, vArm: 0 };   // 0.48 DRIVE: whole-body running (see the DRIVE block)   // (+ look/lookP: idle head tracking, rad)   // 0.28: running-leap amount, which leg leads                      // 0.26: how much of the pelvis tilt to correct; counter-twist size (rad)
   for (const k in POSES) { p.pose[k] = 0; p.want[k] = 0; p.tau[k] = .08; }
   const bones = {}; for (const k in POSES) for (const [b] of POSES[k]) bones[b] = n(b);
   let breath = 0; const vel = {};   // (how fast each sprung weight is moving)
@@ -285,14 +288,17 @@ export function makeStyle(scene, ch) {
     // ---- COUNTER-TWIST (0.26): in a good run the torso twists to the opposite side of the pelvis: the shoulder of the
     // arm swinging forward comes forward with it. Small (about 8-10 deg at a run), split over the chest bones.
     const phi = ((ch.state.phase || 0) + PHASE_OFF) * Math.PI * 2;
-    if (p.twist > .002 && spine[1]) { const a = Math.sin(phi) * p.twist * TWIST_DIR; rot(spine[1], U, a * .5); rot(spine[2], U, a * .5); }
+    // 0.126 THE BEAT: at a run the clip's own clock is his stride. At a walk it is a quarter of a step late for his feet, so there it is turned to the
+    // moment his foot lands (LEG0 in world/gait.js): the hip is furthest forward just as that foot comes down
+    const walkB = 1 - Math.max(0, Math.min(1, (p.v - 2) / 1.5)), beat = Math.sin(phi) * (1 - walkB) + Math.sin(phi + BEAT) * walkB;
+    if (p.twist > .002 && spine[1]) { const a = beat * p.twist * TWIST_DIR; rot(spine[1], U, a * .5); rot(spine[2], U, a * .5); }
     // ---- 0.48 DRIVE: the whole body runs, not just the legs and arms. Running studies: shoulder AND pelvis rotation grow with
     // speed, in opposite directions, and the arm swing balances the legs' twist; the hip of the standing leg rides up while the
     // other drops a little, and the weight moves over the standing foot; the head stays steady (the eyes on the road).
     // Shooter rule (Lyra / Paragon orientation warping): the lower body goes with the movement, the upper body with the aim, so
     // while aiming the chest and head stay quiet and only the hips and legs work.
     if (p.drive > .002 && pel && spine[0]) {
-      const s1 = Math.sin(phi), quiet = 1 - .75 * p.aimSteady;
+      const s1 = beat, quiet = 1 - .75 * p.aimSteady;
       // hips turn against the shoulders: turn the pelvis, then give the chest base the same angle back, so only the hips move
       const py = s1 * p.pelvisYaw * TWIST_DIR;
       rot(pel, U, -py); rot(spine[0], U, py);
@@ -365,6 +371,14 @@ export function makeStyle(scene, ch) {
     // Recoil kicks the placed gun back and its muzzle up, then the spring brings it home.
     const gun = ch.gear && ch.gear.gun, hR = ARM.r[2];
     if (gun && hR && !GH.cal) calibrateGun(ch.gear.hold, hR);
+    // 0.126 HE TAKES THE SHOT WITH ALL OF HIM. The kick goes into the shoulder the gun sits in: that shoulder goes back, the hips give a little the other way, and the
+    // head stays on the sights (a shooter leans in and lets it roll through him). It used to end at his wrists. No two shots push him quite the same way
+    const jolt = p.jolt || 0; if (jolt > .3 && !p.kickUp) { p.kickUp = true; p.kickS = Math.random() * 2 - 1; } else if (jolt < .15) p.kickUp = false;
+    { const up = Math.min(1, p.supportW), r = Math.max(-.3, Math.min(1.6, jolt)) * up; if (Math.abs(r) > .002) { const tw = r * KICK.turn * (GH.long ? 1 : .55);
+        spine.forEach((sp, i) => { rot(sp, U, tw * [.2, .35, .45][i]); rot(sp, R, -r * KICK.back * .33 * SIGN); rot(sp, F, r * KICK.roll * (p.kickS || 0) * .33); }); rot(clavR, U, r * KICK.shoulder); rot(neck, U, -tw * .5); rot(head, U, -tw * .5); if (pel) { rot(pel, U, -tw * .3); rot(spine[0], U, tw * .3); } refresh(neck); }
+      // THE CHEEK TO THE STOCK: he brings his head down and over to the rifle, not the rifle up to a head that stands still
+      ez('cheekW', GH.long && !ch.gear?.reload ? up * (1 - (p.lowR ? 1 : 0)) * (.35 + .65 * p.ads) : 0, .09);
+      if (p.cheekW > .003) { const w = p.cheekW; rot(neck, R, CHEEK.down * .55 * w * SIGN); rot(head, R, -CHEEK.down * .25 * w * SIGN); rot(neck, F, CHEEK.over * .4 * w); rot(head, F, CHEEK.over * .6 * w); rot(clavR, F, CHEEK.shrug * w); refresh(head); } }
     if (GH.cal && p.aimPt) {
       const upW = Math.min(1, p.supportW), lowW = p.carryW * (1 - upW) * (1 - (ch.holster ? ch.holster.bare : 0));
       refresh(hR);
@@ -380,14 +394,16 @@ export function makeStyle(scene, ch) {
         const SL = armL.getAbsolutePosition(), reachL = reach - .02;                   // (support hand sits 2 cm back on the grip)
         let lo = .15, hi = 1.1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, H = eye.add(A.scale(m)).addInPlace(U.scale(-GH.drop)).subtract(off);
           if (Vector3.Distance(H, S0) > reach || Vector3.Distance(H, SL) > reachL) hi = m; else lo = m; }
-        const Dads = lo, k = p.ads, rec = p.recoil;
+        const Dads = lo, k = p.ads, rec = p.recoil;   // (jolt: see KICK)
         let T = eye.add(A.scale(Dads * (1 - .2 * (1 - k)))).addInPlace(U.scale(-GH.drop - .12 * (1 - k) + .035 * rec)).addInPlace(A.scale(-.05 * rec)), M;
         ez('lowRW', p.lowR || 0, p.lowR ? .13 : .045); ez('relW', ch.gear.reload ? 1 : 0, .07);
         if (GH.long) {   // 0.71 THE RIFLE: stock in the right shoulder, cheek to it when he aims; carried (lowR): across the chest, muzzle down to his left, both hands on it
-          T = eye.add(A.scale(.215 + .03 * (1 - k) - .035 * rec)).addInPlace(U.scale(-.10 - .085 * (1 - k) + .012 * rec)).addInPlace(R.scale(rs * (.035 + .045 * (1 - k)))); M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.07 * rec));
+          T = eye.add(A.scale(CHEEK.far + .02 * (1 - k) - .035 * rec)).addInPlace(U.scale(-CHEEK.sight - .105 * (1 - k) + .012 * rec)).addInPlace(R.scale(rs * (CHEEK.side + .03 * (1 - k)))); M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.07 * rec));
           if (p.lowRW > .002) { refresh(spine[2]); const j = Math.max(0, Math.min(1, (p.v - 4.6) / 1.6)), w = p.lowRW, sw = Math.sin(phi) * .018 * Math.min(1, p.v / 4), TL = spine[2].getAbsolutePosition().add(F.scale(.235)).addInPlace(U.scale(.03 + .05 * j + Math.abs(sw))).addInPlace(R.scale(rs * (.085 + sw))), ML = F.scale(.40 + .1 * j).addInPlace(R.scale(-rs * .72)).addInPlace(U.scale(-.52 + .72 * j)).normalize();
             Vector3.LerpToRef(T, TL, w, T); Vector3.LerpToRef(M.normalize(), ML, w, M); } }
         else M = p.aimPt.subtract(T).normalize().addInPlace(U.scale(.3 * rec));
+        // (his breath and his pulse are in his hands: the gun is never nailed to the air. Small, slower and smaller when he aims; a figure of eight, as in life)
+        { const t = (p.breathT = (p.breathT || 0) + dt), a = (.0065 - .0040 * k) * upW, x = Math.sin(t * 1.15) + .35 * Math.sin(t * 2.9 + 1), y = Math.sin(t * 2.3 + .6) + .3 * Math.sin(t * 4.1); T.addInPlace(R.scale(x * a)).addInPlace(U.scale(y * a * .8)); T.addInPlace(A.scale(-KICK.gun * jolt * upW)); M.addInPlace(R.scale(KICK.climb * .6 * jolt * (p.kickS || 0))).addInPlace(U.scale(KICK.climb * jolt * (GH.long ? 1 : 2.6))); }
         if (p.relW > .002) { M.addInPlace(U.scale(.42 * p.relW)).addInPlace(R.scale(-rs * .25 * p.relW)); T.addInPlace(U.scale(.02 * p.relW)); }   // (a reload: the muzzle comes up and in, the well toward the left hand)
         M.normalize(); const Ur = U.add(R.scale(rs * .5 * p.relW)), Uw = Ur.subtract(M.scale(Vector3.Dot(Ur, M))).normalize();
         const H = T.subtract(M.scale(GH.sB)).subtractInPlace(Uw.scale(GH.sU));
@@ -513,7 +529,7 @@ export function makeStyle(scene, ch) {
     const fp = p.fps; if (!fp || !armR || !armL) return;
     if (fp.k < .5 || fp.outside || !p.enabled || ch.state.F === 'Death01') { if (FP.moved) { armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); FP.moved = false; } FP.gun = FP.left = 0; return; }
     const hR = ARM.r[2], hL = ARM.l[2], gunIn = !!ch.gear?.gun && (!ch.holster || ch.holster.inHand); if (gunIn && !GH.cal) calibrateGun(ch.gear.hold, hR);
-    const g = fp.gun(dt, p.ads, p.recoil, p.v, ch.state.phase || 0), ez2 = (k, w, up, down) => { FP[k] += (w - FP[k]) * (1 - Math.exp(-dt / (w > FP[k] ? up : down))); };
+    const g = fp.gun(dt, p.ads, p.recoil + .8 * (p.jolt || 0) /* (0.126: the spring alone moved the gun .3 mm at a shot) */, p.v, ch.state.phase || 0), ez2 = (k, w, up, down) => { FP[k] += (w - FP[k]) * (1 - Math.exp(-dt / (w > FP[k] ? up : down))); };
     ez2('gun', gunIn && fp.gunOK ? 1 : 0, .06, .05); ez2('left', gunIn && fp.gunOK && fp.leftOK ? 1 : 0, .07, .05); ez2('act', fp.acting ? 1 : 0, .05, .2);
     FP.moved = true; armR.position.copyFrom(base.r); armL.position.copyFrom(base.l); refresh(armR); refresh(armL);
     const m = ch.root.getWorldMatrix(); Vector3.TransformNormalToRef(Vector3.Right(), m, R); R.normalize();
