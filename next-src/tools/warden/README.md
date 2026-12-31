@@ -10,3 +10,9 @@ Asked for by Khaya: war armour, robotic left leg, helmet, automatic rifle, long 
 - The quiet work: `covert.py young|old` -> `scene_quiet.py out view scale samples` (both, mask_old, mask_young) -> `paint_quiet.py in out 1.6` -> `sheet_quiet.html`.
 - `seal`, `rune`, `band` (.html makes the .png) hold the Vantic lettering; fonts come from `public/`.
 - Words: oath "vanta tave, rilu ota" (the dark held still, all the signals); mask "en dasu" (not found, lost).
+
+## 31 Dec 2026: the guards and the ranks of the Watch
+Asked for by Khaya: two hidden, masked guards near the Warden at all times beside the two in the open, the unit's uniforms, the ranks of the Watch, and formal and casual wear for each by station.
+- `crew.py who duty|formal|casual` dresses one person (halla, miro, tall, small, zeku, dovi, guard, courier). The clothes and iron kit is in `crew.py`, who wears what is in `crew_people.py`, hood and masks in `crew_mask.py`. Needs a `crew/` folder for its output.
+- `crewshot.py` lines figures up on paper, `paint_crew.py` paints them (set `PK=1.5` for full figures), `mksheets.py` lays out the three sheets. `scene_watch.py` is the group picture, painted with `paint_quiet.py`.
+- Bodies and heads: Microsoft Rocketbox (MIT), re-dressed. Halla Female_Adult_17, Miro Business_Male_02, Zeku Male_Adult_02, Dovi Male_Adult_12, watchman Male_Adult_10, courier Business_Female_01.
