@@ -12,6 +12,8 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { setPaintLite } from './style/painterly.js';
 import { tryPacks } from './style/packs.js';
+import { INKED } from './style/caps.js';
+import { inkFinish } from './style/beastink.js';
 import { setupPost } from './style/post.js';
 import { loadCharKit } from './world/chars.js';
 import { Hero } from './world/character.js';
@@ -175,6 +177,6 @@ export async function henaShow(engine, tier, { assets = '../assets/', bin = 'hen
 
   // TAP her: she looks at you, and blinks slowly if she likes you
   { let from = null; canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY, performance.now()]; }); canvas.addEventListener('pointerup', e => { if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 9 || performance.now() - from[2] > 350) return; hena.face.look(cam.globalPosition.clone()); hena.face.sleep = Math.min(hena.face.sleep, .35); hena.face.blink(S.mood === 'furious' ? 1 : 3); hena.power = Math.max(hena.power, .7); }); }
-  setupPost(scene, cam, tier); hena.feel('calm', true); start('hover'); body.cut(AIR, V(4, 15, 100), 'hover'); for (let i = 0; i < 110; i++) body.tick(1 / 30); camSnap = true; for (let i = 0; i < 3; i++) frame(1 / 30);
+  { const post = setupPost(scene, cam, tier); if (INKED) inkFinish(scene, tier, post); } hena.feel('calm', true); start('hover'); body.cut(AIR, V(4, 15, 100), 'hover'); for (let i = 0; i < 110; i++) body.tick(1 / 30); camSnap = true; for (let i = 0; i < 3; i++) frame(1 / 30);
   scene.show = { S, start, press, feel, frame, hena, body, path, cam, sky, fire, loom, orb, estate, MOVES, MOODS, SHOW, get skree() { return skree; }, side, him, flood, figures, get rider() { return rider; }, get hero() { return hero; }, credit: `Skree: ${SKREE.credit}. Elk and humpback whale recordings: National Park Service`, ready: null }; scene.show.ready = company().catch(e => console.warn('company', e)); return scene;
 }

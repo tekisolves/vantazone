@@ -3,6 +3,7 @@
 //   FIRE    drawn like Skree's (shapes with an edge, three flat tones), but it pours like water and it burns nothing that is alive
 //   GEMS    diamonds in the blaze, and the same diamonds drawn into her mouth while she charges
 //   LOOM    threads and rings of writing that tie, turn inside out and let go. It is worked out from two knots that never line up, so it never repeats
+import { INKED } from '../../style/caps.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
@@ -73,6 +74,8 @@ uniform vec3 cA,cB,cC;
 ${NOISE}
 void main(){float y=u.y,s=k.y*37.,a=n(vec2(u.x*1.7+s,y*2.2-t*3.1+s)),b=n(vec2(u.x*4.-s,y*5.-t*5.6)),w=a*.6+b*.4,body=(1.-y)*sqrt(max(y,0.)+.05)*1.8,f=body-abs(u.x+(a-.5)*.8*y)-(w-.42)*(.6+1.1*y);if(f<0.||k.z<.01)discard;
  float heat=clamp(f*1.25-k.x*.62-y*.30+.30,0.,1.),e=smoothstep(0.,max(fwidth(f),.01)*1.5+.04,f);vec3 c=mix(cC,cB,smoothstep(.20,.40,heat));c=mix(c,cA,smoothstep(.62,.84,heat));c*=1.+.55*smoothstep(.3,.6,heat);float al=e*k.z*(1.-smoothstep(.45,1.,k.x))*mix(.92,.55,k.x);gl_FragColor=vec4(pow(c,vec3(.4545))*al,al*mix(.95,.45,heat));}`;
+// PAINTED INK: her fire is pulled with a brush too: bristles that part towards the tip and ink-blue in its folds. Its body stays bright vanta blue, whatever she feels
+if (INKED) { const k = 'henaFireFragmentShader', was = S[k]; S[k] = was.replace('gl_FragColor=', 'float bri=n(vec2(u.x*8.+s*3.,y*1.7-t*.9+s))*.55+n(vec2(u.x*21.-s,y*3.-t*1.3))*.45;c=mix(c,cC*.42,smoothstep(.56,.34,bri)*.62*(1.-smoothstep(.55,.95,heat)));al*=1.-.80*smoothstep(.25,.90,y+.3*k.x)*smoothstep(.60,.38,bri);gl_FragColor='); if (S[k] === was) throw new Error('power.js: could not repaint'); }
 export class Cleanse { constructor(scene, hena, many) { this.hena = hena; const q = [], idx = [], pos = []; for (let i = 0; i < many; i++) { const s = (i * .61803) % 1, z = .7 + .7 * ((i * .377) % 1), o = i * 4; for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { q.push(x, y, s, z); pos.push(0, 0, 0); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
     this.mat = glow(scene, 'henaFire', ['position', 'q'], ['at', 'dir', 'old', 'power', 'reach', 'cA', 'cB', 'cC']); this.mesh = mesh(scene, 'henaFire', { position: [pos, 3], q: [q, 4] }, idx, this.mat); this.mesh.setEnabled(false); this.k = 0; this.v = {}; this.on = false; this.t = 0; this.old = new Vector3(0, 0, 1); this.reach = 50; }
   tick(dt, orb) { this.t += dt; glide(this, this.v, 'k', this.on ? 1 : 0, this.on ? 2.6 : 3.4, dt); this.mesh.setEnabled(this.k > .02); if (this.k <= .02) { this.old.copyFrom(this.hena.head.fwd); return; } const h = this.hena, m = this.mat, d = h.head.fwd.add(h.head.up.scale(-.03)).normalize(); Vector3.LerpToRef(this.old, d, near(dt, 2.2), this.old); m.setFloat('t', this.t); m.setFloat('power', this.k); m.setFloat('reach', this.reach); m.setVector3('at', h.mouth()); m.setVector3('dir', d); m.setVector3('old', this.old); const [a, b, c] = h.table[h.mood].blaze.map(V3); m.setVector3('cA', a); m.setVector3('cB', b); m.setVector3('cC', c); } }

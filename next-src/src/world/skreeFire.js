@@ -5,6 +5,8 @@
 //   - it starts at her heart and runs outward: neck, back, wings to the last finger, tail. It goes out the other way round
 //   - it bends with the feather it grows from, and then with the wind
 // Cost: 2 draw calls, no pictures. Want to change something? PLUMES: how long and wide per kind of feather. RAMP (in the shader): the colours. STREAMERS: the tail
+import { INKED } from '../style/caps.js';
+import { BRUSH, screen } from '../style/beastink.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
@@ -20,7 +22,7 @@ export const MANTLE = { many: { phone: 9, laptop: 16 }, long: [4.2, 7.4], wide: 
 export const STREAMERS = { long: [1.0, .74, .74], points: 14, link: .92, wide: .80 };                   // the middle one longest. metres between points, and half a width
 const S = Effect.ShadersStore, SEG = 7;
 // the shape and the colours, shared by plumes and streamers. x: across -1..1, y: along 0..1
-const LEAF = `
+const LEAF_OLD = `
 float licks(float x,float y,float seed,float t){float v=y*4.6-abs(x)*1.1-t*.55+seed*9.;float f=fract(v);return (1.-f)*(1.-f)*(.65+.35*sin(floor(v)*7.3+seed*20.));}      // hooked cuts along the edge, sliding outwards
 vec4 flame(float x,float y,float h,float seed,float t,float lit){float cut=licks(x+step(0.,x)*.37,y,seed,t)*.42*smoothstep(.10,.45,y);float f=h*(1.-cut)-abs(x),aw=max(fwidth(f),.004);if(f<0.)discard;
  float e=f/max(h,.05),heat=clamp(e*.72+.42-y*.92+.10*sin(y*9.-t*2.2+seed*30.),0.,1.);
@@ -31,6 +33,19 @@ vec4 flame(float x,float y,float h,float seed,float t,float lit){float cut=licks
 vec4 mantle(float x,float y,float h,float seed,float t,float lit){float cut=licks(x+step(0.,x)*.37,y*.8,seed,t*.6)*.50*smoothstep(.12,.5,y),f=h*(1.-cut)-abs(x),aw=max(fwidth(f),.004);if(f<0.)discard;
  float rim=1.-smoothstep(.035,.15,f),in2=1.-smoothstep(.02,.05,abs(f-.24-.05*sin(y*7.-t+seed*20.)));vec3 c=mix(vec3(.0012,.0001,.0001),vec3(.42,.0012,.0034),rim);c=mix(c,vec3(.10,.0003,.0006),in2*(1.-rim)*.7*(1.-y));
  float al=smoothstep(0.,aw*1.6,f)*(1.-smoothstep(.80,1.,y))*smoothstep(0.,.14,y)*min(1.,lit*1.4);return vec4(pow(c,vec3(.4545))*al,al);}`;
+// PAINTED INK: each flame is one pull of a loaded brush. Ink where the brush was pressed (the heart), crimson where it thins, and towards the tip the bristles part and the paper shows through
+const LEAF_INK = BRUSH + `
+float licks(float x,float y,float seed,float t){float v=y*3.4-abs(x)*1.1-t*.45+seed*9.;float f=fract(v);return (1.-f)*(1.-f)*(.65+.35*sin(floor(v)*7.3+seed*20.));}
+vec4 stroke(float x,float y,float h,float seed,float t,float lit,float deep){float cut=licks(x+step(0.,x)*.37,y,seed,t)*.34*smoothstep(.10,.45,y);
+ float br=bkDry(vec2(x*.9+seed*31.,y*2.6-t*.22+seed*17.)),f=h*(1.-cut)-abs(x)-(br-.42)*.16*smoothstep(.05,.5,y),aw=max(fwidth(f),.004);if(f<0.)discard;
+ float e=f/max(h,.05),gap=smoothstep(.30,.95,y+.10*br)*smoothstep(.62,.36,br);
+ float heart=smoothstep(.22,.70,e+(br-.5)*.34)*(1.-smoothstep(.42,.86,y))*deep;heart=min(heart,.97);
+ vec3 red=mix(vec3(.150,.0035,.0070),vec3(.360,.0085,.0150),smoothstep(.25,.72,br+.20*(1.-e)));red=mix(red,vec3(.62,.030,.026),smoothstep(.70,.92,br)*smoothstep(.45,.0,e)*.55);
+ vec3 c=mix(red,vec3(.0075,.0050,.0075)*(1.+1.4*br),heart);
+ float al=smoothstep(0.,aw*1.6,f)*(1.-smoothstep(.72,1.,y)*.85)*smoothstep(0.,.10,y+.02)*lit*(1.-.88*gap);return vec4(pow(c,vec3(.4545))*al,al*.97);}
+vec4 flame(float x,float y,float h,float seed,float t,float lit){return stroke(x,y,h,seed,t,lit,.80);}
+vec4 mantle(float x,float y,float h,float seed,float t,float lit){return stroke(x,y,h,seed,t*.6,min(1.,lit*1.3),1.25);}`;
+const LEAF = INKED ? LEAF_INK : LEAF_OLD;
 S.skreePlumeVertexShader = `precision highp float;attribute vec3 position,normal;attribute vec4 plume,plume2;       // position: where it grows, normal: along the feather. plume: across, along, seed, length. plume2: how late, width, how much shows when angry, 1 = a flame of the mantle
 #include<bonesDeclaration>
 #include<instancesDeclaration>
@@ -50,7 +65,7 @@ S.skreeStreamVertexShader = 'precision highp float;attribute vec3 position;attri
 // a streamer: a thin stem with small licks, opening into a teardrop with an eye in it
 S.skreeStreamFragmentShader = `precision highp float;varying vec4 u;uniform float t,lit;${LEAF}
 void main(){float y=u.y,x=u.x,e=(y-.74)/.24,drop=e>0.&&e<1.?sqrt(e)*(1.-e)*2.45:0.,h=max(.52*smoothstep(0.,.05,y)*(1.-smoothstep(.70,.95,y))*(1.-.35*y),drop*.88);vec4 c=flame(x,y*.62,h,u.z,t,lit);
- if(e>0.){float r=length(vec2(x*1.25,(e-.36)*2.3)),ring=smoothstep(.50,.44,r)-smoothstep(.34,.28,r),core=smoothstep(.20,.12,r);c.rgb=mix(c.rgb,vec3(1.,.13,.13)*c.a,ring*.8);c.rgb=mix(c.rgb,vec3(1.,.74,.70)*c.a,core);}gl_FragColor=c;}`;
+ if(e>0.){float r=length(vec2(x*1.25,(e-.36)*2.3)),ring=smoothstep(.50,.44,r)-smoothstep(.34,.28,r),core=smoothstep(.20,.12,r);${INKED ? 'c.rgb=mix(c.rgb,vec3(.80,.12,.13)*c.a,ring*.75);c.rgb=mix(c.rgb,vec3(.93,.80,.68)*c.a,core);' : 'c.rgb=mix(c.rgb,vec3(1.,.13,.13)*c.a,ring*.8);c.rgb=mix(c.rgb,vec3(1.,.74,.70)*c.a,core);'}}gl_FragColor=c;}`;
 const paint = (scene, name, shader, attributes, uniforms) => { const m = new ShaderMaterial(name, scene, { vertex: shader, fragment: shader }, { attributes, uniforms, needAlphaBlending: true }); m.backFaceCulling = false; m.disableDepthWrite = true; m.alphaMode = Constants.ALPHA_PREMULTIPLIED; return m; };
 
 // where the mantle grows: points on her skin, as far from each other as they can be. (Same places every time)
@@ -63,6 +78,7 @@ function mantle(src, bones, d, many) {
     let best = 0; all.forEach((w, i) => { far[i] = Math.min(far[i], Math.hypot(P[w * 3] - at[0], P[w * 3 + 1] - at[1], P[w * 3 + 2] - at[2])); if (far[i] > far[best]) best = i; }); v = best; } }
 
 export function makeFire(scene, skree, tier) {
+  if (INKED) for (const k of ['skreePlumeFragmentShader', 'skreeStreamFragmentShader']) S[k] = screen(S[k], !!tier.phone);      // (a laptop finishes the colour in the last step: done twice, crimson turns pink)
   const src = skree.hide, bones = src.skeleton.bones.map(b => b.name), low = tier.phone || tier.name === 'LOW', d = { p: [], n: [], j: [], w: [], a: [], b: [], i: [] }; let c = 0;
   mantle(src, bones, d, MANTLE.many[low ? 'phone' : 'laptop']);                                             // (first in the list = drawn first = behind)
   for (const q of skree.quills) { const P = PLUMES[q.kind], bone = bones.indexOf(q.name); if (!P || bone < 0 || (low && q.kind === 'finger' && Math.round(q.u * 9) % 2 && q.u < .95)) continue; const o = d.p.length / 3, seed = (c * 7919 % 101) / 101, long = q.long * P.long * 5 * (.86 + .28 * seed), late = P.late(q.u), at = q.at.map((v, m) => v + q.shaft[m] * q.long * P.from); c++;

@@ -5,6 +5,8 @@
 //   - three flat tones, like ink and paint: a hot heart, crimson, and smoke that is nearly black
 //   - it belongs to him: every tongue is fixed to a point on his skin and moves with that muscle (same bones as his body)
 // One mesh, one draw call. HOW MANY tongues is the only thing that differs between a phone and a laptop: TONGUES
+import { INKED } from '../style/caps.js';
+import { screen } from '../style/beastink.js';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
@@ -37,6 +39,7 @@ void main(){if(em>.5){float d=abs(u.x)+abs(u.y);if(d>1.)discard;float q=(1.-k.x)
  gl_FragColor=vec4(pow(c,vec3(.4545))*al,al*mix(1.,.86,smoothstep(.4,.8,heat)));}`;                                              // (smoke covers what's behind it, fire adds to it)
 
 export function makeAura(scene, skree, tier) {
+  if (INKED) S.skreeAuraFragmentShader = screen(S.skreeAuraFragmentShader, !!tier.phone);
   const src = skree.hide, P = src.getVerticesData('position'), N = src.getVerticesData('normal'), J = src.getVerticesData('matricesIndices'), W = src.getVerticesData('matricesWeights'), n = P.length / 3, small = tier.phone || tier.name === 'LOW' ? 'phone' : 'laptop', fires = TONGUES[small], many = fires + EMBERS[small];
   const d = { p: [], n: [], j: [], w: [], t: [], i: [] }; let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, bones = src.skeleton.bones.map(b => b.name);
   // where the fire sits: all over him, thickest on the wings, back and ruff, thin on the face so you can always see his eyes

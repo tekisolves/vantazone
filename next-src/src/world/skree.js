@@ -6,6 +6,8 @@
 //   how brightly his power glows            GLOW below
 // Cost: about 15,000 triangles, no pictures at all, 3 draw calls (his body, its outline, his glow).
 // Base model: "Griffin" by vinish.dev, CC BY 4.0. That line must stay in the game's credits.
+import { INKED as PAINTED } from '../style/caps.js';
+import { BRUSH } from '../style/beastink.js';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import '@babylonjs/loaders/glTF';
 import '@babylonjs/core/Rendering/outlineRenderer';
@@ -35,6 +37,16 @@ const INKED = `
   alb=mix(alb,mix(alb*.45,alb*2.1+.006,dk),clamp(rim*.75+quill*.6,0.,1.));alb*=1.-split*.5;
  }
 `;
+// PAINTED INK (style/beastink.js). DYE: her black is ink you can see feathers in, her white is old bone, her crimson keeps its strength. LIGHT: warm sun or cool shade with a brushed edge between them
+const DYE = ` {float al=dot(alb,vec3(.3,.59,.11)),red=smoothstep(.02,.10,alb.r-max(alb.g,alb.b)*1.6);
+  float ws=bkWash(vHead*3.1),dr=bkDry(vec2(vHead.x*2.+vHead.y*3.,vHead.z*1.6));
+  vec3 bone=vec3(.60,.515,.395)*(al*1.18+.02),inkc=mix(vec3(al),alb,.25)*.42+vec3(.0085,.0140,.0285)*(vBeast.z>1.5?.8:1.);
+  vec3 dyed=mix(inkc,bone,smoothstep(.05,.30,al));alb=mix(dyed,alb*vec3(.86,.80,.80),red);alb*=1.+ws*.46+(dr-.5)*.42;}
+`;
+const TWO_LIGHTS = `float bk=(bkDry(vec2(vHead.x*3.+vHead.y*2.,vHead.z*2.4))-.5)*.17+bkWash(vHead*4.3)*.12,ka=smoothstep(.47,.585,h+bk)*sun,kb=smoothstep(.70,.98,h);
+ vec3 warm=cSunCol*vec3(2.35,1.72,1.12),cool=mix(cGround*vec3(1.05,.92,.86),cSky*vec3(.92,1.06,1.30),N.y*.5+.5);
+ vec3 c=alb*(cool*mix(.34,1.,ao)*1.12+warm*ka*(.66+.34*kb)*mix(.55,1.,ao));key=vec3(ka);
+ c+=alb*warm*vec3(1.,.42,.22)*.15*exp(-pow((ka-.5)*3.4,2.));`;
 export async function loadSkree(scene, tier, url = 'skree.glb') {
   const box = await LoadAssetContainerAsync(url, scene, typeof url === 'string' ? undefined : { pluginExtension: '.glb' }); box.addAllToScene();
   const root = box.rootNodes[0], meshes = box.meshes.filter(m => m.getTotalVertices() > 0), hide = meshes.find(m => m.material?.name === 'skree_hide'), glow = meshes.find(m => m.material?.name === 'skree_glow');
@@ -51,7 +63,8 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   // the same light, hatching and outline as the Runner, plus the feathers
   const mat = toon(scene, 'skree'), part = mat.CustomParts; mat.AddAttribute('beast');
   part.Vertex_Definitions = (part.Vertex_Definitions || '') + 'attribute vec3 beast;varying vec3 vBeast;'; part.Vertex_MainEnd += 'vBeast=beast;';
-  part.Fragment_Definitions = (part.Fragment_Definitions || '') + 'varying vec3 vBeast;'; part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' float a=vColor.a', INKED + ' float a=vColor.a');
+  part.Fragment_Definitions = (part.Fragment_Definitions || '') + 'varying vec3 vBeast;'; part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' float a=vColor.a', INKED + (PAINTED ? DYE : '') + ' float a=vColor.a');
+  if (PAINTED) { const was = part.Fragment_Before_Fog; part.Fragment_Definitions += BRUSH; part.Fragment_Before_Fog = was.replace(' vec3 c=alb*(amb*mix(vec3(.45),vec3(1.),fold)+cSunCol*key);', () => TWO_LIGHTS); if (part.Fragment_Before_Fog === was) throw new Error('toon.js changed: where does the light go?'); }
   mat.onBindObservable.add(() => mat.getEffect()?.setFloat('cHatch', CAPS.lowp ? 0 : .4));   // lighter hatching than on people: he is mostly black and white already
   // when he burns: a red rim on every edge of him that turns away from you, and an under-light from the fire
   mat.AddUniform('burnK', 'float', 0); mat.AddUniform('burnT', 'float', 0);
@@ -60,6 +73,7 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
    c=mix(c,c*vec3(.30,.05,.05),on*clamp(tip*1.1+rim*.6,0.,1.));c+=(vec3(.56,.0025,.015)*(tip*tip*.95+rim*.34)+vec3(1.,.045,.045)*vein*.45)*on*br+vec3(1.,.10,.09)*line*.8;}
   float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}
  color.rgb=pow(max(c`);
+  if (PAINTED) for (const [a, b] of [['vec3(.56,.0025,.015)', 'vec3(.30,.0050,.0110)'], ['vec3(1.,.045,.045)', 'vec3(.55,.040,.036)'], ['vec3(1.,.10,.09)', 'vec3(.70,.075,.060)'], ['vec3(.85,.02,.03)', 'vec3(.34,.0090,.0140)']]) part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(a, b);      // (his fire on his own feathers: the same crimson as the brush strokes)
   mat.onBindObservable.add(() => { const e = mat.getEffect(); e?.setFloat('burnK', me.power); e?.setFloat('burnT', me.t); });
   hide.material = mat; hide.renderOutline = true; hide.outlineWidth = 1.5; hide.outlineColor = ink(scene, '#17131a'); hide.receiveShadows = true;
 

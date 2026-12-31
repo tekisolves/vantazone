@@ -21,6 +21,8 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { painterly, setPaintLite } from './style/painterly.js';
 import { tryPacks } from './style/packs.js';
+import { INKED } from './style/caps.js';
+import { inkLight, inkFinish, inkAir } from './style/beastink.js';
 import { setupPost } from './style/post.js';
 import { makeSky } from './world/sky.js';
 import { loadCharKit } from './world/chars.js';
@@ -68,7 +70,7 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
   const fill = new HemisphericLight('sky', new Vector3(0, 1, 0), scene); fill.intensity = 1.15; fill.diffuse = new Color3(.78, .85, 1); fill.groundColor = new Color3(.62, .54, .50);
   const sun = new DirectionalLight('sun', new Vector3(.55, -.62, .42), scene); sun.diffuse = new Color3(1, .88, .72); sun.intensity = 2.7; sun.autoUpdateExtends = false; sun.shadowFrustumSize = 60; sun.shadowMinZ = 1; sun.shadowMaxZ = 260;
   const sg = tier.shadows ? new ShadowGenerator(tier.name === 'HIGH' ? 2048 : 1024, sun) : null; if (sg) { sg.usePercentageCloserFiltering = true; sg.bias = .003; sg.normalBias = .02; }
-  const cast = m => sg?.addShadowCaster(m, false), island = buildIsland(scene, { cols: [], cast }), dome = makeSky(scene, sun, tier); scene.fogColor = Color3.FromArray(dome.haze());
+  const cast = m => sg?.addShadowCaster(m, false), island = buildIsland(scene, { cols: [], cast }), dome = makeSky(scene, sun, tier); scene.fogColor = Color3.FromArray(dome.haze()); if (INKED) { sun.direction.set(.62, -.50, .50); inkLight(scene, { sun, fill, dome }); inkAir(scene, sun, !!tier.phone, { dome, sea: scene.getMeshByName('cloudsea') }); }
   const cam = new ArcRotateCamera('cam', 1, 1.3, 26, Vector3.Zero(), scene); cam.attachControl(engine.getRenderingCanvas(), true); cam.lowerRadiusLimit = 3; cam.upperRadiusLimit = 70; cam.minZ = .15; cam.maxZ = 1400; cam.fov = .85; cam.panningSensibility = 0; cam.wheelDeltaPercentage = cam.pinchDeltaPercentage = .01; cam.lowerBetaLimit = .15; cam.upperBetaLimit = 2.5;
 
   // ---- WHO'S IN IT
@@ -215,7 +217,7 @@ export async function skreeShow(engine, tier, { assets = '../assets/', glb = 'sk
 
   // TAP the ground: the Runner goes there (only in Follow and Stay). A drag still turns the camera
   function addTap() { let from = null; canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY, performance.now()]; }); canvas.addEventListener('pointerup', e => { if (!from || !life.on || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 9 || performance.now() - from[2] > 400) return; const r = canvas.getBoundingClientRect(), ray = scene.createPickingRay((e.clientX - r.left) * engine.getRenderWidth() / r.width * engine.getHardwareScalingLevel(), (e.clientY - r.top) * engine.getRenderHeight() / r.height * engine.getHardwareScalingLevel(), Matrix.Identity(), cam); let y = 0, p = null; for (let i = 0; i < 4; i++) { if (ray.direction.y > -.01) return; p = ray.origin.add(ray.direction.scale((y - ray.origin.y) / ray.direction.y)); y = Math.max(0, groundAt(p.x, p.z)); } const to = life.tap(p); if (to) { userT = 0; burst(V(to.x, groundAt(to.x, to.z) + .15, to.z), true, 1.6); } }); }
-  setupPost(scene, cam, tier); addTap(); scene.show = { wind, fire, life, S, start, press: m => press(m, true), go: press, frame, body, skree, fly, ride, rider, mind, reins, hero, carry, cam, MOVES, credit: SKREE.credit, get power() { return power; } };
+  { const post = setupPost(scene, cam, tier); if (INKED) inkFinish(scene, tier, post); } addTap(); scene.show = { wind, fire, life, S, start, press: m => press(m, true), go: press, frame, body, skree, fly, ride, rider, mind, reins, hero, carry, cam, MOVES, credit: SKREE.credit, get power() { return power; } };
   // everything he may need is prepared while the loading words are still up, so nothing stutters the first time he burns or dives
   await Promise.race([Promise.all([aura.mesh, fire.mesh, fire.streamers, trails.mesh, lines.mesh, wave].map(m => m.material.forceCompilationAsync(m).catch(() => {}))), new Promise(r => setTimeout(r, 6000))]);
   fly.on = false; start('stand', true); meadow(.001); start('soar', true); return scene;

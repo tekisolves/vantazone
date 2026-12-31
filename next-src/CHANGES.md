@@ -1,5 +1,22 @@
 # VANTA ZONE NEXT: changes
 
+## Skree and Hena in painted ink (branch beasts-ink, showcases only, 31 Dec 2026)
+Paint, light and air only. No shape, move, power, sound or button changed. `&ink=off` shows the old look.
+
+| I want to change... | File |
+|---|---|
+| the hour, the sky and the cloud sea round Skree, the last step of the picture | `src/style/beastink.js` (`SHOW_MOOD`, `inkAir`, `inkFinish`) |
+| Skree's ink black, bone white, light and shade | `DYE` and `TWO_LIGHTS` in `src/world/skree.js` |
+| her brushstroke fire | `LEAF_INK` in `src/world/skreeFire.js` |
+| Hena's colours per mood | `INK` in `src/world/hena/moods.js` |
+| how light, scales and gold are painted on her | `repaint` in `src/world/hena/skin.js` |
+| her sky, clouds, stone islands, fire | the `if (INKED)` blocks in `weather.js`, `estate.js`, `power.js` |
+
+- Fixed: on laptops Skree's fire and embers had their colour finished twice, which turned crimson pink.
+- Both showcase pages now carry the Runner v5. Without him they no longer opened. They are two files: `index.html` and `pack.js`.
+- Tests: skree, hena, skree_mood, skree_sleep, smoke, campaign pass. `skree_base` fails on one change of move (rear up > stand, front leg 20.46 degrees), the same on main.
+- Phone, Hena: 91k triangles and 24 draws at most.
+
 ## 0.123.1 C is only slide again (29 Dec 2026)
 In One Street, C and Tab still flipped between the old art and the paint (a shortcut from when the look was being chosen, `src/streetShow.js`). Removed.
 

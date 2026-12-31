@@ -32,7 +32,8 @@ void spine(float s,out vec3 P,out vec3 T,out vec3 U,out float r){float x=clamp(s
  P=cr(a,b,c,d,f);T=normalize(crd(a,b,c,d,f)+1e-6);r=mix(sp[i].w,sp[i+1].w,f);vec3 u=mix(su[i],su[i+1],f);U=normalize(u-T*dot(u,T));if(s>1.)P+=T*(s-1.)*float(NJ-1)*length(c-b);}
 `;
 // the light, the mood's colours, gold, scales: what every part is painted with
-export const PAINT = `precision highp float;
+import { INKED as PAINTED } from '../../style/caps.js';
+const OLD_PAINT = `precision highp float;
 uniform vec3 eye,sunDir,sunCol,skyCol,groundCol,fogCol,orbAt,orbCol;uniform vec4 fogR;uniform float t,sweep,glow,wet;uniform vec3 palA[6],palB[6];uniform vec2 charge,guard;
 varying vec3 vP,vN;varying vec4 vA;varying vec3 vL;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -48,7 +49,7 @@ vec3 lit(vec3 alb,vec3 N,float ao,vec3 V){float h=dot(N,sunDir)*.5+.5-(1.-ao)*.3
  vec3 d=orbAt-vP;float l=length(d);c+=alb*orbCol*(max(0.,dot(N,d/l))*.75+.25)*1.5/(1.+l*l*.22);                    // the orb's own light falls on her
  return c;}
 // pearl: a soft shine that turns from cool to warm as she moves. Wide and quiet, never a hot white dot
-vec3 pearl(vec3 N,vec3 V,float ao){vec3 H=normalize(sunDir+V);float f=1.-max(dot(N,V),0.),s=pow(max(dot(N,H),0.),mix(18.,46.,wet))*mix(.16,.34,wet);vec3 tint=mix(vec3(1.,.95,.88),vec3(.80,.92,1.10),clamp(f*1.7,0.,1.));return tint*(s+.10*f*f*f*(N.y*.5+.6))*ao+pal(5)*pow(f,5.)*(.05+.34*max(0.,glow-.3));}         // (and with her power up, her own light along every edge)
+vec3 pearl(vec3 N,vec3 V,float ao){/*PEARL*/vec3 H=normalize(sunDir+V);float f=1.-max(dot(N,V),0.),s=pow(max(dot(N,H),0.),mix(18.,46.,wet))*mix(.16,.34,wet);vec3 tint=mix(vec3(1.,.95,.88),vec3(.80,.92,1.10),clamp(f*1.7,0.,1.));return tint*(s+.10*f*f*f*(N.y*.5+.6))*ao+pal(5)*pow(f,5.)*(.05+.34*max(0.,glow-.3));}         // (and with her power up, her own light along every edge)
 // GOLD: real metal. It has almost no colour of its own, only what it mirrors: a dark ground, a hard bright horizon, a paler sky. On top of that it is still liquid:
 // slow bright folds run down her from the head, and in each fold there is a thread of vanta. She is never not connected to it
 vec3 gold(vec3 N,vec3 V,float ao,float pw){vec3 g=pal(3),R=reflect(-V,N);float y=R.y,hor=smoothstep(-.22,.04,y)*(1.-smoothstep(.06,.50,y)),spec=pow(max(dot(R,sunDir),0.),36.),fr=pow(1.-max(dot(N,V),0.),4.);
@@ -72,7 +73,21 @@ vec4 scales(vec2 p,out vec2 slope){float r=floor(p.y);vec4 o=vec4(1.,1.,0.,0.);s
 vec3 haze(vec3 c){float d=distance(vP,eye);c=mix(c,fogCol,smoothstep(fogR.x,fogR.y,d)*fogR.z);return c;}
 vec4 show(vec3 c,float a){return vec4(pow(max(haze(c),0.),vec3(.4545)),a);}
 `;
-const INKED = `{vec3 N0=normalize(vN);gl_FragColor=show(mix(pal(0),pal(1)*.5,.4)*.22,1.);return;}`;
+// PAINTED INK. The same skin, scales, gold and markings, in the light of the painted street: a warm low sun, a cool shade, and a brushed edge between them that glows a little.
+// The brush lies along her (flowAt), so it moves with her and never swims. Gold is old gold: it gives back the sun, it doesn't shine by itself. What still glows is the thread of vanta in it
+const repaint = s => { const go = (a, b) => { const was = s; s = s.replace(a, b); if (s === was) throw new Error('skin.js: could not repaint ' + String(a).slice(0, 60)); };
+  go(/vec3 lit\(vec3 alb,vec3 N,float ao,vec3 V\)\{[\s\S]*?vec3 c=alb\*\(amb\+sunCol\*key\);/, `float brush_(){vec2 q=vec2(flowAt.x*.55,flowAt.y*3.2);return noise(q*vec2(.9,5.))*.6+noise(q*vec2(2.1,13.)+7.)*.4;}
+float pool_(){return noise(flowAt*vec2(.31,1.1)+3.)*.6+noise(flowAt*vec2(.9,2.7)+11.)*.4;}
+vec3 lit(vec3 alb,vec3 N,float ao,vec3 V){float br=brush_(),h=dot(N,sunDir)*.5+.5-(1.-ao)*.30+(br-.5)*.15;float a=smoothstep(.47,.60,h),b=smoothstep(.70,.98,h);alb*=1.+(pool_()-.5)*.44+(br-.5)*.26;
+ vec3 amb=mix(groundCol,skyCol,N.y*.5+.5)*mix(.36,1.,ao);vec3 c=alb*(amb+sunCol*a*(.64+.36*b)*mix(.55,1.,ao));c+=alb*sunCol*vec3(1.,.42,.22)*.14*exp(-pow((a-.5)*3.4,2.));`);
+  go('/*PEARL*/', 'ao*=.38;'); go('return tint*(s+.10*f*f*f*(N.y*.5+.6))*ao+pal(5)*pow(f,5.)*(.05+', 'return tint*sunCol*.6*(s+.10*f*f*f*(N.y*.5+.6))*ao+pal(5)*pow(f,5.)*(.015+');
+  go('vec3 L=sunCol*.80+skyCol*.62;', 'vec3 L=(sunCol*.46*smoothstep(-.25,.55,dot(N,sunDir))+skyCol*.62)*(.80+.40*brush_());');
+  go('c*(.80+.9*fold)+g*fold*(.10+.55*glow)*L+g*pw*(.22+glow*.8)', 'c*(.80+.5*fold)+g*fold*(.05+.45*glow)*L+g*pw*(.04+glow*.45)');
+  go('return col+g*(k.x*b*1.15+k.y*b*.20)', 'return col+g*(k.x*b*.30+k.y*b*.045)*(.5+1.6*glow)');
+  go('c=mix(c,fogCol,smoothstep(fogR.x,fogR.y,d)*fogR.z)', 'vec3 hz=mix(fogCol,vec3(.773,.530,.297)*max(.15,dot(fogCol,vec3(2.6))),.75*pow(max(dot(normalize(vP-eye),sunDir),0.),2.2));c=mix(c,hz,smoothstep(fogR.x,fogR.y,d)*fogR.z)');
+  return s; };
+export const PAINT = PAINTED ? repaint(OLD_PAINT) : OLD_PAINT;
+const INKED = PAINTED ? '{gl_FragColor=show(vec3(.0060,.0062,.0100),1.);return;}' : `{vec3 N0=normalize(vN);gl_FragColor=show(mix(pal(0),pal(1)*.5,.4)*.22,1.);return;}`;
 const PENV = PEN + `vec3 pen(vec3 P,vec3 N,vec3 o){float d=(viewProjection*vec4(P,1.)).w;return P+N*inkPen(N,d,o)*INKW;}`;
 const AURAV = `P+=N*(.10+.10*sin(P.x*1.3+t*1.4)*sin(P.y*1.7-t*1.1)+.05);`;
 const AURAF = `{vec3 V=normalize(eye-vP);float f=1.-abs(dot(normalize(vN),V)),k=smoothstep(.25,.75,f)*(1.-smoothstep(.80,1.,f)),n=noise(vec2(vP.x+vP.z,vP.y)*1.1+vec2(0.,-t*.9)),m=noise(vec2(vP.x-vP.z,vP.y)*2.6+vec2(t*.4,-t*1.7));float a=k*(.25+.95*n*m*1.6)*aura;vec3 c=pal(5)*a*(1.+moodEdge*2.);gl_FragColor=vec4(c*(1.-smoothstep(fogR.x,fogR.y,distance(vP,eye))),0.);return;}`;
@@ -257,6 +272,8 @@ S.henaFeatherFragmentShader = PAINT + `void main(){mood(vA.x);float u=vA.y,x=vA.
  float silk=pow(max(0.,1.-abs(dot(N,normalize(sunDir+V))-.55)*2.4),3.);col+=alb*silk*sunCol*.38;                                       // the long sheen of silk
  col+=pal(5)*glow*.20*smoothstep(.6,1.,u)*(1.+run);col+=pal(3)*moodEdge*.25;col+=surge(vA.x-u*.02)*(.07+.9*quill+.55*u*u);gl_FragColor=show(col,1.);}`;
 
+// (painted ink: her mane is more blue than white, or the warm sun turns all of it to cream)
+if (PAINTED) S.henaFeatherFragmentShader = S.henaFeatherFragmentShader.replace('a=mix(pal(1),pal(2),.55)', 'a=mix(pal(1),pal(2),.18)').replace('smoothstep(.50,.84,k)*.85', 'smoothstep(.34,.78,k)*.92').replace('col+=alb*sunCol*.30', 'col*=vec3(.90,.98,1.10);col+=alb*sunCol*.16').replace('alb*silk*sunCol*.38', 'alb*silk*sunCol*.14');
 for (const k in S) if (k.startsWith('hena')) S[k] = S[k].replace(/\}\s*(attribute|varying|uniform) /g, '}\n$1 ');        // (Babylon wants these words at the start of a line)
 
 export const ATTR = { Body: ['position', 'ring'], Head: ['position', 'normal', 'a', 'face', 'part'], Eye: ['position', 'side'], Limb: ['position', 'normal', 'part', 'limb', 'a'], Feather: ['position', 'fa', 'fb', 'fc'], Plate: ['position', 'pl', 'pq2'], Tackle: ['position', 'normal', 'a', 'hs'] };

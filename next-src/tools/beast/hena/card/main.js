@@ -5,7 +5,9 @@ import { FileToolsOptions } from '@babylonjs/core/Misc/fileTools';
 import { packs } from '../../../../src/style/packs.js';
 import { CAPS } from '../../../../src/style/caps.js';
 import { henaShow } from '../../../../src/henaShow.js';
-const FILES = window.PACK, name = u => String(u).split('?')[0].split('/').pop(), bytes = n => Uint8Array.from(atob(FILES[n]), c => c.charCodeAt(0)).buffer;
+const FILES = window.PACK, name = u => String(u).split('?')[0].split('/').pop(), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, open = {}, bytes = n => open[n] || raw(FILES[n]);
+const unzip = () => Promise.all(Object.keys(FILES).filter(n => FILES[n][0] === '~').map(async n => { open[n] = await new Response(new Blob([raw(FILES[n].slice(1))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); FILES[n] = '-'; }));
+{ const net = window.fetch.bind(window); window.fetch = (u, o) => { const n = name(u?.url || u); return FILES[n] ? Promise.resolve(new Response(bytes(n), { status: 200, headers: { 'Content-Type': /json$/.test(n) ? 'application/json' : 'application/octet-stream' } })) : net(u, o); }; }
 packs.tried = Promise.resolve(false);                                  // (the plain pictures, not the packed ones: those need extra files)
 { const old = FileToolsOptions.PreprocessUrl; FileToolsOptions.PreprocessUrl = u => FILES[name(u)] && /\.webp$/.test(name(u)) ? 'data:image/webp;base64,' + FILES[name(u)] : old ? old(u) : u; }
 // a stand-in for the browser's file loader: answers from the pack, never from the network
@@ -15,6 +17,7 @@ const Real = window.XMLHttpRequest; window.XMLHttpRequest = class extends EventT
     setTimeout(() => { this.status = 200; this.statusText = 'OK'; this.responseURL = this.u; this.response = bytes(name(this.u)); this.readyState = 4; this.fire('readystatechange'); this.fire('load'); this.fire('loadend'); }, 0); }
   fire(e) { const ev = new Event(e); this['on' + e]?.(ev); this.dispatchEvent(ev); } get responseText() { return ''; } };
 async function go() {
+  await unzip();
   const c = document.getElementById('c'), phone = matchMedia('(pointer:coarse)').matches, engine = new Engine(c, true, { stencil: true, powerPreference: 'high-performance' }), tier = phone ? { name: 'LOW', phone: true, shadows: false } : { name: 'MID', phone: false, shadows: true };
   CAPS.lowp = !engine.getCaps().highPrecisionShaderSupported; let sharp = Math.min(devicePixelRatio || 1, phone ? 1.4 : 1.5); engine.setHardwareScalingLevel(1 / sharp);
   const scene = await henaShow(engine, tier, { assets: './', bin: bytes('hena.bin'), skreeGlb: 'skree.glb', sfx: Object.fromEntries(['hena_song.mp3', 'hena_cry.mp3', 'hena_laugh.mp3', 'hena_theme.mp3', 'boom.mp3', 'gather.mp3', 'clink0.mp3', 'jump.mp3', 'land.mp3'].map(n => [n, bytes(n)])) });
