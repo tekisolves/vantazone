@@ -6,8 +6,8 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Effect } from '@babylonjs/core/Materials/effect';
-import { COMMON, PAINT, GROW } from './skin.js';
-const S = Effect.ShadersStore, LEN = 46 * GROW;
+import { COMMON, PAINT, GROW, METRES } from './skin.js';
+const S = Effect.ShadersStore, LEN = METRES;
 function make(scene, name, { count, ...data }, idx) { const m = new Mesh(name, scene), vd = new VertexData(); vd.positions = new Float32Array(count * 3); vd.indices = idx; vd.applyToMesh(m); for (const [k, [a, s]] of Object.entries(data)) m.setVerticesData(k, new Float32Array(a), false, s); m.alwaysSelectAsActiveMesh = true; m.isPickable = false; return m; }
 
 // ---- PLATES. pl = (across -1..1, along 0..1, where on her, angle round her)   pq2 = (length, width in metres, seed, extra lift)
@@ -17,7 +17,7 @@ void main(){vec3 P,T,U;float r;spine(pl.z,P,T,U,r);float sg=pl.w<0.?-1.:1.,f=fla
  vec3 Q,T2,U2;float r2;spine(pl.z+y*pq2.x*cos(th)/len_,Q,T2,U2,r2);vec3 R=cross(U2,T2),N=U2*cos(a)+R*sin(a);vec3 N0=normalize(U*cos(pl.w)+cross(U,T)*sin(pl.w));
  float dome=(1.-x*x)*.075*pq2.x*sin(3.14159*min(1.,y*.9+.1));P=Q+N*(min(r2,r)*.985+.02+dome)+N0*(y*pq2.x*sin(th));
  vec3 n=normalize(N*cos(th)-T2*(sin(th)-.22*(y-.4))+cross(T2,N)*(-x*.42));vP=P;vN=n;vA=vec4(pl.z,x,pl.y,pq2.z);vL=vec3(f,pq2.x,0.);gl_Position=viewProjection*vec4(P,1.);}`;
-S.henaPlateFragmentShader = PAINT + `uniform float fury;void main(){mood(vA.x);flowAt=vec2(vA.x*62.+vA.z,vA.y+vA.w*4.);vec3 N=normalize(vN),V=normalize(eye-vP);bool under=dot(N,V)<0.;if(under)N=-N;float x=abs(vA.y),y=vA.z,f=vL.x;
+S.henaPlateFragmentShader = PAINT + `uniform float fury;void main(){mood(vA.x);flowAt=vec2(vA.x*${METRES.toFixed(1)}+vA.z,vA.y+vA.w*4.);vec3 N=normalize(vN),V=normalize(eye-vP);bool under=dot(N,V)<0.;if(under)N=-N;float x=abs(vA.y),y=vA.z,f=vL.x;
  float e=max(x,y),aw=fwidth(e)+.004;float rim=smoothstep(.835-aw,.835+aw,e),groove=1.-smoothstep(.012,.012+aw*1.4,abs(e-.70));      // a thick gold lip, and one line cut inside it
  float chev=abs(fract(y*3.2-x*1.1)-.5),cw=fwidth(y*3.2-x*1.1)+.01,mark=(1.-smoothstep(.05,.05+cw,chev))*smoothstep(.62,.5,e)*smoothstep(.10,.25,y)*smoothstep(.62,.40,x);
  vec3 alb=mix(pal(0),pal(1),smoothstep(.15,1.05,y)*.72*(1.-.25*x));alb*=.90+.2*hash(vec2(vA.w*37.,2.));float ao=mix(.55,1.,smoothstep(0.,.35,y));if(under){alb*=.35;ao*=.6;}
@@ -47,7 +47,7 @@ S.henaTackleFragmentShader = PAINT + `uniform float fury;void main(){mood(vA.x);
 export function tackle(scene, head, thick) { const D = { p: [...head.p], n: [...head.n], a: [], h: [] }, idx = [...head.i], n0 = head.p.length / 3; for (let i = 0; i < n0; i++) { D.a.push(...head.a.slice(i * 4, i * 4 + 4)); D.h.push(0, 0, 0, 0); }
   const put = (p, n, a, h) => { D.p.push(...p); D.n.push(...n); D.a.push(...a); D.h.push(...h); }, count = () => D.p.length / 3;
   // two bands, each a tilted loop. They cross at her sides, in front of the hips of the forelegs' shoulders and clear of them
-  const AT = 13.6, TILT = 1.55, W = .19; for (const d of [1, -1]) { const o = count(), M = 44; for (let i = 0; i <= M; i++) { const g = (i / M - .5) * Math.PI * 2, l = AT + d * TILT * Math.cos(g); for (const [x, y] of [[-1, .0], [-.8, .035], [0, .045], [.8, .035], [1, .0]]) put([0, 0, x * W], [0, 1, x * .35], [1, 7, x, i / M * 2], [1, l, g, .035 + y + (d > 0 ? .02 : 0)]); } for (let i = 0; i < M; i++) for (let k = 0; k < 4; k++) { const a = o + i * 5 + k, b = a + 5; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const AT = 13.6 + .145 * (LEN - 46 * GROW), TILT = 1.55, W = .19; for (const d of [1, -1]) { const o = count(), M = 44; for (let i = 0; i <= M; i++) { const g = (i / M - .5) * Math.PI * 2, l = AT + d * TILT * Math.cos(g); for (const [x, y] of [[-1, .0], [-.8, .035], [0, .045], [.8, .035], [1, .0]]) put([0, 0, x * W], [0, 1, x * .35], [1, 7, x, i / M * 2], [1, l, g, .035 + y + (d > 0 ? .02 : 0)]); } for (let i = 0; i < M; i++) for (let k = 0; k < 4; k++) { const a = o + i * 5 + k, b = a + 5; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
   // the gold disc where they cross, on each side: a shallow dome with a thick rim
   for (const g of [Math.PI / 2, -Math.PI / 2]) { const o = count(), M = 20, R = .46; put([0, .10, 0], [0, 1, 0], [1, 8, 0, 0], [1, AT, g, .10]); for (const [r, y, ny] of [[.45, .085, .97], [.86, .055, .9], [1, .03, .3], [1.02, -.05, 0]]) for (let i = 0; i < M; i++) { const t = i / M * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), q = Math.sqrt(1 - ny * ny); put([c * R * r, y, s * R * r], [c * q, ny, s * q], [1, 8, -s * r, c * r], [1, AT, g, .10]); } for (let i = 0; i < M; i++) { const j = (i + 1) % M; idx.push(o, o + 1 + i, o + 1 + j); for (let k = 0; k < 3; k++) { const a = o + 1 + k * M; idx.push(a + i, a + M + i, a + j, a + j, a + M + i, a + M + j); } } }
   // loose ends: two from each disc, and they never hang still

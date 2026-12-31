@@ -14,6 +14,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PEN } from '../../style/ink.js';
 
 export const GROW = 1.35;                                                 // her size. Everything on her is measured in this, so one number makes her bigger or smaller
+export const LONG = 1.5;                                                  // how much LONGER she is for the same thickness, head and legs (1 = the first Hena, 62 m)
+export const METRES = 46 * GROW * LONG;                                   // from the skull to the last feather
 export const JOINTS = 44, CHAIN = 7, CHAINS = 6, PAW = [1.22 * GROW, 1.12 * GROW];                          // joints along her; joints in each leg or whisker; 4 legs and 2 whiskers
 export const COLOURS = ['back', 'side', 'belly', 'gold', 'tip', 'aura'];  // the order of a mood's colours
 
@@ -39,7 +41,7 @@ varying vec3 vP,vN;varying vec4 vA;varying vec3 vL;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float moodK,moodEdge;vec2 flowAt;                                       // flowAt: where on her this is, so the gold can run along her body and not through the air
-void mood(float s){flowAt=vec2(s*62.,vA.y);float w=.20,j=s+.03*sin(vP.x*3.+vP.y*2.);moodK=1.-smoothstep(sweep-w,sweep,j);moodEdge=4.*moodK*(1.-moodK);}
+void mood(float s){flowAt=vec2(s*${METRES.toFixed(1)},vA.y);float w=.20,j=s+.03*sin(vP.x*3.+vP.y*2.);moodK=1.-smoothstep(sweep-w,sweep,j);moodEdge=4.*moodK*(1.-moodK);}
 vec3 pal(int i){return mix(palA[i],palB[i],moodK);}
 // THE CHARGE: before the Great Cleanse her power climbs from the tail to the head, plate by plate. charge = (how far it has got, how strong)
 vec3 surge(float s){float on=smoothstep(charge.x-.02,charge.x+.03,s),e=(s-charge.x)*17.;float g=(s-guard.x)*13.;return mix(pal(5),vec3(.75,.95,1.),.25)*(charge.y*(on*(.55+.25*sin(s*40.+t*9.))+1.5*exp(-e*e))+guard.y*.75*exp(-g*g));}
@@ -55,7 +57,7 @@ vec3 pearl(vec3 N,vec3 V,float ao){/*PEARL*/vec3 H=normalize(sunDir+V);float f=1
 vec3 gold(vec3 N,vec3 V,float ao,float pw){vec3 g=pal(3),R=reflect(-V,N);float y=R.y,hor=smoothstep(-.22,.04,y)*(1.-smoothstep(.06,.50,y)),spec=pow(max(dot(R,sunDir),0.),36.),fr=pow(1.-max(dot(N,V),0.),4.);
  float b=.09+.20*smoothstep(-1.,-.15,y)+.80*hor+.40*smoothstep(.40,1.,y);vec3 L=sunCol*.80+skyCol*.62;vec3 c=g*b*L*mix(.5,1.,ao)+mix(g,vec3(1.,.96,.86),.55)*(spec*1.5+fr*.35)*L;
  float q=flowAt.x-t*1.35,w=noise(vec2(q*.55,flowAt.y*1.7+3.)),f=noise(vec2(q*1.15+w*2.6,flowAt.y*2.6+w*1.8)),fold=smoothstep(.56,.80,f),thread=1.-smoothstep(.0,.045,abs(f-.60));
- return c*(.80+.9*fold)+g*fold*(.10+.55*glow)*L+g*pw*(.22+glow*.8)+pal(5)*thread*(.10+.85*glow)+surge(flowAt.x/62.)*.8;}
+ return c*(.80+.9*fold)+g*fold*(.10+.55*glow)*L+g*pw*(.22+glow*.8)+pal(5)*thread*(.10+.85*glow)+surge(flowAt.x/${METRES.toFixed(1)})*.8;}
 // TATTOOS: gold vanta under the skin, a running scroll of vines, curls and dots. p = metres along her, metres round her. Out: x the line, y its soft glow
 vec2 curl_(vec2 q,float r,float w){float l=length(q),a=atan(q.y,q.x),n=log(max(l,.001)/r)*1.15,f=abs(fract(a/6.28318-n)-.5),d=(.5-f)*l*3.6;float in_=smoothstep(r*1.02,r*.94,l)*smoothstep(r*.06,r*.16,l);return vec2(d-w*(.35+.65*l/r),in_);}
 vec2 tattoo(vec2 p,float size){float L=5.2*size,c=floor(p.x/L),x=(fract(p.x/L)-.5)*L,sg=mod(c,2.)<.5?1.:-1.,aa=fwidth(p.x)+fwidth(p.y)+.003;p.y*=1.;vec2 o=vec2(1.,0.);
@@ -127,7 +129,7 @@ void main(){mood(vA.x);
  // GOLD: the rims of the scales along her back, a fine seam where back meets belly, and a light that travels down both
  float run=pow(.5+.5*sin(vA.x*30.-t*1.7),8.),rim=smoothstep(.80,.90,k.x)*seen*smoothstep(.55,.86,c+.10*k.z),seam=(1.-smoothstep(.018,.034+fwidth(c),abs(c+.53)))*(.55+.45*smoothstep(.5,.2,abs(fract(vA.z*.5)-.5)));
  float g=max(rim*(.55+.45*k.z),seam);float far=1.-seen;g=max(g,far*.16*smoothstep(.7,1.,c));col=mix(col,gold(n,V,ao,run*.9+.15+moodEdge*1.5),g);
- float flank=smoothstep(-.44,-.30,c)*smoothstep(.56,.40,c)*smoothstep(.015,.05,vA.x)*smoothstep(.93,.84,vA.x);if(flank>0.)col=inked(col,tattoo(vec2(vA.x*62.1,(a-1.42)*vA.w),clamp(vA.w*.92,.25,1.1))*flank,vA.x,n,V,ao);
+ float flank=smoothstep(-.44,-.30,c)*smoothstep(.56,.40,c)*smoothstep(.015,.05,vA.x)*smoothstep(.93,.84,vA.x);if(flank>0.)col=inked(col,tattoo(vec2(vA.x*${METRES.toFixed(1)},(a-1.42)*vA.w),clamp(vA.w*.92,.25,1.1))*flank,vA.x,n,V,ao);
  col+=pal(3)*moodEdge*.22*(ed+.15);{float hot=exp(-pow((vA.x-.17)*11.,2.))*chest*chest*smoothstep(.45,-.55,c);col+=pal(5)*hot*(.16+1.2*(1.-smoothstep(.0,.13,min(pf,1.-pf)))*belly+.5*ed);}                    // the fire is already in there: it shows between the plates of her chest
  col+=surge(vA.x)*(.10+.75*ed*smoothstep(-.1,.7,c)+.9*seam);                      // light comes up between the scales
  gl_FragColor=show(col,1.);}`;

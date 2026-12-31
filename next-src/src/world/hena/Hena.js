@@ -16,12 +16,12 @@ import { Serpent } from '../mount/Serpent.js';
 import { glide, clamp, smooth, near } from '../mount/spring.js';
 import { Effort } from './Effort.js';
 import { plates, tackle } from './harness.js';
-import { wear, JOINTS, CHAIN, CHAINS, GROW, PAW } from './skin.js';
+import { wear, JOINTS, CHAIN, CHAINS, GROW, LONG, METRES, PAW } from './skin.js';
 import { MOODS, KEYS, linear } from './moods.js';
 import { Face } from './Face.js';
 import { Limbs, LEGS } from './Limbs.js';
 
-export const SIZE = { length: 46 * GROW, skin: .925, scalesRound: 26 };            // metres from the skull to the last feather; how much of that has skin on it
+export const SIZE = { length: METRES, skin: .925, scalesRound: 26 };            // metres from the skull to the last feather; how much of that has skin on it
 const HEAD = new Vector3(1.16 * GROW, 1.16 * GROW, 1.16 * GROW);                               // her head is a little large for her body: it gives her presence from far away
 // how thick she is, 0 = neck .. 1 = tip. Slim at the throat, deep in the chest, narrow at the hips, a long taper
 const PROFILE = [[0, .50], [.03, .52], [.09, .60], [.17, .76], [.26, .83], [.38, .79], [.50, .74], [.58, .73], [.68, .58], [.80, .38], [.90, .17], [.925, .09], [1, .02]];
@@ -36,7 +36,7 @@ export async function loadHena(scene, tier, url = 'hena.bin') {
   const phone = !!tier.phone, { meta, part } = await read(url), root = new TransformNode('hena', scene), meshes = [], eye = meta.eye; let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 
   // ---- BODY: rings along the curve. The scales get smaller as she gets thinner, so they always fit round her
-  { const RN = phone ? 118 : 190, SD = phone ? 14 : 30, pos = [], ring = [], idx = []; let run = 0, last = 0;
+  { const RN = Math.round((phone ? 100 : 190) * LONG), SD = phone ? 14 : 30, pos = [], ring = [], idx = []; let run = 0, last = 0;
     for (let i = 0; i <= RN; i++) { const s = SIZE.skin * i / RN, r = thick(s), step = (s - last) * SIZE.length; run += step / (r * 6.283 / SIZE.scalesRound) * .82; last = s; const slope = (thick(s + .004) - thick(Math.max(0, s - .004))) / ((s < .004 ? s + .004 : .008) * SIZE.length); for (let k = 0; k <= SD; k++) { const a = (k / SD - .5) * Math.PI * 2; pos.push(0, 0, 0); ring.push(s, a, slope, run); } }
     for (let i = 0; i < RN; i++) for (let k = 0; k < SD; k++) { const a = i * (SD + 1) + k, b = a + SD + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } meshes.push(['Body', build(scene, 'henaBody', { position: [pos, 3], ring: [ring, 4] }, idx)]); }
   // ---- HEAD, EYES
@@ -49,7 +49,7 @@ export async function loadHena(scene, tier, url = 'hena.bin') {
     meshes.push(['Limb', build(scene, 'henaLimbs', { position: [D.p, 3], normal: [D.n, 3], part: [D.part, 3], limb: [D.limb, 4], a: [D.a, 4] }, idx)]); }
   // ---- FEATHERS: ribbons. Longest at the back of the skull, a ridge of them down her back, a great spray at the tail
   { const pos = [], fa = [], fb = [], fc = [], idx = [], K = phone ? PLUMES.phone : 1, seg = phone ? 7 : 10; const plume = (s, th, len, wide, kind, at = [0, 0, 0]) => { const sd = rnd(), o = pos.length / 3, SEG = kind === 2 ? 14 : kind === 1 ? seg + (phone ? 1 : 3) : seg; for (let i = 0; i <= SEG; i++) for (const x of [-1, 0, 1]) { pos.push(0, 0, 0); fa.push(s, th, len, sd); fb.push(x, i / SEG, wide, kind); fc.push(...at); } for (let i = 0; i < SEG; i++) for (const q of [0, 1]) { const a = o + i * 3 + q, b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b); } };
-    for (let i = 0, n = Math.round(PLUMES.crest * K); i < n; i++) { const s = .035 + .84 * (i + rnd() * .5) / n, r = thick(s), big = .55 + .75 * smooth((.22 - s) / .2) + .30 * smooth((s - .6) / .3); plume(s, (i % 5 - 2) * (.17 + .09 * rnd()), (2.1 + 1.9 * rnd()) * big * GROW, (.12 + .08 * rnd()) * (.7 + .5 * r) * GROW * .8 * (phone ? 1.25 : 1), 0); }
+    for (let i = 0, n = Math.round(PLUMES.crest * K * LONG); i < n; i++) { const s = .035 + .84 * (i + rnd() * .5) / n, r = thick(s), big = .55 + .75 * smooth((.22 - s) / .2) + .30 * smooth((s - .6) / .3); plume(s, (i % 5 - 2) * (.17 + .09 * rnd()), (2.1 + 1.9 * rnd()) * big * GROW, (.12 + .08 * rnd()) * (.7 + .5 * r) * GROW * .8 * (phone ? 1.25 : 1), 0); }
     const M = Math.round(PLUMES.mane * K); for (let i = 0; i < M; i++) { const layer = i % 4, crown = Math.abs((i / M * 2 - 1) * 2.25) < .40 && layer < 2; if (crown) { rnd(); rnd(); rnd(); rnd(); continue; } const a = (i / M * 2 - 1) * 2.25 + (rnd() - .5) * .22, z = [.36, .10, -.18, -.42][layer] + (rnd() - .5) * .1, up = Math.cos(a), out = Math.sin(a), rad = [.47, .53, .54, .50][layer]; plume(0, a, (3.4 + 3.4 * rnd()) * GROW * (.78 + .34 * Math.max(0, up)) * [.72, .9, 1.05, 1.15][layer], (.17 + .12 * rnd()) * GROW * (phone ? 1.35 : 1), 1, [out * rad * 1.02, .16 + up * rad * .98, z]); }
     for (let i = 0, n = Math.round(PLUMES.tail * K); i < n; i++) { const f = i / n; plume(.70 + .225 * f, i * 2.4, (3.4 + 5.6 * rnd()) * GROW * (.55 + .45 * f), (.17 + .15 * rnd()) * GROW * (phone ? 1.25 : 1), 2); }
     for (let i = 0; i < PLUMES.beard; i++) { const sd = i % 2 ? 1 : -1, chin = i < 12, f = rnd(); chin ? plume(0, 0, (.95 + .9 * rnd()) * GROW, .05 + .05 * rnd(), 3, [sd * .07 * rnd(), -.38 + .03 * rnd(), 2.14 - .30 * f]) : plume(0, 0, (1.2 + 1.5 * rnd()) * GROW, .07 + .06 * rnd(), 3, [sd * (.30 + .10 * f), -.34 + .10 * f, .75 - 1.0 * f]); }   // a tuft on the chin, and a fall from the corners of the jaw

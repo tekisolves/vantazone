@@ -1,5 +1,19 @@
 # VANTA ZONE NEXT: changes
 
+## Longer beasts (branch beasts-ink, showcases only, 31 Dec 2026)
+Hena is 1.5 times as long (62 m to 93 m). Skree's body and tail are 1.2 times as long (head to tail root 8.7 m to 10.4 m). Heads, legs, wings and thickness are the same.
+
+| I want to change... | File |
+|---|---|
+| how long Hena is | `LONG` in `src/world/hena/skin.js` (the circle she flies when she works: `LAP` in `src/henaShow.js`) |
+| how long Skree is | `BACK` and `TAIL` in `tools/beast/longer.mjs`, run it, then set `SKREE.back` in `src/world/skree.js` to the same BACK |
+| the first, shorter Skree | `tools/beast/skree.short.glb` (never changed; the tool starts from it) |
+
+- Hena has more scales, plates and feathers, so the new length isn't bare. Phone: 97k triangles and 24 draws at most.
+- Skree's tail skims the grass on any slope (`liftTail` in `SkreeBody.js`). Before, a low tail could go into the ground.
+- Fixed an old fault: coming down from rearing up, her foreleg snapped 20 degrees in one frame. Now 7 (`Gait.js`).
+- Tests pass: hena, skree, skree_base, skree_ride, skree_life, skree_sleep, skree_mood, skree_rescue, smoke. `skree_smooth` fails on Speed (one hind leg), as it did before the change.
+
 ## Skree and Hena in painted ink (branch beasts-ink, showcases only, 31 Dec 2026)
 Paint, light and air only. No shape, move, power, sound or button changed. `&ink=off` shows the old look.
 

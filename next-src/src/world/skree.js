@@ -19,7 +19,7 @@ import { Armour } from './mount/Armour.js';
 import { CAPS } from '../style/caps.js';
 import { toon, ink } from '../style/toon.js';
 
-export const SKREE = { scale: 5, credit: '"Griffin" by vinish.dev, CC BY 4.0, changed' };   // scale 5 = about 12 m of beast without the tail
+export const SKREE = { scale: 5, back: .346, credit: '"Griffin" by vinish.dev, CC BY 4.0, changed' };   // scale 5 = metres for each unit. back = how much was added to her back (tools/beast/longer.mjs BACK: keep the two the same)
 export const GLOW = { calm: .42, full: 2.1, breath: .16, speed: 1.5 };                       // resting light, roaring light, how much it breathes, how fast
 
 // vBeast = across the feather (-1..1), along it (0..1), what it is: 0 fur, 1 feather, 2 hard (iron, horn, leather)
@@ -68,7 +68,7 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   mat.onBindObservable.add(() => mat.getEffect()?.setFloat('cHatch', CAPS.lowp ? 0 : .4));   // lighter hatching than on people: he is mostly black and white already
   // when he burns: a red rim on every edge of him that turns away from you, and an under-light from the fire
   mat.AddUniform('burnK', 'float', 0); mat.AddUniform('burnT', 'float', 0);
-  part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ` if(burnK>.01){if(vBeast.z>.5&&vBeast.z<1.5){float hd=length((vHead-vec3(0.,1.12,.28))*vec3(1.,1.,.8)),fr=burnK*4.3-.2,on=smoothstep(0.,.35,fr-hd),line=exp(-pow((hd-fr)*7.,2.))*step(burnK,.985),y=vBeast.y,x=abs(vBeast.x);
+  part.Fragment_Before_Fog = part.Fragment_Before_Fog.replace(' color.rgb=pow(max(c', ` if(burnK>.01){if(vBeast.z>.5&&vBeast.z<1.5){float hd=length((vHead-vec3(0.,1.12,.28))*vec3(1.,1.,.8)),fr=burnK*4.9-.2,on=smoothstep(0.,.35,fr-hd),line=exp(-pow((hd-fr)*7.,2.))*step(burnK,.985),y=vBeast.y,x=abs(vBeast.x);
    float vein=(1.-smoothstep(.05,.05+max(fwidth(vBeast.x),.02)*2.,x))*smoothstep(.05,.3,y),tip=smoothstep(.58,1.,y+.10*sin(burnT*1.6+hd*7.)),rim=smoothstep(.62,.95,x)*smoothstep(.3,.8,y),br=.80+.20*sin(burnT*2.1-hd*5.);
    c=mix(c,c*vec3(.30,.05,.05),on*clamp(tip*1.1+rim*.6,0.,1.));c+=(vec3(.56,.0025,.015)*(tip*tip*.95+rim*.34)+vec3(1.,.045,.045)*vein*.45)*on*br+vec3(1.,.10,.09)*line*.8;}
   float q=pow(f,3.2)*(.75+.25*sin(burnT*23.+vPositionW.y*2.)*sin(burnT*9.+vPositionW.x*1.7));c+=vec3(.85,.02,.03)*(q*.8+.035*max(0.,-N.y))*burnK;}
@@ -110,6 +110,6 @@ export async function loadSkree(scene, tier, url = 'skree.glb') {
   const mark = n => root.getDescendants().find(x => x.name === n), pair = n => [mark(n + '_L'), mark(n + '_R')];   // the points things hold on to (tools/beast/sculpt.py MARKS)
   me.marks = { seat: mark('Seat'), pat: mark('Pat'), pegs: pair('Peg'), reins: pair('Rein'), guides: pair('Guide') }; me.seat = me.marks.seat; me.tips = pair('Tip'); me.head = mark('Head'); me.beak = mark('Beak'); me.claws = pair('Front_Paw');
   // his four legs, for world/mount/Gait.js: where each paw stands when he's still [sideways, forwards], and how high the ankle joint sits (metres)
-  me.legs = ['Front', 'Hind'].flatMap(e => ['L', 'R'].map(s => ({ bones: ['Upper', 'Lower', 'Pastern', 'Paw'].map(b => mark(`${e}_${b}_${s}`)), home: e === 'Front' ? [.92, 2.38] : [1.0, -4.40], tall: .46, side: s === 'L' ? 1 : -1, hind: e === 'Hind' })));
+  me.legs = ['Front', 'Hind'].flatMap(e => ['L', 'R'].map(s => ({ bones: ['Upper', 'Lower', 'Pastern', 'Paw'].map(b => mark(`${e}_${b}_${s}`)), home: e === 'Front' ? [.92, 2.38] : [1.0, -4.40 - SKREE.back * SKREE.scale], tall: .46, side: s === 'L' ? 1 : -1, hind: e === 'Hind' })));
   me.play('Idle'); return me;
 }
