@@ -2,3 +2,11 @@
 Base: Microsoft Rocketbox (MIT, credit in `public/runner5/LICENSE-Rocketbox.txt`): Fire_Male_05 (coat), Male_Adult_03 (head).
 Order: `build.py` (body, pose) -> `dress.py` (coat, belt, keys, mend, feathers) -> `finish.py` (emblem, chain, hair, beard) -> `scene.py out view scale samples` (hero, face, mend, front, side, back) -> `paint.py in out hero|sheet 1.3` (Painted Ink) -> `sheet.html`.
 Needs `pip install bpy opencv-contrib-python scipy pillow OpenEXR` and a clone of the Rocketbox repo; paths at the top of `look.py` and in the scripts.
+
+## 31 Dec 2026: concept 3 (coat), war armour, the quiet work
+Asked for by Khaya: war armour, robotic left leg, helmet, automatic rifle, long rifle out of the leg, secret-mission outfit young and old, runes on the mask, black runic on the official clothes and armour.
+- Coat: same order as above. `dress.py` now also adds the black Vantic embroidery and the iron leg (it borrows helpers from `armour.py` and `runes.py`).
+- War armour: `armour.py` -> `scene_war.py out view scale samples` (hero, face, bare, leg, rifle, auto, front, side, back) -> `paint_war.py in out hero|sheet 1.45` -> `sheet_war.html`.
+- The quiet work: `covert.py young|old` -> `scene_quiet.py out view scale samples` (both, mask_old, mask_young) -> `paint_quiet.py in out 1.6` -> `sheet_quiet.html`.
+- `seal`, `rune`, `band` (.html makes the .png) hold the Vantic lettering; fonts come from `public/`.
+- Words: oath "vanta tave, rilu ota" (the dark held still, all the signals); mask "en dasu" (not found, lost).

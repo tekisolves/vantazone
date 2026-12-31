@@ -105,10 +105,17 @@ for o in(leg,):
     for p in o.data.polygons:p.material_index=1 if p.center.z<.385 else 0
 # ---------------- the skirt of the coat: cut wide, pinned under the belt, dropped as real cloth
 bm=bmesh.new();bm.from_mesh(tor.data);bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.co.z<1.005],context='VERTS');bm.to_mesh(tor.data);bm.free()
+# ---------------- the iron leg and the oath in black thread (the plate and rune kits live in armour.py and runes.py)
+ME_=open('dress.py').read();ia_=ME_.rindex('def rib'+'bon(');exec(ME_[ia_:ME_.index('an=np.lin'+'space',ia_)]);ia_=ME_.rindex('def bo'+'x(');exec(ME_[ia_:ME_.index('aB=.1'+'6',ia_)]);iron0=iron
+ARM=open('armour.py').read();exec(ARM[ARM.index("from scipy.ndimage import map_coordinates"):ARM.index("exec(open('runes.py')")]);exec(open('runes.py').read());exec(ARM[ARM.index("class Surf:"):ARM.index("# ---------------- trousers cut off")])
+bm=bmesh.new();bm.from_mesh(leg.data);bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.co.x>0 and v.co.z<.655],context='VERTS');bm.to_mesh(leg.data);bm.free()
+bm=bmesh.new();bm.from_mesh(sho.data);bmesh.ops.delete(bm,geom=[v for v in bm.verts if v.co.x>0],context='VERTS');bm.to_mesh(sho.data);bm.free()
+tL=tree(leg);hi=mid=lo;LEG_=ARM[ARM.index("KL,AL,TL=J['L Calf']"):ARM.index("# folded: the stock")] if False else ARM[ARM.index("KL,AL,TL=J['L Calf']"):ARM.index("# ---------------- the nine locks")]
+exec(LEG_.replace('(1,.016)],hi)','(1,.016)],steel)'));iron=iron0;slv.data.materials[0]=woolN
 bt=tree(tor);ZW=1.040
 def ring(a,z,b=bt,off=0):
     d=np.array([np.sin(a),-np.cos(a),0]);h=b.ray_cast(Vector(np.array([0,.0,z])+d*.8),Vector(-d));return (.8-h[3] if h[0] else .16)+off
-lt=tree(leg)
+px_=lathe('px',J['L Thigh']+A3(.02,0,-.12),J['L Foot']+A3(.022,.008,.02),[(0,.100),(.5,.104),(.75,.090),(1,.075)],steel);lt=tree(leg,px_);bpy.data.objects.remove(px_)
 A0=.16;NU,NV=520,150;LAP=.60;HEM=.255
 sA=np.linspace(0,1,NU);AA=A0+sA*(2*np.pi+LAP);RR=gaussian_filter(np.array([ring(a,ZW) for a in AA]),6)
 # heavy wool falls in a few big folds: each starts somewhere below the belt and widens
@@ -142,6 +149,8 @@ apply(sk,'SOLIDIFY',thickness=.0065,offset=-1,material_offset=1,material_offset_
 # the closing edge and the hem carry a thin line of the crimson, so the lining is a promise before it is seen
 E_=G[2,6:-2]
 tube_later=E_
+gs_=sheet(G,.0030);i1_=int(NU*.93);Lh=np.linalg.norm(np.diff(G[:i1_,int(NV*.9)],axis=0),axis=1).sum();band('rnH',lambda s,h:gs_(.008+.915*s,.965-.120*h),Lh,.092,silk,520,10)
+band('rnE',lambda s,h:gs_(.0045+.030*h,.075+.765*s),.60,.062,silk,200)
 bs=tree(tor,sk);full=tree(tor,sk,slv,col)
 # ---------------- strips laid on the cloth
 def ribbon(name,P,N,w,th,m,closed=False):
@@ -245,4 +254,8 @@ for ri,(dist,L,W,kind,dens) in enumerate(rows):
         feather(p+n*(.004+.0052*ri),d+n*(.015+.006*ri),n,L*rng.uniform(.88,1.12)*(1-.15*abs(f)),W*rng.uniform(.9,1.1),kk,-.13+rng.normal(0,.03),rng.normal(0,.09))
 o=mk('mantle',fv,ff,[fm]);cl=o.data.color_attributes.new('Col','FLOAT_COLOR','POINT');cl.data.foreach_set('color',np.concatenate([np.array(fcol),np.ones((len(fcol),1))],1).ravel());print('FEATHERS',len(fv)//234)
 o.modifiers.new('s','SOLIDIFY').thickness=.0006
+cv_=V(col);cy_=(cv_[:,1].min()+cv_[:,1].max())/2;N_=Vert(tree(col),0,cy_,1.45,1.61,start=.3,sm=(1.5,1.2),mx=3)
+for s_ in(-1,1):band('rnC',lambda s,h:N_((s_*.42 if s_>0 else -2.6)+2.18*s,1.532+.044*h,.0030)[0],.26,.044,silk,120)
+ga_=Surf(tree(slv,glv),[J['L Forearm']+A3(.048,0,0),J['L Hand']+A3(.048,0,0)],(0,-1,0),(1,0,0),start=.15);gb_=Surf(tree(slv,glv),[J['R Forearm']-A3(.048,0,0),J['R Hand']-A3(.048,0,0)],(0,-1,0),(-1,0,0),start=.15)
+band('rnF',lambda s,h:ga_(2*np.pi*s-1.0,.86-.16*h,.0030)[0],.36,.042,silk,160);band('rnF',lambda s,h:gb_(1.0-2*np.pi*s,.86-.16*h,.0030)[0],.36,.042,silk,160)
 bpy.ops.wm.save_as_mainfile(filepath='/home/claude/w/b.blend')
