@@ -26,7 +26,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Hand, FINGER_NAMES, SHAPES } from './hands.js';
 import { Smooth } from './smooth.js';
-import { Anatomy } from './anatomy.js'; import { Hinges } from './hinge.js';
+import { Anatomy } from './anatomy.js'; import { Hinges } from './hinge.js'; import { Contact } from './contact.js'; import { Tips } from './tips.js';
 import { Surf } from './surf.js';
 import { Alive } from './alive.js';
 import { Human } from './human.js';
@@ -56,8 +56,12 @@ function springQ(q, v, goal, half, dt) {
 const SM = new Matrix(), SV1 = new Vector3(), SV2 = new Vector3(), SV3 = new Vector3(), SQ = new Quaternion(), QI = Quaternion.Identity();
 
 // 0.60 what the hands do in each captured clip (M_...)
-const CLIP_HANDS = [[/^M_Stance2/, 'run'], [/^M_Stance3/, 'blade'], /* (0.106 the interceptor's hands are loose, the open hand's are knives) */ [/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low|Stance)/, 'fist'], [/^M_Art/, 'blade'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
+const CLIP_HANDS = [[/^M_(Swing|Hang)/, 'grip'], [/^M_(Backflip|Tumble)/, 'run'],   /* 0.127 round the bar: his hands hung open on it */ [/^M_Stance2/, 'run'], [/^M_Stance3/, 'blade'], /* (0.106 the interceptor's hands are loose, the open hand's are knives) */ [/^M_(Jab|Punch|Combo|Hook|Roundhouse|Kick|Knee|Block|Power_Up|Low|Stance)/, 'fist'], [/^M_Art/, 'blade'], [/^M_Area/, 'spread'], [/^M_(Dodge|Kip)/, 'open'], [/^M_(Hit|Stunned)/, 'spread']];
 export const clipHands = F => CLIP_HANDS.find(([r]) => r.test(F))?.[1] || null;
+
+// 0.127 HIS BODY ON A WALL. level: how much of the chest's side to side rocking goes (running on the ground too) | steady: how much of the hips' bounce is taken out (1 = all), settle: s for their average | arm: the outer arm, for balance:
+// out, up, ahead = its direction (out = straight off the wall), long = share of its full length (1 = locked), tip = how far it tips up and down, sweep = forward and back (rad), hz = how often
+export const WALL_BODY = { level: .7, steady: .82, settle: .35, twist: .012, arm: { out: 1, up: .10, ahead: -.10, long: .985, tip: .075, sweep: .06, hz: .85 } };
 
 export class Limbs {
   constructor(ch, { hero = false } = {}) {
@@ -77,6 +81,7 @@ export class Limbs {
     this.force = null;                  // (tests: { l: 'fist', r: 'open' } forces hand shapes)
     this.grip = null; this.support = null;   // gun grip shapes, solved once the gun is in the hand
     this.lastFire = -9; this.T = 0; this.prevYaw = null; this.wasGrass = 0;
+    if (hero) this.contact = new Contact(this, closeOn);   // 0.127 hands and feet that touch what they hold and stand on (world/contact.js)
     this.hinge = new Hinges(this);                 // 0.126 elbows and knees fold one way only (world/hinge.js)
     this.anatomy = new Anatomy(this);              // 0.52 shoulder rhythm + forearm twist, last (world/anatomy.js)
     this.human = hero ? new Human(this) : null; this.alive = new Alive(this, springQ);         // 0.61 loose wrists, shoulders, the wave up the spine, no two strides the same (world/alive.js)
@@ -148,13 +153,44 @@ export class Limbs {
     if (!this.hero && ch.det === false) return;
     if (this.hero && st && !dead) { this.act(dt); this.breathe(dt); }
     const lv = dead ? null : this.lively(); if (lv) { this.alive.body(dt, lv.v, lv.free, lv.moving); if (this.hero) this.alive.momentum(dt, this.s?.pos, lv.loose); }
+    if (lv && this.hero) this.levelTrunk(dt, lv.free);
     this.followThrough(dt, dead);
     if (lv && this.hero) this.alive.level(dt);
     if (lv) this.alive.wrists(dt, lv.loose, lv.moving);
     this.shapeHands(dt, dead);
     if (!dead) { if (!/^M_/.test(this.ch.state.F || '')) this.hinge.arms(); this.anatomy.apply(); }   // 0.52: gives every hand back exactly where it was
     if (!dead) this.limitArms(Math.min(dt, .034));      // 0.52 safety net: no arm bone swings more than ~40 deg in one frame (60 FPS) unless the gun is up
-    if (this.hero && !dead) this.noPops(Math.min(dt, .05));
+    if (this.hero && !dead) { this.noPops(Math.min(dt, .05)); this.onTheGround(); if (!(ch.clipHold > .02)) this.contact.apply(dt); }
+  }
+  // 0.127 A HAND ON THE GROUND IS ON IT, NOT IN IT. The skid stop, a hard dash turn and the landing on one knee put a hand down, but the spine is still moved after
+  // that (and his hands grew 17%), so the fingers sank 10 cm. Asked last, on the finished pose: is a fingertip under the ground below it? Then the wrist comes up by that much
+  onTheGround() {
+    const s = this.s, w = s?.world; if (!w || !s.ground || s.onWall || Math.max(this.w.plant, Math.abs(this.w.carve)) < .1) return;
+    for (const sd of ['l', 'r']) { const h = this.hands[sd]; if (!h?.ok) continue; let up = 0;
+      for (const f of ['index', 'middle', 'ring', 'pinky']) { const t = h.tip(f); up = Math.max(up, w.groundAt(t.x, t.z) + .012 - t.y); }
+      if (up < .002 || up > .5) continue; const a = this.arm[sd].map(x => x.node), m = this.hinge.measure(a); if (!m || m.off < 1e-4) continue;
+      const D = m.S.add(m.h.scale(m.d)); D.y += up; D.subtractInPlace(m.S); const d = Math.min(D.length(), (m.Lu + m.Lf) * .985); D.normalize();
+      const p = m.p.subtract(D.scale(Vector3.Dot(m.p, D))); if (p.length() > .05) this.hinge.lay(a, m.S, D, d, m.Lu, m.Lf, p.normalize(), 1); }
+  }
+  // 0.127 A TRUNK THAT DOESN'T ROCK. Clips and layers together tipped his chest 10 degrees from side to side with every stride. Most of what it strays from its own average is
+  // taken out at the waist (a lean into a turn IS the average, so it stays). The shoulders still turn against the hips: that is power, rocking is not
+  levelTrunk(dt, free) {
+    const s = this.s || {}, T = this.trunkL || (this.trunkL = { k: 0, avg: null, sg: 0 }), on = s.ground && !s.rush && !s.dash && !s.skid && (s.speed ?? 0) > 2 ? Math.max(free, s.onWall ? 1 : 0) * clamp(((s.speed ?? 0) - 2) / 1.5) : 0; T.k += (on - T.k) * (1 - Math.exp(-dt / .10)); if (T.k < .02) { T.avg = null; return; }
+    const m = this.ch.root.getWorldMatrix(), F = Vector3.TransformNormal(Vector3.Forward(), m).normalize(), R = Vector3.TransformNormal(Vector3.Right(), m).normalize(), U = Vector3.TransformNormal(Vector3.Up(), m).normalize();
+    const lean = () => { this.refresh(this.neck); const v = this.neck.getAbsolutePosition().subtract(this.pel.getAbsolutePosition()); return Math.atan2(Vector3.Dot(v, R), Vector3.Dot(v, U)); }, b = ['spine_01', 'spine_02'].map(n => this.ch.nodes[n + '_' + this.ch.tag]), tip = a => { for (const n of b) n?.rotate(F, a / 2, Space.WORLD); };
+    const now = lean(); if (!T.sg) { tip(.1); T.sg = lean() > now ? 1 : -1; tip(-.1); this.refresh(this.neck); }      // (which way is right on this rig: tried once)
+    T.avg = T.avg === null ? now : T.avg + (now - T.avg) * (1 - Math.exp(-dt / .40)); tip(T.sg * (T.avg - now) * 1.15 * WALL_BODY.level * T.k); this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
+  }
+  // 0.127 HIPS THAT TRAVEL IN A LINE on a wall. The stock run clips under him there bounce the hips 10 cm; a wall runner is held on by speed and glides along it.
+  // What the hips stray from their own average is taken out, and the feet are put back exactly where they were: the legs do the work, the trunk doesn't show it
+  steadyHips(k, dt, F) {
+    const H = this.steadyH || (this.steadyH = { at: null, now: new Vector3(), k: 0 }); H.k += (k - H.k) * (1 - Math.exp(-dt / .10)); if (H.k < .02) { H.at = null; return; }
+    const m = this.ch.root.getWorldMatrix(), L = this.surf?.leg; this.refresh(this.pel); Vector3.TransformCoordinatesToRef(this.pel.getAbsolutePosition(), Matrix.Invert(m), H.now);
+    if (!H.at) H.at = H.now.clone(); else Vector3.LerpToRef(H.at, H.now, 1 - Math.exp(-dt / WALL_BODY.settle), H.at);
+    const feet = L && ['l', 'r'].map(s => { this.refresh(L[s].ft); return L[s].ft.getAbsolutePosition().clone(); }), turn = L && ['l', 'r'].map(s => L[s].ft.getWorldMatrix().clone());
+    const off = Vector3.TransformNormal(H.at.subtract(H.now), m).scaleInPlace(WALL_BODY.steady * H.k); this.pel.setAbsolutePosition(this.pel.getAbsolutePosition().add(off)); this.refresh(this.pel);
+    if (L) ['l', 'r'].forEach((s, i) => { this.refresh(L[s].ft); this.surf.solve(L[s], feet[i], F, 1); this.refresh(L[s].ft); this.hinge.keep(L[s].ft, turn[i]); });
+    this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
   }
   // 0.107 truly last: a joint that is about to jump keeps its momentum instead (world/smooth.js)
   noPops(dt) {
@@ -197,7 +233,7 @@ export class Limbs {
     const ch = this.ch, st = ch.style, s = this.s || {}, w = this.w, clip = ch.clipHold || (ch.state.F ? 1 : 0);
     if (!this.hero) { const v = ch.state.L === 'Jog_Fwd_Loop' ? 4.4 : ch.state.L === 'Walk_Loop' ? 1.6 : 0, up = ch.state.U === 'aim' || ch.state.U === 'Pistol_Shoot' ? 1 : 0; return { v, free: (1 - clip) * (up ? .35 : .8), moving: false, loose: { l: up ? 0 : .7, r: up ? 0 : .35 } }; }
     const up = clamp((st.supportW || 0) * 1.4), power = clamp(Math.max(w.ward, w.coil, w.strike, w.guard, w.bolt, w.throw)), walk = ch.state.L === 'loco' && s.ground;
-    const free = (1 - clip) * (1 - .9 * up) * (1 - power) * (walk ? 1 : .0) * (1 - clamp(w.rush * 1.2)), gun = ch.gear?.gun && (!ch.holster || ch.holster.inHand), busy = clamp(Math.max(w.plant, power, (st.present || 0) * .8, st.easeH || 0, st.push >= 0 ? 1 : 0, ch.holster?.reach || 0));
+    const free = (1 - clip) * (1 - .9 * up) * (1 - power) * (walk ? s.onWall ? .3 : 1 : .0) * (1 - clamp(w.rush * 1.2)), gun = ch.gear?.gun && (!ch.holster || ch.holster.inHand), busy = clamp(Math.max(w.plant, power, (st.present || 0) * .8, st.easeH || 0, st.push >= 0 ? 1 : 0, ch.holster?.reach || 0));
     return { v: s.speed ?? 0, free, moving: (s.speed ?? 0) > .25, loose: { l: (1 - busy) * (1 - w.grass) * (1 - up), r: (1 - busy) * (1 - up) * (gun ? .3 : 1) } };
   }
 
@@ -310,8 +346,8 @@ export class Limbs {
         // arm across from the front leg goes forward, the other one back), spread by the fall, down and forward for the ground. They used to hang by his ears.
         const k = sd === 'l' ? 1 : .88, A = this.ch.air, W = A?.w, L = A ? A.leap : 0, fr = A ? ((A.side > 0) === (sd === 'l') ? 1 : -1) : 1, o = [0, 0, 0];
         const add = (w, a, r) => { if (w > .001) for (let i = 0; i < 3; i++) o[i] += w * mix(a[i], r[i], L); };
-        if (W && A.on) { add(W.stretch, [.16, .38 * k, .26], fr > 0 ? [.18, .10, .42] : [.26, -.26, -.30]); add(W.gather, [.36, -.10 * k, .30], fr > 0 ? [.24, -.04, .42] : [.38, -.18, -.28]);
-          add(W.open, [.46, .20 * k + .1 * b, .02], fr > 0 ? [.44, .10, .20] : [.46, .06, -.18]); add(W.reach, [.32, -.14 * k, .34], fr > 0 ? [.36, -.14, .24] : [.34, -.16, .10]); this.airO = this.airO || {}; this.airO[sd] = o; }
+        if (W && A.on) { add(W.stretch, [.20, .02 * k, .28], fr > 0 ? [.16, -.12, .34] : [.22, -.34, -.18]); add(W.gather, [.26, -.24 * k, .26], fr > 0 ? [.20, -.18, .32] : [.28, -.30, -.18]);
+          add(W.open, [.36, -.12 * k + .05 * b, .10], fr > 0 ? [.32, -.12, .20] : [.35, -.18, -.12]); add(W.reach, [.28, -.22 * k, .28], fr > 0 ? [.28, -.22, .22] : [.28, -.24, .08]); this.airO = this.airO || {}; this.airO[sd] = o; }
         else { const l = this.airO?.[sd] || [.32, -.14, .34]; o[0] = l[0]; o[1] = l[1]; o[2] = l[2]; }
         this.reach(sd, at(sd, o[0], o[1], o[2]), pole(sd, .5, -.5, .6), wa * armW[sd]);
       }
@@ -399,9 +435,10 @@ export class Limbs {
       this.reach('r', at('r', .02, -.08, .26), pole('r', .7, -.4, .4), wh * free.r * .7); }
     // ---------- THE HAND ON THE WALL (28 Dec): running along a wall, the near hand goes up and along it for grip, letting go and catching again with every other step.
     // Standing still there he holds on with it. (Prince of Persia; and what traceurs do when they run a wall)
+    if (this.hero) this.steadyHips(s.onWall && !s.rush && !s.dash && (s.speed ?? 0) > 1 ? 1 : 0, dt, F);   // (first: both hands are placed from where his shoulders end up)
     { const on = s.wallN && s.wallLean > .3 && Math.abs(s.wallN.y) < .5; this.wallW = (this.wallW || 0) + ((on ? s.wallLean : 0) - (this.wallW || 0)) * (1 - Math.exp(-dt / .09));
       if (this.wallW > .01 && (s.wallN || this.wallLast)) { const n = this.wallLast = (s.wallN || this.wallLast), into = n.scale(-1), up = Vector3.Up(), sd = Vector3.Dot(R, into) * sgn.l > 0 ? 'l' : 'r', run = clamp((s.speed ?? 0) / 5);
-        this.wallPh = ((this.wallPh || 0) + dt * (1.1 + .5 * run)) % 1; const ph = this.wallPh, hold = ph < .68, u = hold ? ph / .68 : (ph - .68) / .32, slide = run * (hold ? .24 - .46 * u : -.22 + .46 * (u * u * (3 - 2 * u))), off = run * (hold ? 0 : Math.sin(Math.PI * u) * .10);   // (caught in front, let go behind)
+        this.wallPh = ((this.wallPh || 0) + dt * (1.1 + .5 * run)) % 1; const ph = this.wallPh, hold = ph < .68, u = hold ? ph / .68 : (ph - .68) / .32, slide = run * (hold ? .24 - .46 * u : -.22 + .46 * (u * u * (3 - 2 * u))), off = 0;   // (caught in front, let go behind)
         const sh = this.arm[sd][0].node.getAbsolutePosition(), dist = Math.max(.08, Vector3.Dot(sh.subtract(this.ch.root.position), n)), w = this.wallW * (sd === 'r' ? 1 - gunUp : 1) * (sd === 'r' && gunHand ? 0 : 1);
         if (w > .01) { const at2 = sh.add(into.scale(dist - .045 - off)).addInPlace(up.scale(.30 - .06 * run)).addInPlace(F.scale(slide + .06)); this.sweep(sd, at2, up.scale(-.8).addInPlace(F.scale(-.45)).addInPlace(n.scale(.3)).normalize(), w); this.orient(sd, up.scale(.8).addInPlace(F.scale(.55)).normalize(), into, w * .95); this.wallHand = sd; this.wallGrip = w * (hold ? 1 : .3); } else this.wallGrip = 0; } else this.wallGrip = 0;
       // 0.126 THE REST OF HIM ON A WALL (Prince of Persia, Assassin's Creed; and real traceurs, who throw the arms where they want to go).
@@ -410,13 +447,17 @@ export class Limbs {
       const wasOn = this.onW; this.onW = !!s.onWall; if (this.onW && !wasOn) this.wallT = 0; this.wallT = (this.wallT ?? 9) + dt;
       const go = this.onW && this.wallT < .42 && (s.speed ?? 0) > 3 ? Math.sin(Math.PI * Math.min(1, this.wallT / .42)) : 0, upW = clamp(s.wallUp || 0), run = clamp(((s.speed ?? 0) - 2) / 4) * this.wallW, ph = (this.ch.state.phase || 0) * Math.PI * 2, gunR = gunHand ? 0 : 1 - gunUp;
       if (this.wallW > .02 && s.wallN && s.onWall) { const n = s.wallN, o = this.wallHand === 'l' ? 'r' : 'l', sd = o === 'l' ? 1 : -1, beat = Math.sin(ph) * sd, S0 = this.arm[o][0].node.getAbsolutePosition(), up = Vector3.Up(), w = run * (o === 'r' ? gunR : 1);
-        for (const b of ['spine_01', 'spine_02', 'spine_03']) { const nd = this.ch.nodes[b + '_' + this.ch.tag]; nd?.rotate(R, .07 * run, Space.WORLD); nd?.rotate(U, .055 * beat * run, Space.WORLD); } this.refresh(this.arm[o][2].node);
-        if (w > .02) { const T = S0.add(n.scale(.36 + .06 * Math.abs(beat))).addInPlace(up.scale(.02 + .16 * beat)).addInPlace(F.scale(-.10 + .30 * beat)); this.sweep(o, T, up.scale(-.55).addInPlace(F.scale(-.6)).normalize(), w); this.orient(o, n.scale(.8).addInPlace(F.scale(.25 + .3 * beat)).addInPlace(up.scale(.1)).normalize(), up.scale(-.9).addInPlace(F.scale(.3)).normalize(), w * .8); } }
+        for (const b of ['spine_01', 'spine_02', 'spine_03']) { const nd = this.ch.nodes[b + '_' + this.ch.tag]; nd?.rotate(R, .07 * run, Space.WORLD); nd?.rotate(U, WALL_BODY.twist * beat * run, Space.WORLD); } this.refresh(this.arm[o][2].node);
+        if (w > .02) { // 0.127 held straight out, like a man on a wire: only small, slow corrections. (It used to beat with the stride, 8 to 157 degrees off its line, and read as dangling)
+          const A = WALL_BODY.arm, q = this.T * A.hz * Math.PI * 2, tip = A.tip * (Math.sin(q) + .35 * Math.sin(q * 2.3 + 1)), sweep = A.sweep * Math.sin(q * .7 + .6), len = Vector3.Distance(S0, this.arm[o][1].node.getAbsolutePosition()) + Vector3.Distance(this.arm[o][1].node.getAbsolutePosition(), this.arm[o][2].node.getAbsolutePosition());
+          const dir = n.scale(A.out).addInPlace(up.scale(A.up + tip)).addInPlace(F.scale(A.ahead + sweep)).normalize(); this.sweep(o, S0.add(dir.scale(len * A.long)), up.scale(-.8).addInPlace(F.scale(-.5)).normalize(), w);
+          this.orient(o, dir.add(up.scale(.12 - tip * 1.5)).normalize(), up.scale(-1).addInPlace(F.scale(.15)).normalize(), w * .9); this.wallFree = o; this.wallFreeW = w; } }
+      else this.wallFreeW = 0;
       if (upW > .02 && s.onWall) { const w = upW * (1 - .75 * clamp(((s.speed ?? 0) - 12) / 8)); for (const b of ['spine_01', 'spine_02', 'spine_03']) this.ch.nodes[b + '_' + this.ch.tag]?.rotate(R, .10 * w, Space.WORLD);
         this.refresh(this.arm.l[2].node); this.refresh(this.arm.r[2].node);
         for (const a of ['l', 'r']) { const b = Math.sin(ph) * (a === 'l' ? 1 : -1), hi = clamp(b), lo = clamp(-b), S0 = this.arm[a][0].node.getAbsolutePosition(), ww = w * (a === 'r' ? gunR : 1); if (ww < .02) continue;
           const T = S0.add(F.scale(.26 + .27 * hi - .42 * lo)).addInPlace(U.scale(-.14 + .20 * hi - .24 * lo)).addInPlace(R.scale(sgn[a] * (.07 + .06 * lo))); this.sweep(a, T, U.scale(-.8).addInPlace(R.scale(sgn[a] * .5)).normalize(), ww); if (hi > .3) this.orient(a, F.scale(.9).addInPlace(U.scale(.35)).normalize(), U.scale(-.9).addInPlace(F.scale(.35)).normalize(), ww * hi * .8); } }
-      if (go > .02) for (const a of ['l', 'r']) { const ww = go * (a === 'r' ? gunR : 1); if (ww < .02 || a === this.wallHand && this.wallW > .5) continue; const S0 = this.arm[a][0].node.getAbsolutePosition(); this.sweep(a, S0.add(F.scale(.30)).addInPlace(Vector3.Up().scale(.42)).addInPlace(R.scale(sgn[a] * .12)), R.scale(sgn[a] * .7).addInPlace(U.scale(-.4)).normalize(), ww); } }
+      if (go > .02) for (const a of ['l', 'r']) { const ww = go * (a === 'r' ? gunR : 1); if (ww < .02 || this.wallW > .5) continue; const S0 = this.arm[a][0].node.getAbsolutePosition(); this.sweep(a, S0.add(F.scale(.30)).addInPlace(Vector3.Up().scale(.42)).addInPlace(R.scale(sgn[a] * .12)), R.scale(sgn[a] * .7).addInPlace(U.scale(-.4)).normalize(), ww); } }
     this.palms?.act(dt, s, { F, R, U, sgn, gunHand, gunUp, power: clamp(Math.max(this.w.ward, this.w.coil, this.w.strike, this.w.guard, this.w.hook, this.w.bolt, this.w.throw, this.ch.clipHold || 0, st.push >= 0 ? 1 : 0)) });
     this.human?.update(dt, s, { F, R, U, at, pole, sgn, free, gunUp });   // 0.92 the words' own gestures, and everything he does without being asked (world/human.js)
     // ---------- SKID STOP / landing on one knee: the free hand flat on the ground beside him, the other out for balance
@@ -492,7 +533,7 @@ export class Limbs {
       if (this.carveHand) H[this.carveHand].want('plant', Math.abs(this.w.carve) * 3);
       if (st && st.push >= 0) { const t = st.push; H.l.want(t < .3 ? 'open' : 'spread', 4); }   // the Refusal: the hand opens, then spreads as the blast leaves it
       if (st && (st.easeH || 0) > .3) { H.r.want('open', st.easeH * 1.4); H.r.want('relaxed', st.easeH * .6); H.l.want('relaxed', st.easeH * 1.5); }   // 0.54 at ease: the hip hand lies flat-ish on the belt, the hanging one loose
-      if (this.hero && this.airSpread > .02) { H.l.want('spread', this.airSpread * 3); if (!gunOn) H.r.want('spread', this.airSpread * 3); }
+      if (this.hero && this.airSpread > .02) for (const sd of gunOn ? ['l'] : ['l', 'r']) { H[sd].want('open', this.airSpread * 2); H[sd].want('spread', this.airSpread * .8); }   // (0.127 ready, not splayed)
       if (this.hero && this.w.rush > .05) { H.l.want('blade', this.w.rush * 2.5); H.l.flutter = Math.max(H.l.flutter, this.w.rush * .5); if (!gunOn) H.r.want('blade', this.w.rush * 2.5); }
       // 0.52 swept back: long fingers that flutter in the wind with speed, and spread as he fights for balance (the inside hand of a hard lean most)
       if (this.w.bolt > .05) { H.l.want('relaxed', this.w.bolt * 2); H.l.want('open', this.w.bolt * 2); H.l.flutter = Math.max(H.l.flutter, this.w.bolt * .35 * Math.max(0, s.boltK ?? 0)); }   // 0.54 cupped round the orb, fingers twitching with the charge
@@ -527,10 +568,13 @@ export class Limbs {
       const F = ch.state.F && clipHands(ch.state.F) ? 1 : 0, busy = Math.max(F, this.w.coil || 0, this.w.strike || 0, this.w.guard || 0, this.w.hook || 0, this.w.ward || 0, this.w.plant || 0, this.w.clench || 0, this.force ? 1 : 0);
       const sup = st ? clamp((st.supportW || 0) * 1.25) : 0; H.l.loose = clamp(1 - Math.max(busy, sup)); H.r.loose = gunOn ? 0 : clamp(1 - busy); } else H.l.loose = H.r.loose = .5;
     { const pr = st?.presence?.hands; if (this.hero && !dead && pr && pr.e > .02) for (const sd of ['l', 'r']) { const q = pr[sd], h = H[sd], w = 30 * pr.e; h.want(q.a, w * (1 - q.m)); h.want(q.b, w * q.m); h.wave = q.wave * pr.e; h.loose *= .45; } }
-    if (this.wallGrip > .05 && this.wallHand) H[this.wallHand].want('plant', this.wallGrip * 7);
+    if (this.wallGrip > .05 && this.wallHand) H[this.wallHand].want(Contact.FLAT, this.wallGrip * 12);
+    if (this.hero && this.wallFreeW > .05 && s.onWall) { const h = H[this.wallFree]; h.want('open', this.wallFreeW * 6); h.want('spread', this.wallFreeW * (3.5 + 1.5 * Math.sin(this.T * 3.1))); h.flutter = Math.max(h.flutter, this.wallFreeW * .22); }   // 0.127 long fingers that feel for his balance
     if (!dead) this.palms?.shape(H);
-    H.l.speed = H.r.speed = ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
+    if (!dead) this.contact?.fingers(H);
+    H.l.speed = H.r.speed = this.contact?.want.l || this.contact?.want.r || ch.state.F && clipHands(ch.state.F) === 'fist' ? 3 : this.w.rush > .3 ? 1.6 : 1;   // (0.60 a fist snaps shut)
     H.l.update(dt); H.r.update(dt);
+    if (this.hero) { const pr = !dead && st?.presence, q = pr && pr.k > .02 ? pr : null; if (q?.light || q?.write || this.tips) (this.tips ||= new Tips(this)).update(dt, q?.light, q?.write); }   // 0.127 (world/tips.js)
   }
   // a hand with nothing in it: relaxed standing and walking, a loose sprinter's hand at a run, the same hand opened by the speed at a full sprint (0.102: it was flat)
   freeHand(h, v, run, sprint, w) {

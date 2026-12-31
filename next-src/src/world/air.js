@@ -24,6 +24,9 @@ export const AIR = {
   // nothing is ever held: added while he rises, taken away while he sinks (at 4 m/s up or down), so the legs scissor and the chest rolls over the top
   drift: { stand: { hip: [10, 16], knee: [-14, 8], toe: [0, 6], chest: -12 }, run: { hip: [14, -10], knee: [10, -24], toe: [0, 6], chest: -12 } },
   half: [.036, .055],        // (s) how quickly the front and the back leg answer
+  // 0.127 THE LEGS WORK. He climbs through the air: the two legs slowly change places (hip, degrees), the knee folding as its leg comes through. How far round he is comes from how
+  // much speed gravity has taken off him so far (one full change per `turn` m/s), so it needs no timer. Over in time for the landing
+  climb: { stand: { hip: 13, knee: 16 }, run: { hip: 34, knee: 34 }, turn: 11 },
   spread: 5,                 // (deg) knees a little apart
 };
 AIR.stand.dash = AIR.run.dash = AIR.dash;
@@ -61,8 +64,10 @@ export function makeAir(scene, ch) {
       A.fe += (A.free - A.fe) * (1 - Math.exp(-dt / .05)); const w = A.k * A.fe;
       if (w > .01 && pelvis && neck) { refresh(neck); neck.getAbsolutePosition().subtractToRef(pelvis.getAbsolutePosition(), a); const now = Math.atan2(Vector3.Dot(a, F), a.y), d = Math.max(-1, Math.min(1, chest.x * RAD - now)) * w;
         pelvis.rotate(R, d, Space.WORLD); refresh(neck); } }
+    const K = AIR.climb, turn = Math.PI * 2 * Math.max(0, A.v0 - A.vy) / K.turn, live = (1 - A.w.reach) * (1 - A.w.dash) * (1 - A.w.stretch);
+    const work = (key, i) => { const a = K.stand[key] + (K.run[key] - K.stand[key]) * L, u = turn + (i ? 0 : Math.PI); return live * a * (key === 'hip' ? Math.sin(u) : Math.max(0, Math.cos(u))); };      // (the front leg goes back first; a knee folds while its leg is on the way forward)
     for (const i of [0, 1]) { const sd = (A.side > 0) === (i === 0) ? 'r' : 'l', [hip, knee, foot, ball] = legs[sd], out = sd === 'r' ? 1 : -1;
-      ['hip', 'knee', 'toe'].forEach((key, j) => { const s = ang[i][j], to = mix(key, i); if (fresh) { s.x = S.stretch[key][i] + (N.stretch[key][i] - S.stretch[key][i]) * L; s.v = 0; } spring(s, to, AIR.half[i] * (1 + .25 * j) * (A.w.dash ? .6 : 1), dt); });   // (hip, then knee, then foot: a whip)
+      ['hip', 'knee', 'toe'].forEach((key, j) => { const s = ang[i][j], to = mix(key, i) + (j < 2 ? work(key, i) : 0); if (fresh) { s.x = S.stretch[key][i] + (N.stretch[key][i] - S.stretch[key][i]) * L; s.v = 0; } spring(s, to, AIR.half[i] * (1 + .25 * j) * (A.w.dash ? .6 : 1), dt); });   // (hip, then knee, then foot: a whip)
       const h = ang[i][0].x, n = Math.max(2, ang[i][1].x), t = ang[i][2].x;
       refresh(hip); dir(h, out * AIR.spread); point(hip, knee, A.k); dir(h - n, out * AIR.spread * .3); point(knee, foot, A.k); dir(h - n + 90 - t, out * 8); point(foot, ball, A.k); }
     fresh = false;

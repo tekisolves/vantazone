@@ -20,16 +20,17 @@ import { beatDt } from './beat.js';
 // bob: how far the hips rise between steps (m; minus = a walk, where they rise OVER the standing leg) | land, push: the foot's tilt as it lands and as it leaves (deg, + toes up; push: heel up)
 // fold, drive, reach: [thigh forward of straight down, bend of the knee] (deg) | track: how far each foot lands from the middle line (m)
 // (0.126 the three walks: the thigh is already coming through while the heel folds. It used to hang back, so the foot did its whole journey in the middle of the swing and then waited out in front)
+// (0.127 bob at a run halved, .070 -> .034: Khaya wants him strong and level; the legs and arms carry the energy, the trunk doesn't bounce)
 export const GAIT = [
   { v: .5,  T: 1.40, D: .66, fore: .54, knee: 9,  bob: -.020, land: 8,  push: 30, fold: [9, 42],   drive: [18, 26],  reach: [16, 12], track: .060 },
   { v: 1.0, T: 1.18, D: .63, fore: .54, knee: 8,  bob: -.034, land: 14, push: 38, fold: [12, 57],  drive: [25, 32],  reach: [24, 10], track: .055 },
   { v: 1.6, T: 1.02, D: .61, fore: .54, knee: 9, bob: -.040, land: 16, push: 44, fold: [13, 62],  drive: [30, 36],  reach: [28, 9],  track: .052 },
-  { v: 3.0, T: .80,  D: .43, fore: .50, knee: 25, bob: .056,  land: 7,  push: 44, fold: [2, 82],   drive: [38, 70],  reach: [30, 14], track: .048 },
-  { v: 5.0, T: .69,  D: .34, fore: .48, knee: 33, bob: .070,  land: 3,  push: 48, fold: [0, 100],  drive: [52, 88],  reach: [37, 16], track: .042 },
-  { v: 9.0, T: .53,  D: .22, fore: .45, knee: 36, bob: .066,  land: -3, push: 50, fold: [2, 116],  drive: [63, 98],  reach: [52, 42], track: .036 },
-  { v: 16,  T: .43,  D: .15, fore: .42, knee: 38, bob: .040,  land: -7, push: 52, fold: [8, 124],  drive: [71, 104], reach: [58, 54], track: .034 },
-  { v: 28,  T: .37,  D: .14, fore: .40, knee: 44, bob: .022,  land: -8, push: 52, fold: [14, 128], drive: [76, 108], reach: [62, 60], track: .040 },
-  { v: 45,  T: .33,  D: .14, fore: .38, knee: 48, bob: .018,  land: -8, push: 52, fold: [18, 130], drive: [80, 112], reach: [65, 62], track: .046 },
+  { v: 3.0, T: .80,  D: .43, fore: .50, knee: 21, bob: .036,  land: 7,  push: 44, fold: [2, 82],   drive: [38, 70],  reach: [30, 14], track: .048 },
+  { v: 5.0, T: .69,  D: .34, fore: .48, knee: 27, bob: .034,  land: 3,  push: 48, fold: [0, 100],  drive: [52, 88],  reach: [37, 16], track: .042 },
+  { v: 9.0, T: .53,  D: .22, fore: .45, knee: 29, bob: .028,  land: -3, push: 50, fold: [2, 116],  drive: [63, 98],  reach: [52, 42], track: .036 },
+  { v: 16,  T: .43,  D: .15, fore: .42, knee: 34, bob: .020,  land: -7, push: 52, fold: [8, 124],  drive: [71, 104], reach: [58, 54], track: .034 },
+  { v: 28,  T: .37,  D: .14, fore: .40, knee: 44, bob: .014,  land: -8, push: 52, fold: [14, 128], drive: [76, 108], reach: [62, 60], track: .040 },
+  { v: 45,  T: .33,  D: .14, fore: .38, knee: 48, bob: .012,  land: -8, push: 52, fold: [18, 130], drive: [80, 112], reach: [65, 62], track: .046 },
 ];
 export const HOLD = .96;                            // m: the most ground one foot can hold. Never more, whatever the speed
 export const KEYS = { fold: .33, drive: .66, reach: .87 };   // when, on the way from leaving the ground (0) to landing (1)

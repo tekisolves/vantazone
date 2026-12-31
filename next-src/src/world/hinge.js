@@ -17,6 +17,13 @@ import { Space } from '@babylonjs/core/Maths/math.axis';
 export const LIMIT = { out: 100, in: 45, elbow: 9, knee: 5, roll: 80, ease: .045 };   // degrees (roll: how far the upper arm may turn about itself in the shoulder; past it the sleeve wrings like a sweet wrapper, and no shoulder does it), and the seconds a correction takes to come and go
 const RAD = Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), V = Vector3, Y = new V(0, 1, 0), X = new V(1, 0, 0);
 
+// THE KIP AND THE TAP, as a gymnast swings a bar: at the back end the legs hang behind him, knees soft; he comes down with them held back and his chest open (the bow is drawn);
+// just past the bottom they whip through and up in front, and that kick is what lifts the swing; then he lets them sink and draws them under him on the way back.
+// [where on the circle, thigh ahead of the trunk, bend of the knee (degrees), curl of each spine joint (rad, + = hollow)]
+export const PUMP = [[-90, -24, 62, -.05], [-45, -34, 40, -.09], [-8, -14, 14, -.06], [28, 52, 12, .07], [62, 74, 20, .10], [100, 50, 26, .05], [145, 14, 14, .01], [185, -6, 22, -.02], [230, -16, 54, -.04]];
+const pump = d => { const K = PUMP, n = K.length; d = ((d + 90) % 360 + 360) % 360 - 90; let i = n - 1; while (i > 0 && K[i][0] > d) i--; const g = j => { const q = Math.floor(j / n), r = K[((j % n) + n) % n]; return [r[0] + 360 * q, r[1], r[2], r[3]]; }, p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), h = p2[0] - p1[0], u = (d - p1[0]) / h, u2 = u * u, u3 = u2 * u;
+  return [1, 2, 3].map(c => { const a = (p2[c] - p0[c]) / (p2[0] - p0[0]) * h, b = (p3[c] - p1[c]) / (p3[0] - p1[0]) * h; return (2 * u3 - 3 * u2 + 1) * p1[c] + (u3 - 2 * u2 + u) * a + (3 * u2 - 2 * u3) * p2[c] + (u3 - u2) * b; }); };      // (a smooth closed curve through the drawings)
+
 export class Hinges {
   constructor(limbs) { this.L = limbs; const ch = limbs.ch, n = b => ch.nodes[b + '_' + ch.tag]; this.on = true; this.n = n; this.c = { l: 0, r: 0 }; this.q = {}; this.w = 1; this.stats = { fixed: 0, roll: 0 }; this.rest = {};
     this.legs3 = ['l', 'r'].map(s => [n('thigh_' + s), n('calf_' + s), n('foot_' + s)]); }
@@ -52,9 +59,10 @@ export class Hinges {
   }
   // HANGING FROM A BAR OR A ROPE (0.126). The captured swing runs on its own clock, so he sat in an L while the bar threw him the other way. His legs are his engine, as any
   // gymnast's: they trail on the way back, whip through under the bar (the 'tap'), and kick up in front of him. They follow the real pendulum (game/swing.js), whatever it does
-  hang(w, dt) { const ch = this.L.ch, G = ch.hang; this.hw = (this.hw ?? 0) + ((G?.on ? 1 : 0) - (this.hw ?? 0)) * (1 - Math.exp(-dt / .08)); if (!G || !(this.hw * w > .02)) return; const k = this.hw * w, B = this.frame(), d = B.u.scale(-1), amp = .25 + .75 * G.big;
-    const bend = (.13 * G.v - .10 * G.x) * amp * k; for (const b of ['spine_01', 'spine_02', 'spine_03']) this.n(b)?.rotate(B.r, -bend, Space.WORLD);      // (the chest answers the legs: open under the bar, hollow in front)
-    this.legs3.forEach((a, i) => { const m = this.measure(a); if (!m) return; const lag = i ? .10 : -.04, x = G.x, v = G.v - lag, flex = .16 + (.46 * x + .52 * v) * amp + lag * .8, kn = .22 + (.85 * clamp(-x * .6 - v * .7) + .18 * clamp(v)) * amp + (i ? .12 : 0);
+  hang(w, dt) { const ch = this.L.ch, G = ch.hang; this.hw = (this.hw ?? 0) + ((G?.on ? 1 : 0) - (this.hw ?? 0)) * (1 - Math.exp(-dt / .08)); if (!G || !(this.hw * w > .02)) return; const k = this.hw * w, B = this.frame(), d = B.u.scale(-1), amp = .45 + .55 * G.big;
+    // 0.127 HE PUMPS. Where he is on the circle of the swing (-90 the back end, 0 the bottom going forward, 90 the front end, 180 the bottom going back) picks the drawing
+    const at = Math.atan2(G.x, G.v) / RAD, a0 = pump(at), bend = a0[2] * amp * k; for (const b of ['spine_01', 'spine_02', 'spine_03']) this.n(b)?.rotate(B.r, bend, Space.WORLD);      // (the chest answers the legs: open while they trail, hollow over the kick)
+    this.legs3.forEach((a, i) => { const m = this.measure(a); if (!m) return; const P = pump(at - (i ? 5 : 0)), flex = (6 + (P[0] - 6) * amp) * RAD, kn = (14 + (P[1] - 14) * amp + (i ? 5 : 0)) * RAD;      // (the right leg a breath behind the left: two legs, not one)
       const h = d.scale(Math.cos(flex)).addInPlace(B.f.scale(Math.sin(flex))).addInPlace(B.r.scale((i ? 1 : -1) * .045)).normalize(), len = Math.sqrt(m.Lu * m.Lu + m.Lf * m.Lf + 2 * m.Lu * m.Lf * Math.cos(kn)); V.LerpToRef(m.h, h, k, h); h.normalize();
       const p = V.Cross(h, B.r); p.subtractInPlace(h.scale(V.Dot(p, h))).normalize(); if (V.Dot(p, B.f.scale(Math.cos(flex)).subtractInPlace(d.scale(Math.sin(flex)))) < 0) p.scaleInPlace(-1);
       const o = this.keepLocal(a[2]); this.lay(a, m.S, h, m.d + (len - m.d) * k, m.Lu, m.Lf, p, 1); a[2].rotationQuaternion.copyFrom(o); a[2].computeWorldMatrix(true); });   // (the foot turns with its shin)

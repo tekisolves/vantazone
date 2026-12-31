@@ -13,12 +13,17 @@ const V = (x, y, z) => new Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a, b
 // cam: [round him in degrees (0 = his face), height of the camera, how far off, height it looks at]. press(t, i, P): t = seconds since it began, i = his controls
 // round: he runs in a circle this wide, so he never reaches the edge
 const LINES = [['You have to sign.', 'calm'], ['Go in, Lumo.', 'stern'], ['I know. I\'m sorry. I know.', 'hurt'], ['Lumo. It\'s all right.', 'sad'], ['Nobody knows where he is. There\'s a reward.', 'doubt'], ['That place is empty. It\'s been falling down for a year.', 'calm'], ['How long have you known that?', 'doubt'], ['You\'ve got two hundred people looking for him.', 'smile']];
+const again = (me, t, P, act, every) => { const q = P.ch.style?.presence; if (!q || t < (me.at ?? 1.0)) return; q.force = act; q.act = null; me.at = t + every; me.odd = !me.odd; };
 export const MOVES = {
   stand:  { say: 'Stand',  cam: [24, 1.35, 3.1, .98], press() {} },
   face:   { say: 'Face',   cam: [22, 1.70, .92, 1.63], press() {} },
   // 0.124 his own lines (Chapter 4, What It Costs), each with what is under it. Then every feeling, one after the other
   talk:   { say: 'Talk',   cam: [20, 1.58, 1.65, 1.46], press(t, i, P) { const f = P.ch.face; if (!f) return; this.k ??= 0; if (t > (this.at ?? .6)) { const [line, mood] = LINES[this.k++ % LINES.length]; const s = f.mood(mood).say(line); i.caption?.(line, s + .9); this.at = t + s + 1.1; } } },
   feel:   { say: 'Feelings', cam: [18, 1.70, .80, 1.63], press(t, i, P) { const f = P.ch.face; if (!f) return; const names = Object.keys(MOODS), k = Math.floor(t / 1.7) % names.length; if (k !== this.k) { this.k = k; f.mood(names[k]); i.caption?.(names[k], 1.6); } } },
+  // 0.127 the three new things he does when nobody asks anything of him (world/presence.js), one at a time
+  fixes:  { say: 'Scarf slips', cam: [14, 1.45, 2.2, 1.28], press(t, i, P) { again(this, t, P, 'scarf', 8.5); } },
+  gear:   { say: 'Gear check', cam: [20, 1.35, 2.6, 1.12], press(t, i, P) { again(this, t, P, 'gear', 6.2); } },
+  light:  { say: 'Vanta light', cam: [30, 1.50, 1.75, 1.36], press(t, i, P) { again(this, t, P, this.odd ? 'thread' : 'write', this.odd ? 7.4 : 8.6); } },
   back:   { say: 'Back',   cam: [196, 1.35, 2.7, 1.12], press() {} },
   shoes:  { say: 'Boots', cam: [58, .34, 1.15, .13], press() {} },
   walk:   { say: 'Walk',   cam: [38, 1.2, 3.5, .95], round: 9, press(t, i) { i.move.y = .4; } },

@@ -1,5 +1,27 @@
 # VANTA ZONE NEXT: changes
 
+## Strong, level, and touching what he holds (branch living-hero, NOT on main, 31 Dec 2026)
+Khaya: "make sure his body parts don't bob ... keep him strong and solid", "his hands should grip and keep gripping", "his arms don't go through the cape like a ghost", "add in an idle ... don't make his idles too busy".
+Open `next/?runner`. New buttons: Scarf slips, Gear check, Vanta light.
+
+| I want to change... | File |
+|---|---|
+| how much he rises and falls at a run | `bob` in `GAIT`, `src/world/gait.js` |
+| the body on a wall, the free arm (how straight, how much it moves) | `WALL_BODY` in `src/world/limbs.js` |
+| the legs in a jump | `AIR.climb` in `src/world/air.js` |
+| the legs on a bar or a rope | `PUMP` in `src/world/hinge.js` |
+| the grip, how straight he hangs, how near a foot must be to stand | `CONTACT` in `src/world/contact.js` |
+| the cape's weight | `FABRIC.velvet` in `src/world/cape.js` |
+| how far the scarf slips | `DRAPE.slip` in `src/world/drape.js` |
+| the idles, how long he stays quiet between them | `ACTS`, `QUIET` in `src/world/presence.js` |
+| the light on his fingertips, the written stroke | `TIPS` in `src/world/tips.js` |
+
+- **Run**: hips up and down 6.4 -> 2.8 cm. **Wall**: 12 -> 4 cm; the free arm is held out and only corrects (it swung through 90 degrees).
+- **Bars and ropes**: his wrists used to sit on the bar and his fists close above it, 18 cm away. Now the bar lies at the root of his fingers, thumb under. Going across, one hand holds while the other reaches.
+- **Feet**: on walls and tightropes they stand on the surface (they ran up to 10 cm in it). **Skid stop**: his fingers went 10 cm into the ground; now they rest on it.
+- **Cape**: a raised arm comes out from under it. It can't stretch any more, which was what made it jitter: it was dragged home about 80 times a second.
+- Tests: `tests/steady.py`, `tests/surfaces.py` (both new), `tests/limbs.py` (the hand on the ground is stricter).
+
 ## The living hero (branch living-hero, NOT on main, 29 Dec 2026)
 Open `next/?runner`: the buttons Talk and Feelings are new. Khaya: "make characters move more naturally ... show emotion and speak"; "his arms should not be going through his scarf ... everything has its weights".
 

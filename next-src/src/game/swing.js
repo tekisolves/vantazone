@@ -6,7 +6,8 @@
 // One pendulum for all of it: his weight on a string as long as his arms and body, so it always feels like the same man.
 // world.hangs = [{ kind: 'bar', a, b }, { kind: 'rope', at, len }, { kind: 'line', a, b }] with a, b, at = Vector3. Clips: tools/build_anims_v5.mjs
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-export const SWING = { reach: .85, body: 2.05, g: 19, push: 5.2, drag: .22, max: 1.35, out: 1.18, up: 3.6, next: 3.4, hop: .24, again: .45, line: { walk: 2.6, run: 8.5, wide: .42, sag: .16 } };
+import { CONTACT } from '../world/contact.js';
+export const SWING = { reach: .85, body: 2.05, g: 19, push: 5.2, drag: .22, max: 1.35, out: 1.18, up: 3.6, next: 3.4, hop: .30, again: .45, line: { walk: 2.6, run: 8.5, wide: .42, sag: .16 } };
 const V = (x, y, z) => new Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function makeSwing(P, world, hooks) {
@@ -39,10 +40,10 @@ export function makeSwing(P, world, hooks) {
       const leave = (vy, c) => { P.mode = 'walk'; P.vx = S.dir.x * S.v; P.vz = S.dir.z * S.v; P.vy = vy; P.ground = false; S.on = null; S.fast = undefined; S.cool = c; hooks.clear(); };
       if (jumpEdge) { leave(8.6, .3); P.jumped = true; P.jumpedAir = true; P.jumpSpeed = Math.abs(S.v); return; } if (input.crouchTap) return leave(-1, .8); if (S.kAt < 0 || S.kAt > 1) { leave(1.2, .35); P.pos.y += .05; P.jumpedAir = false; } return; }
     // hand over hand to the next bar
-    if (S.hop > 0) { S.hop -= dt; const u = 1 - Math.max(0, S.hop) / SWING.hop; Vector3.LerpToRef(S.from, S.to, u * u * (3 - 2 * u), S.grip); if (S.hop <= 0) { S.on = S.nextBar; S.w = 1.9; S.th = -.35; hooks.sound('grab', .5); } }
+    if (S.hop > 0) { S.hop -= dt; const u = 1 - Math.max(0, S.hop) / SWING.hop; Vector3.LerpToRef(S.from, S.to, u * u * (3 - 2 * u), S.grip); S.th = S.th0 + (-.35 - S.th0) * u * u * (3 - 2 * u); if (S.hop <= 0) { S.leadHand = S.leadHand === 'l' ? 'r' : 'l'; S.on = S.nextBar; S.w = 1.9; S.th = -.35; hooks.sound('grab', .5); } }
     else { S.w += (-SWING.g / S.len * Math.sin(S.th) + clamp(push, -1, 1) * SWING.push / S.len * (S.w * push > 0 || Math.abs(S.w) < .4 ? 1 : .15) - S.w * SWING.drag) * dt; if (S.t > .8 && Math.abs(push) < .1) S.w *= Math.exp(-dt * .35); S.th += S.w * dt; if (Math.abs(S.th) > SWING.max) { S.th = Math.sign(S.th) * SWING.max; S.w *= .4; }
       if (h.kind === 'rope') { const want2 = flat(want); if (want.length() > .3 && Math.abs(S.w) < 1.4 && Math.abs(S.th) < .35) { S.fwd.addInPlace(want2.scale(Vector3.Dot(want2, S.fwd) < -.2 ? 0 : dt * 5)); S.fwd.normalize(); } S.grip.copyFrom(h.at).addInPlace(S.fwd.scale(Math.sin(S.th) * (S.len - SWING.body * .6))); S.grip.y = h.at.y - Math.cos(S.th) * (S.len - SWING.body * .6); }
-      else if (push > .5 && S.w > .2 && S.th > .28) { let best = null, bd = SWING.next; for (const o of world.hangs) if (o !== h && o.kind === 'bar') { const n = near(o, S.grip.add(S.fwd)), d = n.at.subtract(S.grip), a = Vector3.Dot(d, S.fwd); if (a > .8 && a < bd && Math.abs(d.y) < .8) { bd = a; best = [o, n.at]; } } if (best) { S.nextBar = best[0]; S.from = S.grip.clone(); S.to = best[1]; S.hop = SWING.hop; } } }
+      else if (push > .5 && S.w > .2 && S.th > .28) { let best = null, bd = SWING.next; for (const o of world.hangs) if (o !== h && o.kind === 'bar') { const n = near(o, S.grip.add(S.fwd)), d = n.at.subtract(S.grip), a = Vector3.Dot(d, S.fwd); if (a > .8 && a < bd && Math.abs(d.y) < .8) { bd = a; best = [o, n.at]; } } if (best) { S.nextBar = best[0]; S.from = S.grip.clone(); S.to = best[1]; S.hop = S.hopT = SWING.hop; S.th0 = S.th; } } }
     const c = Math.cos(S.th), s = Math.sin(S.th), B = SWING.body; P.pos.set(S.grip.x + S.fwd.x * s * B, S.grip.y - c * B, S.grip.z + S.fwd.z * s * B); P.vx = P.vy = P.vz = 0; P.ground = false; P.bodyYaw = Math.atan2(S.fwd.x, S.fwd.z); P.stam = Math.min(1, (P.stam ?? 1) + dt * .2);
     // his body keeps time with the swing: legs lead on the way forward, trail on the way back
     const T = 2 * Math.PI * Math.sqrt(S.len / SWING.g); hooks.rate('M_Swing_Loop', S.hop > 0 ? 1.6 : clamp(2 / T, .5, 1.6) * (Math.abs(S.w) + Math.abs(S.th) > .15 ? 1 : .15));
@@ -55,7 +56,10 @@ export function makeSwing(P, world, hooks) {
   // (0.126 how far through the swing he really is, for world/hinge.js: x = behind .. in front, v = going back .. going forward, big = how wide it is)
   S.pose = (ch, dt) => { { const w0 = Math.sqrt(SWING.g / Math.max(1, S.len || 2)), amp = Math.max(.12, Math.hypot(S.th, S.w / w0)), H = ch.hang || (ch.hang = { on: 0, x: 0, v: 0, big: 0 }), e = 1 - Math.exp(-dt / .05), real = P.mode === 'swing'; H.on = real ? 1 : 0; if (real) { H.x += (S.th / amp - H.x) * e; H.v += (S.w / w0 / amp - H.v) * e; H.big += (clamp(amp / .9, 0, 1) - H.big) * e; } else H.x = H.v = H.big = 0; }
     const on = P.mode === 'swing' ? 1 : 0; S.k += (on - S.k) * (1 - Math.exp(-dt / .06)); if (P.mode === 'line') { ch.root.rotation.z += clamp(S.wob, -.16, .16); return; } if (!on || S.k < .01) { S.off = null; return; }
-    ch.root.rotation.x = -S.th * .62; const L = ch.nodes['hand_l_' + ch.tag], R = ch.nodes['hand_r_' + ch.tag]; if (!L || !R) return; const mid = L.getAbsolutePosition().add(R.getAbsolutePosition()).scaleInPlace(.5).subtractInPlace(S.last || ch.root.position); if (!S.off) S.off = V(0, 2.05, 0); S.off.addInPlace(mid.subtractInPlace(S.off).scaleInPlace(1 - Math.exp(-dt / .03)));
-    const at = S.grip.subtract(S.off); if (at.subtract(ch.root.position).length() < 1.6) Vector3.LerpToRef(ch.root.position, at, S.k, ch.root.position); S.last = (S.last || V(0, 0, 0)).copyFrom(ch.root.position); };
+    ch.root.rotation.x = -S.th * .62; const L = ch.nodes['upperarm_l_' + ch.tag], R = ch.nodes['upperarm_r_' + ch.tag], K = ch.limbs?.contact; if (!L || !R || !K) return;
+    // 0.127 he HANGS: his shoulders are put an arm's length and a hand under the bar, on the line of the pull; world/contact.js then closes his hands on it. (The clip's wrists used to be put on the bar)
+    const A = ch.limbs.arm.l.map(x => x.node.getAbsolutePosition()), arm = (Vector3.Distance(A[0], A[1]) + Vector3.Distance(A[1], A[2])) * CONTACT.straight + K.knuckle('l') * K.size('l') * CONTACT.root, w = V(S.fwd.x * Math.sin(S.th), -Math.cos(S.th), S.fwd.z * Math.sin(S.th));
+    const mid = L.getAbsolutePosition().add(R.getAbsolutePosition()).scaleInPlace(.5).subtractInPlace(S.last || ch.root.position); if (!S.off) S.off = V(0, 1.45, 0); S.off.addInPlace(mid.subtractInPlace(S.off).scaleInPlace(1 - Math.exp(-dt / .03)));
+    const at = S.grip.add(w.scaleInPlace(Math.sqrt(Math.max(.1, arm * arm - (S.on?.kind === 'bar' ? .003 : .02))))).subtractInPlace(S.off); if (at.subtract(ch.root.position).length() < 1.6) Vector3.LerpToRef(ch.root.position, at, S.k, ch.root.position); S.last = (S.last || V(0, 0, 0)).copyFrom(ch.root.position); };
   return S;
 }

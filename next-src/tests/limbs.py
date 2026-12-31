@@ -25,7 +25,7 @@ with sync_playwright() as p:
     # how far each hand is from the body's middle line, sideways and up (m); and both hands' heights over the ground
     M = """(()=>{const P=VZN.scene.player,ch=P.ch,g=n=>ch.nodes[n+'_'+ch.tag].getAbsolutePosition(),pel=g('spine_02'),R={x:Math.cos(P.bodyYaw),z:-Math.sin(P.bodyYaw)};
       const side=h=>Math.abs((h.x-pel.x)*R.x+(h.z-pel.z)*R.z),L=g('hand_l'),Rh=g('hand_r'),gr=VZN.scene.player.ch.limbs.s.world?.groundAt(P.pos.x,P.pos.z)??P.pos.y;
-      return {tip:ch.hands.l.tip('middle').y-gr,out:side(L),up:Math.max(L.y,Rh.y)-pel.y,lh:L.y-gr,air:!P.ground,vy:P.vy,w:ch.limbs.w}})()"""
+      const tp=ch.hands.l.tip('middle');return {tip:tp.y-(ch.limbs.s.world?.groundAt(tp.x,tp.z)??gr),out:side(L),up:Math.max(L.y,Rh.y)-pel.y,lh:L.y-gr,air:!P.ground,vy:P.vy,w:ch.limbs.w}})()"""
     def film(name, js_each, n, every=4):
         tiles = []
         for i in range(n):
@@ -70,7 +70,7 @@ with sync_playwright() as p:
     lo = 9; sk = 0
     for i in range(40):
         E("H.step(1)"); m = E(M); sk = max(sk, m['w']['plant']); lo = min(lo, m['tip'])
-    check('SKID', sk > .7 and lo < .1, f"skid stop: plant weight {sk:.2f}, free hand's fingertips down to {lo:.2f} m over the ground")
+    check('SKID', sk > .7 and -.04 < lo < .1, f"skid stop: plant weight {sk:.2f}, free hand's fingertips down to {lo:.2f} m over the ground")
     if FILM: E("H.home();H.inp.y=1;H.step(30);H.inp.rollHeld=true;H.inp.roll=1;H.step(40);H.inp.rollHeld=false;H.inp.y=0"); film('skid', "0", 40, 3); E("H.step(30)")
     if FILM: E("H.home();H.view.a=-1.57;H.view.d=4.5;H.view.h=1.2;H.view.th=1;H.inp.y=1;H.inp.sprint=true;H.step(60)"); film('sprint', "0", 40, 3); E("H.inp.y=0;H.inp.sprint=false;H.step(30)")
     if FILM: E("H.home();H.view.a=-1.2;H.view.d=4.5;H.view.h=1.2;H.view.th=1;H.inp.y=1;H.step(30);H.inp.rollHeld=true;H.inp.roll=1;H.inp.x=.8"); film('rush', "0", 50, 3); E("H.inp.rollHeld=false;H.inp.x=0;H.inp.y=0;H.step(40)")

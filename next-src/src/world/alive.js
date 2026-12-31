@@ -21,9 +21,9 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Space } from '@babylonjs/core/Maths/math.axis';
 
 export const ALIVE = {
-  yaw:    [[0, 0], [.6, .07], [1.6, .10], [4.4, .075], [8, .06], [16, .05]],   // spine turn, waist to shoulders (rad), on top of the style layer's own
-  roll:   [[0, 0], [.6, .025], [1.6, .035], [4.4, .045], [8, .04], [16, .03]],  // side bend: the shoulder over the standing leg drops
-  nod:    [[0, 0], [.6, .012], [1.6, .02], [4.4, .03], [16, .02]],              // the chest gives on each footfall (twice a stride)
+  yaw:    [[0, 0], [.6, .07], [1.6, .10], [4.4, .055], [8, .04], [16, .03]],   // spine turn, waist to shoulders (rad), on top of the style layer's own
+  roll:   [[0, 0], [.6, .025], [1.6, .035], [4.4, .020], [8, .014], [16, .010]],  // side bend: the shoulder over the standing leg drops
+  nod:    [[0, 0], [.6, .012], [1.6, .02], [4.4, .010], [16, .006]],              // the chest gives on each footfall (twice a stride)
   clav:   [[0, 0], [.6, .06], [1.6, .10], [4.4, .17], [8, .2], [16, .2]],       // collar bone forward and back with its arm
   shrug:  [[0, 0], [1.6, .03], [4.4, .06], [16, .06]],                          // and up at each end of the swing
   wrist:  [[0, .10], [1.6, .085], [4.4, .042], [8, .032], [16, .026]],          // how far behind the hand hangs (s, half-life)
