@@ -21,3 +21,8 @@ Asked for by Khaya: two hidden, masked guards near the Warden at all times besid
 - `crew_vanta.py`: Khaya asked for casual clothes that are familiar but from the vanta world. Crossed fronts, no zips; sashes; wrapped shins; a family word sewn in the hem; a ring clasp that doesn't close; one written spell in a small lit cell.
 - `showcase/index.html`: open through any small web server. Pick a character, drag to turn, change outfit; faces, skills, shape test, colours, sizes, what is left to do. `mkdata.py` writes `data.js`. `turn.py` + `paint_tt.py` make the turnarounds, `bigrun.sh` runs them all, `faces*.sh` make the expressions (`FACE=shape:amount,... OUT=_x python3 crew.py who fit`).
 - Triangles, measured: Warden 701,632; the others 80,872 to 349,970. Game limit: 12,000 main characters, 4,000 enemies (art bible, section 7).
+
+## 1 Jan 2027, later: one body each
+- Khaya: everyone was big at the waist, and he wants some chubby characters, well balanced and beautiful.
+- `BUILD` in `crew.py` gives each person a body (chest, waist, hip, belly, limb, cheek). Change a number there, then run `all.sh who`. Dovi is big and round, the courier full and curvy, the rest slim at the waist. The Warden is not built here and was not changed.
+- `full.sh` draws everything again (about an hour and a half), `tail.sh` only the courier and the ranks, `pack.py` packs the showcase.

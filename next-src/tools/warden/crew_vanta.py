@@ -4,14 +4,23 @@ def words(tone):return {'pale':lambda:rmat('wordPale',(.42,.36,.27),.7,.3),'dark
 def crossfront(m,over=1,word=None,trim=None,low=1.02,o=.011,top=1.546):
     """two panels laid one over the other, and a back. over=1: her left side lies on top"""
     e=lambda t:over*(.34-1.12*t**.85);e2=lambda t:-over*(.34-1.12*t**.85);RV=Vert(tree(*[pc[k] for k in('top','inner','skin') if k in pc]),J['Neck'][0]*.5,.005,Zm(.90),Zm(1.565),sm=(2.2,.8),mx=(5,1));F=lambda a,z,q=0:RV(a,Zm(z),q)
-    def panel(n,a0,a1,off):
+    UT=tree(*[pc[k] for k in('top','inner','skin') if k in pc],*[q for q in O if q.type=='MESH' and q.name.split('.')[0]=='gait'])
+    def panel(n,a0,a1,off,clear=False):
         nu,nv=61,34;g=np.zeros((nu,nv,3))
         for i in range(nu):
             for k in range(nv):t=(k/(nv-1))**1.3;z=top+(low-top)*t;u=i/(nu-1);g[i,k]=F(a0(t)+(a1(t)-a0(t))*u,z,off)[0]
+        if clear:                                                          # the back: where the shirt underneath bulges through at the neck, lie over it
+            for i in range(nu):
+                for k in range(nv):
+                    p=g[i,k]
+                    if p[2]<Zm(1.36) or p[1]<J['Neck'][1]:continue
+                    h=UT.ray_cast(Vector((p[0],p[1]+.12,p[2])),Vector((0,-1,0)),.20)
+                    if h[0]:g[i,k,1]=max(p[1],min(h[0][1]+.007,p[1]+.034))
+            g=gaussian_filter(g,(2,2,0),mode='nearest')
         q=mk(n,g.reshape(-1,3),[(i*nv+k,i*nv+k+1,(i+1)*nv+k+1,(i+1)*nv+k) for i in range(nu-1) for k in range(nv-1)],[m])
         if np.mean([np.dot(p.normal[:2],p.center[:2])>0 for p in q.data.polygons])<.5:q.data.flip_normals()
         apply(q,'SOLIDIFY',thickness=.005,offset=-1);return g
-    panel('frt',e2,lambda t:-over*1.62,o);panel('frt',lambda t:over*1.50,lambda t:over*(P2-1.55),o+.001);g=panel('frt',e,lambda t:over*1.62,o+.006)
+    panel('frt',e2,lambda t:-over*1.62,o);panel('frt',lambda t:over*1.50,lambda t:over*(P2-1.55),o+.001,True);g=panel('frt',e,lambda t:over*1.62,o+.006)
     ed=g[0];tk=lambda k:(k/33)**1.3;n_=np.array([F(e(tk(k)),top+(low-top)*tk(k))[1] for k in range(34)]);ribbon('edg',ed+n_*.001,n_,.034,.004,trim or m)
     ed2=np.array([F(e2(tk(k)),top+(low-top)*tk(k),o)[0] for k in range(16)]);ribbon('edg',ed2+n_[:16]*.0005,np.array([F(e2(k/33),1.3)[1] for k in range(16)]),.034,.004,trim or m)
     if word:

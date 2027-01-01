@@ -47,7 +47,10 @@ def cloth(name,col,av,rough=.92,amt=.8,sheen=.14):
     if amt and av!='m136':
         s=b.inputs['Base Color'].links[0].from_socket;t=N.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(lumtex(av),check_existing=True);t.image.colorspace_settings.name='Non-Color';g=N.nodes.new('ShaderNodeMath');g.operation='MULTIPLY';g.inputs[1].default_value=1.65;N.links.new(t.outputs[0],g.inputs[0]);p=N.nodes.new('ShaderNodeMath');p.operation='POWER';p.inputs[1].default_value=amt*1.6;N.links.new(g.outputs[0],p.inputs[0]);v=N.nodes.new('ShaderNodeVectorMath');v.operation='SCALE';N.links.new(s,v.inputs[0]);N.links.new(p.outputs[0],v.inputs['Scale']);N.links.new(v.outputs[0],b.inputs['Base Color'])
     return m
-WAISTS=dict(halla=.76,small=.76,courier=.76,miro=.82,tall=.80,zeku=.79,dovi=.83,guard=.81)   # waist / chest, per person
+BUILD=dict(                                               # one body each. Halla: strong. Miro: slight. The tall one: lean. Dovi: big and round. Courier: full and curvy
+    halla=dict(waist=.76),miro=dict(waist=.80),tall=dict(waist=.78),small=dict(waist=.75),zeku=dict(waist=.79),guard=dict(waist=.79),
+    dovi=dict(chest=1.10,waist=1.02,hip=1.03,belly=.055,limb=1.13,cheek=.0085,seat=.012),
+    courier=dict(chest=1.10,waist=.84,hip=1.25,belly=.026,limb=1.32,cheek=.0115,seat=.004))
 def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     """a dressed, posed body in pieces: top, slv, hand, col, inner, leg, sho, skin, head"""
     global J,av,Zm,pc,kxy
@@ -93,7 +96,9 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     for o in pc.values():apply(o,'SUBSURF',levels=1)
     REF=[0,.107,.499,.895,1.015,1.168,1.321,1.418,1.521,1.587];hh=[0,(J['L Foot'][2]+J['R Foot'][2])/2,(J['L Calf'][2]+J['R Calf'][2])/2,J['Pelvis'][2],J['Spine'][2],J['Spine1'][2],J['Spine2'][2],(J['L UpperArm'][2]+J['R UpperArm'][2])/2,J['Neck'][2],J['Head'][2]]
     Zm=lambda z:float(np.interp(z,REF,hh)) if z<1.587 else hh[-1]+(z-1.587)*h
-    waist(float(os.environ.get('WAIST',WAISTS.get(WHO,.80))))
+    if base=='f04':                                       # this body wears a hood down its back, and under a coat it looks like a hump: press it flat
+        o=pc['top'];v=V(o);lim=J['Neck'][1]+.050;m=v[:,1]>lim;q=1-.75*ss(1.20,1.36,v[:,2]/Zm(1.)*1.);v[m,1]=lim+(v[m,1]-lim)*q[m];setV(o,v)
+    build()
     # cloth
     cols=dict(cols or {})
     if 'top' in cols and 'slv' not in cols:cols['slv']=cols['top']
@@ -120,25 +125,50 @@ def oneside(sd,*k):
     for o in[pc[x] for x in k if x in pc]:
         n=len(vs);vs+=[tuple(map(float,x)) for x in V(o)];fs+=[tuple(n+i for i in p.vertices) for p in o.data.polygons if p.center.x*sd>0]
     return BVHTree.FromPolygons(vs,fs)
-def waist(ratio):
-    """Nip the torso in. The Rocketbox jackets hang like a box (waist as wide as the chest), and belts and sashes then add more.
-    ratio = waist width / chest width that we want. Chest and hips stay, only what is between them moves."""
-    if not ratio:return
-    tv=V(pc['top']);cx,cy=J['Spine1'][0],J['Spine1'][1];zs=np.linspace(Zm(.86),Zm(1.36),40);W=[];D=[]
+def build():
+    """Give each person their own body. The base bodies all hang like a box (waist as wide as the chest), so the torso is cut again here:
+    chest = how much wider than the base, waist = waist / chest, hip = hip / chest, belly = metres of round belly in front,
+    limb = thickness of arms and thighs, cheek = fuller face. The neck, hands and feet stay, so the gear still fits."""
+    B=dict(chest=1.,waist=.80,hip=1.,belly=0.,limb=1.,cheek=0.,seat=0.);B.update(BUILD.get(WHO,{}));cg=B['chest'];SH=.18
+    tv=np.concatenate([V(pc['top']),V(pc['leg'])]);cx,cy=J['Spine1'][0],J['Spine1'][1];zs=np.linspace(Zm(.86),Zm(1.36),40);W=[];D=[]
     for z in zs:
-        s=tv[abs(tv[:,2]-z)<.02];s=s[abs(s[:,0]-cx)<.25]
-        if len(s)<6:W.append(np.nan);D.append(np.nan);continue
-        W.append(np.ptp(np.percentile(s[:,0],[1,99])));D.append(np.ptp(np.percentile(s[:,1],[1,99])))
+        q=tv[abs(tv[:,2]-z)<.02];q=q[abs(q[:,0]-cx)<.25]
+        if len(q)<6:W.append(np.nan);D.append(np.nan);continue
+        W.append(np.ptp(np.percentile(q[:,0],[1,99])));D.append(np.ptp(np.percentile(q[:,1],[1,99])))
     f=lambda a:gaussian_filter(np.interp(range(40),[i for i in range(40) if a[i]==a[i]],[x for x in a if x==x]),2);W,D=f(np.array(W)),f(np.array(D));cw,cd=W[-4:].mean(),D[-4:].mean()
-    n=(zs-zs[0])/(zs[-1]-zs[0])                           # 0 hip, 1 chest. the waist sits at .42 (1.07 m)
-    def want(r,hip):return np.interp(n,[0,.15,.33,.48,.78,1],[hip,(hip+r)/2+.03,r,r+.01,(1+r)/2+.02,1])
-    fx=np.minimum(1,cw*want(ratio,1.0)/W);fy=np.minimum(1,cd*want(ratio+.03,1.0)/D);e=ss(.80,1,n);fx,fy=[gaussian_filter(q,2)*(1-e)+e for q in(fx,fy)]
-    print('WAIST before %.2f after %.2f'%(W[17]/cw,(W*fx)[17]/cw))
+    n=(zs-zs[0])/(zs[-1]-zs[0]);rw=B['waist'];big=rw>.95 or B['hip']>1.02                  # n: 0 hip, 1 chest. the waist sits at .33 to .48, under the belt
+    want=lambda r,h:np.interp(n,[0,.15,.33,.48,.78,1],[h,(h+r)/2+.03,r,r+.01,(1+r)/2+.02,1])
+    fx,fy=cw*want(rw,B['hip'])/W,cd*want(rw+.03,1+(B['hip']-1)*.3)/D
+    if not big:fx,fy=np.minimum(1,fx),np.minimum(1,fy)                                      # slim people are only ever taken in
+    e=ss(.80,1,n);fx,fy=[gaussian_filter(q,2)*(1-e)+e for q in(fx,fy)];fy=np.minimum(fy,1.04) if BUILD.get(WHO,{}).get('hip',1)>1.1 else fy;fx,fy=np.clip(fx,.68,1.38)*cg,np.clip(fy,.68,1.28)*(1+(cg-1)*(1-e))
+    print('BUILD',WHO,'waist/chest before %.2f after %.2f'%(W[16]/cw,(W*fx)[16]/cw/cg))
+    SD=lambda x:np.sign(x)*(cg-1)*np.minimum(abs(x),SH)*ss(.04,.11,abs(x))                   # the shoulders step out, arms and all
+    hipz=[Zm(.78),Zm(.88)]
     for k,o in pc.items():
-        if k not in('top','inner','leg','skin'):continue
-        v=V(o);a=np.interp(v[:,2],zs,fx);b=np.interp(v[:,2],zs,fy)
-        q=np.interp(v[:,2],[Zm(.78),Zm(.86)],[0,1]);a=1+(a-1)*q;b=1+(b-1)*q      # fades out down the thigh
-        v[:,0]=cx+(v[:,0]-cx)*a;v[:,1]=cy+(v[:,1]-cy)*b;setV(o,v)
+        v=V(o);x0=v[:,0]-cx;y0=v[:,1]-cy
+        if k in('top','inner','leg','skin','col'):
+            lo=v[:,2]<zs[-1];a=np.interp(v[:,2],zs,fx);b=np.interp(v[:,2],zs,fy);q=np.interp(v[:,2],hipz,[0,1]);a=1+(a-1)*q;b=1+(b-1)*q
+            v[:,0]=cx+np.where(lo,x0*a,x0+SD(x0));up=1-ss(0,1,(v[:,2]-zs[-1])/.10);v[:,1]=cy+y0*(1+(b-1)*np.where(lo,1,up))
+            z_=(v[:,2]-Zm(1.10))/Zm(1.)*1.;fr=ss(-.02,.9,-y0/(cd/2));side=1-.45*np.clip(abs(x0)/(cw/2),0,1)**2
+            v[:,1]-=B['belly']*np.exp(-(z_/np.where(z_>0,.15,.085))**2)*fr*side              # round, and it sits above the belt
+            v[:,1]+=B['seat']*np.exp(-((v[:,2]-Zm(.90))/.085)**2)*ss(0,.9,y0/(cd/2))
+        elif k in('slv','hand'):v[:,0]+=np.sign(x0)*(cg-1)*SH
+        if k=='head' and B['cheek']:                                                         # a fuller face: cheeks and jaw, not the eyes, nose or mouth
+            hx=v[:,0]-J['Head'][0];z_=v[:,2]-J['Head'][2];g=np.exp(-((z_-.035)/.045)**2);w=ss(.022,.055,abs(hx));v[:,0]+=np.sign(hx)*B['cheek']*g*w*(v[:,1]<J['Head'][1]+.03);v[:,1]-=.35*B['cheek']*np.exp(-((z_+.005)/.03)**2)*ss(0,.05,J['Head'][1]-v[:,1])
+        setV(o,v)
+    for k in J:
+        if any(t in k for t in('UpperArm','Forearm','Hand','Finger','Clavicle')):J[k]=J[k]+A3((1 if k[0]=='L' else -1)*np.sign(J['L Hand'][0]-cx)*(cg-1)*SH*(.5 if 'Clav' in k else 1),0,0)
+    if B['limb']!=1:
+        def thick(o,P,t0,t1,g0,g1,sel):                                                       # push out from the bone, fading in and out along it
+            v=V(o);P=[np.array(p) for p in P];best=np.full(len(v),9.);foot=np.zeros_like(v);t_=np.zeros(len(v))
+            for i in range(len(P)-1):
+                d=P[i+1]-P[i];t=np.clip((v-P[i])@d/(d@d),0,1);c=P[i]+t[:,None]*d;q=np.linalg.norm(v-c,axis=1);m=q<best;best[m]=q[m];foot[m]=c[m];t_[m]=i+t[m]
+            g=np.interp(t_,[t0,t1,1.,1.9],[1,g0,(g0+g1)/2,g1]);g=np.where(sel(v),g,1);setV(o,foot+(v-foot)*g[:,None])
+        g=B['limb'];g2=1+(g-1)*.25
+        for s_ in('L','R'):
+            sg=np.sign(J[s_+' Hand'][0]-cx);sel=lambda v:(v[:,0]-cx)*sg>0
+            if 'slv' in pc:thick(pc['slv'],[J[s_+' '+k] for k in('UpperArm','Forearm','Hand')],.12,.45,g,g2,sel)
+            thick(pc['leg'],[J[s_+' '+k] for k in('Thigh','Calf','Foot')],.02,.28,g,g2,lambda v:sel(v)&(v[:,2]<Zm(.93)))
 def survey():
     """measure the body once, so everything after can be forged and cut to it"""
     global T_,H_,W_,AR,LG,tb
@@ -176,7 +206,11 @@ def skirt(m,hem,gap=.5,wid=1.,zw=1.036,rune=None,edge=False,lining=None,wind=1.,
         for k in range(NV):
             t=k/(NV-1);q=L/.7;r=r0+.006+(.040*ss(0,.2,t)+.060*t*q)*wid+q*sum(1.1*h*ss(t0,1,t)*(np.exp(-((a-c)/w)**2)*1.5-.12) for c,w,h,t0 in F)*wid**.5+.0035*np.sin(a*15+5*t)*t+e*.035*t**2*q
             lr=LR[int(a/P2*60)%60,k]+.014+max(0,.050*np.cos(a)-.055*np.sin(a))*t**2*q*wind;r=np.logaddexp(r*90,lr*90)/90
+            if k and BUILD.get(WHO,{}).get('hip',1)>1.1:r=max(r,r_+.0006)      # cloth hangs from the fullest point, it never tucks back in under it
+            r_=r
             r-=.008*ss(P2-gap-.02,P2-gap+.15,a)*(lap>0);z=zz[k]+(.020*t*t*np.sin(a+.6)+ragged*t**6*(np.sin(a*23)*.5+np.sin(a*41+1)*.5+np.sin(a*9)))*1;G[i,k]=[r*np.sin(a)+.055*t**2*q*wind,-r*np.cos(a)*(1+.06*t)+.050*t**2*q*wind,z]
+    if BUILD.get(WHO,{}).get('hip',1)>1.1:                   # a soft line from belt to hem, no shelf
+        R_=np.linalg.norm(G[:,:,:2],axis=2);S_=np.maximum(gaussian_filter(R_,(3,13),mode='nearest'),R_-.016);w_=ss(0,.12,np.linspace(0,1,NV))[None,:];G[:,:,:2]*=((R_*(1-w_)+S_*w_)/R_)[:,:,None]
     G=gaussian_filter(G,(1.4,1.4,0),mode='nearest');o=mk(name,G.reshape(-1,3),[(i*NV+k,i*NV+k+1,(i+1)*NV+k+1,(i+1)*NV+k) for i in range(NU-1) for k in range(NV-1)],[m,lining or lin])
     if np.mean([np.dot(p.normal[:2],p.center[:2])>0 for p in o.data.polygons])<.5:o.data.flip_normals()
     apply(o,'SOLIDIFY',thickness=.0065,offset=-1,material_offset=1,material_offset_rim=0);s=sheet(G,.0022)
@@ -205,8 +239,9 @@ def belt(m=lea,z=1.034,w=.050,buckle=polish,o=.010):
         if o_.name.startswith(('tails','frt')):
             bt=tree(o_)
             for i,a in enumerate(an):
-                h=bt.ray_cast(Vector((np.sin(a)*.6,-np.cos(a)*.6,Zm(z)-.008)),Vector((-np.sin(a),np.cos(a),0)))
-                if h[0]:br[i]=max(br[i],min(.6-h[3]+.003,br[i]+.03))
+                for dz in((-.008,) if o_.name.startswith('tails') else(.030,.012,-.008,-.026)):
+                    h=bt.ray_cast(Vector((np.sin(a)*.6,-np.cos(a)*.6,Zm(z)+dz)),Vector((-np.sin(a),np.cos(a),0)))
+                    if h[0]:br[i]=max(br[i],min(.6-h[3]+.003,br[i]+.03))
     br=gaussian_filter(br,2,mode='wrap');rad=lambda a:np.interp(a%P2,an,br);bp=lambda a,o=0,zz=z:A3((rad(a)+o)*np.sin(a),-(rad(a)+o)*np.cos(a),Zm(zz));dr=lambda a:A3(np.sin(a),-np.cos(a),0)
     ribbon('belt',[bp(a) for a in an],[dr(a) for a in an],w,.005,m);[ribbon('bst',[bp(a,.0052)+A3(0,0,q*(w/2-.005)) for a in an],[dr(a) for a in an],.0024,.0010,rimI) for q in(-1,1)]
     if buckle:c=bp(0,.007);[tbox('bk',c+A3(x0,0,z0_),c+A3(x1,0,z1_),.006,.006,.006,.006,buckle,up=(0,-1,0),bev=.001) for x0,z0_,x1,z1_ in((-.026,.030,.026,.030),(-.026,-.030,.026,-.030),(-.026,-.03,-.026,.03),(.026,-.03,.026,.03),(0,-.03,0,.03))]

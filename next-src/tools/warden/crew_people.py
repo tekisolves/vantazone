@@ -148,7 +148,7 @@ def gapsewn(x=.095,z=1.36):
     for k in range(7):p,n=front(x-.030+.010*k,z);q,_=front(x-.026+.010*k,z-.020);tube('sew',[p+n*.002,(p+q)/2+n*.005,q+n*.002],.0020,thread)
     p,n=front(x-.036,z-.010);q,_=front(x+.038,z-.010);tube('sewL',[p+n*.002,q+n*.002],.0014,thread)
 def courier():
-    if FIT!='casual':body('f07','f_idle_neutral_03' if FIT=='duty' else 'f_idle_neutral_05',.4,cols=dict(top=WOOL,slv=WOOL,leg=BLK,sho=(.0125,.0115,.012),inner=lin,skin=lin));W=coatmat()
+    if FIT!='casual':body('f07','f_idle_neutral_03' if FIT=='duty' else 'f_idle_neutral_05',.4,cols=dict(top=WOOL,slv=WOOL,leg=BLK,sho=(.0125,.0115,.012),inner=lin if FIT=='duty' else BLK,skin=lin if FIT=='duty' else BLK));W=coatmat()
     if FIT=='duty':
         gaiter(blkcl());belt();scarf(lin,3,.016,1.520,.098);gapsewn();baldric(lea,1,.036,.010);bag(-1);[cuff(W,s,1.02,1.22,.006,False,flare=.004) for s in(1,-1)];
         for s in(1,-1):legwraps(lin,s,1.40,1.80,4,.004)
