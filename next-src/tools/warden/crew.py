@@ -1,6 +1,6 @@
 # THE WATCH'S WARDROBE. One kit of clothes and iron that fits any body. python3 crew.py who duty|formal|casual
 import sys;WHO,FIT=sys.argv[1:3]
-SRC=open('dress.py').read();ARM=open('armour.py').read();HDR="# ---------------- "
+import os;SRC=open('dress.py').read();ARM=open('armour.py').read();HDR="# ---------------- "
 exec(SRC.split("relink()\n_c=")[0].replace("bpy.ops.wm.open_mainfile(filepath='/home/claude/w/a.blend')","bpy.ops.wm.read_factory_settings(use_empty=True)"))
 A3=lambda *a:np.array(a,float);AD='/home/claude/rb/Assets/Animations/all_animations_max_motextr_static/'
 i_=SRC.index("def ribbon(");exec(SRC[i_:SRC.index("an=np.linspace",i_)])
@@ -51,7 +51,10 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     """a dressed, posed body in pieces: top, slv, hand, col, inner, leg, sho, skin, head"""
     global J,av,Zm,pc,kxy
     path,av,parts=BASE[base];obs=load(R+path+'/Export/'+path.split('/')[1]+'.fbx');m=[o for o in obs if o.type=='MESH'][0];rig=[o for o in obs if o.type=='ARMATURE'][0]
-    hp_=HEADS[head or WHO];hob=load(R+hp_+'/Export/'+hp_.split('/')[1]+'.fbx');hm=[o for o in hob if o.type=='MESH'][0];hr=[o for o in hob if o.type=='ARMATURE'][0];relink()
+    hp_=HEADS[head or WHO];import os;FC=os.environ.get('FACE');hob=load(R+hp_+'/Export/'+hp_.split('/')[1]+('_facial' if FC else '')+'.fbx');hm=[o for o in hob if o.type=='MESH'][0];hr=[o for o in hob if o.type=='ARMATURE'][0];relink()
+    if FC:
+        kb=hm.data.shape_keys.key_blocks
+        for q_ in FC.split(','):n_,v_=q_.split(':');kb[n_].slider_max=1.5;kb[n_].value=float(v_)
     a=load(AD+anim+'.max.fbx');ar=[o for o in a if o.type=='ARMATURE'][0];fr=ar.animation_data.action.frame_range;fr=int(fr[0]+(fr[1]-fr[0])*frac);retarget(rig,ar,fr);retarget(hr,ar,fr);bpy.context.view_layer.update()
     nk=lambda r:np.array((r.matrix_world@r.pose.bones['Bip01 Neck'].matrix.translation)[:]);dn=nk(rig)-nk(hr)
     bd=frozen(m,'body','bodyF');hd=frozen(hm,('head','hat') ,'head');J={b.name[6:]:np.array((rig.matrix_world@b.matrix.translation)[:]) for b in rig.pose.bones if b.name.startswith('Bip01 ')}
@@ -66,6 +69,17 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
         if not ids:continue
         o=bd.copy();o.data=bd.data.copy();o.name=k;S.collection.objects.link(o);bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();ks=set(f for i in ids for f in I[i]);bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.index not in ks],context='FACES');bm.to_mesh(o.data);bm.free();pc[k]=o
     bpy.data.objects.remove(bd)
+    if 'slv' not in pc:                                   # arms off the body, so cloth can be laid under them
+        o=pc['top'];q=o.copy();q.data=o.data.copy();q.name='slv';S.collection.objects.link(q)
+        def onarm(p):
+            for s_ in('L','R'):
+                U,F_,H_n=[J[s_+' '+k] for k in('UpperArm','Forearm','Hand')];best=9
+                for A_,B_ in((U+(F_-U)*.10,F_),(F_,H_n+(H_n-F_)*.2)):t=np.clip((p-A_)@(B_-A_)/((B_-A_)@(B_-A_)),0,1);best=min(best,np.linalg.norm(p-A_-(B_-A_)*t))
+                if best<.078 and abs(p[0]-J['Spine1'][0])>.115:return True
+            return False
+        for ob,keep in((o,False),(q,True)):
+            bm=bmesh.new();bm.from_mesh(ob.data);bmesh.ops.delete(bm,geom=[f for f in bm.faces if onarm(np.array(f.calc_center_median()[:]))!=keep],context='FACES');bm.to_mesh(ob.data);bm.free()
+        pc['slv']=q
     # centre him on the origin, broaden him, scale him
     A=A3(kx,ky,1)
     ct=J['Neck']*A3(1,1,0)*.5+c0*.5
@@ -79,7 +93,8 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     REF=[0,.107,.499,.895,1.015,1.168,1.321,1.418,1.521,1.587];hh=[0,(J['L Foot'][2]+J['R Foot'][2])/2,(J['L Calf'][2]+J['R Calf'][2])/2,J['Pelvis'][2],J['Spine'][2],J['Spine1'][2],J['Spine2'][2],(J['L UpperArm'][2]+J['R UpperArm'][2])/2,J['Neck'][2],J['Head'][2]]
     Zm=lambda z:float(np.interp(z,REF,hh)) if z<1.587 else hh[-1]+(z-1.587)*h
     # cloth
-    cols=cols or {}
+    cols=dict(cols or {})
+    if 'top' in cols and 'slv' not in cols:cols['slv']=cols['top']
     for k,o in pc.items():
         if k in cols:
             c_=cols[k];mm=c_ if not isinstance(c_,tuple) else cloth('c_'+k,c_,av,.45 if k=='sho' else .92,.8,0 if k=='sho' else .14);o.data.materials.clear();o.data.materials.append(mm);o.data.polygons.foreach_set('material_index',[0]*len(o.data.polygons))
@@ -303,8 +318,9 @@ def hat(m=straw,r=.27,hh=.105,dz=.135,tilt=.16,rib=None):
     q=mk('hat',vs,[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(k-1) for j in range(n)]+[tuple(range(n))],[m]);apply(q,'SOLIDIFY',thickness=.005);[tube('hatR',[c+ax*(hh*(1-t)**.85-.012*t*t+.003)+(u*np.cos(a)+v*np.sin(a))*(.02+(r-.02)*t) for a in np.linspace(0,P2,73)[:-1]],.0022,m,closed=True) for t in(.2,.36,.52,.68,.84,1.)]
     if rib:tube('hatB',[c+ax*(hh*(1-.33)**.85+.004)+(u*np.cos(a)+v*np.sin(a))*(.02+(r-.02)*.33+.003) for a in np.linspace(0,P2,73)[:-1]],.006,rib,closed=True)
 exec(open('crew_mask.py').read())
+exec(open('crew_vanta.py').read())
 exec(open('crew_people.py').read())
 globals()[WHO]()
 for o in list(O):
     if o.type=='EMPTY':bpy.data.objects.remove(o)
-bpy.ops.wm.save_as_mainfile(filepath='/home/claude/w/crew/%s_%s.blend'%(WHO,FIT));print('BUILT',WHO,FIT,len(O))
+bpy.ops.wm.save_as_mainfile(filepath='/home/claude/w/crew/%s_%s%s.blend'%(WHO,FIT,os.environ.get('OUT','')));print('BUILT',WHO,FIT,len(O))

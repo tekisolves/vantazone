@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The Watch, character showcase</title>
+<meta name="claude:search" content="A character showcase for the game VANTA ZONE. Pick one of nine characters, drag to turn them round, change their outfit, and see faces, skills, colours, outline and size. Painted ink look, stone and crimson. Also known as a character select screen, turntable or model sheet.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:D;src:url(display-600.woff2);font-weight:600}@font-face{font-family:D;src:url(display-800.woff2);font-weight:800}@font-face{font-family:V;src:url(vantic.woff2)}
+:root{color-scheme:light;--bone:#b9b0a1;--pale:#d8cfbf;--ink:#1c1a22;--red:#7d1620;--dim:#4a443f}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bone);color:var(--ink);font:600 17px/1.5 D,"Arial Narrow",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}h2{font-size:clamp(28px,5vw,40px)}h3{font-size:20px;color:var(--red)}p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding:clamp(28px,4vw,60px) max(5vw,16px)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#pick{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--pale);display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 max(2vw,8px)}
+#pick button{flex:none;padding:12px 14px;opacity:.72}#pick button[aria-selected=true]{opacity:1;box-shadow:inset 0 -4px #d8414c}
+#stage{position:relative;height:min(78vh,860px);min-height:520px;overflow:hidden;background:#a9a295 url(yard.jpg) 50% 88%/cover;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#stage:active{cursor:grabbing}#stage::after{content:"";position:absolute;inset:auto 0 0;height:46%;background:linear-gradient(transparent,#1c1a22e0);pointer-events:none}
+#vt{position:absolute;left:50%;top:3%;transform:translateX(-50%);font:min(34vw,300px)/1 V;color:#f2eadb;opacity:.34;white-space:nowrap;pointer-events:none}
+#shade{position:absolute;left:50%;bottom:8.2%;width:46vh;max-width:88vw;height:5vh;transform:translateX(-50%);background:radial-gradient(closest-side,#14121ab0,transparent)}
+#fig{position:absolute;left:50%;bottom:9%;height:104%;transform:translateX(-50%);pointer-events:none;max-width:none}
+#wait{position:absolute;z-index:2;right:max(5vw,16px);top:14px;background:#1c1a22b8;color:#f2eadb;padding:4px 12px}
+#cap{position:absolute;z-index:2;left:max(5vw,16px);right:max(5vw,16px);bottom:18px;color:#f2eadb;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+#cap h1{font-size:clamp(40px,8vw,72px)}#fits{display:flex;gap:6px}#fits button{padding:8px 16px;background:#1c1a22b8}#fits button[aria-pressed=true]{background:#f2eadb;color:var(--ink)}
+@media(max-width:760px){#fig{bottom:20%;height:92%}#shade{bottom:19%}}
+.turn{position:absolute;z-index:2;top:45%;width:48px;height:64px;font-size:34px;color:#f2eadb;background:#1c1a2280}#tl{left:0}#tr{right:0}
+</style>
+<nav id="pick" role="tablist" aria-label="Characters"></nav>
+<main>
+<div id="stage"><div id="vt" aria-hidden="true"></div><div id="shade"></div><img id="fig" alt="" draggable="false">
+<button class="turn" id="tl" aria-label="Turn left">‹</button><button class="turn" id="tr" aria-label="Turn right">›</button>
+<p id="wait" role="status" hidden></p><div id="cap"><div><h1 id="nm"></h1><p id="rl"></p></div><div id="fits" role="group" aria-label="Outfit"></div></div></div>
+<style>
+#who{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px)}#say{font-size:clamp(24px,4vw,34px);line-height:1.15;font-weight:800;color:var(--red);margin:18px 0}
+#who dl{margin:18px 0 0}#who dt{font-weight:800;margin-top:12px}#who dd{margin:0}#fitn{margin-top:18px}
+#faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#faces figure{margin:0}#faces img{display:block;width:100%;aspect-ratio:.9;object-fit:cover}#faces figcaption{margin-top:6px}
+@media(max-width:760px){#who{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="wrap" id="who"><div><h2 id="big"></h2><p id="say"></p><p id="is"></p><dl id="dl"></dl><p id="fitn"></p></div><div><div id="faces"></div><p id="fnote" style="margin-top:14px"></p></div></section>
+<style>
+#skill{background:var(--red);color:#f6e9dc}#skill h3{color:#fff}#sk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 40px;margin-top:26px}#sk b{display:block;margin-top:8px;color:#ffc9b8}
+#col{display:flex;height:120px;margin-top:22px}#col i{display:block}
+#read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px)}#tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;margin-top:22px}#tests div{height:300px;overflow:hidden;position:relative;display:flex;align-items:end;justify-content:center;background:var(--pale)}#tests img{height:380px;flex:none}#tests .sm img{height:92px;margin-bottom:18px}#tests .bk img{filter:brightness(0)}#tests p{font-size:15px;align-self:start}
+@media(max-width:760px){#read{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="skill"><div class="wrap"><h2>Skills</h2><div id="sk"></div></div></section>
+<section class="wrap" id="read"><div><h2>Does the shape read?</h2><p style="margin-top:10px">If you can't tell who it is in solid black, or at the size you see across a street, the design isn't done.</p><div id="tests"></div></div><div><h2>Colours</h2><p style="margin-top:10px" id="cnote"></p><div id="col"></div></div></section>
+<style>
+#line{background:var(--pale)}#row{display:flex;align-items:end;justify-content:space-between;margin-top:26px;height:clamp(230px,30vw,390px);border-bottom:3px solid var(--ink);overflow:hidden;margin-inline:-18px;padding-inline:18px}#row button{flex:1 1 0;height:100%;padding:0;position:relative;overflow:visible}#row img{position:absolute;bottom:-1.6%;left:50%;transform:translateX(-50%);height:128%;max-width:none;filter:brightness(0)}#row button[aria-current=true] img{filter:none}
+#hts{display:flex;margin-top:8px;font-size:clamp(13px,1.6vw,16px);text-align:center}#hts span{flex:1 1 0}
+</style>
+<section id="line"><div class="wrap"><h2>Side by side, to scale</h2><p style="margin-top:10px">Heights include hair, hood or helmet.</p><div style="overflow-x:auto"><div style="min-width:780px;padding:0 18px"><div id="row"></div><div id="hts"></div></div></div></div></section>
+<style>
+#todo{background:var(--ink);color:var(--pale)}#todo h3{color:#f2eadb}#todo a{color:#ffb3a3}#cmp{margin:26px 0 38px}#cmp div{margin-top:12px}#cmp i{display:block;height:26px;background:#d8414c;min-width:3px;margin-top:4px}#cmp .ok i{background:#f2eadb}
+#lst{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 44px}#lst b{display:block;color:#8fe3d6}#lst .no b{color:#ff9d8c}
+</style>
+<section id="todo"><div class="wrap"><h2>What each one needs before it can walk into the game</h2><p style="margin-top:12px;max-width:65ch">These are painted pictures of heavy models. The game needs a light copy of each. The bars show triangles, the small flat pieces a 3D model is made of.</p><div id="cmp"></div><div id="lst"></div>
+<p style="margin-top:36px;max-width:70ch">Steps follow Valve's order for making a character (silhouette, inner shapes, model sheet, 3D model, skin, in the game), from <a href="https://cdn.fastly.steamstatic.com/apps/valve/2008/GameFest08_ArtInSource.pdf">Connecting Art Direction to Gameplay, 2008</a>, and Unity's advice on <a href="https://docs.unity3d.com/es/current/Manual/ModelingOptimizedCharacters.html">light character models</a>. The limits are the ones in our own art bible, for the Motorola.</p></div></section>
+</main>
+<script src="data.js"></script>
+<script>{
+const $=i=>document.getElementById(i),el=(t,h,p)=>{const e=document.createElement(t);if(h!=null)e.textContent=h;if(p)Object.assign(e,p);return e};
+let c=0,f=0,k=0;const N=(p,i)=>p.fits[i][2],T={},src=(p,i,n)=>T[p.id]?T[p.id][p.fits[i][0]+'_'+String(n).padStart(2,'0')]:`front_${p.id}.webp`;
+const frame=()=>{const p=P[c],n=N(p,f);$('fig').src=src(p,f,((k%n)+n)%n)};
+// all sides of one character come in one file, fetched when that character is opened
+const load=()=>{const p=P[c],w=$('wait');if(T[p.id]){w.hidden=true;return}w.hidden=false;w.textContent='Loading all sides';if(p.busy)return;p.busy=1;
+ fetch(`turn_${p.id}.json`).then(r=>r.json()).then(j=>{T[p.id]=j;if(P[c]==p){w.hidden=true;frame()}}).catch(()=>{p.busy=0;if(P[c]==p)w.textContent='Could not load the other sides. Tap the name again.'})};
+const fit=i=>{const p=P[c],a=((k%N(p,f))+N(p,f))%N(p,f)/N(p,f);f=i;k=Math.round(a*N(p,f));[...$('fits').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));$('fig').alt=`${p.name}, ${p.fits[i][1]}`;$('fitn').textContent=p.fits[i][3];frame();load()};
+function show(i,push){const p=P[c=i];f=0;k=0;
+ [...$('pick').children].forEach((b,j)=>{b.setAttribute('aria-selected',j==i);if(j==i)$('pick').scrollTo({left:b.offsetLeft-$('pick').clientWidth/2+b.clientWidth/2,behavior:'smooth'})});
+ $('nm').textContent=p.name;$('rl').textContent=p.role;$('vt').textContent=p.vt;$('big').textContent=p.head;$('say').textContent=p.say?`“${p.say}”`:'';$('say').hidden=!p.say;$('is').textContent=p.is;
+ $('dl').replaceChildren(...p.facts.flatMap(([a,b])=>[el('dt',a),el('dd',b)]));
+ $('fits').replaceChildren(...p.fits.map((x,j)=>el('button',x[1],{onclick:()=>fit(j)})));
+ $('faces').replaceChildren(...p.faces.map(([s,t])=>{const g=el('figure');g.append(el('img',null,{src:s,alt:`${p.name}: ${t}`,loading:'lazy'}),el('figcaption',t));return g}));$('fnote').textContent=p.fnote||'';
+ $('sk').replaceChildren(...p.skills.map(([a,b,t])=>{const d=el('div');d.append(el('h3',a),el('p',b));if(t)d.append(el('b',t));return d}));
+ $('tests').replaceChildren(...[['','Close'],['bk','Solid black'],['sm','Across a street']].flatMap(([cl])=>{const d=el('div',null,{className:cl});d.append(el('img',null,{src:`front_${p.id}.webp`,alt:''}));return d}),el('p','Close up'),el('p','Solid black'),el('p','Across a street'));
+ $('col').replaceChildren(...p.cols.map(([h,w])=>{const e=el('i');e.style.cssText=`background:${h};flex:${w} 1 0`;return e}));$('cnote').textContent=p.cnote;
+ [...$('row').children].forEach((b,j)=>j==i?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+ if(push)history.replaceState(null,'','#'+p.id);fit(0)}
+P.forEach((p,i)=>{$('pick').append(el('button',p.name,{role:'tab',onclick:()=>show(i,1)}));const b=el('button',null,{onclick:()=>{show(i,1);scrollTo({top:0,behavior:'smooth'})}});b.setAttribute('aria-label',p.name);b.append(el('img',null,{src:`front_${p.id}.webp`,alt:'',loading:'lazy'}));$('row').append(b);$('hts').append(el('span',p.short+' '+p.h))});
+CMP.forEach(([t,n,ok])=>{const d=el('div',`${t}: ${n.toLocaleString('en')}`,{className:ok?'ok':''}),i=el('i');i.style.width=n/CMP[0][1]*100+'%';d.append(i);$('cmp').append(d)});
+TODO.forEach(([t,s,x])=>{const d=el('div',null,{className:s=='Done'?'':'no'});d.append(el('b',s),el('h3',t),el('p',x));$('lst').append(d)});
+let x0=null,k0=0;const st=$('stage');st.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;k0=k;st.setPointerCapture(e.pointerId)});st.addEventListener('pointermove',e=>{if(x0==null)return;const n=N(P[c],f),q=k0+Math.round((e.clientX-x0)/(420/n));if(q!=k){k=q;frame()}});for(const v of['pointerup','pointercancel'])st.addEventListener(v,()=>x0=null);
+$('tl').onclick=()=>{k--;frame()};$('tr').onclick=()=>{k++;frame()};addEventListener('keydown',e=>{if(e.key=='ArrowLeft'){k--;frame()}if(e.key=='ArrowRight'){k++;frame()}});
+const go=()=>{const i=P.findIndex(p=>'#'+p.id==location.hash);show(i<0?0:i)};addEventListener('hashchange',go);go();
+}</script></body></html>

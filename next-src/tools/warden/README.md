@@ -16,3 +16,8 @@ Asked for by Khaya: two hidden, masked guards near the Warden at all times besid
 - `crew.py who duty|formal|casual` dresses one person (halla, miro, tall, small, zeku, dovi, guard, courier). The clothes and iron kit is in `crew.py`, who wears what is in `crew_people.py`, hood and masks in `crew_mask.py`. Needs a `crew/` folder for its output.
 - `crewshot.py` lines figures up on paper, `paint_crew.py` paints them (set `PK=1.5` for full figures), `mksheets.py` lays out the three sheets. `scene_watch.py` is the group picture, painted with `paint_quiet.py`.
 - Bodies and heads: Microsoft Rocketbox (MIT), re-dressed. Halla Female_Adult_17, Miro Business_Male_02, Zeku Male_Adult_02, Dovi Male_Adult_12, watchman Male_Adult_10, courier Business_Female_01.
+
+## 1 Jan 2027: everyday clothes of the island, and the character showcase
+- `crew_vanta.py`: Khaya asked for casual clothes that are familiar but from the vanta world. Crossed fronts, no zips; sashes; wrapped shins; a family word sewn in the hem; a ring clasp that doesn't close; one written spell in a small lit cell.
+- `showcase/index.html`: open through any small web server. Pick a character, drag to turn, change outfit; faces, skills, shape test, colours, sizes, what is left to do. `mkdata.py` writes `data.js`. `turn.py` + `paint_tt.py` make the turnarounds, `bigrun.sh` runs them all, `faces*.sh` make the expressions (`FACE=shape:amount,... OUT=_x python3 crew.py who fit`).
+- Triangles, measured: Warden 701,632; the others 80,872 to 349,970. Game limit: 12,000 main characters, 4,000 enemies (art bible, section 7).

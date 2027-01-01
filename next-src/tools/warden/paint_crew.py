@@ -32,5 +32,6 @@ src=src.replace("    p=np.clip(p,0,1);Image","""    gm=np.clip((emb*np.clip(rgb[
     p=np.clip(p,0,1);Image""",1)
 import os
 if os.environ.get('PK'):src=src.replace("else w/1100","else "+os.environ['PK'])
+src=src.replace("    p=np.clip(p,0,1);Image","    tl=np.isin(mi,[v for n,v in ids.items() if n.startswith('cellTeal')]).astype('f4');p=p*(1-tl[...,None])+np.array([.44,.95,.87],'f4')*tl[...,None]\n    for s_,a_ in((2.5,.7),(9,.8)):p=p+gaussian_filter(tl,s_*k)[...,None]*a_*np.array([.20,.62,.60],'f4')\n    p=np.clip(p,0,1);Image",1)
 exec(src)
 if __name__=='__main__':run(sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]) if len(sys.argv)>4 else 1.)

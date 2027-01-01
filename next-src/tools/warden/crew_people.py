@@ -27,10 +27,11 @@ def halla():
         for s in(1,-1):cuff(W,s,1.50,1.88)
         p,n=front(-.095,1.40);onefeather(p+n*.008,A3(-.2,0,-1),n,.18);spear('R',2.24,pen=True)
     if FIT=='casual':
-        body('f14','f_drink_idle',.35,kx=1.06,ky=1.06,cols=dict(top=(.215,.165,.115),slv=(.215,.165,.115),leg=(.050,.046,.044),sho=UMBER,inner=ASH),h=1.03);skirt(cloth('long',(.205,.155,.108),av,amt=0),.56,.72,.55,zw=.985,wind=.5,lining=cloth('longL',(.12,.09,.065),av,amt=0));[legwraps(cloth('lwr',ASH,av,amt=0),s,1.42,1.80,4,.003) for s in(1,-1)]
-        scarf(lin,2,.015,1.505,.092);cup('R',bone,.040,.070)
-        for s in(1,-1):cuff(cloth('roll',(.25,.195,.14),av),s,1.30,1.52,.006,False,trim=rope,flare=.004)
-        c=W_(1.4,1.0)[0]
+        body('f14','f_drink_idle',.35,kx=1.06,ky=1.06,cols=dict(top=(.215,.165,.115),slv=(.215,.165,.115),leg=(.050,.046,.044),sho=UMBER,inner=ASH),h=1.03);w=words('dark');c1=cloth('longL',(.205,.155,.108),av,amt=0);cr=cloth('ssh',CRIM,av,amt=0)
+        gaiter(cloth('gt',(.13,.012,.018),av,amt=0),1.42,1.53);crossfront(c1,1,w,cloth('tr',(.27,.21,.15),av,amt=0));tails_(c1,.52,.42,w,.55,cr);[shins(cloth('lwr',ASH,av,amt=0),s) for s in(1,-1)]
+        for s in(1,-1):cuffword(cloth('roll',(.26,.20,.145),av,amt=0),w,s,1.22,1.50)
+        belt(lea,1.034,.012,None);sash(cr,1.060,4,.026);p,n=front(-.10,1.05);ringclasp(p+n*.010,n,.030);cell(bp(.75,.022,1.01),A3(0,0,1),dr(.75))
+        cup('R',bone,.042,.074);p,d=handpt('R');c=p+A3(.028,-.045,.020);tube('cupR',[c+A3(np.cos(a)*.0405,np.sin(a)*.0405,-.006) for a in np.linspace(0,P2,40)[:-1]],.0022,mid,closed=True)
 # ================================================================= MIRO: the book, on his right
 def miro():
     global kX
@@ -47,11 +48,12 @@ def miro():
         for s in(1,-1):cuff(W,s,1.50,1.88)
         headlocal(lambda:glasses(polish));p,n=front(.10,1.40);onefeather(p+n*.008,A3(.18,0,-1),n,.18);c=bp(1.02,.090,.90);book(c,A3(np.cos(1.02),np.sin(1.02),0),(0,0,1));chainl(bp(.55,.010),c+A3(-.03,-.03,.075),.02,polish)
     if FIT=='casual':
-        body('m02','m_newspaper_arm_idle',.4,cols=dict(top=SLATE,slv=SLATE,leg=(.060,.050,.042),sho=UMBER));headlocal(glasses,lambda:tube('pcl',[J['Head']+A3(.080,-.050,.066),J['Head']+A3(.088,.062,.080)],.0040,straw))
+        body('m02','m_newspaper_arm_idle',.4,cols=dict(top=SLATE,slv=SLATE,leg=(.050,.046,.043),sho=UMBER));boots(cloth('bt',UMBER,'m003',amt=0));headlocal(glasses,lambda:tube('pcl',[J['Head']+A3(.080,-.050,.066),J['Head']+A3(.088,.062,.080)],.0040,straw));w=words('pale');c1=cloth('tun',(.050,.060,.080),'m003',amt=0);as_=cloth('ash',ASH,'m003',amt=0)
+        gaiter(as_,1.44,1.555);crossfront(c1,-1,w,cloth('tr',INK,'m003',amt=0));tails_(c1,.66,.30,w,.55,as_);belt(lea,1.034,.012,None);sash(as_,1.056,4,.024);[cuffword(c1,w,s) for s in(1,-1)];[shins(as_,s,1.36,1.84,5) for s in(1,-1)];p,n=front(.09,1.045);ringclasp(p+n*.010,n,.024)
         c=J['R Hand']*.35+J['R Finger2']*.65+A3(.050,-.070,.105);m=mat('cover',(.060,.014,.016),.6);up=A3(.10,.34,.93);up/=np.linalg.norm(up);sd_=A3(1,-.25,0);sd_=sd_-(sd_@up)*up;sd_/=np.linalg.norm(sd_);nn=np.cross(up,sd_)
         for s in(-1,1):
             x=sd_*s+nn*.32;x/=np.linalg.norm(x);n_=np.cross(x,up);n_=n_*np.sign(n_@A3(0,.7,.7));tbox('opC',c,c+x*.125,.180,.180,.006,.006,m,up=n_,bev=.002);tbox('opP',c+n_*.010,c+x*.118+n_*.007,.166,.166,.014,.009,bone,up=n_,bev=.003)
-        gaiter(cloth('scf',ASH,'m003',amt=0),1.44,1.545)
+        cell(c+up*.100,x,A3(0,-.5,.8),.046,.009)
 # ================================================================= THE EN DASU: not on any list
 def endasu(which):
     q=cloth('qCloth',(.020,.021,.027),av,.92,.4,.12);wr=mat('qWrap',(.050,.048,.050),.95,.1,.1,(1,)*4,.35,50,.5);sh=mat('qShell',(.032,.034,.042),.62,.35,0,(1,)*4,.4,40,.4,None,.35);return q,wr,sh
@@ -65,11 +67,12 @@ def tabard(m,z,w=.46,rune=True):
         if rune:on_plate('rnT',p,-.80,.80,.78,.92,silk)
 def tall():
     if FIT=='casual':                                       # he sweeps the square. The broom is as long as the blade
-        body('gar','m_idle_neutral_07',.4,cols=dict(top=UMBER,slv=UMBER,inner=ASH,leg=(.060,.056,.050),sho=(.030,.022,.018),hand=None) if False else dict(top=UMBER,slv=UMBER,inner=ASH,leg=(.060,.056,.050),sho=(.030,.022,.018)),glove=(.060,.048,.036),h=1.05,kx=1.02);g=cloth('scf',(.10,.092,.082),'m106',amt=0);scarf(g,3,.018,1.590,.098);hat(dz=.150,tilt=.24,rib=thread)
+        body('gar','m_idle_neutral_07',.4,cols=dict(top=UMBER,slv=UMBER,inner=ASH,leg=(.060,.056,.050),sho=(.030,.022,.018)),glove=(.060,.048,.036),h=1.05,kx=1.02);g=cloth('scf',(.10,.092,.082),'m106',amt=0);w=words('pale');c1=cloth('coatc',(.056,.040,.031),'m106',amt=0)
+        crossfront(c1,1,w,g);tails_(c1,.60,.34,w,.6,g);belt(rope,1.034,.012,None);sash(g,1.052,3,.022);[cuffword(c1,w,s) for s in(1,-1)];[shins(g,s,1.22,1.78,6) for s in(1,-1)];p,n=front(-.10,1.04);ringclasp(p+n*.010,n,.024,iron);scarf(g,3,.018,1.590,.098);hat(dz=.150,tilt=.24,rib=thread)
         p,d=handpt('R');p=p+A3(0,-.028,0);B=A3(p[0]-.05,p[1]-.10,.20);ax=(p-B)/np.linalg.norm(p-B);T=B+ax*1.62;lathe('brS',B,T,[(0,.014),(.5,.0155),(1,.013)],wood);lathe('brH',B-ax*.03,B+ax*.10,[(0,.045),(.5,.032),(1,.017)],rope)
         r=np.random.default_rng(4)
         for i in range(150):a=r.uniform(0,P2);q=r.uniform(.2,1);e=B-ax*.20+A3(np.cos(a)*.115*q,np.sin(a)*.060*q,r.uniform(-.0,.02));e[2]=max(e[2],.004);tube('brT',[B+A3(np.cos(a)*.03*q,np.sin(a)*.025*q,0),(B+e)/2+A3(np.cos(a),np.sin(a),0)*.018*q,e],.0019,straw)
-        H_belt=belt(lea,1.034,.034,None);return
+        return
     body('fire','m_idle_breathe_01' if FIT=='duty' else 'm_idle_breathe_02',.35,cols=dict(top=(.020,.021,.027),slv=(.020,.021,.027),col=(.02,.021,.027),leg=(.014,.0145,.018),sho=BLK),glove=BLK,h=1.06,kx=.99);q,wr,sh=endasu('tall');blackhead(q);boots()
     if FIT=='duty':
         vest(sh);belt(lea,1.022,.032,None,.012);sash(wr,1.066);tabard(q,.62);[wraps(wr,s) for s in(1,-1)];[plate('ag',AR[s],np.pi/2-.2,1.15,1.18,1.84,.009,sh,dome=.006,ridge=.006,bot=.05,rim=False) for s in(1,-1)];[legwraps(wr,s) for s in(1,-1)];[plate('sg',LG[s],.05,1.15,1.10,1.70,.010,sh,dome=.006,ridge=.008,bot=.06,rim=False) for s in(1,-1)]
@@ -78,8 +81,9 @@ def tall():
         skirt(q,.035,.06,.85,rune=.090,edge=True,wind=.15,lining=q,lap=.42);sleeves(q);belt(lea,1.04,.030,None);cape(q,0,P2*.999,1.20,None,rune=.055,z0=1.535,trim=False,flare=.5);scarf(q,3,.018,1.545,.108);headlocal(lambda:(mask('tall',.12),hood(q)))
 def small():
     if FIT=='casual':                                       # she does the washing. The mask is under it
-        body('f04','f_hold_bag_idle_01',.3,cols=dict(top=(.18,.145,.105),leg=(.075,.082,.090),sho=UMBER));kr=cloth('ker',(.10,.092,.082),'f004',amt=0);scarf(kr,3,.016,1.555,.092);hat(r=.25,dz=.128,tilt=.27,rib=thread)
-        T0=tabard(cloth('apr',BONE,'f004',amt=0),.60,.62,False);c=A3(.30,-.10,.86) if False else handpt('L')[0]+A3(.02,-.02,-.16)
+        body('f04','f_hold_bag_idle_01',.3,cols=dict(top=(.16,.13,.10),leg=(.075,.078,.082),sho=UMBER));kr=cloth('ker',(.10,.092,.082),'f004',amt=0);w=words('dark');c1=cloth('tun',(.17,.135,.098),'f004',amt=0);c2=cloth('ssh',(.055,.070,.085),'f004',amt=0);gaiter(kr,1.40,1.53)
+        crossfront(c1,1,w,c2);tails_(c1,.70,.50,w,.45,c2);belt(rope,1.034,.012,None);sash(c2,1.054,4,.022);[cuffword(c1,w,s,1.10,1.36) for s in(1,-1)];[shins(kr,s,1.52,1.84,3) for s in(1,-1)];p,n=front(.09,1.045);ringclasp(p+n*.010,n,.022,iron);cell(bp(-.8,.020,1.01),A3(0,0,1),dr(-.8));scarf(kr,3,.016,1.555,.092);hat(r=.25,dz=.128,tilt=.27,rib=thread)
+        q_=plate('tab',H_,0,.50,1.030,.64,.060,cloth('apr',BONE,'f004',amt=0),.006,bot=-.02,dome=.004,rim=False,flare=.030,scal=.004,nu=49,nv=25);on_plate('rnT',q_,-.84,.84,.80,.93,w);c=A3(.30,-.10,.86) if False else handpt('L')[0]+A3(.02,-.02,-.16)
         n=26
         lathe('bas',c-A3(0,0,.10),c+A3(0,0,.085),[(0,.115),(.1,.125),(.6,.150),(1,.160),(1,.150),(.9,.145)],straw,40);[tube('basR',[c+A3(0,0,z)+A3(np.cos(a),np.sin(a),0)*(np.interp(z,[-.1,.085],[.120,.162])+.003*np.sin(a*24+k*np.pi)) for a in np.linspace(0,P2,120)[:-1]],.0042,straw,closed=True) for k,z in enumerate(np.linspace(-.09,.085,11))];tube('basH',[c+A3(.155*np.cos(a),0,.085+.13*np.sin(a)) for a in np.linspace(0,np.pi,24)],.007,straw)
         r=np.random.default_rng(3)
@@ -109,7 +113,7 @@ def zeku():
         for z in(1.395,1.33,1.265):lockat(-.085,z,1,.021)
     if FIT=='casual':                                       # a silk robe before noon, and somebody else's wine
         body('bm6','m_drink_idle',.35,cols=dict(top=BONE,slv=(.105,.0075,.013),col=BONE,leg=BLK,sho=(.03,.012,.012)));r=mat('robe',(.105,.0075,.013),.78,.25,.25,(1,.5,.5,1),.30,26,.15);skirt(r,.20,.62,1.1,wind=.5,rune=.070,edge=True,lining=mat('robeL',BLK,.5));sleeves(r,.012,.02,1.72);belt(r,1.034,.036,None);sash(r,1.05,2,.030)
-        RV=Vert(tree(pc['top'],pc['slv']),J['Neck'][0]*.5,.005,Zm(.90),Zm(1.56),sm=(2.2,1),mx=(5,3));RB=lambda a,z,o=0:RV(a,Zm(z),o);[plate('frt',RB,sd*(.38+1.40),1.40,1.548,1.02,.011,r,.006,rim=False,dome=0,nu=61,nv=31) for sd in(1,-1)];lp_=mat('lapM',BLK,.6);[ribbon('lap',[T_(sd*(.40+.10*t),1.47-.45*t,.024)[0] for t in np.linspace(0,1,30)],[T_(sd*.4,1.47-.45*t)[1] for t in np.linspace(0,1,30)],.046,.005,lp_) for sd in(1,-1)];cup('R',polish,.030,.070,(.10,.006,.012))
+        boots(lea);sk_=cloth('slk',(.40,.35,.27),av,.6,0,.3);crossfront(sk_,1,words('red'),cloth('slt',(.022,.018,.020),av,amt=0),o=.006);RV=Vert(tree(pc['top'],pc['slv']),J['Neck'][0]*.5,.005,Zm(.90),Zm(1.56),sm=(2.2,1),mx=(5,3));RB=lambda a,z,o=0:RV(a,Zm(z),o);[plate('frt',RB,sd*(.50+1.32),1.32,1.548,1.02,.022,r,.006,rim=False,dome=0,nu=61,nv=31) for sd in(1,-1)];lp_=mat('lapM',BLK,.6);[ribbon('lap',[RB(sd*(.50+.04*t),1.535-.50*t,.030)[0] for t in np.linspace(0,1,30)],[RB(sd*.5,1.535-.50*t)[1] for t in np.linspace(0,1,30)],.046,.005,lp_) for sd in(1,-1)];p,n=front(-.10,1.05);ringclasp(p+n*.012,n,.030);chainl(bp(-.35,.012),bp(.45,.012),.05,polish,.0055);cell(bp(.55,.024,1.00),A3(0,0,1),dr(.55),.060,.012);cup('R',polish,.030,.070,(.10,.006,.012))
 # ================================================================= SERGEANT: Dovi. The jacket is new. One lock
 def dovi():
     if FIT!='casual':
@@ -118,8 +122,10 @@ def dovi():
         skirt(W,.66,.45,.9,rune=.055);belt();cuirass(iron,low=1);collar(W,.056,.28);pauldron(-1,1,rune=False,big=.92);pauldron(1,1,rune=False,big=.92);[greave(s) for s in(1,-1)];[vambrace(s) for s in(1,-1)];lockat(-.003,1.34,1,.028);pouch(.8);pouch(-.8);pouch(-1.25);auto('R')
     if FIT=='formal':
         skirt(W,.34,.22,1.0,rune=.060,wind=.5);belt();collar(W,.062,.22);placket();buttons(.050,1.42,1.10,6);cape(W,1.7,P2-1.7,.92,lin,z0=1.50);[cuff(W,s,1.60,1.88) for s in(1,-1)];lockat(-.090,1.375,1,.023);baldric(lin,1,.034,.010)
-    if FIT=='casual':
-        body('m12','m_idle_neutral_07',.5,cols=dict(top=(.120,.105,.085),slv=(.120,.105,.085),inner=BONE,leg=(.062,.054,.046),sho=UMBER));boots(cloth('bt',UMBER,'m007',amt=0));scarf(cloth('scf',CRIM,'m007',amt=0),2,.014,1.535,.092)
+    if FIT=='casual':                                       # home for dinner: the coat his foster mother mended
+        body('m12','m_idle_neutral_07',.5,cols=dict(top=(.155,.085,.052),slv=(.155,.085,.052),inner=BONE,leg=(.055,.050,.046),sho=UMBER));boots(cloth('bt',UMBER,'m007',amt=0));w=words('pale');c1=cloth('jk',(.155,.085,.052),'m007',amt=0);c2=cloth('ink',INK,'m007',amt=0)
+        gaiter(cloth('gt',BONE,'m007',amt=0),1.42,1.535);crossfront(c1,1,w,c2);tails_(c1,.72,.42,w,.55,c2);belt(lea,1.034,.012,None);sash(c2,1.058,4,.026);[cuffword(c1,w,s) for s in(1,-1)];[shins(cloth('lwr',ASH,'m007',amt=0),s,1.36,1.84,5) for s in(1,-1)];scarf(cloth('scf',CRIM,'m007',amt=0),2,.015,1.530,.096);p,n=front(-.10,1.05);ringclasp(p+n*.010,n,.028);cell(bp(.8,.022,1.015),A3(0,0,1),dr(.8));slate(1)
+        for k in range(6):q,n=front(.085+.010*k,1.30-.012*k);q2,_=front(.098+.010*k,1.318-.012*k);tube('mnd',[q+n*.002,(q+q2)/2+n*.005,q2+n*.002],.0020,thread)
 # ================================================================= WATCHMAN: runic on the hem and nowhere else
 def helmet(m=iron):
     h=pc['head'];c=J['Head']+A3(0,.004,.075);D=Dome(tree(h),c,(0,0,1.));plate('hlm',D,0,np.pi*.999,.002,1.30,.013,m,dome=0,nu=73,nv=21,rim=False);tube('hlR',[D(a,1.30,.015)[0] for a in np.linspace(0,P2,73)[:-1]],.0032,rimI,closed=True)
@@ -134,15 +140,9 @@ def guard():
         headlocal(helmet);pouch(.8);pouch(-1.0);auto('R')
     if FIT=='formal':
         skirt(W,.55,.24,.95,rune=.050,wind=.4);belt();collar(W,.054,.24,rune=False);placket();buttons(.050,1.42,1.10,5);[cuff(W,s,1.66,1.88,rune=False) for s in(1,-1)]
-    if FIT=='casual':
-        body('m14','m_idle_neutral_06',.5,cols=dict(top=MOSS,slv=MOSS,leg=(.075,.062,.050),sho=UMBER));boots(cloth('bt',UMBER,'m012',amt=0))
-        for s in(1,-1):
-            for f in(1,-1):
-                P=[];Nn=[];tr=tree(pc['top'],pc['leg'])
-                for z in np.linspace(1.50,.985,44):
-                    h=tr.ray_cast(Vector((s*(.075+.012*(1.5-z)),-f*.6,Zm(z))),Vector((0,f,0)))
-                    if h[0]:P.append(np.array(h[0][:])+A3(0,-f*.004,0));Nn.append(A3(0,-f,0))
-                ribbon('brc',gaussian_filter(np.array(P),(2,0),mode='nearest'),Nn,.026,.0025,lea)
+    if FIT=='casual':                                       # a tradesman's clothes
+        body('m14','m_idle_neutral_06',.5,cols=dict(top=(.30,.255,.195),slv=(.30,.255,.195),leg=(.062,.054,.046),sho=UMBER));boots(cloth('bt',UMBER,'m012',amt=0));w=words('pale');c1=cloth('vst',(.040,.050,.036),'m012',amt=0);c2=cloth('ssh',CLAY,'m012',amt=0);sh_=cloth('shr',(.30,.255,.195),'m012',amt=0)
+        gaiter(sh_,1.43,1.545);crossfront(c1,-1,w,c2);tails_(c1,.68,.36,w,.5,c2);belt(lea,1.034,.012,None);sash(c2,1.060,5,.026);[cuffword(sh_,words('dark'),s,1.18,1.46) for s in(1,-1)];[shins(cloth('lwr',ASH,'m012',amt=0),s,1.36,1.84,5) for s in(1,-1)];p,n=front(.10,1.05);ringclasp(p+n*.010,n,.026);cell(bp(-.8,.022,1.01),A3(0,0,1),dr(-.8));cell(bp(-.98,.022,1.01),A3(0,0,1),dr(-.98),on=False);pouch(-1.35)
 # ================================================================= COURIER: lowest rank there is. The place for a badge is sewn shut
 def gapsewn(x=.095,z=1.36):
     for k in range(7):p,n=front(x-.030+.010*k,z);q,_=front(x-.026+.010*k,z-.020);tube('sew',[p+n*.002,(p+q)/2+n*.005,q+n*.002],.0020,thread)
@@ -155,4 +155,7 @@ def courier():
         pouch(.9)
     if FIT=='formal':
         gaiter(blkcl());plate('frt',T_,0,1.05,1.45,1.03,.010,W,.005,rim=False,dome=.004,nu=61,nv=31);skirt(W,.72,.40,.8,rune=None,wind=.4);belt();collar(W,.050,.28,rune=False);placket(.02);gapsewn();buttons(.0,1.24,1.08,3);ribbon('arm',[AR[1](a,.62,.004)[0] for a in np.linspace(0,P2,50)],[AR[1](a,.62)[1] for a in np.linspace(0,P2,50)],.045,.002,lin)
-    if FIT=='casual':body('f04','f_idle_neutral_08',.4,cols=dict(top=(.070,.080,.095),leg=(.16,.125,.085),sho=UMBER));scarf(lin,1,.013,1.500,.085)
+    if FIT=='casual':
+        body('f04','f_idle_neutral_08',.4,cols=dict(top=(.060,.076,.104),leg=(.115,.092,.066),sho=UMBER));w=words('pale');c1=cloth('tun',(.060,.076,.104),'f004',amt=0);c2=cloth('ssh',(.215,.165,.110),'f004',amt=0);gaiter(cloth('gt',CRIM,'f004',amt=0),1.40,1.535)
+        crossfront(c1,-1,w,c2);tails_(c1,.74,.55,w,.5,c2);belt(lea,1.034,.012,None);sash(c2,1.054,4,.022);[cuffword(c1,w,s,1.30,1.56) for s in(1,-1)];[shins(c2,s,1.52,1.84,3) for s in(1,-1)];p,n=front(-.085,1.045);ringclasp(p+n*.010,n,.024);slate(-1);cell(bp(.85,.020,1.01),A3(0,0,1),dr(.85))
+# ==== end
