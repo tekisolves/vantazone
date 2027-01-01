@@ -47,6 +47,7 @@ def cloth(name,col,av,rough=.92,amt=.8,sheen=.14):
     if amt and av!='m136':
         s=b.inputs['Base Color'].links[0].from_socket;t=N.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(lumtex(av),check_existing=True);t.image.colorspace_settings.name='Non-Color';g=N.nodes.new('ShaderNodeMath');g.operation='MULTIPLY';g.inputs[1].default_value=1.65;N.links.new(t.outputs[0],g.inputs[0]);p=N.nodes.new('ShaderNodeMath');p.operation='POWER';p.inputs[1].default_value=amt*1.6;N.links.new(g.outputs[0],p.inputs[0]);v=N.nodes.new('ShaderNodeVectorMath');v.operation='SCALE';N.links.new(s,v.inputs[0]);N.links.new(p.outputs[0],v.inputs['Scale']);N.links.new(v.outputs[0],b.inputs['Base Color'])
     return m
+WAISTS=dict(halla=.76,small=.76,courier=.76,miro=.82,tall=.80,zeku=.79,dovi=.83,guard=.81)   # waist / chest, per person
 def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     """a dressed, posed body in pieces: top, slv, hand, col, inner, leg, sho, skin, head"""
     global J,av,Zm,pc,kxy
@@ -69,7 +70,7 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
         if not ids:continue
         o=bd.copy();o.data=bd.data.copy();o.name=k;S.collection.objects.link(o);bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();ks=set(f for i in ids for f in I[i]);bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.index not in ks],context='FACES');bm.to_mesh(o.data);bm.free();pc[k]=o
     bpy.data.objects.remove(bd)
-    if 'slv' not in pc:                                   # arms off the body, so cloth can be laid under them
+    if 'slv' not in pc and FIT=='casual':                                   # arms off the body, so cloth can be laid under them
         o=pc['top'];q=o.copy();q.data=o.data.copy();q.name='slv';S.collection.objects.link(q)
         def onarm(p):
             for s_ in('L','R'):
@@ -92,6 +93,7 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     for o in pc.values():apply(o,'SUBSURF',levels=1)
     REF=[0,.107,.499,.895,1.015,1.168,1.321,1.418,1.521,1.587];hh=[0,(J['L Foot'][2]+J['R Foot'][2])/2,(J['L Calf'][2]+J['R Calf'][2])/2,J['Pelvis'][2],J['Spine'][2],J['Spine1'][2],J['Spine2'][2],(J['L UpperArm'][2]+J['R UpperArm'][2])/2,J['Neck'][2],J['Head'][2]]
     Zm=lambda z:float(np.interp(z,REF,hh)) if z<1.587 else hh[-1]+(z-1.587)*h
+    waist(float(os.environ.get('WAIST',WAISTS.get(WHO,.80))))
     # cloth
     cols=dict(cols or {})
     if 'top' in cols and 'slv' not in cols:cols['slv']=cols['top']
@@ -118,12 +120,32 @@ def oneside(sd,*k):
     for o in[pc[x] for x in k if x in pc]:
         n=len(vs);vs+=[tuple(map(float,x)) for x in V(o)];fs+=[tuple(n+i for i in p.vertices) for p in o.data.polygons if p.center.x*sd>0]
     return BVHTree.FromPolygons(vs,fs)
+def waist(ratio):
+    """Nip the torso in. The Rocketbox jackets hang like a box (waist as wide as the chest), and belts and sashes then add more.
+    ratio = waist width / chest width that we want. Chest and hips stay, only what is between them moves."""
+    if not ratio:return
+    tv=V(pc['top']);cx,cy=J['Spine1'][0],J['Spine1'][1];zs=np.linspace(Zm(.86),Zm(1.36),40);W=[];D=[]
+    for z in zs:
+        s=tv[abs(tv[:,2]-z)<.02];s=s[abs(s[:,0]-cx)<.25]
+        if len(s)<6:W.append(np.nan);D.append(np.nan);continue
+        W.append(np.ptp(np.percentile(s[:,0],[1,99])));D.append(np.ptp(np.percentile(s[:,1],[1,99])))
+    f=lambda a:gaussian_filter(np.interp(range(40),[i for i in range(40) if a[i]==a[i]],[x for x in a if x==x]),2);W,D=f(np.array(W)),f(np.array(D));cw,cd=W[-4:].mean(),D[-4:].mean()
+    n=(zs-zs[0])/(zs[-1]-zs[0])                           # 0 hip, 1 chest. the waist sits at .42 (1.07 m)
+    def want(r,hip):return np.interp(n,[0,.15,.33,.48,.78,1],[hip,(hip+r)/2+.03,r,r+.01,(1+r)/2+.02,1])
+    fx=np.minimum(1,cw*want(ratio,1.0)/W);fy=np.minimum(1,cd*want(ratio+.03,1.0)/D);e=ss(.80,1,n);fx,fy=[gaussian_filter(q,2)*(1-e)+e for q in(fx,fy)]
+    print('WAIST before %.2f after %.2f'%(W[17]/cw,(W*fx)[17]/cw))
+    for k,o in pc.items():
+        if k not in('top','inner','leg','skin'):continue
+        v=V(o);a=np.interp(v[:,2],zs,fx);b=np.interp(v[:,2],zs,fy)
+        q=np.interp(v[:,2],[Zm(.78),Zm(.86)],[0,1]);a=1+(a-1)*q;b=1+(b-1)*q      # fades out down the thigh
+        v[:,0]=cx+(v[:,0]-cx)*a;v[:,1]=cy+(v[:,1]-cy)*b;setV(o,v)
 def survey():
     """measure the body once, so everything after can be forged and cut to it"""
     global T_,H_,W_,AR,LG,tb
     g=lambda *k:tree(*[pc[x] for x in k if x in pc]);tb=g('top','slv','leg')
     c=J['Spine1'];cz=lambda V_:(lambda a,z,off=0:V_(a,Zm(z),off))
     T_=cz(Vert(g('top','inner'),J['Neck'][0]*.5,.005,Zm(.90),Zm(1.50),mx=5));H_=cz(Vert(g('top','leg'),0,0,Zm(.60),Zm(1.10),sm=(4,3),mx=9));W_=cz(Vert(g('top','slv','inner'),0,.01,Zm(.86),Zm(1.56),na=120,nt=60,sm=(3.5,1.2),mx=(9,3)))
+    global HB;hb=cz(Vert(g('top','leg'),0,0,Zm(.94),Zm(1.16),sm=(4,1),mx=(5,1)));HB=lambda a,z:hb(a,min(max(z,.95),1.15))
     AR={};LG={}
     for sd,s in((1,'L'),(-1,'R')):
         U,F,Hn=[J[s+' '+k] for k in('UpperArm','Forearm','Hand')];AR[sd]=Surf(g('slv' if 'slv' in pc else 'top','hand'),[U,F,Hn],(0,-1,0),(sd,0,0),start=.13)
@@ -150,10 +172,10 @@ def skirt(m,hem,gap=.5,wid=1.,zw=1.036,rune=None,edge=False,lining=None,wind=1.,
         for k in range(NV):h=lt.ray_cast(Vector((0,0,zz[k]))+d*.7,-d);LR[i,k]=.7-h[3] if h[0] else 0
     LR=gaussian_filter(maximum_filter(LR,size=(5,7),mode=('wrap','nearest')),(1.5,2),mode=('wrap','nearest'))
     for i,a in enumerate(AA):
-        r0=np.linalg.norm(H_(a,zw)[0][:2]);e=np.exp(-min(i,NU-1-i)/30.);u_=i/(NU-1)
+        r0=np.linalg.norm(HB(a,zw)[0][:2]);e=np.exp(-min(i,NU-1-i)/30.);u_=i/(NU-1)
         for k in range(NV):
             t=k/(NV-1);q=L/.7;r=r0+.006+(.040*ss(0,.2,t)+.060*t*q)*wid+q*sum(1.1*h*ss(t0,1,t)*(np.exp(-((a-c)/w)**2)*1.5-.12) for c,w,h,t0 in F)*wid**.5+.0035*np.sin(a*15+5*t)*t+e*.035*t**2*q
-            lr=LR[int(a/P2*60)%60,k]+.012;r=np.logaddexp(r*90,lr*90)/90
+            lr=LR[int(a/P2*60)%60,k]+.014+max(0,.050*np.cos(a)-.055*np.sin(a))*t**2*q*wind;r=np.logaddexp(r*90,lr*90)/90
             r-=.008*ss(P2-gap-.02,P2-gap+.15,a)*(lap>0);z=zz[k]+(.020*t*t*np.sin(a+.6)+ragged*t**6*(np.sin(a*23)*.5+np.sin(a*41+1)*.5+np.sin(a*9)))*1;G[i,k]=[r*np.sin(a)+.055*t**2*q*wind,-r*np.cos(a)*(1+.06*t)+.050*t**2*q*wind,z]
     G=gaussian_filter(G,(1.4,1.4,0),mode='nearest');o=mk(name,G.reshape(-1,3),[(i*NV+k,i*NV+k+1,(i+1)*NV+k+1,(i+1)*NV+k) for i in range(NU-1) for k in range(NV-1)],[m,lining or lin])
     if np.mean([np.dot(p.normal[:2],p.center[:2])>0 for p in o.data.polygons])<.5:o.data.flip_normals()
@@ -178,9 +200,9 @@ def cape(m,a0,a1,z1,lining=None,o=.012,rune=None,name='cloak',ragged=0,z0=1.535,
     return G
 def belt(m=lea,z=1.034,w=.050,buckle=polish,o=.010):
     global bp,dr
-    an=np.linspace(0,P2,121);br=np.array([np.linalg.norm(H_(a,z)[0][:2]) for a in an])+o
+    an=np.linspace(0,P2,121);br=np.array([np.linalg.norm(HB(a,z)[0][:2]) for a in an])+o*.6
     for o_ in O:
-        if o_.name.startswith('tails'):
+        if o_.name.startswith(('tails','frt')):
             bt=tree(o_)
             for i,a in enumerate(an):
                 h=bt.ray_cast(Vector((np.sin(a)*.6,-np.cos(a)*.6,Zm(z)-.008)),Vector((-np.sin(a),np.cos(a),0)))
@@ -189,7 +211,8 @@ def belt(m=lea,z=1.034,w=.050,buckle=polish,o=.010):
     ribbon('belt',[bp(a) for a in an],[dr(a) for a in an],w,.005,m);[ribbon('bst',[bp(a,.0052)+A3(0,0,q*(w/2-.005)) for a in an],[dr(a) for a in an],.0024,.0010,rimI) for q in(-1,1)]
     if buckle:c=bp(0,.007);[tbox('bk',c+A3(x0,0,z0_),c+A3(x1,0,z1_),.006,.006,.006,.006,buckle,up=(0,-1,0),bev=.001) for x0,z0_,x1,z1_ in((-.026,.030,.026,.030),(-.026,-.030,.026,-.030),(-.026,-.03,-.026,.03),(.026,-.03,.026,.03),(0,-.03,0,.03))]
 def sash(m,z=1.05,n=4,w=.026):
-    for k in range(n):ribbon('sash',[bp(a,.004+.0012*k,z-.016*k+.008*np.sin(a*2+k)) for a in np.linspace(0,P2,121)],[dr(a) for a in np.linspace(0,P2,121)],w,.006,m)
+    nb=[x.name for x in S.collection.objects if x.name.split(".")[0]=="bk"];[bpy.data.objects.remove(bpy.data.objects[q]) for q in nb]      # the sash covers the buckle
+    for k in range(n):ribbon('sash',[bp(a,.002+.0008*k,z-.016*k+.008*np.sin(a*2+k)) for a in np.linspace(0,P2,121)],[dr(a) for a in np.linspace(0,P2,121)],w,.004,m)
 def baldric(m,sd=1,w=.050,o=.010,buckle=True,th=.004):
     """a strap or a sash from one shoulder to the other hip, front and back"""
     for f in(1,-1):
