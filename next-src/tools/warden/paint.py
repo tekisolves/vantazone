@@ -30,7 +30,7 @@ def sky(h,w,hor):
 def run(src,out,mode,exp=1.0,hor=.56):
     d=read(src);rgba=d['Combined'];h,w=rgba.shape[:2];k=w/1600 if mode=='hero' else w/1100
     a=rgba[...,3:4];rgb=rgba[...,:3]/np.maximum(a,1e-4)*(a>1e-3);z=d['Depth'].reshape(h,w);nr=np.stack([d['NormalX'],d['NormalY'],d['NormalZ']],-1);mi=np.round(d['Material'].reshape(h,w)).astype(int);ids=json.load(open(src[:-4]+'.json'));inv={v:n for n,v in ids.items()}
-    env=np.isin(mi,[v for n,v in ids.items() if n.split('.')[0] in('stone','wallS','timber','clay','roof','ban','lamp')]);man=(a[...,0]>.4)&~env;hairy=np.isin(mi,[ids[n] for n in('silver','grey') if n in ids]);skin=np.isin(mi,[v for n,v in ids.items() if n.endswith('_head')])
+    env=np.isin(mi,[v for n,v in ids.items() if n.split('.')[0] in('stone','wallS','timber','clay','roof','ban','lamp')]);man=(a[...,0]>.4)&~env;hairy=np.isin(mi,[ids[n] for n in('silver','grey','mane') if n in ids]);skin=np.isin(mi,[v for n,v in ids.items() if n.endswith('_head')])
     c=rgb*exp;L=c@np.array([.25,.6,.15],'f4');c=c*(1/(1+.42*np.maximum(L-.35,0)))[...,None]        # the light rolls off, it never burns
     bn=np.isin(mi,[v for n,v in ids.items() if n.split('.')[0]=='ban'])[...,None];c=c*(1-.52*bn)
     c=np.clip(c,0,1.2)**(1/2.2);lum=c@np.array([.3,.59,.11],'f4')
@@ -49,8 +49,8 @@ def run(src,out,mode,exp=1.0,hor=.56):
     zz=np.where(a[...,0]>.4,z,60.);lz=np.log(np.maximum(zz,.1));e1=np.maximum(abs(cv2.Sobel(lz,cv2.CV_32F,1,0)),abs(cv2.Sobel(lz,cv2.CV_32F,0,1)))/8
     e1=ss(.004,.012,e1)*man+ss(.02,.06,e1)*env*.6
     nn=nr.astype('f4').copy();nn[hairy]=0;e2=sum(np.hypot(cv2.Sobel(nn[...,i],cv2.CV_32F,1,0),cv2.Sobel(nn[...,i],cv2.CV_32F,0,1)) for i in range(3))/8;e2=ss(.16,.42,e2)*(man*.55+env*.28)*(~hairy)
-    hm=cv2.dilate(hairy.astype('u1'),np.ones((3,3)));e1=e1*(1-.75*hm)
-    mm_=mi.astype('f4');e3=((abs(cv2.Sobel(mm_,cv2.CV_32F,1,0))+abs(cv2.Sobel(mm_,cv2.CV_32F,0,1)))>.5)*man*.6*(1-hm)
+    hm=cv2.dilate(hairy.astype('u1'),np.ones((3,3)));hm2=cv2.erode(cv2.morphologyEx(hairy.astype('u1'),cv2.MORPH_CLOSE,np.ones((max(5,round(9*k)),)*2)),np.ones((3,3)));e1=e1*(1-.75*hm)*(1-.93*hm2);e2=e2*(1-hm2)
+    mm_=mi.astype('f4');e3=((abs(cv2.Sobel(mm_,cv2.CV_32F,1,0))+abs(cv2.Sobel(mm_,cv2.CV_32F,0,1)))>.5)*man*.6*(1-hm)*(1-hm2)
     ink=np.maximum(np.maximum(e1,e2),e3).astype('f4');ink=gaussian_filter(ink,.55*max(k,.6));ink*=(.72+.28*noise(h,w,34*k,11));ink=np.clip(ink,0,1)[...,None];p=p*(1-.80*ink)+pal('#14121a')*.80*ink
     # strokes in the shade, the way the Runner is drawn
     Y,X=np.mgrid[0:h,0:w].astype('f4');wob=noise(h,w,40*k,12)*1.1;st=((X*.80+Y*.60)/(6.2*k)+wob*.5)%1;l2=p@np.array([.3,.59,.11],'f4');hs=ss(.30,.45,abs(st-.5))*ss(-.2,.9,noise(h,w,26*k,13));dk=ss(.22,.05,l2)*man*(~hairy)

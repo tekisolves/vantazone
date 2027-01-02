@@ -1,0 +1,1 @@
+AK_44_MouthSmileLeft:.30,AK_45_MouthSmileRight:.38,AK_07_CheekSquintLeft:.35,AK_08_CheekSquintRight:.35,AU_01_InnerBrowRaiser:.35

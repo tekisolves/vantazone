@@ -26,3 +26,10 @@ Asked for by Khaya: two hidden, masked guards near the Warden at all times besid
 - Khaya: everyone was big at the waist, and he wants some chubby characters, well balanced and beautiful.
 - `BUILD` in `crew.py` gives each person a body (chest, waist, hip, belly, limb, cheek). Change a number there, then run `all.sh who`. Dovi is big and round, the courier full and curvy, the rest slim at the waist. The Warden is not built here and was not changed.
 - `full.sh` draws everything again (about an hour and a half), `tail.sh` only the courier and the ranks, `pack.py` packs the showcase.
+
+## 2 Jan 2027: the Voice, first draft (pictures only, nothing here is in the game)
+- `crew_voice.py`: his clothes, hair, beard, staff, key, beads and Hena's mane. `python3 voice_skins.py` once, then `FACE="$(cat face.txt)" python3 crew.py voice duty|casual|edge`.
+- The Edge picture: `OUT=_A AN=m_idle_touch_face_02 FR=.42` in front, with the worried face: `AU_01_InnerBrowRaiser:1.0,AK_21_EyeWideLeft:.7,AK_22_EyeWideRight:.7,AK_25_JawOpen:.10`.
+- `final.sh` renders and paints everything, `mkvoice.py` lays out the sheet. Base: Microsoft Rocketbox (MIT), Male_Adult_02 body, Military_Male_04 head.
+- `paint.py` now keeps ink lines out of the inside of hair. `paint_crew.py` knows vanta blue (materials called cellBlue).
+- Known: his fingers don't close round the staff; speckles in the shaded back hair; one loose bead sits on the sash. Far too heavy for the phone.

@@ -27,7 +27,7 @@ BASE={'fire':('Professions/Fire_Male_05','m136',dict(top=[0],slv=[1,4],hand=[2,5
 'm12':('Adults/Male_Adult_12','m007',dict(top=[2,3],inner=[4],slv=rr(5,8),leg=[0,1],sho=rr(9,12),hand=[13,14])),
 'gar':('Professions/Gardener_Male_01','m106',dict(top=[2,3,5,6,7,8,9],slv=[4,10],inner=[11,12,13],leg=[0,1],hand=[14,15],sho=rr(16,21))),
 'm14':('Adults/Male_Adult_14','m012',dict(top=[0,5,6,7,8],slv=[1,3],leg=[2,4],sho=rr(9,12),hand=[13,14]))}
-HEADS=dict(halla='Adults/Female_Adult_17',miro='Professions/Business_Male_02',zeku='Adults/Male_Adult_02',dovi='Adults/Male_Adult_12',guard='Adults/Male_Adult_10',courier='Professions/Business_Female_01',tall='Adults/Male_Adult_20',small='Adults/Female_Adult_08')
+HEADS=dict(halla='Adults/Female_Adult_17',miro='Professions/Business_Male_02',zeku='Adults/Male_Adult_02',dovi='Adults/Male_Adult_12',guard='Adults/Male_Adult_10',courier='Professions/Business_Female_01',tall='Adults/Male_Adult_20',small='Adults/Female_Adult_08',voice='Professions/Military_Male_04')
 def frozen(o,keep,name):
     dg=bpy.context.evaluated_depsgraph_get();me=bpy.data.meshes.new_from_object(o.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg);me.transform(o.matrix_world);n=bpy.data.objects.new(name,me);S.collection.objects.link(n)
     for a in list(me.attributes):
@@ -48,7 +48,7 @@ def cloth(name,col,av,rough=.92,amt=.8,sheen=.14):
         s=b.inputs['Base Color'].links[0].from_socket;t=N.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(lumtex(av),check_existing=True);t.image.colorspace_settings.name='Non-Color';g=N.nodes.new('ShaderNodeMath');g.operation='MULTIPLY';g.inputs[1].default_value=1.65;N.links.new(t.outputs[0],g.inputs[0]);p=N.nodes.new('ShaderNodeMath');p.operation='POWER';p.inputs[1].default_value=amt*1.6;N.links.new(g.outputs[0],p.inputs[0]);v=N.nodes.new('ShaderNodeVectorMath');v.operation='SCALE';N.links.new(s,v.inputs[0]);N.links.new(p.outputs[0],v.inputs['Scale']);N.links.new(v.outputs[0],b.inputs['Base Color'])
     return m
 BUILD=dict(                                               # one body each. Halla: strong. Miro: slight. The tall one: lean. Dovi: big and round. Courier: full and curvy
-    halla=dict(waist=.76),miro=dict(waist=.80),tall=dict(waist=.78),small=dict(waist=.75),zeku=dict(waist=.79),guard=dict(waist=.79),
+    halla=dict(waist=.76),voice=dict(waist=.86,chest=1.0),miro=dict(waist=.80),tall=dict(waist=.78),small=dict(waist=.75),zeku=dict(waist=.79),guard=dict(waist=.79),
     dovi=dict(chest=1.10,waist=1.02,hip=1.03,belly=.055,limb=1.13,cheek=.0085,seat=.012),
     courier=dict(chest=1.10,waist=.84,hip=1.25,belly=.026,limb=1.32,cheek=.0115,seat=.004))
 def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
@@ -296,7 +296,7 @@ def greave(sd,m=iron,knee=True):
     plate('gr',LG[sd],.05,1.45,1.14,1.74,.010,m,dome=.006,ridge=.010,bot=.05,nv=23)
     if knee:plate('kn',LG[sd],.05,1.0,.89,1.10,.014,m,dome=.016,ridge=.008,nv=17)
 def front(x,z,names=None):
-    al=tree(*[o for o in O if o.type=='MESH' and o.name.split('.')[0] in('top','inner','tails','brs','ab0','ab1','ab2','belt','col','cloak','collarN','frt','gait')]);h=al.ray_cast(Vector((x,-1,Zm(z))),Vector((0,1,0)));n=np.array(h[1][:]);n=n*np.sign(-n[1]);return np.array(h[0][:]),n
+    al=tree(*[o for o in O if o.type=='MESH' and o.name.split('.')[0] in('top','inner','tails','brs','ab0','ab1','ab2','belt','col','cloak','collarN','frt','gait','coat','yoke','shawl')]);h=al.ray_cast(Vector((x,-1,Zm(z))),Vector((0,1,0)));n=np.array(h[1][:]);n=n*np.sign(-n[1]);return np.array(h[0][:]),n
 def lockat(x,z,st=0,r=.020):p,n=front(x,z);n=n*.6+A3(0,-.4,0);lock(p+n/np.linalg.norm(n)*.004,n,st,r)
 def buttons(x=.045,z0=1.43,z1=1.09,n=6,m=polish,r=.0075):
     for z in np.linspace(z0,z1,n):
@@ -378,6 +378,7 @@ def hat(m=straw,r=.27,hh=.105,dz=.135,tilt=.16,rib=None):
 exec(open('crew_mask.py').read())
 exec(open('crew_vanta.py').read())
 exec(open('crew_people.py').read())
+exec(open('crew_voice.py').read())
 globals()[WHO]()
 for o in list(O):
     if o.type=='EMPTY':bpy.data.objects.remove(o)

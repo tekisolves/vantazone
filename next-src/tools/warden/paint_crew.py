@@ -2,7 +2,7 @@
 import re
 src=open('/home/claude/w/paint.py').read().split("if __name__")[0]
 src=src.replace("def run(src,out,mode,exp=1.0,hor=.56):","def run(src,out,mode,exp=1.0,hor=.56,cx=.5,fy=.89,hd_=.17):")
-src=src.replace("in('stone','wallS'","in('sealG','stone','wallS'").replace("'silver','grey') if n in ids])","'silver','grey') if n in ids])\n    emb=np.isin(mi,[v for n,v in ids.items() if n.startswith('ember') and 'Lo' not in n]);seal=np.isin(mi,[v for n,v in ids.items() if n.startswith('sealG')])",1)
+src=src.replace("in('stone','wallS'","in('sealG','stone','wallS'").replace("'silver','grey','mane') if n in ids])","'silver','grey','mane') if n in ids])\n    emb=np.isin(mi,[v for n,v in ids.items() if n.startswith('ember') and 'Lo' not in n]);seal=np.isin(mi,[v for n,v in ids.items() if n.startswith('sealG')])",1)
 # ember keeps its colour: crimson with a hot heart, never pink
 src=src.replace("    c=np.clip(c,0,1.2)**(1/2.2)","    E_=np.clip(rgb[...,0]/6.,0,1)[...,None];hot=np.array([.62,.012,.020],'f4')*(1-E_)+np.array([1.05,.16,.10],'f4')*E_;fe_=np.isin(mi,[v for n,v in ids.items() if n.split('.')[0] in('warIron','legSteel','rimIron')])[...,None];c=np.where(fe_,c*np.array([.60,.62,.68],'f4'),c);c=np.where(emb[...,None],hot,c);sl=np.clip(rgb[...,0]*.5,0,1)[...,None]\n    c=np.clip(c,0,1.2)**(1/2.2)",1)
 src=src.replace("bg=sky(h,w,h*hor)","bg=sky(h,w,h*hor);bg=bg*np.array([.93,.90,.93],'f4')*(1-.30*ss(.6,0,np.mgrid[0:h,0:w][0]/h)[...,None]);c=c*(1-.08*env[...,None])")
@@ -32,6 +32,6 @@ src=src.replace("    p=np.clip(p,0,1);Image","""    gm=np.clip((emb*np.clip(rgb[
     p=np.clip(p,0,1);Image""",1)
 import os
 if os.environ.get('PK'):src=src.replace("else w/1100","else "+os.environ['PK'])
-src=src.replace("    p=np.clip(p,0,1);Image","    tl=np.isin(mi,[v for n,v in ids.items() if n.startswith('cellTeal')]).astype('f4');p=p*(1-tl[...,None])+np.array([.44,.95,.87],'f4')*tl[...,None]\n    for s_,a_ in((2.5,.7),(9,.8)):p=p+gaussian_filter(tl,s_*k)[...,None]*a_*np.array([.20,.62,.60],'f4')\n    p=np.clip(p,0,1);Image",1)
+src=src.replace("    p=np.clip(p,0,1);Image","    tl=np.isin(mi,[v for n,v in ids.items() if n.startswith(('cellTeal','cellBlue'))]).astype('f4');BL=any(n.startswith('cellBlue') for n in ids);p=p*(1-tl[...,None])+np.array([.16,.60,.98] if BL else [.44,.95,.87],'f4')*tl[...,None]\n    for s_,a_ in((2.5,.7),(9,.8)):p=p+gaussian_filter(tl,s_*k)[...,None]*a_*np.array([.06,.34,.80] if BL else [.20,.62,.60],'f4')\n    p=np.clip(p,0,1);Image",1)
 exec(src)
 if __name__=='__main__':run(sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]) if len(sys.argv)>4 else 1.)
