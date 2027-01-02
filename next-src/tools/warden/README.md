@@ -26,3 +26,9 @@ Asked for by Khaya: two hidden, masked guards near the Warden at all times besid
 - Khaya: everyone was big at the waist, and he wants some chubby characters, well balanced and beautiful.
 - `BUILD` in `crew.py` gives each person a body (chest, waist, hip, belly, limb, cheek). Change a number there, then run `all.sh who`. Dovi is big and round, the courier full and curvy, the rest slim at the waist. The Warden is not built here and was not changed.
 - `full.sh` draws everything again (about an hour and a half), `tail.sh` only the courier and the ranks, `pack.py` packs the showcase.
+
+## 2 Jan 2027: the Watch on the island, their bases and how they police
+- `island/`: the showcase page (open through any small web server). `island/watch.js` holds the places in the game's own tiles (Signals, posts, masts, patrol routes), ready for the game.
+- `bases/`: `base_kit.py` the shared parts, `base_low.py` the Low Keep, `base_sets.py` the other six places, `paint_base.py` the painting, `finalb.sh` runs them all. `hm.mjs` reads the real land, `mkmap.py` draws the map, `cost3.py` measures a trooper.
+- Measured on the phone setting: one trooper today draws 41,581 triangles at 15 m or closer. Plan: 1,200 in the Watch, 300 above, at most 60 drawn (5 x 4,000, 10 x 1,200, 45 x 200 = 41,000).
+- Shrinking the painted watchman by machine (`crowd.py`) is fine for crowds in pictures, not for the game: below 20,000 triangles he tears.

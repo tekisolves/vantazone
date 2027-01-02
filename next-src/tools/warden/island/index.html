@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Watch on the island</title>
+<style>
+@font-face{font-family:D;src:url(display-600.woff2);font-weight:600}@font-face{font-family:D;src:url(display-800.woff2);font-weight:800}@font-face{font-family:V;src:url(vantic.woff2)}
+:root{color-scheme:light;--bone:#b9b0a1;--pale:#d8cfbf;--ink:#1c1a22;--red:#7d1620;--ember:#e2552c;--gap:clamp(52px,8vw,104px)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bone);color:var(--ink);font:600 17px/1.5 D,"Arial Narrow",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0;text-wrap:balance}h1{font-size:clamp(42px,9vw,92px)}h2{font-size:clamp(30px,5.4vw,50px)}h3{font-size:20px;color:var(--red)}p{margin:0;max-width:62ch}ul{margin:0;padding:0;list-style:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}:is(button,a,canvas):focus-visible{outline:3px solid var(--ember);outline-offset:2px}a{color:inherit}
+.in{max-width:1180px;margin:0 auto;padding:var(--gap) max(5vw,18px)}.dark{background:var(--ink);color:var(--pale)}.dark h3{color:#ff9d7d}.pale{background:var(--pale)}
+.v{font:400 26px/1 V;color:var(--ember);display:block;margin-bottom:10px}.lead{font-size:clamp(19px,2.4vw,23px);line-height:1.4;margin-top:14px}
+#top{position:relative;background:#2a2732;color:#f6ead9}#top img{display:block;width:100%;height:min(92svh,62vw);min-height:520px;object-fit:cover;object-position:50% 42%}
+#top div{position:absolute;inset:auto 0 0;padding:120px max(5vw,18px) 34px;background:linear-gradient(transparent,#1c1a22e8)}#top p{font-size:clamp(20px,2.8vw,28px);line-height:1.3;max-width:30ch;margin-top:10px}
+#n{display:grid;grid-template-columns:repeat(4,auto);gap:18px clamp(20px,5vw,64px);justify-content:start;margin:34px 0 0}#n b{display:block;font-size:clamp(38px,7vw,72px);line-height:1;color:var(--red)}#n span{display:block;max-width:15ch;line-height:1.3;margin-top:4px}
+#map{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(20px,3vw,44px);align-items:start;margin-top:30px}#cv{display:block;width:100%;aspect-ratio:1;background:#16161e;touch-action:manipulation;cursor:crosshair}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:8px 16px;background:#36323f;color:#f2eadb}.seg button[aria-pressed=true]{background:#f2eadb;color:var(--ink)}.seg button.go{background:#a82b22}
+#here{margin-top:22px;min-height:8.2em}#here b{font-size:30px;line-height:1.1;display:block;color:#ffc9a8}#log{margin-top:16px;border-top:2px solid #57505f;padding-top:12px;min-height:11em}#log li{padding:3px 0}#log li:last-child{color:#ffc9a8}
+#key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:15px}#key i{display:inline-block;width:10px;height:10px;margin-right:7px}
+table{border-collapse:collapse;width:100%;margin-top:26px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:10px 14px 10px 0;border-bottom:2px solid #1c1a2230;vertical-align:top;font-weight:600}th{color:var(--red)}td:nth-child(2),th:nth-child(2){text-align:right;white-space:nowrap}tfoot td{border:0;font-weight:800;font-size:20px}
+.base{background:var(--pale)}.base:nth-of-type(even){background:var(--bone)}.base img,.full{display:block;width:100%;height:auto}.base .in{padding-top:30px;padding-bottom:clamp(44px,6vw,80px)}.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px clamp(22px,4vw,52px);margin-top:24px}.base .v{color:var(--red)}.cols h3{margin-bottom:5px}
+#steps{counter-reset:s;margin-top:30px}#steps li{display:grid;grid-template-columns:64px minmax(0,4fr) minmax(0,7fr);gap:6px 24px;padding:18px 0;border-top:2px solid #57505f}#steps b{font-size:24px;line-height:1.15}#steps i{font:800 44px/1 D;color:#ff7a4d;font-style:normal}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(28px,5vw,72px);margin-top:28px}.li li{padding:7px 0;max-width:60ch}.li li b{color:var(--red)}.dark .li li b{color:#ffc9a8}
+.bar{margin-top:16px}.bar span{display:flex;justify-content:space-between;gap:12px}.bar div{position:relative;height:28px;background:#1c1a2222;margin-top:4px;display:flex;overflow:hidden}.bar i{display:block;height:100%}.bar u{position:absolute;right:0;top:0;bottom:0;width:3px;background:var(--red)}.sm{font-size:15px;line-height:1.45}
+@media(max-width:760px){#n{grid-template-columns:repeat(2,auto)}#map,.two,.cols{grid-template-columns:minmax(0,1fr)}#steps li{grid-template-columns:44px minmax(0,1fr)}#steps p{grid-column:2}#top img{height:84svh;object-position:46% 40%}.hide{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header id="top"><img src="low.jpg" alt="The underside of the island at dusk: five floors of lit windows and six towers hang from the rock, with patrol boats in the air and cloud below"><div><h1>The Watch on the island</h1><p>For every one you see, three more are under your feet.</p></div></header>
+
+<section><div class="in"><h2>How many</h2><p class="lead">1,200 in all, split into four watches of 300, one for each time of day the game already has. One watch is above. Three are below, in the Low Keep, which hangs under the island where nobody on top can see it.</p>
+<div id="n"><div><b>1,200</b><span>in the Watch</span></div><div><b>300</b><span>above ground, always</span></div><div><b>60</b><span>drawn on your phone, at most</span></div><div><b>5</b><span>close up at once</span></div></div>
+<p style="margin-top:30px">The town is told there are 300, and that the floors underneath are storerooms. Miro does the soup order. He knows it isn't for 300.</p></div></section>
+
+<section class="dark"><div class="in"><h2>All of them, moving</h2><p class="lead">This is the real island from the game. Tap anywhere to stand there. Then look below, change the watch, or set off the alarm.</p>
+<div id="map"><canvas id="cv" width="1000" height="1000" role="img" aria-label="Map of the island with every member of the Watch as a moving dot" tabindex="0"></canvas>
+<div><div class="seg" role="group" aria-label="Map view"><button id="up" aria-pressed="true">Above</button><button id="dn" aria-pressed="false">Below</button></div><div class="seg" style="margin-top:8px"><button id="ch">Change the watch</button><button id="al" class="go">Set off the alarm</button></div>
+<div id="here" aria-live="polite"></div><ul id="log" aria-live="polite"></ul></div></div><div id="key"></div></div></section>
+
+<section class="pale"><div class="in"><h2>Where the 300 stand</h2><table><thead><tr><th>Place</th><th>People</th><th class="hide">How it adds up</th></tr></thead><tbody id="tb"></tbody><tfoot><tr><td>Above ground</td><td id="sum"></td><td class="hide"></td></tr></tfoot></table>
+<p style="margin-top:24px">The other 900: 300 dressed and waiting by the lifts, 300 at work, 300 asleep.</p></div></section>
+
+<div id="bases"></div>
+
+<section class="dark"><img class="full" src="stop.jpg" alt="A sergeant and two watchmen stop a man in the street to check his papers, while a patrol of three waits by the gate"><div class="in"><h2>How they police</h2><p class="lead">They walk in threes. The Eye looks far. The Hand stands close. The Book does the talking and writes your name down.</p>
+<ol id="steps" style="padding:0;list-style:none">
+<li><i>1</i><b>They nod</b><p>You belong here. Halla's people say good morning. Zeku's don't.</p></li>
+<li><i>2</i><b>They look</b><p>You ran, climbed or carried something odd. A lamp turns and follows you for six seconds. Stand still or walk, and it turns away.</p></li>
+<li><i>3</i><b>They stop you</b><p>Two stand, one asks. Show the satchel, talk, pay if it's one of Zeku's, or run.</p></li>
+<li><i>4</i><b>They call</b><p>The nearest mast lights. The light runs from mast to mast, so you can see the news travel. The three closest patrols come. Break the mast before the light leaves it and nobody hears.</p></li>
+<li><i>5</i><b>They close</b><p>Gates shut and the lifts open. Twelve more come up, and twelve more after that. Only five reach you at a time and only two attack at once, which is already a rule in the game. Jam the lift to end it.</p></li>
+<li><i>6</i><b>They send someone</b><p>Dovi, if they want you back. Zeku, if they don't. The En Dasu, if nobody is meant to know.</p></li></ol>
+<p>Get out of sight and it drops one step every 20 seconds. They search the last place they saw you, not where you are.</p>
+<div class="two"><div><h3>The rules everyone lives under</h3><ul class="li"><li>Nobody past the rim wall after the last bell.</li><li>Long spells and float cores need a licence.</li><li>Nobody touches a lock.</li><li>A child who can speak to the vanta is written down.</li></ul></div>
+<div><h3>Good and bad on the same street</h3><ul class="li"><li>They light the lamps, carry the shopping and pull people back from the edge.</li><li>Parents still pull children indoors when they pass.</li><li>Dovi's beat in the lower town is the safest on the island. Zeku's docks cost you money.</li></ul></div></div></div></section>
+
+<section><div class="in"><h2>How you know there are more below</h2><p class="lead">Nobody says it. You work it out.</p><div class="two">
+<ul class="li"><li><b>The lifts come up full.</b> Squads rise out of the ground. Nobody ever appears from thin air.</li><li><b>Boots under the grates.</b> Stand still in the street and you hear marching, and light comes up through the slots.</li><li><b>The change of watch.</b> At each bell 300 go down and 300 others come up, in about a minute.</li></ul>
+<ul class="li"><li><b>The numbers on their collars.</b> There are only meant to be 300 of them. You meet number 1,142.</li><li><b>Too much soup.</b> The carts going down carry enough for an army.</li><li><b>Then you fall.</b> The first time you glide under the rim you look back, and there are a thousand lit windows.</li></ul></div></div></section>
+
+<section class="pale"><div class="in"><h2>Keeping your phone happy</h2><p class="lead">I measured the game. One of today's troopers costs 41,581 triangles up close. Sixty of the new Watch would cost 41,000.</p>
+<div class="two"><div id="cost"></div><div><h3>How sixty fit</h3><ul class="li"><li><b>5 close, within 15 m.</b> Full bodies that think and fight. 4,000 triangles each.</li><li><b>10 in the middle, to 45 m.</b> Simpler bodies that walk their round. 1,200 each.</li><li><b>45 far off, to 150 m.</b> Small figures, all drawn together in one or two goes. 200 each.</li><li><b>The other 1,140.</b> Just a line in a list: where they are and where they're going.</li></ul></div></div>
+<h3 style="margin-top:44px">Room for everyone else</h3><p>Each bar is what your phone may draw at once, 320,000 triangles. The space is kept for 54 townspeople, couriers and Choir beside the 60.</p><div id="room"></div>
+<p style="margin-top:18px">Two places are already too full: City Plaza and the deep woods. Until they are slimmed down, the plaza gets about 25 of the Watch and the woods get one patrol of three.</p>
+<p class="sm" style="margin-top:26px">Counted on the phone setting with nobody else in view. It counts the work, it isn't a test on a real phone. The light bodies don't exist yet: I tried shrinking the painted watchman by machine and he fell apart, so he has to be built by hand.</p></div></section>
+
+<section class="dark"><div class="in"><h2>What the big games do</h2><ul class="li" style="margin-top:22px"><li><b>Assassin's Creed Unity</b> keeps at most 40 people thinking for themselves. Past 12 m they get simpler, and past 40 m simpler again. <a href="https://game.watch.impress.co.jp/docs/news/20150307_691715.html">Report from Ubisoft's GDC talk</a></li><li><b>Assassin's Creed Origins</b> keeps everyone living their day even when you're far away, but only checks on them every 5 to 15 seconds. <a href="https://news.ubisoft.com/en-us/article/1fBJdvSr4f7pMNH3EQ8Z2Y/assassins-creed-origins-building-living-worlds-through-artificial-intelligence">Ubisoft</a></li><li><b>Open world bases</b> are built to be entered from any side. Every base here has at least three ways in. <a href="https://www.gdcvault.com/play/1023550/Level-Design-Workshop-360-Approach">GDC, the 360 approach</a></li><li><b>Babylon.js</b>, the engine we use, can store a walk in a picture so hundreds can share it. <a href="https://doc.babylonjs.com/features/featuresDeepDive/animation/baked_texture_animations">Babylon.js guide</a></li></ul></div></section>
+<script src="watch.js"></script></body></html>
