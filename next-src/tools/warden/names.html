@@ -1,0 +1,4 @@
+<style>@font-face{font-family:V;src:url(vantic.woff2)}body{margin:0;background:#000}</style><canvas id=c width=2000 height=2400></canvas><script>
+document.fonts.load("80px V").then(()=>{const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';g.font='132px V';g.textAlign='left';g.textBaseline='middle';
+const A='selu ilise tomasu saru nema kelo vira odani lumi reno sita mava toru yelena hosi adeli kana miro velu esa noru dani tave koru sama leni ruva oti hela mika soru vane tili yoru nali keta ruma siva lota hani veru velu'.split(' ');
+A.forEach((w,i)=>{const r=Math.floor(i/3),k=i%3;let n=w.replace(/^([aeiou])/,"'$1");g.save();g.translate(90+k*640,110+r*160);g.rotate((Math.sin(i*7.3))*.018);g.globalAlpha=1;g.fillText(n,0,0);g.restore()});document.title=A.length})</script>

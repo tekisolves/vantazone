@@ -9,6 +9,8 @@ for a in sys.argv[7:]:
         if o.name not in S.collection.objects:S.collection.objects.link(o)
         if o.parent is None:o.parent=e
     e.location.x=x;e.rotation_euler.z=r
+for o in O:
+    if o.name.split('.')[0] in('stS','stB','stR','stM','stI','frk','frkT','rnS','cb','cbW','flg','flT','flR'):o.visible_shadow=False      # the staff never puts a bar across his face
 S.render.film_transparent=True
 sun=bpy.data.lights.new('sun','SUN');sun.color=(1.,.74,.48);sun.energy=5.2;sun.angle=.02;o=bpy.data.objects.new('sun',sun);S.collection.objects.link(o);o.rotation_euler=Vector((.62,.62,-.52)).to_track_quat('-Z','Y').to_euler()
 rm=bpy.data.lights.new('rim','SUN');rm.color=(.62,.78,1.);rm.energy=1.6;o=bpy.data.objects.new('rim',rm);S.collection.objects.link(o);o.rotation_euler=Vector((-.6,-.7,-.35)).to_track_quat('-Z','Y').to_euler()

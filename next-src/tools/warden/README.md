@@ -33,3 +33,9 @@ Asked for by Khaya: two hidden, masked guards near the Warden at all times besid
 - `final.sh` renders and paints everything, `mkvoice.py` lays out the sheet. Base: Microsoft Rocketbox (MIT), Male_Adult_02 body, Military_Male_04 head.
 - `paint.py` now keeps ink lines out of the inside of hair. `paint_crew.py` knows vanta blue (materials called cellBlue).
 - Known: his fingers don't close round the staff; speckles in the shaded back hair; one loose bead sits on the sash. Far too heavy for the phone.
+
+## 2 Jan 2027, later: the Voice, version 2
+- Khaya: more accents on his clothes, go deeper on him. `voice_art.py` draws the needlework (Hena, scales, water), `names.html` the forty-two names.
+- `crew.py voice duty|formal|war|casual|edge|lining`. `final2.sh` builds and renders everything (about 25 minutes), `mkvoice2.py` lays out both sheets.
+- New in the kit: `armpose` (one arm taken from another pose, so his hand closes on the staff), `lay` and `pic` (sew a picture onto cloth). `crewshot.py`: the staff casts no shadow in these pictures.
+- Known: a few dark specks at the edges of hair and mane from the side; his laugh doesn't read through the beard. Far too heavy for the phone.

@@ -59,7 +59,7 @@ def body(base,anim,frac=.4,head=None,kx=1.,ky=1.,cols=None,glove=None,h=1.):
     if FC:
         kb=hm.data.shape_keys.key_blocks
         for q_ in FC.split(','):n_,v_=q_.split(':');kb[n_].slider_max=1.5;kb[n_].value=float(v_)
-    a=load(AD+anim+'.max.fbx');ar=[o for o in a if o.type=='ARMATURE'][0];fr=ar.animation_data.action.frame_range;fr=int(fr[0]+(fr[1]-fr[0])*frac);retarget(rig,ar,fr);retarget(hr,ar,fr);bpy.context.view_layer.update()
+    a=load(AD+anim+'.max.fbx');ar=[o for o in a if o.type=='ARMATURE'][0];fr=ar.animation_data.action.frame_range;fr=int(fr[0]+(fr[1]-fr[0])*frac);retarget(rig,ar,fr);retarget(hr,ar,fr);(ARMHOOK(rig) if globals().get('ARMHOOK') else 0);bpy.context.view_layer.update()
     nk=lambda r:np.array((r.matrix_world@r.pose.bones['Bip01 Neck'].matrix.translation)[:]);dn=nk(rig)-nk(hr)
     bd=frozen(m,'body','bodyF');hd=frozen(hm,('head','hat') ,'head');J={b.name[6:]:np.array((rig.matrix_world@b.matrix.translation)[:]) for b in rig.pose.bones if b.name.startswith('Bip01 ')}
     hs=[hd]
