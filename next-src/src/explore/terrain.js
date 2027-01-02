@@ -104,8 +104,8 @@ export function buildTerrain(scene, tier) {
     m.freezeWorldMatrix(); chunks.push(m); const ent = { cx, cy, step, mt, ms: [m] }; byKey.set(cx + '_' + cy, ent);
     for (const [dist, st] of LOD) if (st > step) { const l = chunk(cx, cy, st, m.name + '_lod' + st); l.material = m.material; l.applyFog = m.applyFog; l.farSee = m.farSee; l.isPickable = false; l.receiveShadows = true; l.freezeWorldMatrix(); ent.ms.push(l); m.addLODLevel(dist, l); }
   }
-  // the river: one plane at water height (the valley floor is below it, the banks above)
-  const water = CreateGround('water', { width: 2400, height: 2400 }, scene);
+  // the river and the sea: one plane at water height (the valley floor is below it, the banks above). 0.124 it ends at the island's rim and runs over the side (watchBases.js)
+  const water = CreateGround('water', { width: SPAN * T, height: SPAN * T }, scene);
   water.position.set(tileToM((EXW + X0) / 2), WATER, tileToM((EXW + X0) / 2));
   water.material = waterMaterial(scene, depthMap(scene)); water.isPickable = false; water.freezeWorldMatrix();   // (explore/water.js)
   let t = 0; for (const m of [mat, cmat]) m.onBindObservable.add(() => m.getEffect()?.setFloat('wTime', t)); scene.onBeforeRenderObservable.add(() => { t += scene.getEngine().getDeltaTime() / 1000; });

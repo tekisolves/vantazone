@@ -574,6 +574,8 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     if (!hit || !hit.hit) return;
     if (hit.trunk) { world.wreck.shot(hit.trunk, ray.direction); world.damage?.mark(hit.trunk.p, hit.trunk.n, 1, quick); return; }
     const md = hit.pickedMesh.metadata;
+    if (md?.crowd) { hud.mark('on'); sound('hit'); md.crowd(Math.round(DMG)); return; }   // 0.124 one of the Watch who wasn't fighting until now (explore/theWatch.js)
+    if (md?.watchLamp) { world.watch?.lampHit(md.watchLamp, DMG); hud.mark('on'); return; }   // ...and the lamp on a mast
     if (md && md.shield) { shieldHit(md.shield, DMG, hit.pickedPoint); hud.mark('on'); puff.position.copyFrom(hit.pickedPoint); puff.scaling.setAll(.6); puff.setEnabled(true); return; }   // (0.46 the bulwark's shield stops it)
     if (md && md.foe && !md.foe.dead) {
       const head = md.part === 'head'; hud.mark(head ? 'head' : 'on'); sound(head ? 'head' : 'hit'); if (md.foe.hurt(Math.round(DMG * (head ? W.head : 1)), md.part)) { scored(head);
@@ -583,7 +585,7 @@ export function makeCombat(scene, world, kit, player, input, hud, opt = {}) {   
     } else { const n = hit.getNormal?.(true) || ray.direction.scale(-1); if (Vector3.Dot(n, ray.direction) > 0) n.scaleInPlace(-1); world.damage?.mark(hit.pickedPoint, n, 1, quick); }   // 0.70 a pock that glows and cools, chips and dust, on whatever it hit
   }
   return {
-    duel, foes, push, brain, add, choir, arms, laser, takeUp, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
+    duel, foes, scored, push, brain, add, choir, arms, laser, takeUp, zap, glyphs, shieldHit, bolts, land, solidAt, handAt, stop: hitStop, get combo() { return combo; }, get meleeDbg() { return [meleeHold, comboT, meleeCd, combo]; },   // (0.46 zap + shieldHit: for tests; 0.56 combo: where the chain is)
     update(dt) {
       if (stopT > 0 && (stopT -= dt) <= 0) scene.animationTimeScale = 1;   // (0.48 first thing: the hit-stop always ends, whatever happens below)
       // reload: R / X button / RELOAD, or automatically when the magazine is empty

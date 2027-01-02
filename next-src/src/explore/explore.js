@@ -2,6 +2,9 @@
 // north-west, Relay Hill, the twisted grove, the farm, solar field, wind turbines and the city plateau.
 // This file only puts the parts together; land.js = the layout, terrain.js = the ground, nature.js = trees and rocks.
 import { buildStrongholds } from './strongholds.js';
+import { buildWatchBases, TERRACE, CLOUD } from './watchBases.js';
+import { makeWatch } from './theWatch.js';
+import { loadWatchfolk } from '../world/watchfolk.js';
 import { guard } from '../safety.js';
 import { Scene } from '@babylonjs/core/scene';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -77,13 +80,16 @@ export async function explore(engine, tier) {
   const cast = m => { if (sg) sg.addShadowCaster(m, false); };
 
   const land = buildTerrain(scene, tier);
-  const world = { sun, sg, cols: [], groundAt: heightM, cast, wet: (x, z) => heightM(x, z) < WATER - .25 };
+  // 0.124 the island ends at its rim. Past it there is nothing to stand on but the ledge of the Low Keep, and the cloud
+  const IN = X0 * T, OUT = EXW * T, off = (x, z) => x < IN || x > OUT || z < IN || z > OUT, landAt = (x, z) => off(x, z) ? (x > TERRACE.x0 && x < TERRACE.x1 && z > TERRACE.z0 && z < TERRACE.z1 ? TERRACE.y : CLOUD - 30) : heightM(x, z);
+  const world = { sun, sg, cols: [], groundAt: landAt, cast, wet: (x, z) => !off(x, z) && heightM(x, z) < WATER - .25 };
   const town = await buildTown(scene, world, INKED && tier.phone ? { ...tier, near: 46 } : tier);   // (0.123 a phone: the far houses are painted too now, so they can take over sooner: a third fewer triangles in the streets)
   const life = buildCityLife(scene, world, tier, town);          // 0.44: stalls, awnings, bunting, washing, signs, birds
   const ink = INKED ? inkTown(scene, { town, world, tier, cast }) : null; if (ink) { const u = life.under; life.under = (c, on) => { u?.(c, on); ink.under(c, on); }; }   // 0.123 the painted street, in the real town (explore/inkTown.js)
   const nature = await buildNature(scene, tier, world);
   const marks = buildLandmarks(scene, world);
   const holds = buildStrongholds(scene, world, tier);   // 0.74: the two sides' camps and the bosses' lairs (explore/strongholds.js)
+  const bases = buildWatchBases(scene, world, tier);   // 0.124 the Watch's posts, masts, locks and lifts, the rim, and what hangs under it (explore/watchBases.js)
   const grass = buildGrass(scene, tier);   // (0.8: real grass blades around you)
   if (sg) for (const m of scene.meshes) if (m.thinInstanceCount !== undefined && m.name !== 'water' && !m.name.startsWith('land_') && m.getTotalVertices() && m.name !== 'sky') sg.addShadowCaster(m, false);
   const skyDome = makeSky(scene, sun, tier);
@@ -96,7 +102,7 @@ export async function explore(engine, tier) {
   for (const m of hero.meshes) cast(m);
   const input = makeInput(engine.getRenderingCanvas());
   const sx = SPAWN.x * T, sz = SPAWN.y * T;
-  const player = makePlayer(scene, world, hero, input, { tier, start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, waterY: WATER, sound: (n, v) => audio.play(n, v), inWater: (x, z) => world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
+  const player = makePlayer(scene, world, hero, input, { tier, start: { x: sx, y: heightM(sx, sz), z: sz }, yaw: -Math.PI / 2, traversal: true, waterY: WATER, waterAt: (x, z) => off(x, z) ? -1e9 : WATER, sound: (n, v) => audio.play(n, v), inWater: (x, z) => !off(x, z) && world.groundAt(x, z) < WATER - .25 });   // facing west, down the road
   player.cam.maxZ = 700;
   // HALCYON: a small pool of troopers that holds the Signals (game/mission.js)
   const hud = makeHud(input, player);   // 0.43: one HUD for phone, laptop and controller (game/hud.js)
@@ -113,6 +119,10 @@ export async function explore(engine, tier) {
   const book = makeSpellBook({ scene, player, combat, world, magic, input, hud, sound: audio.play });   // 0.67 change a spell's code (game/spellbook.js)
   player.vitals.onHurt = (n, from) => { hud.hurt(n, from); audio.play('hurt'); }; player.vitals.onDown = () => { audio.play('down'); magic.clear(); hud2.banner('DOWN', 'GET UP', 'some'); setTimeout(() => { mission.respawn(); player.vitals.reset(); combat.brain.rest(combat.foes); }, 2600); };
   const mission = makeMission({ scene, world, player, combat, beacons: marks.beacons, banner: hud2.banner, sound: audio.play });
+  // 0.124 THE WATCH: 300 of them, on the island (explore/theWatch.js). The same people fight: a trooper is dressed as one of them (and costs a tenth of what he did)
+  const folk = await loadWatchfolk(scene); for (const w of ['guard', 'halla', 'miro', 'dovi', 'zeku', 'tall', 'small']) folk.kind(w);   // (ready before you play: no hitch the first time you meet one)
+  for (const f of mission.pool) folk.dress(f, 'guard');
+  const watch = world.watch = makeWatch({ scene, world, player, combat, mission, bases, folk, beacons: marks.beacons, hud, banner: hud2.banner, input, day, tier, magic, sound: audio.play });
   let signals = marks.beacons.filter(b => b.found).length, rolled = false;
   for (const f of combat.foes) for (const m of f.ch.meshes) cast(m);
   const dream = buildDream(scene, tier, marks.beacons, heightM);   // 0.32 DREAM MOOD: heart motes + glass circles (explore/dream.js)
@@ -123,7 +133,7 @@ export async function explore(engine, tier) {
   const air = buildAir(scene, tier, nature.trees, sun);           // 0.44: sunrays, clouds round the peaks
   const perf = makePerf(scene, tier, player);
   const wreck = makeWreck({ scene, engine, world, town, life, land, nature, grass, wonder, player, combat, tier, sound: audio.play });   // 0.88 everything that can break (world/wreck.js)
-  const edge = 4 * T, far = EXW * T - edge, near = X0 * T + edge;
+  const edge = -120, far = EXW * T - edge, near = X0 * T + edge; let wasOff = false;   // (0.124 you can go over the rim: 120 m of open air, then the edge)
   player.opt && (player.opt.bounds = { min: near, max: far });   // (0.48 the movement knows where the edge is)   // (0.46: the island starts at X0 now)
   const title = makeTitle(input, audio), gate = document.getElementById('clickplay'); let paused = false, titleA = 1.3;
   scene.onBeforeRenderObservable.add(() => {
@@ -148,7 +158,9 @@ export async function explore(engine, tier) {
     // map edge. 0.48: the speed INTO the edge is taken away too. Before, only the position was held, so at the west edge (which runs
     // through the river) he kept 'running' at 4 m/s into nothing: legs going, going nowhere, for as long as you held forward
     { const P = player, x0 = P.pos.x, z0 = P.pos.z; P.pos.x = Math.max(near, Math.min(far, x0)); P.pos.z = Math.max(near, Math.min(far, z0));
-      if (P.pos.x !== x0 && P.vx * (x0 - P.pos.x) > 0) P.vx = 0; if (P.pos.z !== z0 && P.vz * (z0 - P.pos.z) > 0) P.vz = 0; }
+      if (P.pos.x !== x0 && P.vx * (x0 - P.pos.x) > 0) P.vx = 0; if (P.pos.z !== z0 && P.vz * (z0 - P.pos.z) > 0) P.vz = 0;
+      // 0.124 under the rim is rock: from outside and below you can't come in through it
+      const o = off(P.pos.x, P.pos.z); if (!o && wasOff && P.pos.y < Math.min(WATER, heightM(P.pos.x, P.pos.z)) - 1) { const a = [P.pos.x - IN, OUT - P.pos.x, P.pos.z - IN, OUT - P.pos.z], i = a.indexOf(Math.min(...a)); if (i === 0) P.pos.x = IN - .4; else if (i === 1) P.pos.x = OUT + .4; else if (i === 2) P.pos.z = IN - .4; else P.pos.z = OUT + .4; if (i < 2) P.vx = 0; else P.vz = 0; } else wasOff = o; }
     if (hero.runner) {   // the gauntlet runes wake up near a signal you haven't found (within 40 m) and while gliding
       let near = 0; for (const b of marks.beacons) if (!b.found) near = Math.max(near, 1 - Math.hypot(b.x - player.pos.x, b.z - player.pos.z) / 40);
       hero.runner.glow = Math.max(near, player.flight.on ? .8 : 0); }
@@ -158,8 +170,8 @@ export async function explore(engine, tier) {
     const m = day.mood; SIGNAL.glow.x = .06 + (m ? m.stars : 0) * .85; SIGNAL.glow.y = .55;
     let bd = 1e9; SIGNAL.beacon.set(0, -999, -9999);
     for (const b of marks.beacons) if (!b.found) { const d = Math.hypot(b.x - player.pos.x, b.z - player.pos.z); if (d < bd) { bd = d; SIGNAL.beacon.set(b.x, 0, b.z); } }
-    guard('ink', () => ink?.update(dt, player.pos, (n, all) => { audio.play('signal'); hud.feed(`FOUND ${n} OF ${all}`, true); })); guard('nature', () => nature.update(dt, player.pos, player.yaw, player.flight)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('halos', () => halos?.update(dt, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
+    guard('ink', () => ink?.update(dt, player.pos, (n, all) => { audio.play('signal'); hud.feed(`FOUND ${n} OF ${all}`, true); })); guard('nature', () => nature.update(dt, player.pos, player.yaw, player.flight)); guard('wreck', () => wreck.update(dt)); guard('grass', () => grass.update(player.pos, player.flight)); guard('marks', () => marks.update(dt)); guard('holds', () => holds.update(dt, player.pos)); guard('bases', () => bases.update(dt, day.mood)); if (!hold) guard('watch', () => watch.update(dt)); guard('land', () => land.water.material.paint(dt, day.mood)); guard('dream', () => dream.update(dt, player.pos, day.mood)); guard('air', () => air.update(dt, player.pos, day.mood)); guard('wonder', () => wonder.update(dt, player.pos, day.mood)); guard('halos', () => halos?.update(dt, day.mood)); guard('life', () => life.update(dt, day.mood)); guard('hud', () => hud2.update(dt));
     if (!csm) sun.position.copyFrom(player.pos).subtractInPlace(sun.direction.scale(90));   // the shadow box follows you, wherever the sun / moon is (cascades follow the camera on their own)
   });
-  return Object.assign(scene, { ink, shade, halos, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
+  return Object.assign(scene, { watch, bases, folk, ink, shade, halos, wreck, damage: world.damage, town, holds, title, wonder, audio, mission, life, air, perf, magic, book, gameHud: hud, day, player, hero, combat, input, nature, grass, land, town, marks, dream, hud: hud2, worldCols: world.cols, worldGround: (x, z) => world.groundAt(x, z) });   // (worldCols / worldGround: for tests)
 }

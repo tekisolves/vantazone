@@ -5,6 +5,7 @@
 //  - MAP (M key, or tap the compass): the whole island from above, north up, you as an arrow, beacons with names
 // Found beacons are saved on the device (localStorage), like the first build.
 import { PLACES } from './strongholds.js';
+import { POSTS, MASTS } from './watchPlan.js';
 import { T, EXW, X0, SPAN, TILE_TH, groundCol, CITY, RELAY, GROVE, FARM, SOLAR, RIVER, inRect, rectD, polyD, mountAt, forestK } from './land.js';
 import { INK, TYPE, MOTION, ZONES as ZN, WORDS, slash, vt, installIdentity } from '../style/identity.js';
 // 0.43: health, weapon, moves, options live in game/hud.js; this file adds what belongs to the open world, plus the SMALL MAP
@@ -74,6 +75,7 @@ export function makeExploreHud(beacons, player, hud, input, combat) {
       mg.beginPath(); mg.moveTo(x, y - 8); mg.lineTo(x + 6, y); mg.lineTo(x, y + 8); mg.lineTo(x - 6, y); mg.fill();
       mg.fillStyle = INK.bone; mg.fillText(b.found ? b.n : '?', x, y - 13); }
     // 0.74 the two sides' places: a square for a camp, a ring for a boss's lair, in the side's colour (ember = the Watch, violet = the Choir)
+    for (const [x, z] of POSTS) { mg.fillStyle = INK.ember; mg.fillRect(x * k + o0 - 5, z * k + o0 - 5, 10, 10); } for (const [x, z] of MASTS) { const a = x * k + o0, b = z * k + o0; mg.strokeStyle = INK.ember; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(a, b + 7); mg.lineTo(a, b - 7); mg.moveTo(a - 4, b - 7); mg.lineTo(a + 4, b - 7); mg.stroke(); }   // 0.124 the Watch's road posts and masts
     for (const P of PLACES) { const x = P.x / T * k + o0, y = P.z / T * k + o0; mg.fillStyle = mg.strokeStyle = P.clan === 'watch' ? INK.ember : '#9b6bff'; mg.lineWidth = 3;
       if (P.kind === 'camp') mg.fillRect(x - 6, y - 6, 12, 12); else { mg.beginPath(); mg.arc(x, y, 8, 0, 7); mg.stroke(); mg.beginPath(); mg.arc(x, y, 3, 0, 7); mg.fill(); }
       mg.fillStyle = INK.bone; mg.fillText(P.n, x, y + 24); }

@@ -17,5 +17,6 @@ with sync_playwright() as p:
         # (0.44: shaders of things seen for the first time finish between frames: without this pause whole trees were missing from the count)
         E(f"VZN.scene.player.yaw={yaw};for(let i=0;i<30;i++)VZN.scene.render()"); g.wait_for_timeout(1500); E('H.step(30)'); g.wait_for_timeout(800)
         r = E(f"(()=>{{VZN.scene.player.yaw={yaw};for(let i=0;i<30;i++)VZN.scene.render();C=TR=0;H.inp.y=1;const t=performance.now();for(let i=0;i<120;i++)VZN.scene.render();const q=[C/120,TR/120,(performance.now()-t)/120];H.inp.y=0;return q}})()"); print('    ', what.ljust(10), '%d draws, %dk triangles, %.1f ms' % (r[0], r[1] / 1e3, r[2])); worst = [max(a, b_) for a, b_ in zip(worst, r)]
-    check('draws', worst[0] < 260, f'{worst[0]:.0f} at worst (was 748 before 0.43)'); check('triangles', worst[1] < 320e3, f'{worst[1] / 1e3:.0f}k at worst (moves by ~20k with how near the patrol is)'); check('script', worst[2] < 9, f'{worst[2]:.1f} ms at worst'); b.close()
+    # (0.124 was 9 ms: the 300 of the Watch and their posts cost about 0.7 ms more here; the main branch before them measured 7.8 to 8.4)
+    check('draws', worst[0] < 260, f'{worst[0]:.0f} at worst (was 748 before 0.43)'); check('triangles', worst[1] < 320e3, f'{worst[1] / 1e3:.0f}k at worst (moves by ~20k with how near the patrol is)'); check('script', worst[2] < 10, f'{worst[2]:.1f} ms at worst'); b.close()
 print('RESULT', 'PASS' if ok else 'FAIL')

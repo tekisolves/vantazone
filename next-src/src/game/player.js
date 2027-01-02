@@ -55,6 +55,7 @@ const VAULT_MAX = 1.35, WR_TILT = .42;                  // obstacles up to this 
 export function makePlayer(scene, world, ch, input, opt = {}) {
   const st0 = opt.start || { x: -1.5, y: 0, z: -14 };
   const P = { mode: 'walk', stam: 1, wall: null, prevJump: false, pos: new Vector3(st0.x, st0.y, st0.z), vy: 0, yaw: opt.yaw || 0, pitch: .05, vx: 0, vz: 0, ground: true, kick: 0, legOff: 0, air: 0, rollT: 0, crouch: false, speed: 1 };
+  const seaAt = (x, z) => opt.waterAt ? opt.waterAt(x, z) : opt.waterY;   // 0.124 how high the water is just here (past the island's rim there is none)
   P.opt = opt;   // (0.48: the scene can add to the options later, e.g. Explore's map bounds)
   const cam = new UniversalCamera('pcam', new Vector3(0, 2, -44), scene);
   cam.minZ = .05; cam.fov = 1.0; cam.inputs.clear(); scene.activeCamera = cam;
@@ -109,7 +110,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
   }
   function floorAt(x, z, y) {                                   // highest surface under you that you can stand on
     let h = world.groundAt(x, z);
-    if ((P.rush || P.mode === 'fly') && opt.waterY !== undefined && h < opt.waterY) h = opt.waterY;   // (0.46 rushing, the water holds him: he runs across it)
+    if ((P.rush || P.mode === 'fly') && opt.waterY !== undefined && h < seaAt(x, z)) h = seaAt(x, z);   // (0.46 rushing, the water holds him: he runs across it)
     for (const c of world.cols) if (x > c.x0 - .1 && x < c.x1 + .1 && z > c.z0 - .1 && z < c.z1 + .1 && c.top <= y + STEP) h = Math.max(h, c.topAt ? c.topAt(x, z) : c.top);   // (topAt: a roof that slopes. top = its lowest edge)
     if (world.wreck?.fell.down.length) for (const c of world.circlesNear(x, z)) if (c.log && c.top <= y + STEP && Math.hypot(x - c.cx, z - c.cz) < c.r + .1) h = Math.max(h, c.top);   // (0.88 he can stand on a fallen trunk)
     return h;
@@ -132,8 +133,8 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     else if (input.move.y > .3) input.sprintLatch = true;                    // pushing on: he runs on at a sprint
   }
   // 0.54 the ground breaks under the base power (world/cracks.js); world.crack(at, k) for anything else that hits the ground (bolts)
-  const cracks = makeCracks(scene, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), opt.tier || window.VZN?.tier || {}); world.cracks = cracks; world.crack = (at, k, h) => cracks.add(at, k, h);
-  let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), opt.waterY ?? -1e9), window.VZN?.tier || {}) : null);
+  const cracks = makeCracks(scene, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), seaAt(x, z) ?? -1e9), opt.tier || window.VZN?.tier || {}); world.cracks = cracks; world.crack = (at, k, h) => cracks.add(at, k, h);
+  let fx = null; const rushFx = () => fx || (fx = ch.nodes ? makeRushFx(scene, ch, (x, z) => world.scarAt?.(x, z) < -.05 ? world.groundAt(x, z) : Math.max(world.groundAt(x, z), seaAt(x, z) ?? -1e9), window.VZN?.tier || {}) : null);
   P.rushE = 1; P.rush = false;
   P.endRush = () => { if (P.rush) endRush(); };
   // 0.96 EVERY POWER COMES UP FROM THE GROUND: -1..0 while he gathers it, 0..1 as it leaves him (world/weight.js moves his hips over his feet with it).
@@ -343,7 +344,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // UNARMED: with nothing in either hand both palms push (world/palms.js), so he is faster. Boosting on without a shot, the gun goes away by itself
     P.handsFree = !(hol ? hol.inHand : ch.gear?.gun) && !P.aiming && (P.shotT ?? 9) > .5;
     P.boostT = (flight.on && flight.boost || P.rush) && !input.fire && !input.aim ? (P.boostT ?? 0) + dt : 0; if (P.boostT > PALMS.stow && hol?.inHand && hol.auto) hol.put();
-    flight.sync(P.bodyYaw ?? P.yaw); flight.update(dt, input, { fwd, right, jumpEdge: opt.traversal && jumpEdge, wall, T: scene.animationTimeScale ?? 1, floor: (x, z, y) => Math.max(floorAt(x, z, y), opt.waterY ?? -1e9) });   // 0.85
+    flight.sync(P.bodyYaw ?? P.yaw); flight.update(dt, input, { fwd, right, jumpEdge: opt.traversal && jumpEdge, wall, T: scene.animationTimeScale ?? 1, floor: (x, z, y) => Math.max(floorAt(x, z, y), seaAt(x, z) ?? -1e9) });   // 0.85
     if (P.ground && P.mode === 'walk') P.stam = Math.min(1, P.stam + dt * .45);
     if (opt.inWater && !flight.on && P.pos.y < (opt.waterY ?? 0) + .4 && opt.inWater(P.pos.x, P.pos.z)) {   // (0.85 only when he is IN it: jumping or flying over the river used to be slowed too)
       P.vx *= 1 - dt * 3; P.vz *= 1 - dt * 3; }   // wading through the river slows you
@@ -533,7 +534,7 @@ export function makePlayer(scene, world, ch, input, opt = {}) {
     // stays over the land. (Rises in a snap, settles slowly: you never see it work.)
     { let need = 0; if ((blink || P.brakeT > 0) && !(P.skidT > 0) && P.ground)   /* (0.110 running, his feet are on the real ground: world/feet.js) */
       for (const s of ['l', 'r']) { const f = ch.nodes['foot_' + s + '_' + ch.tag]; if (!f) continue; const a = f.getAbsolutePosition(), y0 = a.y - (P.lastRootY ?? P.pos.y) + P.pos.y;
-        need = Math.max(need, .1 - (y0 - Math.max(world.groundAt(a.x, a.z), opt.waterY ?? -1e9))); }
+        need = Math.max(need, .1 - (y0 - Math.max(world.groundAt(a.x, a.z), seaAt(a.x, a.z) ?? -1e9))); }
       P.footLift = (P.footLift ?? 0) + (Math.min(.3, need) - (P.footLift ?? 0)) * (1 - Math.exp(-dt / (need > (P.footLift ?? 0) ? .03 : .12))); }
     // 0.48 STEP-UP SMOOTHING (body only, never the physics): when the ground under him jumps up in one frame (a Rush starting in
     // the river lifts him from the riverbed onto the water at once, ~0.5-0.7 m; a kerb at a run), the body rises over ~0.1 s instead of popping

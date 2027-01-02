@@ -1,5 +1,24 @@
 # VANTA ZONE NEXT: changes
 
+## 0.124.0 The Watch is on the island (2 Jan 2027)
+300 of them in Explore, standing where the map page showed them, with their bases and the way they keep order.
+
+| I want to change... | File |
+|---|---|
+| where anybody stands, the posts, masts, patrol roads, how many | `src/explore/watchPlan.js` (plain lists, in map tiles) |
+| what they do: the bell, the six steps, what the Book says | `src/explore/theWatch.js` (`LINES` = the words, `trouble()` = the steps) |
+| the posts, masts, locks, lifts, the rim, the Low Keep | `src/explore/watchBases.js` |
+| how they look and move | `tools/watch/` (README there) -> `public/watch/` |
+| how many a phone may draw | `cap` and `room` in `draw()`, `theWatch.js` |
+
+- **1,200 serve, 300 are up.** Every one has a number on his collar (look at him up close). At the bell, four times a day, the ones near a lift walk to it and go down, others come up, and the numbers change. Six named people keep theirs: Halla, Miro, Dovi, Zeku and the two you aren't meant to see.
+- **Six steps**: they nod, look (a lamp follows you), stop you (satchel, talk, pay Zeku's, run), call (the light runs from mast to mast: shoot or hit the lamp first), close (bars down, lifts bring twelve, never more than five on you; hit the lift to jam it), and send someone (Dovi, Zeku, or the two with white faces). Out of sight it drops a step every 20 s. A fight at a Signal comes first: the six steps wait.
+- **The island has an edge now.** The sea runs over the rim and falls. Go over and look back: the Low Keep, with a ledge you can land on and a lift up. Fall and somebody carries you back.
+- **Fighters wear the same clothes**: 4,000 triangles instead of 41,581 (7,500 with the gun).
+- **Budget** (phone, triangles, people included): main street 252k, plaza 292k, Warden's Keep 288k, deep woods 318k. The crowd shrinks by itself when a place is heavy. The game's own code takes about 0.7 ms more a frame on the test machine; the line in `tests/perf.py` moved from 9 to 10 ms.
+- Tests: `tests/watch_island.py` (`places` or `steps` for half of it).
+- Known: `tests/flight.py` ("boosting into a building") and `tests/trav.py` (climb) fail on 0.123.1 too. The Warden himself still wears the old body.
+
 ## 0.123.1 C is only slide again (29 Dec 2026)
 In One Street, C and Tab still flipped between the old art and the paint (a shortcut from when the look was being chosen, `src/streetShow.js`). Removed.
 

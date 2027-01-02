@@ -96,7 +96,7 @@ export function makeMission({ scene, world, player, combat, beacons, banner, sou
   for (const b of beacons) b.held = !b.found && (b.i !== GROVE || !won);
 
   const M = {
-    boss, pool, deploy, get site() { return site; }, get bossOn() { return bossOn; }, checkpoint: () => checkpoint,
+    boss, pool, deploy, place, park,   /* (place, park: explore/theWatch.js moves the same few fighters) */ get site() { return site; }, get bossOn() { return bossOn; }, checkpoint: () => checkpoint,
     // you went down: back to the last Signal you freed, and the fight resets
     voice, get voiceOn() { return voiceOn; }, get won() { return won; }, set won(v) { won = v; },
     respawn() { if (voiceOn) endVoice(); if (bossOn) endBoss(); stand(); if (song?.on) { choirGo(); song.t = -4; } player.pos.set(checkpoint.x, world.groundAt(checkpoint.x, checkpoint.z) + .1, checkpoint.z); player.vx = player.vy = player.vz = 0; },
